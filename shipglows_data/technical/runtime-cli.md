@@ -715,7 +715,8 @@ in `registry.lock.owner.json`, and a waiter that times out after 15 s names it.
 `s doctor [-Json]` classifies every managed PowerShell process against the
 registry: each running session owns a job supervisor (plus a Flutter supervisor
 for Flutter) and a detached WMI-created exit watcher that records an unrequested
-exit. Only a supervisor no running session owns, or a watcher whose process has
+exit; when that exited target owned a shared frontend, the watcher also stops
+its dependent targets through `s stop` semantics. Only a supervisor no running session owns, or a watcher whose process has
 already exited, is an orphan; it is stopped with its tree only after an interactive
 confirmation. A process still recorded by an ended session is `stale`: doctor
 names the `s stop -ProjectPath` command instead of killing it. `s unlock` names the lock holder and stops it only after

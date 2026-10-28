@@ -3519,6 +3519,8 @@ function Start-SgDetachedProcess([string]$FilePath,[string[]]$ArgumentList,[stri
 
 function Complete-SgManagedProcessExit([object]$Config, [string]$ProjectPath, [int]$Pid, [string]$StartTimeUtc) {
     if ([string]::IsNullOrWhiteSpace($ProjectPath) -or $Pid -le 0 -or [string]::IsNullOrWhiteSpace($StartTimeUtc)) { return }
+    # The mutation runs in a child scope: it reports through this shared table.
+    $exited = @{ Owner = $null; Dependents = New-Object System.Collections.Generic.List[string] }
     Invoke-SgRegistryMutation $Config {
         param($registry)
         $entry = @($registry.projects | Where-Object { $_.path -eq $ProjectPath })[0]
@@ -3534,9 +3536,17 @@ function Complete-SgManagedProcessExit([object]$Config, [string]$ProjectPath, [i
             }
             foreach ($dependent in @(Get-SgSessionDependents $entry ([string]$session.target) | Where-Object { [string]$_.status -in @('starting','running') })) {
                 $dependent | Add-Member -NotePropertyName lastEvent -NotePropertyValue "shared frontend owner $([string]$session.target) exited at $($now.ToLocalTime().ToString('HH:mm:ss'))" -Force
+                $exited.Dependents.Add([string]$dependent.target)
             }
+            $exited.Owner = [string]$session.target
         }
     } | Out-Null
+    # A target sharing the exited owner's frontend can no longer serve anything: it is stopped with the
+    # usual extinction proof instead of leaving its supervisor alive behind an error status. Logs stay on disk.
+    foreach ($target in @($exited.Dependents)) {
+        try { [void](Stop-SgProject $Config $ProjectPath -PreserveBackend -Target $target -Reason "shared frontend owner $($exited.Owner) exited") }
+        catch { Write-SgWarn "Could not stop the $target target after its shared frontend exited: $($_.Exception.Message)" }
+    }
 }
 
 function Start-SgManagedProcessExitMonitor([object]$Config, [string]$ProjectPath, [int]$Pid, [string]$StartTimeUtc) {
