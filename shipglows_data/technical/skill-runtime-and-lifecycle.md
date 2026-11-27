@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.44.0"
+artifact_version: "2.45.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-10-30"
+updated: "2026-11-28"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -75,6 +75,7 @@ supersedes: []
 evidence:
   - "2026-09-01: product and experience questions are proactive partnership, purely technical questions and validation requests are exceptional, and a question answer never expands mutation authority."
   - "2026-09-01: ordinary Git/GitHub stewardship is autonomous and status-driven: non-live projects integrate on main, live projects on canonical dev, with continual safe branch/worktree convergence and no Git validation prompts."
+  - "2026-11-28: the documentation reflection gate now owns Delivery Records: a delivered feature updates CHANGELOG `[Unreleased]`, the declared public roadmap (status matching real delivery) and `TASKS.md` unprompted; `updates` entries and `shipped` wait for release publication."
   - "2026-09-01: closure now separates existing-surface editorial alignment from non-blocking editorial/product opportunity, preventing `not impacted` from being interpreted as no opportunity."
   - "2026-09-01: project/global technical audits now include a dead-and-obsolete-code gate driven by governed navigation context, a distinct application reachability graph, language-native evidence, and explicit complete-for-scope/partial/not-proven coverage."
   - "2026-09-01: verification, closure and full-close shipping now resolve documentation impact from exact task-owned Git paths through the canonical code-docs map, with a refreshed bounded context capsule or targeted canonical fallback."
@@ -559,6 +560,7 @@ source skill
   -> 103-sg-verify
   -> Documentation Update Plan during end verification
   -> visible documentation reflection before every closed/complete/resolved/shipped report
+     (includes Delivery Records: CHANGELOG [Unreleased], declared public roadmap, TASKS.md)
   -> Editorial Update Plan during end verification when public content is impacted
   -> 104-sg-end / 005-sg-ship
 ```

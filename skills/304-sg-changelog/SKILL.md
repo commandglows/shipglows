@@ -133,6 +133,8 @@ Use the runtime's structured question tool when available, or a concise plain-te
 
 If tagging: replace `[Unreleased]` with the version number and create the tag.
 
+Once that release is published, apply the release half of `Delivery Records` in `$SHIPGLOWS_ROOT/skills/references/documentation-reflection-gate.md`: declared public roadmap items it delivers move to `shipped`, and their `updates` entries are drafted. Never before publication.
+
 ---
 
 ## Important

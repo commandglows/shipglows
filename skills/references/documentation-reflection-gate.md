@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-07-26"
-updated: "2026-09-01"
+updated: "2026-11-28"
 status: active
 source_skill: 900-shipglows-core
 scope: documentation-reflection-before-closure
@@ -32,6 +32,7 @@ evidence:
   - "Operator decision 2026-08-15: the documentation section uses the open-book icon in both start and closure cards."
   - "Operator decision 2026-08-16: editorial impact receives an independent closure gate and visible classification."
   - "Operator correction 2026-09-01: a Windows code change with mapped technical docs was incorrectly reported as documentation not impacted because editorial impact was used as a proxy."
+  - "Operator correction 2026-11-28: a closure updated CHANGELOG but forgot the public roadmap and TASKS.md."
 next_review: "2026-08-26"
 next_step: "Apply the gate in closure and milestone owner skills."
 ---
@@ -62,6 +63,10 @@ Before documentation classification:
 5. Decide whether current external documentation is required or `fresh-docs not needed` is justified, then update directly mapped docs inside the approved workstream.
 
 This chain is required for code-changing work even when no public promise changed. Editorial `not impacted` does not imply documentation `not impacted`.
+
+## Delivery Records
+
+A delivered feature or behavior change also updates, unprompted, each record the project has (never filler): the `CHANGELOG.md` `[Unreleased]` entry; the declared public roadmap item (e.g. `site/src/content/roadmap/<locale>/<id>.md`, same `id` per locale, appended `statusHistory`, `visibility` untouched), `in_progress` until released and `shipped` only once published in a release (`append --roadmap` with `.shipglows.product-updates.json`); the `TASKS.md` row. `updates` entries wait for release publication. A stale applicable record is `needs review`. These content edits need no build or test.
 
 ## Required Classification
 
@@ -108,3 +113,4 @@ Update this reference when closure ownership, documentation routing, canonical d
 - `DOC-CLOSE-UNMAPPED-CODE`: changed code absent from the canonical map yields `needs review` and a technical-navigation gap.
 - `DOC-CLOSE-STALE-CONTEXT`: invalidated Context Head or capsule evidence is refreshed or replaced by targeted canonical fallback before documentation classification.
 - `DOC-CLOSE-EDITORIAL-SEPARATION`: editorial `not impacted` never substitutes for the independent technical documentation verdict.
+- `DOC-CLOSE-DELIVERY-RECORDS`: a filled `[Unreleased]` with a stale roadmap item or `TASKS.md` row yields `needs review`.

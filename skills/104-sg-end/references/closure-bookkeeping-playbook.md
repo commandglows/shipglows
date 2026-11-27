@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.10.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-11-22"
+updated: "2026-11-28"
 status: active
 source_skill: 104-sg-end
 scope: closure-bookkeeping-playbook
@@ -26,6 +26,7 @@ evidence:
   - "Operator correction 2026-09-01: closure documentation status must come from changed-path mapping and refreshed context, not report prose."
   - "Operator correction 2026-09-01: closure must classify editorial alignment separately from editorial/product opportunity."
   - "Operator decision 2026-11-22: closure merges the capability delta into the living capability spec before `closed`."
+  - "Operator correction 2026-11-28: a delivered feature updates CHANGELOG, declared public roadmap and TASKS.md together, per the gate's Delivery Records."
 next_step: none
 ---
 
@@ -92,6 +93,7 @@ If proof or ship is not complete, never set `closed`.
 
 - Skip this step entirely in `summary-only`.
 - Apply one compact row for the current task entry.
+- For a delivered feature or behavior change, update every applicable record of `Delivery Records` in `documentation-reflection-gate.md` (`CHANGELOG.md` `[Unreleased]`, declared public roadmap, `TASKS.md`; `updates` only after release publication).
 - Keep changelog scoped by intent (Added/Changed/Fixed/Security/Removed).
 - Classify the closure as `public-ready`, `internal-only`, `not applicable`, or `needs review`; include the classification visibly beneath `📰 CHANGELOG`.
 - `public-ready` confirms safe eligible copy for a declared delivery path, not publication. Published, deployed, or available claims require matching delivery evidence.
