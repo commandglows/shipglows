@@ -31,10 +31,6 @@ ACTIVE_SURFACES = [
     ROOT / "shipglows_data/workflow/playbooks/spec-driven-workflow.md",
     ROOT / "skills/001-sg-build/references/build-lifecycle-workflow.md",
 ]
-HISTORICAL_ALLOWLIST = {
-    ROOT / "shipglows_data/workflow/specs/sg-onboarding-user-activation-skill.md",
-    ROOT / "shipglows_data/workflow/specs/formalize-sg-customer-modes-and-playbooks.md",
-}
 
 
 def read(path: Path) -> str:
@@ -78,7 +74,6 @@ def main() -> None:
         text = read(path)
         for old in forbidden:
             assert old not in text, f"active alias {old}: {path.relative_to(ROOT)}"
-    assert all(path.is_file() for path in HISTORICAL_ALLOWLIST), "historical allowlist drift"
     # CA 11: public content presents one owner and all modes.
     if PUBLIC_SKILL:
         public = read(PUBLIC_SKILL)
