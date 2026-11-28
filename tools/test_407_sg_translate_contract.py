@@ -49,14 +49,9 @@ HISTORICAL_OLD_NAME_FILES = {
     "shipglows_data/workflow/audits/skill-taxonomy-description-audit-2026-05-17.md",
     "shipglows_data/workflow/reviews/skill-system-hardening-register.md",
     "shipglows_data/workflow/specs/audit-skill-domain-mode-taxonomy-migration.md",
-    "shipglows_data/workflow/specs/consolidate-marketing-skills-under-sg-marketing.md",
-    "shipglows_data/workflow/specs/consolidate-technical-skills-under-sg-technical.md",
-    "shipglows_data/workflow/specs/consolidate-translation-skill-under-sg-translate.md",
     "shipglows_data/workflow/specs/public-skill-categories.md",
     "shipglows_data/workflow/specs/shipglows-pack-portability-hardening.md",
-    "shipglows_data/workflow/specs/skill-taxonomy-and-chantier-sources.md",
     "shipglows_data/workflow/specs/specs-as-chantier-registry.md",
-    "shipglows_data/workflow/specs/three-digit-runtime-skill-names.md",
 }
 
 

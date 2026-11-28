@@ -4,14 +4,6 @@
 |--------|--------|----------|-------|-------------|-----------|
 | [BUG-2026-09-05-001](shipglows_data/workflow/bugs/BUG-2026-09-05-001.md) | fixed-pending-verify | medium | Flutter stop budget and detached log verification disagree with producers | 2026-09-05 | Independently verify live transitions; capture any recurrent null-expression location |
 | [BUG-2026-08-26-001](shipglows_data/workflow/bugs/BUG-2026-08-26-001.md) | fix-attempted | medium | Windows clone reports success when project preparation fails | 2026-08-26 | Independently verify the clone registration failure contract |
-| [BUG-2026-08-25-001](shipglows_data/workflow/bugs/BUG-2026-08-25-001.md) | closed | medium | OWASP contract test reads UTF-8 files with the Windows CP-1252 default | 2026-08-25 | none |
-| [BUG-2026-08-24-001](shipglows_data/workflow/bugs/BUG-2026-08-24-001.md) | closed | medium | Capture tool ignores the linked ShipGlows developer root on Windows | 2026-08-24 | none |
-| [BUG-2026-08-23-003](shipglows_data/workflow/bugs/BUG-2026-08-23-003.md) | fixed-pending-verify | high | Flutter Web ignores the Chromium already managed by ShipGlows | 2026-08-23 | Verify one managed Flutter Web launch in a separate project scope |
-| [BUG-2026-08-23-002](shipglows_data/workflow/bugs/BUG-2026-08-23-002.md) | fixed-pending-verify | high | Managed Flutter reruns preserve a stale detached SDK | 2026-08-23 | Decide the app lockfile update, then verify analyze, tests, and Windows build |
-| [BUG-2026-08-23-001](shipglows_data/workflow/bugs/BUG-2026-08-23-001.md) | fixed-pending-verify | high | Validated Flutter SDK skips PATH activation and overstates Windows readiness | 2026-08-23 | Decide the app lockfile update, then verify analyze, tests, and Windows build |
-| [BUG-2026-08-19-001](shipglows_data/workflow/bugs/BUG-2026-08-19-001.md) | closed | medium | CLI always reports low RAM on VMs smaller than its absolute threshold | 2026-08-20 | none |
-| [BUG-2026-08-03-002](shipglows_data/workflow/bugs/BUG-2026-08-03-002.md) | closed | high | env_remove leaves manual project devservers running | 2026-08-03 | none |
-| [BUG-2026-08-03-001](shipglows_data/workflow/bugs/BUG-2026-08-03-001.md) | closed | medium | Global contract suite fails after repository and skill-name migrations | 2026-08-03 | none |
 | [BUG-2026-05-20-001](shipglows_data/workflow/bugs/BUG-2026-05-20-001.md) | fixed-pending-verify | medium | Terminal TUI activity panel shows headings instead of task and audit entries | 2026-05-20 | /sg-test --retest BUG-2026-05-20-001 |
 | [BUG-2026-05-19-001](shipglows_data/workflow/bugs/BUG-2026-05-19-001.md) | fixed-pending-verify | medium | Terminal TUI project filter does not scope specs | 2026-05-19 | /sg-test --retest BUG-2026-05-19-001 |
 | [BUG-2026-05-10-005](shipglows_data/workflow/bugs/BUG-2026-05-10-005.md) | fix-attempted | medium | Menu navigation ignores typed environment/folder name | 2026-05-10 | /sg-test --retest BUG-2026-05-10-005 |

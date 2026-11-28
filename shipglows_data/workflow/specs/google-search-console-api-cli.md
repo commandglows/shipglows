@@ -37,7 +37,7 @@ evidence:
   - "On 2026-09-30 the authorized CLI listed the selected domain property and completed a bounded Search Analytics request; Google returned no rows while the new property was processing data."
   - "The ChatGPT plugin directory listed GSC Wizard by third-party developer 11 Internet on 2026-09-30; this is separate from the ShipGlows CLI and is not an authorized integration."
   - "Google official docs expose OAuth-protected Search Analytics, Sites, Sitemaps, and URL Inspection endpoints."
-  - "Research report: shipglows_data/workflow/research/google-search-console-mcp-api-cli-audit.md"
+  - "Research report: git:9e2e3ee8:shipglows_data/workflow/research/google-search-console-mcp-api-cli-audit.md"
 next_step: "/103-sg-verify google-search-console-api-cli"
 ---
 

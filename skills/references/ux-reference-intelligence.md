@@ -22,7 +22,6 @@ linked_systems:
   - skills/references/resource-discovery.md
   - skills/references/design-inspiration-library.md
   - skills/006-sg-design/references/reference-driven-frontend-playbook.md
-  - shipglows_data/workflow/specs/extensible-ux-reference-intelligence.md
 depends_on:
   - artifact: skills/references/design-inspiration-library.md
     artifact_version: "2.1.0"
@@ -266,6 +265,6 @@ would override an unresolved product, accessibility, platform, or brand decision
 
 ```bash
 python3 tools/test_ux_reference_intelligence_contract.py
-python3 tools/shipglows_metadata_lint.py skills/references/ux-reference-intelligence.md skills/references/ux-reference-connectors.md skills/references/design-inspiration-library.md shipglows_data/workflow/specs/extensible-ux-reference-intelligence.md
+python3 tools/shipglows_metadata_lint.py skills/references/ux-reference-intelligence.md skills/references/ux-reference-connectors.md skills/references/design-inspiration-library.md
 python3 -m unittest tools.test_sg_design_contract tools.test_sg_customer_contract tools.test_001_sg_build_compaction_contract tools.test_100_sg_spec_compaction_contract
 ```

@@ -18,7 +18,6 @@ risk_level: high
 security_impact: none
 docs_impact: yes
 linked_systems:
-  - "shipglows_data/workflow/explorations/2026-07-26-approved-surface-protection.md"
   - "shipglows_data/workflow/research/approved-surface-protection-prior-art-2026-07-26.md"
   - "shipglows_data/business/project-competitors-and-inspirations.md"
   - "skills/references/design-system-token-contract.md"
@@ -34,9 +33,6 @@ linked_systems:
   - "cli/lib.sh"
   - "/home/claude/best-fried-chicken/shipglows_data/editorial/public-surface-map.md"
 depends_on:
-  - artifact: "shipglows_data/workflow/explorations/2026-07-26-approved-surface-protection.md"
-    artifact_version: "1.3.0"
-    required_status: draft
   - artifact: "skills/references/design-system-token-contract.md"
     artifact_version: "1.0.0"
     required_status: active

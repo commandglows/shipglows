@@ -26,26 +26,18 @@ HISTORICAL_PREFIXES = (
 HISTORICAL_FILES = {
     "skills/REFRESH_LOG.md",
     "shipglows_data/workflow/TASKS.md",  # Explicitly preserved outside this migration.
-    "shipglows_data/workflow/specs/audit-and-compact-skill-taxonomy-descriptions.md",
     "shipglows_data/workflow/specs/audit-skill-domain-mode-taxonomy-migration.md",
     "shipglows_data/workflow/specs/compact-shipglows-skill-instructions-phase-2.md",
-    "shipglows_data/workflow/specs/compact-shipglows-skill-instructions.md",
-    "shipglows_data/workflow/specs/consolidate-marketing-skills-under-sg-marketing.md",
     "shipglows_data/workflow/specs/consolidate-repurpose-mode-under-sg-content.md",
     "shipglows_data/workflow/specs/content-owner-skills-governance-integration.md",
-    "shipglows_data/workflow/specs/emailing-sequences-audience-skill.md",
     "shipglows_data/workflow/specs/grille-notation-editoriale-projet-skills-contenu.md",
     "shipglows_data/workflow/specs/local-mcp-oauth-tunnel-login.md",
     "shipglows_data/workflow/specs/public-skill-categories.md",
-    "shipglows_data/workflow/specs/sg-content-master-content-lifecycle-skill.md",
-    "shipglows_data/workflow/specs/sg-repurpose-actionable-article-ideas-output.md",
     "shipglows_data/workflow/specs/sg-repurpose-existing-content-placement-opportunities.md",
     "shipglows_data/workflow/specs/sg-veille-governance-content-alignment.md",
     "shipglows_data/workflow/specs/shipglows-editorial-content-governance-layer-for-ai-agents.md",
     "shipglows_data/workflow/specs/skill-description-budget-compliance.md",
-    "shipglows_data/workflow/specs/skill-taxonomy-and-chantier-sources.md",
     "shipglows_data/workflow/specs/specs-as-chantier-registry.md",
-    "shipglows_data/workflow/specs/three-digit-runtime-skill-names.md",
     "tools/test_010_sg_technical_contract.py",
 }
 

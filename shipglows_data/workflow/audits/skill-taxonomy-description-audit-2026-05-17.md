@@ -21,10 +21,7 @@ evidence:
   - "Local transcript /home/claude/docs_update_skill_bug.md showed sg-docs update-mode work missed a governance-layout migration gate."
   - "Local transcript /home/claude/sg-build-subagents-ex.md was inspected and contained no actionable routing signal."
   - "sg-verify 2026-05-17 checked skill budget, runtime sync, metadata, role labels, and description uniqueness."
-depends_on:
-  - artifact: "shipglows_data/workflow/specs/audit-and-compact-skill-taxonomy-descriptions.md"
-    artifact_version: "1.0.3"
-    required_status: "ready"
+depends_on: []
 supersedes: []
 next_step: "None"
 ---

@@ -20,10 +20,7 @@ linked_systems:
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
   - tools/skill_code_index_lint.py
   - skills/900-shipglows-core/SKILL.md
-depends_on:
-  - artifact: "shipglows_data/workflow/specs/three-digit-runtime-skill-names.md"
-    artifact_version: "1.0.0"
-    required_status: reviewed
+depends_on: []
 supersedes: []
 evidence:
   - "Wave 13 aligned the dependency requirement with the reviewed canonical runtime-name spec."

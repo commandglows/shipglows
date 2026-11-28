@@ -19,8 +19,6 @@ linked_systems:
   - skills/references/entrypoint-routing.md
   - README.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
-  - shipglows_data/workflow/research/sovereign-hosting-options-for-shipglows.md
-  - shipglows_data/workflow/research/codesphere-vs-railway-vs-render-vs-flyio-for-shipglows.md
   - skills/sg-release/SKILL.md
 depends_on:
   - artifact: "shipglows_data/business/business.md"

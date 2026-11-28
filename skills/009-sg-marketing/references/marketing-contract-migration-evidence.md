@@ -18,7 +18,6 @@ docs_impact: yes
 linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - tools/test_009_sg_marketing_contract.py
-  - shipglows_data/workflow/specs/consolidate-marketing-skills-under-sg-marketing.md
 depends_on: []
 supersedes: []
 evidence:
@@ -51,7 +50,7 @@ The historical `source_skill: 009-sg-skill-build` value is provenance from the f
 The narrow retired-name allowlist is limited to:
 
 - this maintenance-only reference, where the names identify source evidence;
-- `shipglows_data/workflow/specs/consolidate-marketing-skills-under-sg-marketing.md`, where they define the completed migration contract and verification boundary;
+- `git:9e2e3ee8:shipglows_data/workflow/specs/consolidate-marketing-skills-under-sg-marketing.md`, where they define the completed migration contract and verification boundary;
 - immutable Git source history reachable through `git show HEAD:skills/<retired-skill>/...`;
 - historical frontmatter, archival evidence, audit/changelog/refresh history that factually records a former source skill.
 

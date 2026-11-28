@@ -33,9 +33,6 @@ linked_systems:
   - "tools/shipglows_sync_skills.sh"
   - "shipglows_data/technical/skill-runtime-and-lifecycle.md"
 depends_on:
-  - artifact: "shipglows_data/workflow/specs/compact-shipglows-skill-instructions.md"
-    artifact_version: "1.0.0"
-    required_status: "ready"
   - artifact: "git:649a9c31:shipglows_data/workflow/explorations/2026-05-16-skill-instruction-compaction.md"
     artifact_version: "1.0.0"
     required_status: "draft"
@@ -163,7 +160,7 @@ This phase is intentionally line-count targeted. Skills that are under 500 lines
 ## Dependencies
 
 - Prior phase:
-  - `shipglows_data/workflow/specs/compact-shipglows-skill-instructions.md`
+  - `git:9e2e3ee8:shipglows_data/workflow/specs/compact-shipglows-skill-instructions.md`
   - `git:649a9c31:shipglows_data/workflow/explorations/2026-05-16-skill-instruction-compaction.md`
   - `skills/references/skill-instruction-layering.md`
   - `skills/references/skill-context-budget.md`
@@ -348,7 +345,7 @@ This phase is intentionally line-count targeted. Skills that are under 500 lines
 - Read first:
   - `skills/references/skill-instruction-layering.md`
   - `skills/references/skill-context-budget.md`
-  - `shipglows_data/workflow/specs/compact-shipglows-skill-instructions.md`
+  - `git:9e2e3ee8:shipglows_data/workflow/specs/compact-shipglows-skill-instructions.md`
   - the six target `SKILL.md` files
 - Implementation order:
   - capture fresh budget baseline

@@ -19,7 +19,6 @@ linked_systems:
   - skills/references/design-system-token-contract.md
   - skills/references/content-quality-rubric.md
   - skills/references/implementation-excellence-preflight.md
-  - shipglows_data/workflow/specs/functional-excellence-doctrine.md
   - tools/test_functional_excellence_contract.py
 depends_on: []
 supersedes: []

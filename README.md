@@ -205,7 +205,6 @@ unattended production shipping.
 - Runtime port and PM2 behavior is documented in [shipglows_data/technical/runtime-cli.md](./shipglows_data/technical/runtime-cli.md); the former root note remains in Git history.
 - [local/README.md](./local/README.md) — local tunnel setup
 - [tools/codebase-mcp/README.md](./tools/codebase-mcp/README.md) — local MCP server for codebase context management
-- [repository-history/README.md](./shipglows_data/workflow/archives/repository-history/README.md) — preservation ledger of the former root archive (its files now live only in Git history)
 
 ## Private Data Repo
 
@@ -1440,8 +1439,7 @@ shipglows/
 │   ├── business/
 │   ├── editorial/
 │   ├── workflow/
-│   ├── technical/
-│   └── workflow/archives/
+│   └── technical/
 ├── skills/
 ├── local/
 ├── tools/
@@ -1473,7 +1471,6 @@ shipglows/
 - `tools/codebase-mcp/` — optional MCP server for token-efficient codebase work
 - `templates/` — ShipGlows artifact templates
 - `shipglows_data/workflow/research/` — research notes and evaluations
-- `shipglows_data/workflow/archives/` — classified inactive history retained inside the canonical governance corpus
 
 The current Codex plugin alpha is outside the repository at `/home/claude/plugins/shipglows/`. It should stay small and use the public GitHub repo plus sparse checkout when full local skill/reference access is needed.
 
@@ -1504,7 +1501,7 @@ The current Codex plugin alpha is outside the repository at `/home/claude/plugin
 
 The canonical internal governance corpus lives under `shipglows_data/`. The repository root keeps runtime/bootstrap entrypoints and explicitly documented compatibility files only.
 
-Older plans, implementation summaries, and one-off reports are not kept as files: Git history is the archive. Durable decisions are distilled into canonical docs first; the leftover ledgers under [`shipglows_data/workflow/archives/`](./shipglows_data/workflow/archives/repository-history/) only record what was removed.
+Older plans, implementation summaries, and one-off reports are not kept as files: Git history is the archive. Durable decisions are distilled into canonical docs first; `git show <commit>^:<path>` restores a removed file.
 
 ## License
 

@@ -1,18 +1,5 @@
 # Test Log
 
-## 2026-08-24 - Windows linked developer root resolution
-
-- Scope: BUG-2026-08-24-001 / sales-page-reference-library.md
-- Environment: Windows local worktree, Python 3.14 through uv
-- Tester: Codex tooling
-- Source: 107-sg-test
-- Status: pass
-- Confidence: high
-- Result summary: Before the fix, two public-repository protection tests returned `git_repo_target`; after implementing the canonical linked-channel fallback, all 33 capture-tool tests and the complete 756-test UTF-8 suite passed (4 skipped).
-- Bug pointer: BUG-2026-08-24-001 -> shipglows_data/workflow/bugs/BUG-2026-08-24-001.md
-- Evidence pointer: synthetic unit tests and local command output only; no private corpus data retained
-- Follow-up: none; independently verified and closed on 2026-08-24
-
 ## 2026-07-05 - Deploy target matrix founder-app routing proof
 
 - Scope: shipglows_data/workflow/specs/deploy-target-matrix-for-shipglows-managed-app-projects.md
@@ -25,19 +12,6 @@
 - Bug pointer: none
 - Evidence pointer: chat-provided transcript excerpt plus `conversation-000-shipglows-o-je-devrais-d-ployer-une-app-crud-simple-pour.md` for partial export context
 - Follow-up: /107-sg-test --preview deploy target matrix for ShipGlows-managed app projects
-
-## 2026-06-11 - Three Digit Runtime Skill Names manual picker proof
-
-- Scope: shipglows_data/workflow/specs/three-digit-runtime-skill-names.md
-- Environment: local runtime picker, fresh/reloaded Codex and Claude Code sessions
-- Tester: user
-- Source: 107-sg-test
-- Status: pass
-- Confidence: high
-- Result summary: User reported all manual picker scenarios pass: `001-sg-build` in Codex, `000-shipglows` in Claude Code, and no old active `sg-build` duplicate.
-- Bug pointer: none
-- Evidence pointer: chat confirmation; checklist `shipglows_data/workflow/test-checklists/three-digit-runtime-skill-names.md`
-- Follow-up: /103-sg-verify Three Digit Runtime Skill Names
 
 ## 2026-05-08 - ShipGlows menu startup and Health cleanup guard retest
 
@@ -154,57 +128,6 @@
 - Evidence pointer: user-reported real-device reproduction plus supplied HTTP 200, short SHA-prefix mismatch, and public route ownership; no secrets or device identifiers stored
 - Follow-up: /106-sg-fix BUG-2026-07-17-001
 
-## 2026-08-25 - Windows dependency setup log encoding retest
-
-- Scope: BUG-2026-08-24-002
-- Environment: Windows 11; Windows PowerShell 5.1; PowerShell Core 7.6.5; Git Bash
-- Tester: Codex tooling
-- Source: 107-sg-test
-- Status: pass
-- Confidence: high
-- Result summary: The dependency setup path replaced a pre-existing UTF-16 log with strict UTF-8 output, preserved non-ASCII and console output, retained failure handling, and passed the complete Windows DevServer contract.
-- Bug pointer: BUG-2026-08-24-002 -> shipglows_data/workflow/bugs/BUG-2026-08-24-002.md
-- Evidence pointer: focused dependency regression plus complete Windows contract; no raw project log, credential, or private payload retained
-- Follow-up: /103-sg-verify BUG-2026-08-24-002
-
-## 2026-08-25 - Windows dependency setup log encoding verification
-
-- Scope: BUG-2026-08-24-002
-- Environment: Windows 11; Windows PowerShell 5.1; PowerShell Core 7.6.5; Git Bash
-- Tester: Codex independent verification
-- Source: 103-sg-verify
-- Status: pass
-- Confidence: high
-- Result summary: Independent verification confirmed strict UTF-8 without NUL bytes, preserved console and non-ASCII output, native failure handling, repeated and concurrent setup behavior, and the complete Windows DevServer contract.
-- Bug pointer: BUG-2026-08-24-002 -> shipglows_data/workflow/bugs/BUG-2026-08-24-002.md
-- Evidence pointer: focused PS5.1 and PowerShell Core regressions plus complete Windows contract exit 0; no raw logs, credentials, or private payload retained
-- Follow-up: none
-
-## 2026-08-25 - OWASP application security contract test Windows UTF-8 retest
-
-- Scope: BUG-2026-08-25-001 / `tools.test_owasp_application_security_contract`
-- Environment: Windows, PowerShell, Python 3.14 through uv, default CP-1252 mode
-- Tester: Codex tooling
-- Source: sg-bug
-- Status: verified locally; delivery blocked by baseline
-- Result summary: Independent retest confirms all four contract-test `Path.read_text()` calls declare `encoding="utf-8"`; the module, bug metadata lint, and `git diff --check` pass without `-X utf8`. Delivery remains blocked by six independent pre-existing baseline failures (budgets, autonomy contracts, and the new skill).
-- Bug pointer: BUG-2026-08-25-001 -> `shipglows_data/workflow/bugs/BUG-2026-08-25-001.md`
-- Evidence pointer: focused module retest output and `git diff --check`
-- Follow-up: none; bug closed after local verification, pending baseline repair before delivery
-
-## 2026-08-25 - Global contract baseline after Windows UTF-8 repair
-
-- Scope: autonomy hierarchy, activation budgets, `603-sg-private` accounting, and BUG-2026-08-25-001
-- Environment: Windows, PowerShell, Python 3.14 through uv, default encoding mode
-- Tester: Codex tooling
-- Source: sg-engineering
-- Status: pass
-- Confidence: high
-- Result summary: The six independent baseline regressions were repaired without raising thresholds; 78 focused tests and the complete 812-test suite pass with 4 intentional skips.
-- Bug pointer: BUG-2026-08-25-001 -> `shipglows_data/workflow/bugs/BUG-2026-08-25-001.md`
-- Evidence pointer: activation baselines `010=4729` and `103=4851`, valid 15/53 graph, metadata lint, strict skill budget, execution-fidelity audit, and `git diff --check`
-- Follow-up: commit locally; push remains outside the approved scope
-
 ## 2026-08-25 - GitHub required Windows gate and conversation-contract salvage
 
 - Scope: `git-github-hygiene-and-ci.md`; PR 34; replacement PR 35 for draft PR 29
@@ -241,33 +164,3 @@
 - Evidence pointer: GitHub PRs 34-36 and their required-gate runs; refreshed Git ancestry and worktree/process preflight; post-cleanup local/remote ref audit; canonical skill-link check
 - Follow-up: review retained artifacts no earlier than 2026-08-26 and resolve the unrelated runtime modification before requiring a clean canonical worktree
 
-## 2026-09-04 - Managed Flutter Windows startup regression retest
-
-- Scope: BUG-2026-09-04-001 / ContentGlows managed Windows cold start
-- Environment: Windows, ShipGlows DevServer source checkout on `main`, `flutter run -d windows`, attached visible session
-- Tester: Codex tooling
-- Source: sg-bug
-- Status: passed locally; installed-runtime proof pending protected-main integration
-- Confidence: high
-- Result summary: Controlled stop proved no residual ContentGlows Debug runner. The next cold start emitted `app.debugPort`, `app.devTools`, `app.dtd`, and `app.started`; registry reconciliation produced `status=running`, `flutterStartupState=running`, `flutterHeadless=false`, and `lastError=null`. Explicit hot reload completed with `Reloaded 0 libraries` in 521 ms.
-- Bug pointer: BUG-2026-09-04-001 -> `shipglows_data/workflow/bugs/BUG-2026-09-04-001.md`
-- Evidence pointer: protected supervisor state and Flutter machine-event logs under the active ShipGlows launch identity
-- Follow-up: merge through the protected main gate, synchronize the installed runtime, and repeat the proof through `s`
-
-### Follow-up attempt
-
-A second cold-start attempt reached Flutter compilation but was blocked by a current ContentGlows type error in `windows_capture_studio.dart`. The DevServer preserved the bounded compiler diagnostic and no Debug runner survived. No ContentGlows file was changed as part of this ShipGlows repair.
-
-### Progress-aware cold-build follow-up
-
-The current ContentGlows source passed targeted Dart analysis. An installed-runtime start then reproduced a healthy `app.progress` build crossing the fixed 90-second deadline and exposed premature termination. With the source repair, the same managed Windows cold start continued beyond 90 seconds and reached `running` with a valid app ID and daemon; targeted stop subsequently proved zero residual Debug runners. Focused tests cover the extended active-build window and prompt supervisor-death detection. Installed-runtime cold start and reload remain pending protected-main integration.
-
-A subsequent regenerated ContentGlows build completed after the original 90-second boundary and exposed an immediate post-build attachment timeout. The focused regression now proves that finishing active build progress starts a fresh bounded VM Service attachment window.
-
-Repeated installed attempts then exposed a late native runner appearing after the first empty process snapshot and locking the next link with `LNK1168`. The focused cleanup regression now injects that late appearance and proves it is reaped before a stable quiet period completes.
-
-The installed command surface also exposed that `s reload -ProjectPath <path>` was no longer routed even though authenticated supervisor reload remained available. The explicit command is restored with running-session validation and a focused dispatch contract.
-
-### Final installed-runtime verification
-
-After merging and installing the stable-extinction and reload-command repairs, ContentGlows started from zero Debug runners and reached registry `running` with `flutterHeadless=false`, a valid app ID, a Flutter daemon PID, and no error. Installed `s reload -ProjectPath` succeeded and the expected single Debug runner remained attached. BUG-2026-09-04-001 is closed with monitored recurrence risk.

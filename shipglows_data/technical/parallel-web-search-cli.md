@@ -21,7 +21,6 @@ linked_systems:
   - cli/shipglows-parallel.sh
   - cli/install.sh
   - tools/test_shipglows_parallel.py
-  - shipglows_data/workflow/specs/parallel-web-search-cli.md
 depends_on: []
 supersedes: []
 evidence:
@@ -101,7 +100,7 @@ Search's current pricing lists `fast` and `turbo` at **$1 per 1,000 requests** a
 python -m unittest tools.test_shipglows_parallel
 python tools/shipglows_parallel.py --help
 bash -n cli/shipglows-parallel.sh cli/install.sh
-python tools/shipglows_metadata_lint.py shipglows_data/workflow/specs/parallel-web-search-cli.md shipglows_data/technical/parallel-web-search-cli.md
+python tools/shipglows_metadata_lint.py shipglows_data/technical/parallel-web-search-cli.md
 ```
 
 The tests use fake HTTP transport and make no provider request. Use `doppler run --` for these commands when a project/config is selected for the repository. This checkout currently has no selected Doppler project, and these tests need no secrets. A live lookup is a separate operator action requiring `PARALLEL_API_KEY` and consuming account quota.

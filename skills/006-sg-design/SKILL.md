@@ -40,6 +40,8 @@ Load these before the matching work:
 - `$SHIPGLOWS_ROOT/skills/006-sg-design/references/marketing-assets-playbook.md` and `$SHIPGLOWS_ROOT/skills/references/marketing-assets-contract.md` for `assets <social-kit|campaign|stores|video|audit|list> [scope]`.
 - `$SHIPGLOWS_ROOT/skills/006-sg-design/references/animation-playbook.md` for `animation <audit|design|implement|tune> [scope]` after valid animation selection.
 - `$SHIPGLOWS_ROOT/skills/006-sg-design/references/design-token-migration-playbook.md` for token centralization and migration handoff.
+- `$SHIPGLOWS_ROOT/skills/006-sg-design/references/design-system-creation-playbook.md` for `system [scope]`.
+- `$SHIPGLOWS_ROOT/skills/006-sg-design/references/design-playground-playbook.md` for `playground [route-path]`.
 - `$SHIPGLOWS_ROOT/skills/006-sg-design/references/design-proof-and-reporting.md` for design completion and handoff evidence.
 - `$SHIPGLOWS_ROOT/skills/006-sg-design/references/reference-driven-frontend-playbook.md` when screenshots, mockups, appshots, or visual references define the frontend target.
 - `$SHIPGLOWS_ROOT/skills/references/design-inspiration-library.md` when visual direction changes or an explicit inspiration request exists.

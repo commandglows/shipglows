@@ -43,4 +43,4 @@ ShipGlows gère l'environnement serveur, PM2, Caddy, Flox, les skills et la mém
 
 ## Décision
 
-- Décidé le 2026-10-20 : `frp` reste un simple benchmark technique, pas une alternative de tunnel. Le POC prévu (spec archivée `shipglows_data/workflow/archives/abandoned-specs/frp-preview-tunnel-poc.md`) est abandonné ; sa checklist fail-closed vit dans `shipglows_data/technical/local-tunnels-and-mcp-login.md`.
+- Décidé le 2026-10-20 : `frp` reste un simple benchmark technique, pas une alternative de tunnel. Le POC prévu (spec supprimée, `git:9e2e3ee8:shipglows_data/workflow/archives/abandoned-specs/frp-preview-tunnel-poc.md`) est abandonné ; sa checklist fail-closed vit dans `shipglows_data/technical/local-tunnels-and-mcp-login.md`.

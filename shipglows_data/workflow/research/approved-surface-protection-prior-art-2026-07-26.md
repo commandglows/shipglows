@@ -14,7 +14,6 @@ risk_level: medium
 security_impact: none
 docs_impact: yes
 linked_systems:
-  - shipglows_data/workflow/explorations/2026-07-26-approved-surface-protection.md
   - skills/006-sg-design/
   - skills/103-sg-verify/
 evidence:

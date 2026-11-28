@@ -16,7 +16,6 @@ docs_impact: yes
 linked_systems:
   - cli/lib.sh
   - tests/cli/devserver-startup-cache.sh
-  - shipglows_data/workflow/specs/devserver-ui-centralization.md
 depends_on: []
 supersedes: []
 evidence:

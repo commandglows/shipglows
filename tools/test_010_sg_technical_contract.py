@@ -55,61 +55,16 @@ PREDECESSOR_PATTERN = re.compile(
 # permitted in the active specs corpus. Any wording change or new occurrence must
 # be reviewed and added explicitly instead of hiding a directory or whole spec.
 SPEC_PREDECESSOR_LINE_ALLOWLIST = {
-    "consolidate-technical-skills-under-sg-technical.md": frozenset(
-        {
-            "- skills/401-sg-audit-code/",
-            "- skills/402-sg-deps/",
-            "- skills/403-sg-perf/",
-            "- skills/404-sg-migrate/",
-            '- "Current public/runtime surface exposes 401-sg-audit-code, 402-sg-deps, 403-sg-perf, and 404-sg-migrate as separate entrypoints."',
-            "- Retirement of `skills/401-sg-audit-code/`, `skills/402-sg-deps/`, `skills/403-sg-perf/`, and `skills/404-sg-migrate/` only after transfer, active-surface, catalog, runtime, and public proof passes.",
-            "6. Active-surface proof: focused scans distinguish active execution/public references from historical evidence; no active occurrence of `401-sg-audit-code`, `402-sg-deps`, `403-sg-perf`, `404-sg-migrate`, or their unprefixed invocation forms remains after migration.",
-            "- Files: `skills/401-sg-audit-code/**`, `skills/402-sg-deps/**`, `skills/403-sg-perf/**`, `skills/404-sg-migrate/**`, active consumers discovered by focused scans, and the new transfer matrix.",
-            "- Public site: replace `sg-audit-code.md`, `sg-deps.md`, `sg-perf.md`, and `sg-migrate.md` with `sg-technical.md`; update `sg-audit.md`, `sg-check.md`, `sg-maintain.md`, `sg-github-hygiene.md`, `sg-prod.md`, `sg-seo.md`, and other inventory-confirmed related-skill metadata or prompts.",
-        }
-    ),
     # Closed pre-consolidation contract snapshot: these exact owner routes are
     # retained as the shipped 310 pressure-scenario record, not current guidance.
-    "dependabot-queue-continuation-for-github-hygiene.md": frozenset(
-        {
-            '- "skills/402-sg-deps/SKILL.md"',
-            '- "skills/404-sg-migrate/SKILL.md"',
-            "- If one pull request requires `402-sg-deps`, `404-sg-migrate`, or `github:gh-fix-ci`, record `routed` with owner and reason, then continue unrelated eligible pull requests.",
-            "- Preserve `402-sg-deps`, `404-sg-migrate`, and `github:gh-fix-ci` ownership boundaries.",
-            "- [x] AC 5 — Specialist routing: Given dependency risk, a major migration, or failing CI requires specialist work, when the item is routed, then the ledger names `402-sg-deps`, `404-sg-migrate`, or `github:gh-fix-ci` and does not claim downstream success.",
-            '- Focused scan: `rg -n "Dependabot|queue|merged|closed|deferred|routed|blocked|revalid|actionable|402-sg-deps|404-sg-migrate|github:gh-fix-ci" skills/010-sg-technical/references/github-hygiene-playbook.md tools/test_010_sg_technical_contract.py`.',
-        }
-    ),
-    "devserver-ui-centralization.md": frozenset(
-        {
-            "| 2026-07-17 | 403-sg-perf | GPT-5 | audit | D: common startup measured via `s x` 3.45s, `s m n` 3.62s, and `s m r` 6.68s; `.flox` descent and duplicate scans confirmed | /100-sg-spec Optimize DevServer startup, caches, and shell UI |",
-            "| 2026-07-17 | 403-sg-perf | GPT-5 | cache audit | D: direct PM2/environment hits 7/8ms, but production subshell calls repeat 229-248ms / 2.77-2.82s work; persistent header cache reads in 1ms | /100-sg-spec Optimize DevServer startup, caches, and shell UI |",
-        }
-    ),
     "shipglows-gitignore-and-repo-hygiene-hard-gates-for-agents-and-audits.md": frozenset(
         {
             '- "At spec creation on 2026-06-18, the former 401-sg-audit-code workflow checked only `.env` presence in `.gitignore`, which was too narrow for generated local-tool outputs and tracked transient artifacts."',
             "La preuve locale capturée le 2026-06-18 confirmait le problème: la worktree contenait une modification de `.gitignore` et des suppressions de fichiers `site/.playwright-mcp/*.yml`, signe qu'un outillage local avait déjà produit des artefacts suivis ou mal nettoyés. En parallèle, l'ancien `401-sg-audit-code` ne vérifiait mécaniquement que `.env` dans `.gitignore`, ce qui était trop étroit.",
         }
     ),
-    "three-digit-runtime-skill-names.md": frozenset(
-        {
-            "ShipGlows doit migrer les skills locales de noms runtime non prefixes vers des noms `NNN-<ancien-nom>` ou `NNN` est un code a trois chiffres stable, memorisable et organise par familles. Apres migration et rechargement de Codex/Claude, l'operatrice doit voir et pouvoir invoquer des skills comme `000-shipglows`, `001-sg-build`, `100-sg-spec` et `401-sg-audit-code`; les dossiers `skills/<name>`, les champs `name:` et les liens runtime doivent etre coherents avec ces noms. En cas d'echec ou d'incoherence, les validateurs doivent bloquer la migration avant publication runtime ou signaler les liens obsoletes. Le cas facile a rater est de laisser des references internes, des symlinks Codex/Claude, des `agents/openai.yaml`, ou un index numerique qui continuent de pointer vers les anciens noms.",
-            "- [x] AC 3: Given `001-sg-build`, `000-shipglows`, `100-sg-spec`, and `401-sg-audit-code`, when runtime sync runs, then Claude and Codex target links resolve to the matching prefixed source directories.",
-            "| `401` | `sg-audit-code` | `401-sg-audit-code` | Audit/quality/ops |",
-            "| `402` | `sg-deps` | `402-sg-deps` | Audit/quality/ops |",
-            "| `403` | `sg-perf` | `403-sg-perf` | Audit/quality/ops |",
-            "| `404` | `sg-migrate` | `404-sg-migrate` | Audit/quality/ops |",
-            "The current two-digit index is only a discovery and routing layer. It documents labels such as `01-sg-build`, but the actual runtime skills still appear as `sg-build`, `shipglows`, `sg-audit-code`, and other names that cluster under the same `s` prefix. This does not solve the picker/filtering problem inside Codex or Claude Code. The user now wants the code to be part of the real skill name.",
-        }
-    ),
     # Closed pre-consolidation specs keep exact source-era inventories,
     # measurements, acceptance criteria, and run-history provenance only.
-    "audit-and-compact-skill-taxonomy-descriptions.md": frozenset(
-        {
-            "- audit: `sg-audit*`, `sg-perf`, `sg-deps`, `sg-check`",
-        }
-    ),
     "compact-shipglows-skill-instructions-phase-2.md": frozenset(
         {
             '- "skills/sg-audit-code/SKILL.md"',
@@ -123,15 +78,6 @@ SPEC_PREDECESSOR_LINE_ALLOWLIST = {
             "- Action: Keep source-de-chantier behavior, findings-first report mode, mode detection, fix/report contract, and security stop conditions local; move long phase checklists and detailed audit criteria into `skills/sg-audit-code/references/*.md`.",
             '- Validate with: `rg -n "Chantier Potential|Report Modes|GLOBAL MODE|FILE MODE|PROJECT MODE|security|findings" skills/sg-audit-code/SKILL.md`',
             "- [ ] CA 6: Given `sg-audit-code` can surface security and data risks, when compacted, then security, permission, architecture, reliability, and fix/report gates are still present locally or in explicitly loaded references.",
-        }
-    ),
-    "compact-shipglows-skill-instructions.md": frozenset(
-        {
-            '- "Largest current skills: sg-docs 941 lines, sg-audit-design 843 lines, sg-init 718 lines, sg-audit-code 653 lines, sg-audit-copywriting 641 lines, sg-verify 571 lines, sg-help 545 lines."',
-            "- If a pilot skill cannot be safely compacted, the implementation must document the reason and substitute the next highest body-size risk from `sg-init`, `sg-help`, `sg-audit-code`, or `sg-audit-copywriting`.",
-            "- `skills/sg-audit-code/SKILL.md`",
-            "- >500 lines: `sg-audit-code`, `sg-audit-copywriting`, `sg-audit-seo`, `sg-help`, `sg-init`, `sg-repurpose`",
-            "- >~5000 tokens (remaining high-risk bodies): `sg-audit`, `sg-audit-a11y`, `sg-audit-code`, `sg-audit-copy`, `sg-audit-copywriting`, `sg-audit-gtm`, `sg-audit-seo`, `sg-auth-debug`, `sg-enrich`, `sg-help`, `sg-init`, `sg-market-study`, `sg-prod`, `sg-redact`, `sg-repurpose`, `sg-spec`, `sg-start`",
         }
     ),
     "installer-supply-chain-and-codebase-risk-reduction.md": frozenset(
@@ -150,39 +96,10 @@ SPEC_PREDECESSOR_LINE_ALLOWLIST = {
             "| 2026-04-27 20:31:18 UTC | sg-perf | GPT-5 Codex | Audited performance impact of public skill category recategorization on Astro catalog pages | advisory | /sg-spec Public skill categories |",
         }
     ),
-    "sg-maintain-project-maintenance-skill.md": frozenset(
-        {
-            '- "skills/sg-deps/SKILL.md"',
-            '- "skills/sg-audit-code/SKILL.md"',
-            '- "skills/sg-migrate/SKILL.md"',
-            '- "User decision 2026-05-03: sg-adopt does not add enough beyond sg-init/sg-docs/sg-migrate/sg-deps."',
-            '- "Existing security coverage is split between sg-deps for dependency and supply-chain risk and sg-audit-code for auth, permissions, trust boundaries, secrets, reliability, and abuse resistance."',
-            "`sg-maintain` is an orchestrator, not a replacement for specialist skills. It must inspect maintenance state, classify the top maintenance needs, and route to owner skills: `sg-bug`, `sg-deps`, `sg-docs`, `sg-check`, `sg-audit-code`, `sg-audit`, `sg-migrate`, and `sg-tasks`.",
-            "- `sg-deps` for vulnerability, supply-chain, license, package drift, and config posture.",
-            "- `sg-audit-code` for authn/authz, tenant boundaries, secrets, trust boundaries, webhooks, destructive actions, secure failure modes, and abuse resistance.",
-            "- [x] AC 2: Given the operator invokes `sg-maintain security`, then the skill routes security posture through `sg-deps` and `sg-audit-code` rather than inventing a separate security audit.",
-        }
-    ),
     "skill-description-budget-compliance.md": frozenset(
         {
             "- File: `skills/continue/SKILL.md`, `skills/sg-audit-components/SKILL.md`, `skills/sg-audit/SKILL.md`, `skills/sg-audit-code/SKILL.md`, `skills/sg-design-playground/SKILL.md`, `skills/sg-auth-debug/SKILL.md`, `skills/sg-ready/SKILL.md`, `skills/sg-audit-design-tokens/SKILL.md`, `skills/sg-resume/SKILL.md`, `skills/sg-docs/SKILL.md`, `skills/sg-spec/SKILL.md`, `skills/sg-audit-copywriting/SKILL.md`, `skills/sg-audit-design/SKILL.md`, `skills/sg-test/SKILL.md`, `skills/sg-audit-a11y/SKILL.md`, `skills/sg-context/SKILL.md`, `skills/sg-repurpose/SKILL.md`, `skills/sg-redact/SKILL.md`, `skills/sg-skills-refresh/SKILL.md`, `skills/sg-veille/SKILL.md`, `skills/sg-verify/SKILL.md`, `skills/sg-model/SKILL.md`",
             "- File: `skills/sg-audit-design/SKILL.md`, `skills/sg-audit-code/SKILL.md`, `skills/sg-docs/SKILL.md`, `skills/sg-audit-copywriting/SKILL.md`, `skills/sg-init/SKILL.md`",
-        }
-    ),
-    "skill-taxonomy-and-chantier-sources.md": frozenset(
-        {
-            '- "Repo investigation 2026-04-27: sg-deps, sg-perf, sg-audit, sg-check, sg-test, sg-prod, sg-migrate, and sg-auth-debug are currently conditionnel but can originate new chantiers."',
-            "Quand une skill ShipGlows termine un travail qui revele plus qu'une action immediate, elle doit determiner si son resultat est un chantier potentiel, l'indiquer explicitement dans son rapport final, et orienter vers une spec durable quand le travail necessite de la reflexion, des decisions, plusieurs etapes, ou une verification ulterieure. Si un chantier existe deja, la skill continue a tracer selon la doctrine actuelle; si aucun chantier unique n'existe mais que le rapport revele un vrai travail a suivre, elle ne doit pas ecrire au hasard dans une spec existante, mais produire un bloc `Chantier potentiel` avec titre propose, raison, severite, scope, evidence et prochaine commande `/sg-spec ...`. Le cas facile a rater est une skill `conditionnel` comme `sg-deps` ou `sg-perf`: elle ne peut pas tracer dans une spec ambigue, mais elle peut et doit recommander la creation d'un chantier quand ses findings depassent un simple fix direct.",
-            "- Success proof: lancer ou relire `sg-deps`, `sg-perf`, `sg-audit`, `sg-check` ou `sg-prod` montre un format standard qui ne laisse plus les findings critiques seulement dans la conversation.",
-            "- `sg-deps` trouve des vulnerabilites critiques mais deux specs actives existent: ne pas ecrire dans une spec; recommander une nouvelle spec ou demander selection explicite.",
-            "- File: `skills/sg-deps/SKILL.md`, `skills/sg-perf/SKILL.md`, `skills/sg-audit/SKILL.md`, `skills/sg-audit-code/SKILL.md`, `skills/sg-audit-design/SKILL.md`, `skills/sg-audit-a11y/SKILL.md`, `skills/sg-audit-components/SKILL.md`, `skills/sg-audit-seo/SKILL.md`, `skills/sg-audit-gtm/SKILL.md`, `skills/sg-audit-copy/SKILL.md`, `skills/sg-audit-copywriting/SKILL.md`, `skills/sg-audit-translate/SKILL.md`, `skills/sg-audit-design-tokens/SKILL.md`",
-            '- Validate with: `rg -n "source-de-chantier|Chantier potentiel" skills/sg-deps/SKILL.md skills/sg-perf/SKILL.md skills/sg-audit*/SKILL.md`',
-            "- File: `skills/sg-auth-debug/SKILL.md`, `skills/sg-browser/SKILL.md`, `skills/sg-prod/SKILL.md`, `skills/sg-check/SKILL.md`, `skills/sg-test/SKILL.md`, `skills/sg-migrate/SKILL.md`, `skills/sg-fix/SKILL.md`",
-            '- Validate with: `rg -n "source-de-chantier|Chantier potentiel|spec-first" skills/sg-auth-debug/SKILL.md skills/sg-browser/SKILL.md skills/sg-prod/SKILL.md skills/sg-check/SKILL.md skills/sg-test/SKILL.md skills/sg-migrate/SKILL.md skills/sg-fix/SKILL.md`',
-            "- [x] AC 2: Given `sg-deps` trouve des vulnerabilites critiques sans chantier unique, when son rapport final est produit, then il ne modifie aucune spec existante et affiche `Chantier potentiel: oui` avec une commande `/sg-spec`.",
-            "- [x] AC 3: Given `sg-perf` trouve seulement une optimisation mineure locale, when son rapport final est produit, then il peut afficher `Chantier potentiel: non` avec raison.",
-            "- Then inspect representative sources: `skills/sg-deps/SKILL.md`, `skills/sg-perf/SKILL.md`, `skills/sg-audit/SKILL.md`, `skills/sg-check/SKILL.md`, `skills/sg-prod/SKILL.md`, `skills/sg-browser/SKILL.md`.",
-            "- `source-de-chantier`: `sg-deps`, `sg-perf`, all audits, `sg-auth-debug`, `sg-browser`, `sg-prod`, `sg-check`, `sg-test`, `sg-migrate`, `sg-fix`, `sg-market-study`, `sg-veille`, maybe `sg-research` when it produces implementation decisions.",
         }
     ),
     "specs-as-chantier-registry.md": frozenset(

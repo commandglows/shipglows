@@ -18,7 +18,6 @@ docs_impact: yes
 linked_systems:
   - skills/010-sg-technical/SKILL.md
   - tools/test_010_sg_technical_contract.py
-  - shipglows_data/workflow/specs/consolidate-technical-skills-under-sg-technical.md
 depends_on: []
 supersedes: []
 evidence:

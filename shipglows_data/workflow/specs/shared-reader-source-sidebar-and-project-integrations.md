@@ -22,13 +22,9 @@ linked_systems:
   - "/home/claude/shipglows_app/app"
   - "/home/claude/contentglows/app"
   - "/home/claude/contentglows/lab"
-  - "shipglows_data/workflow/explorations/2026-08-26-shared-reader-source-sidebar.md"
   - "shipglows_data/technical/decisions/provider-agnostic-source-ingestion-with-readwise-reader-pilot.md"
   - "shipglows_data/technical/external-platforms/readwise-reader.md"
 depends_on:
-  - artifact: "shipglows_data/workflow/explorations/2026-08-26-shared-reader-source-sidebar.md"
-    artifact_version: "1.1.0"
-    required_status: draft
   - artifact: "shipglows_data/technical/decisions/provider-agnostic-source-ingestion-with-readwise-reader-pilot.md"
     artifact_version: "1.0.0"
     required_status: reviewed

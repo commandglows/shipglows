@@ -24,16 +24,47 @@
 
 | Pri | Task | Status |
 |-----|------|--------|
-| 🔴 | Concevoir un bootstrap universel multi-OS (`Linux`, `macOS`, `WSL`, `Windows`) avec comportement explicite selon la plateforme | ✅ done (dispatch : `install-shipglows.sh` `detect_platform` / `check_platform_support` ; matrice : `shipglows_data/technical/bootstrap-matrix.md`; relecture seule, pas de run) |
-| 🔴 | Supprimer l'hypothèse implicite "`python3` déjà installé" hors `sudo ./install.sh` serveur et définir la stratégie officielle de provisioning runtime | ✅ done (règle : `shipglows_data/technical/python-runtime-provisioning.md`, garde : `cli/python-runtime.sh`) |
-| 🟠 | Ajouter un chemin d'installation local sans root quand possible pour les outils docs/metadata qui reposent sur Python | ✅ done (mode `local` sans root ; Python vérifié par `local/install.sh` avant le plugin Codex ; `uv`/`pyenv` cités comme options sans root) |
 | 🟠 | Faire échouer les scripts avec un diagnostic précis et actionnable quand un runtime requis manque au lieu de dépendre d'erreurs secondaires | 📋 todo |
 | 🟠 | Corriger la configuration Playwright MCP pour pointer le Chromium ARM64 local au lieu de Google Chrome stable absent | 🔄 in progress |
-| 🟠 | Documenter la matrice de bootstrap par environnement : serveur Debian/Ubuntu, poste macOS, poste Linux non-root, Windows/WSL | ✅ done (`shipglows_data/technical/bootstrap-matrix.md`, statut draft ; refus explicites dans `install-shipglows.sh`) |
 | 🟡 | Évaluer s'il faut fournir un wrapper unique (`bootstrap` / `doctor`) pour vérifier et installer les prérequis avant usage | 📋 todo |
 | 🟡 | Vérifier que `README.md`, `AGENT.md`, `shipglows_data/technical/context.md` et `shipglows_data/technical/guidelines.md` racontent le même contrat de bootstrap (les `CONTEXT.md` / `GUIDELINES.md` racine sont des reliquats de migration, non sources) | 📋 todo |
 
 🟡 [ShipGlows] task: Porter le menu local `urls` complet vers PowerShell natif, avec une parité explicitement définie avant code | status: deferred | area: windows-local-menu | id: windows-native-urls-parity | evidence: le bootstrap Windows, OpenSSH et un tunnel manuel sont vérifiés; le menu Unix/Termux reste Bash-only | decision: utiliser provisoirement la console navigateur Hetzner pour le CLI Unix et les URLs HTTPS publiques pour les aperçus | next: spécifier les actions Windows supportées et la stratégie de QA sur Windows PowerShell 5.1
+
+---
+
+## Reprises décidées au ménage du 2026-11-28
+
+Documents en sommeil que Diane a choisi de reprendre plutôt que de supprimer.
+
+| Pri | Task | Status |
+|-----|------|--------|
+| 🟡 | Reprendre « Verification Evidence: Sample Rubric Outputs » — `shipglows_data/workflow/evidence/grille-notation-editoriale-projet-skills-contenu-sample-rubric-2026-06-10.md` | 📋 todo |
+| 🟡 | Reprendre « Exploration : sauvegarder les conversations dans le projet » — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | 📋 todo |
+| 🟡 | Reprendre « Exploration Report: Project Runtime Policy File » — `shipglows_data/workflow/explorations/2026-08-02-project-runtime-policy-file.md` | 📋 todo |
+| 🟡 | Reprendre « Recherche : historique des conversations par projet » — `shipglows_data/workflow/research/versionner-historique-conversations-par-projet.md` | 📋 todo |
+| 🟡 | Reprendre « Veille stratégique du 2026-04-04 » — `shipglows_data/workflow/research/veille-2026-04-04.md` | 📋 todo |
+| 🟡 | Reprendre « Veille stratégique du 2026-05-24 » — `shipglows_data/workflow/research/veille-2026-05-24.md` | 📋 todo |
+| 🟡 | Reprendre « Veille stratégique du 2026-06-10 » — `shipglows_data/workflow/research/veille-2026-06-10.md` | 📋 todo |
+| 🟡 | Reprendre « Runtime PowerShell Windows canonique » — `shipglows_data/workflow/specs/canonical-windows-powershell-runtime.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: Existing Chantier Check Before New Specs » — `shipglows_data/workflow/specs/existing-chantier-check-before-new-specs.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: Flutter Dart Flox Provisioning for ShipGlows Projects » — `shipglows_data/workflow/specs/flutter-dart-flox-provisioning-for-shipglows-projects.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: Project Lifecycle Checklist Operating Model » — `shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: Public Benefit-First Language for ShipGlows Skills » — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
+| 🟡 | Reprendre « Public Git Persistence Positioning And Article » — `shipglows_data/workflow/specs/public-git-persistence-positioning-and-article.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: sg-browser General Browser Verification Skill » — `shipglows_data/workflow/specs/sg-browser-general-browser-verification-skill.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: sg-skill-build Master Skill » — `shipglows_data/workflow/specs/sg-skill-build-master-skill.md` | 📋 todo |
+| 🟡 | Reprendre « ShipGlows Data Project Umbrella Documentation Architecture » — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: ShipGlows Governance Corpus Bootstrap and sg-build Integration » — `shipglows_data/workflow/specs/shipglows-governance-corpus-bootstrap-and-sg-build-integration.md` | 📋 todo |
+| 🟡 | Reprendre « Title » — `shipglows_data/workflow/specs/shipglows-home-mobile-navigation-and-hero-hardening.md` | 📋 todo |
+| 🟡 | Reprendre « ShipGlows Public Installer Domain Migration » — `shipglows_data/workflow/specs/shipglows-public-installer-domain-migration.md` | 📋 todo |
+| 🟡 | Reprendre « shipglows-technical-documentation-layer-for-ai-agents.md » — `shipglows_data/workflow/specs/shipglows-technical-documentation-layer-for-ai-agents.md` | 📋 todo |
+| 🟡 | Reprendre « Title » — `shipglows_data/workflow/specs/shipglows-terminal-tui-v1.md` | 📋 todo |
+| 🟡 | Reprendre « Value-Led Trial Transition Experience Contract » — `shipglows_data/workflow/specs/trial-expiry-experience-contract.md` | 📋 todo |
+| 🟡 | Reprendre « Two-Tier Mutation Approval Fast Path » — `shipglows_data/workflow/specs/two-tier-mutation-approval-fast-path.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: Ubuntu 24.04 LTS As The Only Supported Linux Contract » — `shipglows_data/workflow/specs/ubuntu-24-04-only-support-contract.md` | 📋 todo |
+| 🟡 | Reprendre « Universal Implementation Excellence Preflight » — `shipglows_data/workflow/specs/universal-implementation-excellence-preflight.md` | 📋 todo |
+| 🟡 | Reprendre « Spec: Complete Vivaldi Bookmark Bridge » — `shipglows_data/workflow/specs/vivaldi-design-bookmark-bridge.md` | 📋 todo |
 
 ---
 

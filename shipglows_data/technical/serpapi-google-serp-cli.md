@@ -18,7 +18,6 @@ linked_systems:
   - tools/test_shipglows_serp.py
   - cli/shipglows-serp.sh
   - cli/install.sh
-  - shipglows_data/workflow/specs/serpapi-google-serp-cli.md
 depends_on: []
 supersedes: []
 evidence:
@@ -86,7 +85,7 @@ Successful output includes the requested query/locale/device, SerpApi's resolved
 python -m unittest tools.test_shipglows_serp
 python tools/shipglows_serp.py --help
 bash -n cli/shipglows-serp.sh cli/install.sh
-python tools/shipglows_metadata_lint.py shipglows_data/workflow/specs/serpapi-google-serp-cli.md shipglows_data/technical/serpapi-google-serp-cli.md
+python tools/shipglows_metadata_lint.py shipglows_data/technical/serpapi-google-serp-cli.md
 ```
 
 These checks are credential-free and make no API request. A real lookup is a separate operator action that requires `SERPAPI_API_KEY` and may use account quota.

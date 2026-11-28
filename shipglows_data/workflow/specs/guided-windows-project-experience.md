@@ -26,9 +26,6 @@ depends_on:
   - artifact: "shipglows_data/technical/runtime-cli.md"
     artifact_version: "1.29.1"
     required_status: reviewed
-  - artifact: "shipglows_data/workflow/specs/native-windows-browser-extension-projects.md"
-    artifact_version: "1.4.0"
-    required_status: active
 supersedes: []
 evidence:
   - "The installed ToolGlows replay exposed and then proved fixes for a concatenated ENVIRONMENT.md line and PowerShell 7 DateTime deserialization falsely reconciling a live extension to stopped."
