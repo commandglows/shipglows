@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.3"
 project: "ShipGlows"
 created: "2026-05-11"
-updated: "2026-10-30"
+updated: "2026-11-30"
 status: reviewed
 source_skill: 205-sg-veille
 scope: "project-competitors-and-inspirations"
@@ -26,6 +26,7 @@ evidence:
   - "Operator listed https://sourcegraph.com/ as a raw TODO URL; homepage checked on 2026-10-10 and the entry added to the registry."
   - "Operator flagged https://mailnaptic.com/ as a competitor on 2026-10-28 for its audience-reaction rehearsal idea; homepage read the same day, claims are the page's own."
   - "2026-10-30: FlutterFlow added as a direct competitor for the FR/EN comparison article drafts; its claims come from the draft and still need verification before publication."
+  - "2026-11-30: Canvid (canvid.com) added as a direct competitor for ContentGlows after operator request; homepage and pricing read that day."
 depends_on:
   - artifact: "shipglows_data/business/business.md"
     artifact_version: "1.3.0"
@@ -112,6 +113,7 @@ Il sert a eviter que ces references restent seulement dans une conversation. Une
 | ShipGlows | indirect competitor | Sourcegraph | https://sourcegraph.com/ | Sells an agent context layer over indexed multi-repo codebases (Deep Search, MCP server with SCIP context, Code Search, Code Insights, Agentic Batch Changes), with enterprise security claims (SOC2 Type II, ISO27001, zero data retention). | Agent context across repositories, multi-repo change orchestration, code-intelligence benchmark | Their unit is an enterprise index over very large monorepos and multi-repo estates, sold to 200+ engineering teams; ours is the operator's local, governed environment where artifacts and canonical truth stay the authority. Do not claim parity on scale or code search. | 2026-10-10 | Operator | candidate | Compare their MCP context retrieval and batch-change model against codebase-mcp and the cross-repo context backlog item; classification inferred from the homepage, to confirm. |
 | ShipGlows | indirect competitor | Mailnaptic | https://mailnaptic.com/ | Email platform (campaigns, automations, segmentation, deliverability, WooCommerce/Shopify sync, from $14/mo with a free plan) whose "rehearsal" mode shows predicted opens, clicks, unsubscribes and per-segment reactions from 10 sample subscribers before a send. | Newsletter distribution, pre-publication audience-reaction preview, subject-line scoring | Their reactions are predicted from a small simulated sample for email sends; ours must not present predicted reactions as measured audience data. The rehearsal idea is inspiration for newsletter and content previews, not a claim. | 2026-10-28 | Operator | candidate | Specify a per-segment reaction preview for newsletter and content drafts; verify their rehearsal method before any public claim. |
 
+| ContentGlows | direct competitor | CANVID | https://www.canvid.com/ | Logiciel de screen recording Windows & Mac avec IA embarquée (auto-zooms sur chaque clic, suppression de bruit, flou/remplacement de fond webcam, captions automatiques, AI Speech Edit, webcam synthétique lip-synced post-enregistrement). Modèle : Desktop lifetime $45, Pro $7/mois (cloud illimité), Teams en cours. Claims vérifiés sur homepage et pricing page le 2026-11-30. | Positionnement ContentGlows sur la capture vidéo et le workflow créateur. Référence pour les gaps feature : screen recorder natif, AI voice cleanup, captions, webcam synthétique. | Leur périmètre est entièrement video-capture/post-prod ; ContentGlows inclut le brief, l'idéation, la stratégie éditoriale, la publication multi-plateforme, le scoring de performance et le suivi de persona — aucune parité sur les plans non livrés. | 2026-11-30 | Diane | candidate | Prioriser les gaps identifiés (screen recording natif, captions, AI voice) dans la roadmap ContentGlows. |
 ## Entry Template
 
 ### [Project] - [Reference Name]
