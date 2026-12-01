@@ -77,15 +77,27 @@ function Read-SgBackendManifest([string]$ProjectPath) {
     return [pscustomobject]@{ Manifest=$manifest; Executable=$executable; Fingerprint=(Get-SgBackendDigest ($raw + ($inputs -join "`n"))); ProjectPath=$ProjectPath }
 }
 
-function Test-SgBackendReady($Readiness) {
+function Test-SgBackendReady($Readiness, [double]$ProbeSeconds = 3) {
     $handler = New-Object Net.Http.HttpClientHandler
     $handler.AllowAutoRedirect = $false
     $client = New-Object Net.Http.HttpClient($handler)
-    $client.Timeout = [TimeSpan]::FromSeconds([Math]::Min(3,$Readiness.timeoutSeconds))
+    $client.Timeout = [TimeSpan]::FromSeconds([Math]::Max(1,[Math]::Min($ProbeSeconds,[double]$Readiness.timeoutSeconds)))
     try {
         $response = $client.GetAsync([string]$Readiness.url,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
         try { return [int]$response.StatusCode -eq [int]$Readiness.statusCode } finally { $response.Dispose() }
     } catch { return $false } finally { $client.Dispose(); $handler.Dispose() }
+}
+
+# Confirms a backend already found ready. One slow answer or a short network blip (sign-in, Wi-Fi
+# reconnection) is not an outage: probe again, with longer answers allowed, until the declared timeout.
+function Wait-SgBackendReady($Readiness) {
+    $deadline = [DateTime]::UtcNow.AddSeconds([double]$Readiness.timeoutSeconds)
+    do {
+        $remaining = ($deadline - [DateTime]::UtcNow).TotalSeconds
+        if (Test-SgBackendReady $Readiness ([Math]::Min(8,$remaining))) { return $true }
+        if ([DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    return $false
 }
 
 function Stop-SgBackend($Backend) {
@@ -212,7 +224,7 @@ function Start-SgProject([object]$Config, [string]$ProjectPath, [int]$RequestedP
             Start-SgProjectCore $Config $path $RequestedPort -FlutterVisible:$FlutterVisible -RetryingFlutterStartup:$RetryingFlutterStartup -FlutterDevice $FlutterDevice -FlutterDeviceId $FlutterDeviceId -FlutterMode $FlutterMode -FlutterEnvironment $FlutterEnvironment -Restart:$Restart -TauriDevice $TauriDevice -TauriDeviceId $TauriDeviceId -TauriEnvironment $TauriEnvironment -Frontend $Frontend -Replace:$Replace
         } 30000 (Get-SgSessionMutexOwnerPath $Config $path $target)
         if ($result.status -eq 'running') {
-            if (($backend.process -and -not (Test-SgProcessIdentity $backend.process)) -or ($backend.mode -ne 'none' -and -not (Test-SgBackendReady $plan.Manifest.readiness))) { [void](Stop-SgProject $Config $path -Target ([string]$result.target)); throw 'Backend lost readiness during application startup.' }
+            if (($backend.process -and -not (Test-SgProcessIdentity $backend.process)) -or ($backend.mode -ne 'none' -and -not (Wait-SgBackendReady $plan.Manifest.readiness))) { [void](Stop-SgProject $Config $path -Target ([string]$result.target)); throw 'Backend lost readiness during application startup.' }
             $result | Add-Member -NotePropertyName backend -NotePropertyValue $backend -Force
             Invoke-SgRegistryMutation $Config { param($data) $item=@($data.projects | Where-Object { $_.path -eq $path })[0]; $item | Add-Member -NotePropertyName backend -NotePropertyValue $backend -Force } | Out-Null
             if ($oldBackend -and $oldBackend.instanceId -ne $backend.instanceId) { Stop-SgBackend $oldBackend }

@@ -165,7 +165,12 @@ migrates a surface. Focused proof: `tests/windows/devserver-multi-target.ps1`.
 `ShipGlows.BackendSupervisor.ps1` owns the declared local command within the detached
 Windows Job and checks readiness after the application is attached. Loss of local
 readiness stops the application and records an error. Remote checks never launch
-or stop the external backend. Registry `backend` stores `mode`, `provider`,
+or stop the external backend. The confirmation that follows a successful start
+(`Wait-SgBackendReady`) probes again until the manifest `timeoutSeconds`, allowing
+answers up to 8 s each, so a slow network or a short Wi-Fi reconnection at sign-in
+does not stop a healthy application ("Backend lost readiness during application
+startup"); polling probes stay capped at 3 s. Proof:
+`tests/windows/devserver-backend-readiness.ps1`. Registry `backend` stores `mode`, `provider`,
 `fingerprint`, `status`, `checkedAtUtc`, `instanceId` and the optional process identity.
 The fingerprint covers the manifest, declared dependency file contents and resolved
 executable contents/path. PowerShell 7.5+ registry reads retain timestamp strings to
