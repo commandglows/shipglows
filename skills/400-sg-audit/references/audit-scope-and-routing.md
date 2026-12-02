@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-10-14"
+updated: "2026-12-02"
 status: active
 source_skill: 400-sg-audit
 scope: audit-scope-routing
@@ -33,7 +33,7 @@ Determine applicability from project structure, manifests, public surfaces, busi
 
 ## Direct Domain Owners
 
-- code/security/architecture/tests: `010-sg-technical audit` plus its protocol and one target branch
+- code/security/architecture/anti-patterns/change-risk/duplication/tests: `010-sg-technical audit` plus its protocol and one target branch
 - dependencies/licenses/supply chain: `010-sg-technical deps`
 - performance/CWV/bundles/rendering/data/database: `010-sg-technical performance`
 - migration: `010-sg-technical migrate`

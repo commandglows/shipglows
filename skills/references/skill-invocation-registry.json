@@ -839,6 +839,9 @@
           "dead-code-obsolescence": [
             "skills/references/dead-code-obsolescence-audit.md"
           ],
+          "code-antipattern-audit": [
+            "skills/references/code-antipattern-audit-playbook.md"
+          ],
           "deps": [
             "skills/010-sg-technical/references/dependency-audit-playbook.md"
           ],

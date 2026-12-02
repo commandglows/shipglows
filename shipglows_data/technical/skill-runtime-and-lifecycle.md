@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.45.0"
+artifact_version: "2.46.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-11-28"
+updated: "2026-12-02"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -53,6 +53,7 @@ linked_systems:
   - skills/references/question-contract.md
   - skills/references/sentry-observability.md
   - skills/references/design-inspiration-library.md
+  - skills/references/code-antipattern-audit-playbook.md
   - tools/capture_design_inspiration.py
   - tools/vivaldi_bookmarks.py
   - tools/audit_shipglows_skills.py
@@ -73,6 +74,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "2026-12-02: 010-sg-technical audit now conditionally loads skills/references/code-antipattern-audit-playbook.md (CRAP/untested-complexity proxy, six unweighted structural signals with delta gating, and 3-question triaged duplicate clusters) with an Anti-Pattern & Risk Gate."
   - "2026-09-01: product and experience questions are proactive partnership, purely technical questions and validation requests are exceptional, and a question answer never expands mutation authority."
   - "2026-09-01: ordinary Git/GitHub stewardship is autonomous and status-driven: non-live projects integrate on main, live projects on canonical dev, with continual safe branch/worktree convergence and no Git validation prompts."
   - "2026-11-28: the documentation reflection gate now owns Delivery Records: a delivered feature updates CHANGELOG `[Unreleased]`, the declared public roadmap (status matching real delivery) and `TASKS.md` unprompted; `updates` entries and `shipped` wait for release publication."
@@ -699,6 +701,7 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
 - `002-sg-maintain` owns the maintenance lifecycle; bugs, dependencies, docs, checks, audits, migrations, tasks, security review, repair, verification, and ship still run through their specialist owner skills and gates.
 - `010-sg-technical github` owns focused Git/GitHub hygiene as one `worktree -> branch -> pull request` graph. Its public `shipglows git` route defaults to audit; `reconcile` and `clean` use standing Git authority with fresh proof, never force, never discard unique state, and never ask for Git validation. At project or chantier start, coherent milestones, and end, ShipGlows fetches/prunes and converges safe refs, PRs, upstreams, and worktrees. Commit/push stays with `005-sg-ship`, dependency risk with `010-sg-technical deps`, major upgrades with `010-sg-technical migrate`, and CI diagnosis with `github:gh-fix-ci`.
 - `010-sg-technical audit project|global` loads the dead-and-obsolete-code contract. Governed `context.md`, `context-function-tree.md`, `code-docs-map.md`, and behavior indexes orient discovery; reachability is then established through a separate application graph plus language-native analyzers and dynamic/external-consumer challenges. The skill/resource activation graph never proves application-code reachability. The audit reports `complete for declared scope`, `partial`, or `not proven` rather than inferring exhaustiveness from lint, build, tests, sampling, or text search alone.
+- `010-sg-technical audit` loads `skills/references/code-antipattern-audit-playbook.md` on project/global authored-code audits and on narrower file, directory, diff, or PR audits naming complexity, duplication, maintainability, change-risk, CRAP, or anti-pattern concerns. It reports CRAP (or an untested-complexity proxy when coverage is `not measured`), six unweighted structural signals (`nesting`, `lines`, `bumps`, `bool_ops`, `stubs`, `panics`) preferring baseline/delta regression gating over composite scores, and 3-question triaged duplicate clusters with deterministic actions under an `Anti-Pattern & Risk Gate`, without installing missing scanners.
 - Closure editorial reflection has two independent axes. Existing-surface alignment uses `updated`, `not impacted`, or `needs review` and may block closure; editorial/product opportunity uses `candidate`, `no evidenced opportunity`, or `not assessed` and never blocks closure. Alignment `not impacted` never means no opportunity. A credible candidate may be proposed in `🧭 SUITE`, but it grants no content, product, publication, or editorial-roadmap authority.
 - `007-sg-content` owns content-management orchestration; repurposing, drafting, enrichment, marketing modes, SEO audit, docs, veille, browser proof, verification, and ship still run through their specialist owner skills and gates.
 - Design and content skills use the shared Inspiration Gate only for eligible creative direction; they shortlist from `index.yaml`, require operator selection, record selected reference IDs, and never treat discovery as approval to imitate.

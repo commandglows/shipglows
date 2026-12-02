@@ -1,0 +1,131 @@
+---
+artifact: technical_guidelines
+metadata_schema_version: "1.0"
+artifact_version: "1.0.0"
+project: ShipGlows
+created: "2026-12-02"
+updated: "2026-12-02"
+status: active
+source_skill: 010-sg-technical
+scope: code-antipattern-audit-playbook
+owner: Diane
+confidence: high
+risk_level: medium
+security_impact: none
+docs_impact: yes
+linked_systems:
+  - skills/010-sg-technical/SKILL.md
+  - skills/010-sg-technical/references/technical-audit-protocol.md
+  - skills/010-sg-technical/references/technical-project-audit.md
+  - skills/010-sg-technical/references/technical-file-audit.md
+  - skills/400-sg-audit/references/audit-scope-and-routing.md
+  - skills/references/clean-code-quality-contract.md
+  - skills/references/skill-invocation-registry.json
+  - tools/test_010_sg_technical_contract.py
+depends_on:
+  - artifact: skills/references/clean-code-quality-contract.md
+    artifact_version: "1.2.0"
+    required_status: active
+supersedes: []
+evidence:
+  - "Operator request 2026-12-02: add deterministic change-risk, structural-signal, and duplication anti-pattern detection to technical code audits."
+  - "Inspired by https://github.com/minikin/cargo-crap (cargo-crap and crapts): CRAP metric, unweighted structural signal vector, regression/delta gating, and 3-question duplicate triage."
+next_review: "2027-06-02"
+next_step: none
+---
+
+# Code Anti-Pattern And Change-Risk Audit Playbook
+
+## Purpose, Trigger And Non-Dogmatic Rule
+
+Use this playbook alongside `clean-code-quality-contract.md` and `dead-code-obsolescence-audit.md` to run deterministic change-risk, structural-signal, and duplication detection—specifically countering AI/agent code drift (bloated handlers, nested branching, silent error swallowing, leftover stubs, and copy-pasted logic).
+
+Load it for project or global authored-code audits, and for narrower file, directory, diff, or PR audits that name complexity, duplication, maintainability, change-risk, CRAP, or anti-pattern concerns. This lane is strictly read-only: findings never grant fix authority, and audits never install external scanners without explicit operator authority.
+
+## Vector And Regressions Over Composite Scores
+
+- Never collapse heterogeneous signals into a single composite health score or invent arbitrary universal thresholds unless the project already declares them.
+- Prefer **baseline/delta regression gating** ("did this change make an existing function deeper, bumpier, longer, or introduce stubs/panics?") over static policing of untouched legacy code.
+- Keep signals as an unweighted vector so each failure mode remains legible and actionable.
+- Use LLM reasoning for semantic triage and remediation context, never as a sole numerical readability or complexity gate.
+
+## Lane 1 — Change Risk Anti-Patterns (CRAP)
+
+CRAP combines cyclomatic complexity (`CC` / `comp(m)`) with line test coverage (`cov(m)` in `0..100`):
+
+```text
+CRAP(m) = comp(m)² × (1 − cov(m)/100)³ + comp(m)
+```
+
+- **Key property:** adding behavioral tests drives `CRAP(m)` down toward `comp(m)`. At `100%` coverage, `CRAP == CC`, so any function whose `CC` already exceeds the calibrated ceiling (default reference `30` when no project threshold is declared) cannot be rescued by tests alone—it must be split.
+- **Attribution rules:** exclude test suites, generated files, and vendored code; attribute callback/closure bodies to the callback itself rather than inflating the enclosing function; treat missing coverage files pessimistically (`0%` / `not measured`, never assumed `100%`).
+- **Coverage-free fallback:** when LCOV/Istanbul/tarpaulin/llvm-cov output is unavailable, never fabricate CRAP scores. Report an **untested-complexity proxy** (high branch count paired with absent behavioral tests on changed or critical paths) and explicitly label coverage `not measured`.
+
+## Lane 2 — Six Deterministic Structural Signals (Unweighted Vector)
+
+Evaluate authored production functions on six independent, deterministic signals:
+
+| Signal | Definition | Risk Surfaced |
+| --- | --- | --- |
+| `nesting` | Deepest nested control body (`if`/`match`/`switch`/loops/`try-catch`/closures/`async`). | Cognitive overload, hidden branch invariants. |
+| `lines` | Physical function span from signature to closing delimiter. | Oversized god functions and monolithic handlers. |
+| `bumps` | Separate top-level statements/chunks inside one function whose own nesting reaches ≥ 2 ("Bumpy Road"). | Interleaved responsibilities masquerading as linear code. |
+| `bool_ops` | Highest count of `&&` / `||` operators inside a single condition or guard. | Opaque compound predicates prone to De Morgan bugs. |
+| `stubs` | Leftover placeholders (`todo!`, `unimplemented!`, `dbg!`, `debugger`, placeholder `Error("TODO...")`, `NotImplementedError`, `UnimplementedError`, stray debug prints). | Unfinished or debug-polluted production paths. |
+| `panics` | Crash-prone or safety-bypass escape hatches per stack (below). | Unhandled runtime crashes or silent failure suppression. |
+
+Stack-specific `panics` / unsafe escape hatches:
+
+- **Rust:** `.unwrap()`, `.expect()` on fallible runtime input, `panic!`, unjustified `unsafe` shortcuts.
+- **TypeScript / JavaScript:** postfix `!` non-null assertions, `as any`, `@ts-ignore`, `assert.fail`, empty `catch {}`.
+- **Dart / Flutter:** postfix `!` null-bang operators, `dynamic` leaks, unguarded `late`, swallowed `catch (_) {}`.
+- **Python:** bare `except:`, runtime `assert` used for input validation, silent `except Exception: pass`.
+- **Shell / PowerShell:** unchecked command exit codes on mutating steps, broad `-ErrorAction SilentlyContinue` hiding failures.
+
+**Delta / regression gate:** on diffs, PRs, or baseline comparisons, flag existing functions whose `nesting`, `bumps`, `bool_ops`, or `lines` regressed materially without justification, and flag **any** newly introduced `stubs` or unguarded `panics`/escape hatches on production paths.
+
+## Lane 3 — Structural Duplication And 3-Question Semantic Triage
+
+Cluster mutually similar functions or non-trivial blocks into **one group** (`N` copies = `1` finding, never `N(N−1)/2` pairwise noise). Skip test boilerplate, generated code, and trivial one-liners.
+
+Before proposing any extraction—respecting Rule of Three / AHA from `clean-code-quality-contract.md`—run mandatory **3-question semantic triage**:
+
+1. **Kind:** classify as `same-logic` | `parameterisable` | `shared-shape-only` | `structural-obligation` | `uncertain`.
+2. **Worth merging:** classify as `should-be-one` | `worthwhile` | `optional` | `leave-it` | `uncertain`.
+3. **Divergence risk:** if a bug is fixed in one copy, how likely is it to be missed in the others? Prioritize auth, billing, permissions, state transitions, and data integrity.
+
+Do not recommend merging `shared-shape-only` or `structural-obligation` groups merely because their ASTs look similar.
+
+## Stack Tooling And Deterministic Fallback Matrix
+
+Use tools already declared by the project or available on the host; never install missing scanners during an audit.
+
+| Stack | Native / Declared Tooling | Coverage Source | Deterministic Fallback |
+| --- | --- | --- | --- |
+| Rust | `cargo-crap`, `cargo clippy` | `cargo-llvm-cov` (LCOV) | Static AST/branch, `stubs`, `.unwrap()`/`panic!` scan + untested-complexity proxy |
+| TS / JS | `crapts`, ESLint complexity rules | Vitest / Jest (LCOV / Istanbul) | Static AST/branch, `stubs`, `!`/`as any`/`@ts-ignore`/empty-`catch` scan |
+| Dart / Flutter | `dart analyze` | `flutter test --coverage` (LCOV) | Static control-flow, `stubs`, `!`/`dynamic`/`late`/empty-`catch` scan |
+| Python | `ruff` | `pytest --cov` (LCOV / XML) | Static AST/branch, `stubs`, bare-`except`/runtime-`assert` scan |
+| Shell / PowerShell | `shellcheck`, `PSScriptAnalyzer` | Not typical (`not measured`) | Static exit-code, `SilentlyContinue`, branching, and duplicate-block scan |
+
+## Actionable Findings Contract (Signal → Span → Action)
+
+Every reported finding must include:
+
+- **Target & exact span:** symbol name and `file:line-line` range.
+- **Signal & delta:** signal name, measured value, and `old -> new` delta when a baseline or diff exists.
+- **Concrete impact:** maintenance, breakage, crash, or divergence risk (never bare aesthetic preference).
+- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, or `parameterize-duplicate`.
+
+Read-only boundary: findings never grant fix authority; mutation requires explicit fix scope or an active lifecycle contract.
+
+## Gate Verdict (`Anti-Pattern & Risk Gate`)
+
+Report a compact `Anti-Pattern & Risk Gate` line:
+
+`scope · mode (baseline/delta/snapshot) · CRAP/untested-complexity · structural signals · duplicate triage · tool/coverage limits`
+
+Use exactly one verdict: `pass` | `partial` | `fail` | `not applicable`.
+
+- Missing coverage data or unavailable AST/coverage tools yield `partial` (never `pass`) when risk cannot be fully measured.
+- Static signals and passing thresholds never prove functional correctness, behavioral completeness, or security.

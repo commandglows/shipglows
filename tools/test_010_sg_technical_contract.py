@@ -27,6 +27,7 @@ AUDIT_BRANCHES = {
     "global": ROOT / "skills" / "010-sg-technical" / "references" / "technical-global-audit.md",
 }
 DEAD_CODE_CONTRACT = ROOT / "skills" / "references" / "dead-code-obsolescence-audit.md"
+ANTIPATTERN_PLAYBOOK = ROOT / "skills" / "references" / "code-antipattern-audit-playbook.md"
 PLAYBOOK_NAMES = {path.name for path in PLAYBOOKS.values()}
 PREDECESSORS = (
     "401-sg-audit-code",
@@ -252,6 +253,64 @@ class TechnicalContractTests(unittest.TestCase):
         self.assertEqual(
             gate["dead-code-obsolescence"],
             ["skills/references/dead-code-obsolescence-audit.md"],
+        )
+
+    def test_code_antipattern_audit_playbook_contract(self) -> None:
+        self.assertTrue(ANTIPATTERN_PLAYBOOK.is_file())
+        playbook = ANTIPATTERN_PLAYBOOK.read_text(encoding="utf-8")
+        protocol = AUDIT_BRANCHES["protocol"].read_text(encoding="utf-8")
+        project = AUDIT_BRANCHES["project"].read_text(encoding="utf-8")
+        file_audit = AUDIT_BRANCHES["file"].read_text(encoding="utf-8")
+        audit_routing = (
+            ROOT / "skills" / "400-sg-audit" / "references" / "audit-scope-and-routing.md"
+        ).read_text(encoding="utf-8")
+        registry = json.loads(
+            (ROOT / "skills" / "references" / "skill-invocation-registry.json").read_text(encoding="utf-8")
+        )
+
+        for phrase in (
+            "CRAP(m) = comp(m)² × (1 − cov(m)/100)³ + comp(m)",
+            "untested-complexity proxy",
+            "not measured",
+            "`nesting`",
+            "`lines`",
+            "`bumps`",
+            "`bool_ops`",
+            "`stubs`",
+            "`panics`",
+            "Never collapse heterogeneous signals into a single composite health score",
+            "baseline/delta regression gating",
+            "same-logic",
+            "parameterisable",
+            "shared-shape-only",
+            "structural-obligation",
+            "Divergence risk",
+            "`flatten-nesting`",
+            "`split-function`",
+            "`extract-condition`",
+            "`remove-stub`",
+            "`handle-error`",
+            "`add-tests`",
+            "`merge-duplicate`",
+            "`parameterize-duplicate`",
+            "never install missing scanners",
+            "Anti-Pattern & Risk Gate",
+        ):
+            self.assertIn(phrase, playbook, phrase)
+
+        self.assertIn("code-antipattern-audit-playbook.md", self.skill)
+        self.assertIn("skills/references/code-antipattern-audit-playbook.md", protocol)
+        self.assertIn("Anti-Pattern & Risk Gate", protocol)
+        self.assertIn("skills/references/code-antipattern-audit-playbook.md", project)
+        self.assertIn("Anti-Pattern & Risk Gate", project)
+        self.assertIn("skills/references/code-antipattern-audit-playbook.md", file_audit)
+        self.assertIn("Anti-Pattern & Risk Gate", file_audit)
+        self.assertIn("anti-patterns/change-risk/duplication", audit_routing)
+
+        gates = registry["activation_profiles"]["skills"]["010-sg-technical"]["gates"]
+        self.assertEqual(
+            gates["code-antipattern-audit"],
+            ["skills/references/code-antipattern-audit-playbook.md"],
         )
 
     def test_tech_transfer_05_source_markers_and_depth(self) -> None:
