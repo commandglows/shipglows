@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-30"
 updated: "2026-12-02"
@@ -29,7 +29,7 @@ evidence:
   - "The 2026-09-01 closure regression proves that graph and capsule output remain advisory: documentation classification revalidates exact Git paths against the canonical code-docs map and falls back canonically when context is stale or incomplete."
   - "Twelve deterministic unit tests cover graph construction, incremental updates, bounded explained queries, freshness diagnostics, migration, locking and path isolation."
   - "The ContentGlows trash pilot indexed 983 files and resolved exact content-assets, video-timelines and status-API seeds without truncation."
-  - "2026-12-02: added sibling zero-dependency probe tools/code_antipattern_probe.py consuming code_context_graph.py coupling read-only without changing graph SCHEMA_VERSION or SUPPORTED_SUFFIXES."
+  - "2026-12-02: added sibling zero-dependency probe tools/code_antipattern_probe.py consuming code_context_graph.py coupling read-only without changing graph SCHEMA_VERSION or SUPPORTED_SUFFIXES; extended with low-evidence signals (unsafe_type_bypasses, module_mocking, quadratic_accumulators) and wired system-wide across technical, build, fix, check, verify, audit, and maintain flows."
 next_review: "2026-09-30"
 next_step: Measure the ContentGlows trash pilot and add only evidenced relationship types.
 ---
@@ -125,5 +125,9 @@ python tools/code_antipattern_probe.py --project-root C:\path\to\project diff --
 
 It measures CRAP (when `--lcov` is supplied; otherwise `not_measured`), six
 unweighted structural signals, Jaccard duplicate cliques, Git churn × complexity
-hotspots, and AI false-guardrail candidates across Python, TS/JS, Dart/Flutter,
-Rust, Shell, and PowerShell while emitting identifiers, spans, and counts only.
+hotspots, AI false-guardrail candidates (`cosmetic_tests`, `silent_fallbacks`,
+`premature_abstractions`), and low-evidence signals (`unsafe_type_bypasses`,
+`module_mocking`, `quadratic_accumulators`) across Python, TS/JS, Dart/Flutter,
+Rust, Shell, and PowerShell while emitting identifiers, spans, and counts only;
+shared Clean Code / preflight contracts and technical/workflow owners wire it
+into `scan` and `diff` quality gates across the lifecycle.

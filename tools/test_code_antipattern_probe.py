@@ -553,6 +553,261 @@ it("real test", () => {
         self.assertIn("## Code Anti-Pattern Probe (scan)", md.stdout)
         self.assertNotIn(sentinel, md.stdout)
 
+    def test_low_evidence_anti_slop_signals_and_clean_negatives(self) -> None:
+        (self.root / "api.ts").write_text(
+            """import * as fs from "fs";
+
+const SECRET_LITERAL = "SECRET_VALUE_MUST_NOT_LEAK";
+
+export function chainedCast(raw: unknown) {
+  return raw as unknown as User;
+}
+
+export function widenCast(data: number) {
+  const tmp: unknown = data;
+  return tmp as User;
+}
+
+export function widenIntentionalOnly(data: number) {
+  const tmp: unknown = data;
+  // intentional cast
+  return tmp as User;
+}
+
+export function bareCast(raw: object) {
+  return raw as User;
+}
+
+export function safeCasts(raw: unknown) {
+  const pair = [1, 2] as const;
+  // SAFETY: validated schema upstream
+  return { pair, user: raw as User, tag: SECRET_LITERAL };
+}
+
+export function slowReduceMap(items: string[]) {
+  return items.reduce((acc, x) => ({ ...acc, [x]: true }), {});
+}
+
+export function slowReduceArr(items: string[]) {
+  return items.reduce((acc, x) => [...acc, x], []);
+}
+
+export function fastReduce(items: string[]) {
+  return items.reduce((acc, x) => {
+    acc[x] = true;
+    return acc;
+  }, {});
+}
+
+export { bareCast as exportedCast };
+""",
+            encoding="utf-8",
+        )
+        (self.root / "widget.dart").write_text(
+            """import 'package:foo/foo.dart' as p;
+
+class Helper {
+  User parseWidget(Object raw) {
+    final a = raw as dynamic as User;
+    final b = raw as Account;
+    // INVARIANT: guaranteed by exhaustive switch
+    final ok = raw as Box;
+    return a;
+  }
+
+  List<int> slowFold(List<int> items) {
+    return items.fold<List<int>>([], (acc, x) => [...acc, x]);
+  }
+
+  List<int> fastFold(List<int> items) {
+    return items.fold<List<int>>([], (acc, x) {
+      acc.add(x);
+      return acc;
+    });
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "worker.py").write_text(
+            """from typing import cast
+
+def bad_cast(raw):
+    return cast(int, raw)
+
+def bare_ignore(raw):
+    val = raw  # type: ignore
+    return val
+
+def clean_casts(raw):
+    # SAFETY: narrowed by isinstance guard above
+    a = cast(int, raw)
+    b = raw  # type: ignore[arg-type]
+    note = "# type: ignore"
+    return a, b, note
+
+def slow_loops(items):
+    d = {}
+    arr = []
+    total = 0
+    for item in items:
+        d = {**d, item: True}
+        arr = arr + [item]
+        total = total + 1
+    return d, arr, total
+
+def fast_loop(items):
+    arr = []
+    d = {}
+    for item in items:
+        arr.append(item)
+        d[item] = True
+    return arr, d
+""",
+            encoding="utf-8",
+        )
+        (self.root / "suite.test.ts").write_text(
+            """vi.mock("./db");
+jest.unstable_mockModule("./auth", () => ({}));
+
+it("uses dependency seam", () => {
+  expect(2 + 2).toBe(4);
+});
+""",
+            encoding="utf-8",
+        )
+        (self.root / "test_mod.py").write_text(
+            """import sys
+from unittest.mock import patch
+
+sys.modules["foo"] = object()
+
+@patch("os.getcwd")
+@patch("os.getpid")
+@patch("os.getuid")
+def test_many_patches(a, b, c):
+    assert a is not None
+
+def test_single_patch():
+    with patch("os.getcwd"):
+        assert 2 + 2 == 4
+""",
+            encoding="utf-8",
+        )
+
+        scan = run_scan(self.root)
+        summary = scan["summary"]
+        guard = scan["ai_guardrails"]
+
+        self.assertEqual(8, summary["unsafe_type_bypasses"])
+        self.assertEqual(4, summary["module_mocking"])
+        self.assertEqual(5, summary["quadratic_accumulators"])
+
+        utb = {(x["path"], x["symbol"], x["kind"]): x["action"] for x in guard["unsafe_type_bypasses"]}
+        self.assertEqual("justify-or-parse", utb[("api.ts", "chainedCast", "chained_type_assertion")])
+        self.assertEqual("justify-or-parse", utb[("api.ts", "widenCast", "widen_then_assert")])
+        self.assertEqual("justify-or-parse", utb[("api.ts", "widenIntentionalOnly", "widen_then_assert")])
+        self.assertEqual("justify-or-parse", utb[("api.ts", "bareCast", "unjustified_type_assertion")])
+        self.assertFalse(any(k[1] == "safeCasts" for k in utb))
+        self.assertFalse(any(k[1] == "<module>" and k[0] == "api.ts" for k in utb))
+
+        self.assertEqual("justify-or-parse", utb[("widget.dart", "parseWidget", "chained_type_assertion")])
+        self.assertEqual("justify-or-parse", utb[("widget.dart", "parseWidget", "unjustified_type_assertion")])
+        self.assertEqual(2, sum(1 for x in guard["unsafe_type_bypasses"] if x["path"] == "widget.dart"))
+
+        self.assertEqual("justify-or-parse", utb[("worker.py", "bad_cast", "unjustified_type_assertion")])
+        self.assertEqual("justify-or-parse", utb[("worker.py", "bare_ignore", "unjustified_type_ignore")])
+        self.assertFalse(any(k[1] == "clean_casts" for k in utb))
+
+        mm = {(x["path"], x["symbol"], x["kind"]) for x in guard["module_mocking"]}
+        self.assertEqual(2, sum(1 for x in guard["module_mocking"] if x["path"] == "suite.test.ts" and x["kind"] == "whole_module_mock"))
+        self.assertIn(("test_mod.py", "<module>", "sys_modules_patch"), mm)
+        self.assertIn(("test_mod.py", "test_many_patches", "stacked_patch_decorators"), mm)
+        self.assertFalse(any(k[1] == "test_single_patch" for k in mm))
+        self.assertTrue(all(x["action"] == "use-dependency-seam" for x in guard["module_mocking"]))
+
+        qa = {(x["path"], x["symbol"], x["kind"]): x["action"] for x in guard["quadratic_accumulators"]}
+        self.assertEqual("mutate-local-accumulator", qa[("api.ts", "slowReduceMap", "reduce_accumulator_copy")])
+        self.assertEqual("mutate-local-accumulator", qa[("api.ts", "slowReduceArr", "reduce_accumulator_copy")])
+        self.assertNotIn(("api.ts", "fastReduce", "reduce_accumulator_copy"), qa)
+        self.assertEqual("mutate-local-accumulator", qa[("widget.dart", "slowFold", "fold_accumulator_copy")])
+        self.assertNotIn(("widget.dart", "fastFold", "fold_accumulator_copy"), qa)
+        self.assertEqual(2, sum(1 for x in guard["quadratic_accumulators"] if x["path"] == "worker.py" and x["symbol"] == "slow_loops"))
+        self.assertFalse(any(x["symbol"] == "fast_loop" for x in guard["quadratic_accumulators"]))
+
+        self.assertNotIn("SECRET_VALUE_MUST_NOT_LEAK", json.dumps(scan))
+
+    def test_diff_catches_new_low_evidence_regressions(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "mod.ts").write_text(
+            "export function sum(items: number[]) {\n  return items.reduce((acc, x) => acc + x, 0);\n}\n",
+            encoding="utf-8",
+        )
+        (self.root / "mod.py").write_text(
+            "def collect(items):\n    out = {}\n    for x in items:\n        out[x] = True\n    return out\n",
+            encoding="utf-8",
+        )
+        (self.root / "suite.test.ts").write_text(
+            'it("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n',
+            encoding="utf-8",
+        )
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "clean base")
+
+        (self.root / "mod.ts").write_text(
+            """export function sum(items: number[], raw: unknown) {
+  const user = raw as unknown as User;
+  return items.reduce((acc, x) => ({ ...acc, [x]: user }), {});
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "mod.py").write_text(
+            """def collect(items):
+    out = {}
+    for x in items:
+        out = {**out, x: True}
+    return out
+""",
+            encoding="utf-8",
+        )
+        (self.root / "suite.test.ts").write_text(
+            """vi.mock("./db");
+it("adds", () => {
+  expect(1 + 1).toBe(2);
+});
+""",
+            encoding="utf-8",
+        )
+
+        diff = run_diff(self.root, base="HEAD")
+        actions = {item["action"] for item in diff["guardrail_regressions"]}
+        signals = {item["signal"] for item in diff["guardrail_regressions"]}
+        self.assertIn("justify-or-parse", actions)
+        self.assertIn("mutate-local-accumulator", actions)
+        self.assertIn("use-dependency-seam", actions)
+        self.assertIn("chained_type_assertion", signals)
+        self.assertIn("reduce_accumulator_copy", signals)
+        self.assertIn("loop_accumulator_copy", signals)
+        self.assertIn("whole_module_mock", signals)
+
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve().parent / "code_antipattern_probe.py"),
+                "--project-root",
+                str(self.root),
+                "diff",
+                "--base",
+                "HEAD",
+                "--fail-regression",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(1, proc.returncode)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-13"
+updated: "2026-12-02"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-excellence
@@ -15,6 +15,8 @@ security_impact: none
 docs_impact: yes
 linked_systems:
   - skills/103-sg-verify/SKILL.md
+  - skills/references/code-antipattern-audit-playbook.md
+  - tools/code_antipattern_probe.py
   - tools/test_industrial_excellence_contract.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -33,7 +35,7 @@ Run only after standard readiness passes and only for explicit `mode=excellence`
 
 Challenge with evidence: user value/comprehension, cross-surface coherence, duplication/structure, user or operator friction, durability/robustness, and merely adequate choices with a bounded professional alternative. Name challenged surfaces and evidence; inherited confidence or the standard checklist cannot prove excellence.
 
-Apply the shared industrial excellence baseline explicitly: challenge merely functional success, weak failure behavior, missing observability or recovery, unmeasured performance risk, speculative future-proofing, and unfinished production detail. For applicable brand surfaces, challenge whether the rendered work reaches award-caliber craft without harming accessibility or product outcomes. For high-consequence systems, require critical-system rigor proportional to the risk. Any unsupported compliance or institutional-assurance claim is a blocking correctness gap, not aspirational copy.
+Apply the shared industrial excellence baseline explicitly: challenge merely functional success, weak failure behavior, missing observability or recovery, unmeasured performance risk, speculative future-proofing, and unfinished production detail. For substantive authored-code diffs or broader quality reviews, load the conditional `code-antipattern-audit` gate (`skills/references/code-antipattern-audit-playbook.md`) and run read-only `tools/code_antipattern_probe.py` (`diff --base <ref>` or `scan`) to challenge structural regressions, Git churn hotspots, duplication, AI false-guardrails, and low-evidence anti-patterns (`unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`) with exact spans and deterministic actions. For applicable brand surfaces, challenge whether the rendered work reaches award-caliber craft without harming accessibility or product outcomes. For high-consequence systems, require critical-system rigor proportional to the risk. Any unsupported compliance or institutional-assurance claim is a blocking correctness gap, not aspirational copy.
 
 ## Materiality
 

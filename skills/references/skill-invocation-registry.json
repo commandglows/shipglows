@@ -988,6 +988,9 @@
             "skills/references/implementation-excellence-preflight.md",
             "skills/references/clean-code-quality-contract.md"
           ],
+          "code-antipattern-audit": [
+            "skills/references/code-antipattern-audit-playbook.md"
+          ],
           "hosted-proof": [
             "skills/references/preview-proof-routing.md"
           ],

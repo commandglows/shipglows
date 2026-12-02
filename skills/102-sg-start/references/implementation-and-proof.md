@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-02"
 status: active
 source_skill: 102-sg-start
 scope: 102-sg-start-implementation-proof
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/102-sg-start/SKILL.md
+  - skills/references/code-antipattern-audit-playbook.md
+  - tools/code_antipattern_probe.py
 depends_on: []
 supersedes: []
 evidence:
@@ -28,7 +30,7 @@ Immediately before writing, apply the implementation-excellence classification a
 
 Implement one bounded slice at a time. Preserve user changes, the promised outcome, dependency versions, security boundaries, observable success/failure, diagnostics, documentation coherence, and project conventions. Update durable progress only after actual completion. On scope growth, stop before the newly classified write, load its applicable contracts, and extend proof. Stop on conflicting contracts, new side effects, missing authority, or proof that cannot support the promised result.
 
-At an explicit checkpoint, enforce the `Implementation Excellence Gate` against the actual diff and run focused checks matching the chosen proof path: user outcome, success and error behavior, touched tests/lint/types/syntax, linked consumers, documentation coherence, and applicable security/abuse, UI drift, runtime/Sentry, browser/auth, or checklist evidence. Passing technical checks alone does not prove compliance with the preflight or hosted, auth, production, device, manual, security, or product behavior.
+At an explicit checkpoint, enforce the `Implementation Excellence Gate` against the actual diff and run focused checks matching the chosen proof path: user outcome, success and error behavior, touched tests/lint/types/syntax, linked consumers, documentation coherence, and applicable security/abuse, UI drift, runtime/Sentry, browser/auth, or checklist evidence. On substantive authored-code diffs, also run read-only `tools/code_antipattern_probe.py diff --base <ref>` alongside the gate to catch complexity/nesting regressions, stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, and cosmetic or whole-module-mocked tests. Passing technical checks alone does not prove compliance with the preflight or hosted, auth, production, device, manual, security, or product behavior.
 
 For `local`, run suitable local proof. For preview-push or hosted-only behavior, finish bounded local checks then route through `005-sg-ship -> 405-sg-prod` before browser/manual proof. Hybrid mode keeps hosted/auth/serverless differences on that hosted path.
 

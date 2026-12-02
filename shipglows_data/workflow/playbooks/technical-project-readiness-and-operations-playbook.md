@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-02"
 status: draft
 source_skill: 001-sg-build
 scope: technical-project-readiness-and-operations
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/checklists/technical-project-readiness-and-operations-checklist.md
+  - skills/references/code-antipattern-audit-playbook.md
+  - tools/code_antipattern_probe.py
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal technical master"]
@@ -38,7 +40,7 @@ Architecture, environnements, dépôt, dépendances, surfaces, déploiement, obs
 ## Execution Order
 
 1. Déclarer architecture, surfaces et environnements.
-2. Vérifier build, tests, dépendances et configuration.
+2. Vérifier build, tests, dépendances, configuration et l’`Anti-Pattern & Risk Gate` (`skills/references/code-antipattern-audit-playbook.md` / `tools/code_antipattern_probe.py`).
 3. Vérifier déploiement, routes critiques et intégrations.
 4. Vérifier documentation, observabilité et récupération.
 5. Router les écarts puis planifier le cycle suivant.

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-02"
 status: active
 source_skill: 105-sg-check
 scope: check-execution
@@ -15,6 +15,8 @@ security_impact: none
 docs_impact: no
 linked_systems:
   - skills/105-sg-check/SKILL.md
+  - skills/references/code-antipattern-audit-playbook.md
+  - tools/code_antipattern_probe.py
 depends_on: []
 supersedes: []
 evidence:
@@ -40,6 +42,10 @@ Run dependent checks sequentially so the first meaningful failure remains clear.
 - Bash: `bash -n` on relevant scripts, then existing focused test scripts.
 
 Prefer the project's documented commands over generic defaults. Missing commands are coverage gaps, not silent passes. Do not run a framework-heavy full sequence when a scoped syntax, type, lint, or test check is sufficient.
+
+## Advisory anti-pattern diff probe
+
+On substantive authored-code diffs, optionally run read-only `tools/code_antipattern_probe.py diff --base <ref>` alongside project checks to surface newly introduced structural regressions, stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, or cosmetic/module-mocked tests (`skills/references/code-antipattern-audit-playbook.md`). Treat its output as supporting evidence only—never as a substitute for behavioral proof or `010-sg-technical audit`.
 
 ## ShipGlows runtime visibility
 

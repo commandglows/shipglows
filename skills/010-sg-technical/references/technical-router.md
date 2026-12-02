@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-08-12"
+updated: "2026-12-02"
 status: active
 source_skill: 010-sg-technical
 scope: technical-mode-routing
@@ -27,7 +27,7 @@ Choose one route before loading procedures:
 
 | Need | Route | Direct playbook |
 | --- | --- | --- |
-| Code, architecture, security, reliability, integrity, tests | `010-sg-technical audit [target]` | protocol + one audit target branch |
+| Code, architecture, security, reliability, integrity, tests, anti-patterns/change-risk | `010-sg-technical audit [target]` | protocol + one audit target branch |
 | Supply chain, licenses, lockfiles, registries | `010-sg-technical deps [global]` | `dependency-audit-playbook.md` |
 | Bundle, rendering, CWV, caching, data/backend efficiency | `010-sg-technical performance [target]` | `performance-audit-playbook.md` |
 | Breaking major upgrade | `010-sg-technical migrate [package@version]` | `migration-playbook.md` |

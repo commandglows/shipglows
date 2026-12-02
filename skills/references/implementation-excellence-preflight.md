@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-10-19"
+updated: "2026-12-02"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -21,8 +21,10 @@ linked_systems:
   - skills/references/reporting-contract.md
   - skills/references/design-system-token-contract.md
   - skills/references/clean-code-quality-contract.md
+  - skills/references/code-antipattern-audit-playbook.md
   - skills/references/owasp-application-security-awareness.md
   - skills/references/interactive-state-transition-contract.md
+  - tools/code_antipattern_probe.py
 depends_on:
   - artifact: skills/references/design-system-token-contract.md
     artifact_version: "1.4.0"
@@ -41,6 +43,7 @@ evidence:
   - "Operator directive 2026-08-21: the frontend preflight must prefer semantic HTML and native CSS and require a functional justification for JavaScript."
   - "Recovery verification 2026-08-23: focused frontend-gate tests and repository-governance checks passed on the current main baseline."
   - "Operator decision 2026-09-03: stateful and temporal UI requires semantic state separation plus transition-based proof."
+  - "Operator selection 2026-12-02: enforce read-only diff regression, AI false-guardrail, and low-evidence anti-pattern checks via tools/code_antipattern_probe.py on substantive authored-code diffs."
 next_review: "2026-11-21"
 next_step: "Apply the preflight before the next substantive authored-code chantier."
 ---
@@ -105,6 +108,7 @@ Load the OWASP contract directly for internet-facing or privileged work. No pass
 - Inspect existing abstractions before adding one. Reuse canonical knowledge, follow DRY/AHA and the Rule of Three, and avoid both copy-paste drift and speculative generalization.
 - Keep configuration validated, least-privileged, reproducible, observable, and free of embedded secrets. Infrastructure changes retain rollback and environment-boundary proof.
 - Apply the clean-code contract to all authored code: intent, cohesion, controlled complexity, explicit side effects, behavior-focused tests, no dead/debug residue, and production-ready finish.
+- Keep changed code free of newly introduced stubs, silent fallbacks, unjustified type bypasses, quadratic accumulator copies, and cosmetic or whole-module-mocked tests.
 
 ## Phase 2 — Reclassify During Implementation
 
@@ -118,7 +122,7 @@ Re-run every applicable gate against the actual diff, not the initial intention.
 
 `classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations · shared boundaries/DRY · focused proof`
 
-Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved.
+Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref>` alongside focused checks to confirm zero structural, AI false-guardrail, or low-evidence regressions.
 
 ## Pressure Scenarios
 

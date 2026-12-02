@@ -298,30 +298,55 @@ class TechnicalContractTests(unittest.TestCase):
             "`cosmetic_tests`",
             "`silent_fallbacks`",
             "`premature_abstractions`",
+            "`unsafe_type_bypasses`",
+            "`module_mocking`",
+            "`quadratic_accumulators`",
             "tools/code_antipattern_probe.py",
             "`strengthen-test`",
             "`surface-failure`",
             "`inline-abstraction`",
+            "`justify-or-parse`",
+            "`use-dependency-seam`",
+            "`mutate-local-accumulator`",
             "never install missing scanners",
             "Anti-Pattern & Risk Gate",
         ):
             self.assertIn(phrase, playbook, phrase)
 
         self.assertIn("code-antipattern-audit-playbook.md", self.skill)
-        self.assertIn("skills/references/code-antipattern-audit-playbook.md", protocol)
-        self.assertIn("tools/code_antipattern_probe.py", protocol)
-        self.assertIn("Anti-Pattern & Risk Gate", protocol)
-        self.assertIn("skills/references/code-antipattern-audit-playbook.md", project)
-        self.assertIn("tools/code_antipattern_probe.py", project)
-        self.assertIn("Anti-Pattern & Risk Gate", project)
-        self.assertIn("skills/references/code-antipattern-audit-playbook.md", file_audit)
-        self.assertIn("tools/code_antipattern_probe.py", file_audit)
-        self.assertIn("Anti-Pattern & Risk Gate", file_audit)
+        for branch_text in (protocol, project, file_audit):
+            self.assertIn("skills/references/code-antipattern-audit-playbook.md", branch_text)
+            self.assertIn("tools/code_antipattern_probe.py", branch_text)
+            self.assertIn("Anti-Pattern & Risk Gate", branch_text)
+            for sig in ("unsafe_type_bypasses", "module_mocking", "quadratic_accumulators"):
+                self.assertIn(sig, branch_text)
         self.assertIn("anti-patterns/change-risk/duplication", audit_routing)
+
+        wired_surfaces = {
+            "skills/references/clean-code-quality-contract.md": ("tools/code_antipattern_probe.py", "quadratic accumulator", "type-safety bypasses", "whole-module mocking"),
+            "skills/references/implementation-excellence-preflight.md": ("tools/code_antipattern_probe.py diff", "unjustified type bypasses", "quadratic accumulator"),
+            "skills/002-sg-maintain/references/maintenance-playbooks.md": ("tools/code_antipattern_probe.py scan", "skills/references/code-antipattern-audit-playbook.md", "Anti-Pattern & Risk Gate"),
+            "skills/102-sg-start/references/implementation-and-proof.md": ("tools/code_antipattern_probe.py diff", "unjustified type bypasses", "quadratic accumulators"),
+            "skills/103-sg-verify/references/verification-excellence.md": ("code-antipattern-audit", "tools/code_antipattern_probe.py", "unsafe_type_bypasses", "module_mocking", "quadratic_accumulators"),
+            "skills/105-sg-check/references/check-execution-playbook.md": ("tools/code_antipattern_probe.py diff", "skills/references/code-antipattern-audit-playbook.md"),
+            "skills/106-sg-fix/references/bug-fix-workflow.md": ("tools/code_antipattern_probe.py diff", "unjustified type bypasses", "quadratic accumulators"),
+            "skills/400-sg-audit/references/audit-consolidation-and-proof.md": ("Anti-Pattern & Risk Gate", "unsafe_type_bypasses", "module_mocking", "quadratic_accumulators"),
+            "skills/010-sg-technical/references/technical-global-audit.md": ("Anti-Pattern & Risk Gate", "churn × complexity hotspots"),
+            "skills/010-sg-technical/references/performance-audit-playbook.md": ("quadratic_accumulators", "tools/code_antipattern_probe.py"),
+        }
+        for rel_path, markers in wired_surfaces.items():
+            surface_text = (ROOT / rel_path).read_text(encoding="utf-8")
+            for marker in markers:
+                self.assertIn(marker, surface_text, f"{rel_path}: missing {marker}")
 
         gates = registry["activation_profiles"]["skills"]["010-sg-technical"]["gates"]
         self.assertEqual(
             gates["code-antipattern-audit"],
+            ["skills/references/code-antipattern-audit-playbook.md"],
+        )
+        verify_gates = registry["activation_profiles"]["skills"]["103-sg-verify"]["gates"]
+        self.assertEqual(
+            verify_gates["code-antipattern-audit"],
             ["skills/references/code-antipattern-audit-playbook.md"],
         )
 

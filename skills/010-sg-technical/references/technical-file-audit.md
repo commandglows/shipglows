@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-03"
 updated: "2026-12-02"
@@ -24,6 +24,6 @@ next_step: "/103-sg-verify compact monolithic skill references"
 
 Read the file, direct imports/dependents, types, nearby equivalent patterns and product context. Score user-story fit, workflow integrity and abuse resistance, architecture/reuse, type safety, error handling, performance, security, modern practices and reliability.
 
-When the request names complexity, duplication, maintainability, change-risk, CRAP, or anti-pattern concerns—or on diff/PR review of authored production code—apply `skills/references/code-antipattern-audit-playbook.md` in delta/snapshot mode (using `tools/code_antipattern_probe.py diff --base <ref>` when applicable): check regressions across the six unweighted structural signals (`nesting`, `lines`, `bumps`, `bool_ops`, `stubs`, `panics`), newly introduced stubs/panics/`silent_fallbacks`/`cosmetic_tests`, CRAP or untested-complexity proxy, and 3-question duplicate triage, reporting exact `file:line-line` spans, deterministic actions, and an `Anti-Pattern & Risk Gate` verdict.
+When the request names complexity, duplication, maintainability, change-risk, CRAP, or anti-pattern concerns—or on diff/PR review of authored production code—apply `skills/references/code-antipattern-audit-playbook.md` in delta/snapshot mode (using `tools/code_antipattern_probe.py diff --base <ref>` when applicable): check regressions across the six unweighted structural signals (`nesting`, `lines`, `bumps`, `bool_ops`, `stubs`, `panics`), newly introduced stubs/panics/`silent_fallbacks`/`cosmetic_tests`/`unsafe_type_bypasses`/`module_mocking`/`quadratic_accumulators`, CRAP or untested-complexity proxy, and 3-question duplicate triage, reporting exact `file:line-line` spans, deterministic actions, and an `Anti-Pattern & Risk Gate` verdict.
 
 At boundaries check authentication and per-resource authorization, validation, XSS/injection/open redirects/IDOR, secrets, sensitive telemetry, external/webhook/upload trust, rate limits and idempotency. Check loading/error/denied/retry states and whether UI is wrongly treated as enforcement. For applicable scope, map findings to the shared OWASP Top 10:2025 risk lens and record selected ASVS v5.0.0 requirements or `not applicable`. Report file:line evidence, user impact, confidence and proposed remediation. This route is read-only: only apply an exact authorized fix; otherwise do not change project code.

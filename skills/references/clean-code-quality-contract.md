@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-08-13"
+updated: "2026-12-02"
 status: active
 source_skill: 010-sg-technical
 scope: clean-code-quality-contract
@@ -18,9 +18,11 @@ linked_systems:
   - skills/102-sg-start/SKILL.md
   - skills/103-sg-verify/SKILL.md
   - skills/106-sg-fix/SKILL.md
+  - skills/references/code-antipattern-audit-playbook.md
   - skills/references/decision-quality-contract.md
   - skills/references/zombies-edge-case-heuristic.md
   - skills/references/owasp-application-security-awareness.md
+  - tools/code_antipattern_probe.py
   - tools/test_clean_code_quality_contract.py
   - tools/test_industrial_excellence_contract.py
 depends_on:
@@ -38,6 +40,7 @@ evidence:
   - "User decision 2026-08-07: make Clean Code principles explicit, pragmatic, and mechanically protected across implementation, fixes, technical audit, and verification."
   - "Operator decision 2026-08-08: generated code uses immutable short domain identifiers for stable vocabularies while technical instances retain UUID/ULID or equivalent identities."
   - "Operator directive 2026-08-13: authored code must reach production-ready finish without placeholders, debug residue, generated clutter, or hidden draft debt."
+  - "Operator selection 2026-12-02: align Observable Gates and Proof Record with AI false-guardrail and low-evidence anti-pattern checks (tools/code_antipattern_probe.py)."
 next_review: "2027-02-07"
 next_step: "/103-sg-verify clean-code-quality-contract"
 ---
@@ -52,12 +55,12 @@ Use this contract for authored or materially modified code. Treat Clean Code as 
 
 - **Intent-revealing names:** use domain language and established conventions; avoid vague names, misleading abbreviations, type noise, and comments needed only to decode a name.
 - **Cohesive responsibility:** keep a function, class, component, or module focused on one coherent responsibility and one level of abstraction. “Single responsibility” does not require artificially tiny units.
-- **Controlled complexity:** make control flow and state transitions understandable; reduce avoidable nesting, flag arguments, hidden temporal coupling, and oversized branches. Extract only when the result is clearer.
+- **Controlled complexity:** make control flow and state transitions understandable; reduce avoidable nesting, flag arguments, hidden temporal coupling, and oversized branches. Extract only when the result is clearer. Avoid quadratic accumulator copies inside loops or reducers, and verify substantive diffs do not regress complexity or nesting.
 - **Evidence-based abstraction:** remove duplicated knowledge, not every repeated line. Prefer a small amount of honest duplication over a premature or leaky abstraction; use Rule of Three/AHA when project evidence does not already establish the shared concept.
-- **Explicit errors and side effects:** validate at trust boundaries, preserve actionable context, make failure/recovery behavior visible, and never silently swallow errors. Keep I/O, mutation, time, randomness, and external calls identifiable and isolate them from pure decisions when that improves reasoning or testing.
+- **Explicit errors and side effects:** validate at trust boundaries, preserve actionable context, make failure/recovery behavior visible, and never silently swallow errors. Keep I/O, mutation, time, randomness, and external calls identifiable and isolate them from pure decisions when that improves reasoning or testing. Reject silent fallbacks and unjustified type-safety bypasses (chained or unparsed casts without a boundary check or explicit SAFETY/INVARIANT rationale).
 - **Useful comments and documentation:** explain why, constraints, invariants, non-obvious trade-offs, or external contracts. Do not narrate obvious code or keep commented-out implementations; follow the project’s public API documentation convention.
 - **No unjustified dead code:** do not add unused branches, helpers, dependencies, flags, exports, or compatibility paths. Remove dead code in the owned change surface when proof is sufficient; do not expand scope into speculative cleanup.
-- **Behavior-focused tests:** prove public behavior, boundaries, errors, and regressions without coupling tests unnecessarily to private implementation structure. Apply the shared ZOMBIES heuristic when the behavior is non-trivial.
+- **Behavior-focused tests:** prove public behavior, boundaries, errors, and regressions without coupling tests unnecessarily to private implementation structure. Apply the shared ZOMBIES heuristic when the behavior is non-trivial. Reject cosmetic tests (assertionless, tautological, or over-mocked) and whole-module mocking where a dependency seam works.
 - **Production-Ready Finish:** remove unresolved implementation/content placeholders, commented-out alternatives, debug scaffolding, generated clutter, accidental duplication, and misleading temporary names from the owned surface. Consolidate duplicated knowledge at its canonical boundary when the abstraction is evidenced. Any intentional temporary path must be a deliberately accepted follow-up with an owner, bounded risk, removal criterion, and proof path; it is never silently called complete.
 
 ## Domain Identifier Gate
@@ -107,7 +110,7 @@ For non-trivial implementation, fix, audit, or verification, retain a compact `C
 
 `naming · cohesion · complexity · abstraction/duplication · errors/side effects · comments/dead code · behavior-focused proof`
 
-Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for partial/fail and a reason for non-obvious exceptions. A clean lint result is supporting evidence, not proof of readability or cohesion.
+Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for partial/fail and a reason for non-obvious exceptions. A clean lint result is supporting evidence, not proof of readability or cohesion. On substantive authored-code changes, read-only `tools/code_antipattern_probe.py` (`diff` or `scan`) provides deterministic supporting evidence alongside `Clean Code Gate` (and `Anti-Pattern & Risk Gate` when `skills/references/code-antipattern-audit-playbook.md` applies).
 
 When the Domain Identifier Gate applies, also retain a compact `Domain Identifier Gate` verdict covering:
 

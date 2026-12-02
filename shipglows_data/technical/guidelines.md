@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.10.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-08-21"
+updated: "2026-12-02"
 status: reviewed
 source_skill: manual
 scope: guidelines
@@ -85,6 +85,7 @@ This file defines stable engineering and documentation rules for working inside 
 - Parallel edits to shared docs such as `shipglows_data/technical/code-docs-map.md`, `AGENT.md`, `shipglows_data/technical/context.md`, or workflow docs without explicit ready-spec ownership.
 - Shipping code changes while mapped technical docs are known stale or missing.
 - Changing application UI without a declared design-system authority for tokens, theme, component variants, layout, motion, and mobile constants.
+- Introducing silent fallbacks, unjustified type bypasses, quadratic accumulator copies in loops/reducers, cosmetic or whole-module-mocked tests, or unmeasured complexity regressions (`skills/references/code-antipattern-audit-playbook.md` / read-only `tools/code_antipattern_probe.py`).
 
 ## Validation Expectations
 

@@ -13,7 +13,8 @@ import argparse
 import ast
 import bisect
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import io
 import json
 import math
 import os
@@ -21,6 +22,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tokenize
 from typing import Any, Iterable
 
 if __package__ in (None, ""):
@@ -120,6 +122,34 @@ PY_MOCK_ASSERT_METHODS = {
 }
 PY_ABSTRACTION_BASES = {"ABC", "Protocol"}
 
+STRICT_SAFETY_RE = re.compile(r"\b(?:safety|invariant)\b", re.IGNORECASE)
+TYPE_JUSTIFICATION_RE = re.compile(r"\b(?:safety|invariant|intentional)\b", re.IGNORECASE)
+TS_TYPE_SUFFIXES = {".ts", ".tsx", ".mts", ".cts"}
+TS_CHAINED_ASSERT_RE = re.compile(
+    r"\bas\s+(?!const\b)(?:unknown|any|object|never|[A-Za-z_$][\w$.<>\[\]|&? ]{0,40}?)\s+as\s+(?!const\b)[A-Za-z_$][\w$.<>\[\]]+"
+)
+TS_WIDEN_DECL_RE = re.compile(
+    r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*:\s*(?:unknown|any|object)\s*="
+)
+TS_SINGLE_ASSERT_RE = re.compile(
+    r"(?<=[A-Za-z0-9_)\]])\s+as\s+(?!const\b|unknown\b|any\b)([A-Za-z_$][\w$.<>\[\]]*)"
+)
+DART_CHAINED_ASSERT_RE = re.compile(
+    r"\bas\s+[A-Za-z_][\w$.<>?]*\s+as\s+[A-Za-z_][\w$.<>?]*"
+)
+DART_WIDEN_DECL_RE = re.compile(r"\b(?:dynamic|Object\??)\s+([A-Za-z_]\w*)\s*=")
+DART_SINGLE_ASSERT_RE = re.compile(
+    r"(?<=[A-Za-z0-9_)\]])\s+as\s+(?:[A-Z][\w$.<>?]*|int|double|num|bool)\b"
+)
+TS_MODULE_MOCK_RE = re.compile(
+    r"\b(?:vi\.(?:mock|doMock)|jest\.(?:mock|doMock|unstable_mockModule)|mock\.module)\s*\("
+)
+TS_REDUCE_RE = re.compile(
+    r"\.reduce(?:Right)?\s*(?:<[^()]*>)?\s*\(\s*(?:async\s*)?(?:function\s*\(\s*|\(\s*)([A-Za-z_$][\w$]*)"
+)
+DART_FOLD_RE = re.compile(r"\.fold\s*(?:<[^()]*>)?\s*\(")
+PY_BARE_TYPE_IGNORE_RE = re.compile(r"#\s*type:\s*ignore(?:\s*$|(?=\s)(?!\s*\[))")
+
 
 @dataclass
 class FunctionMetrics:
@@ -172,6 +202,9 @@ class FileAnalysis:
     abstractions: list[dict[str, Any]]
     passthroughs: list[dict[str, Any]]
     parse_error: bool = False
+    unsafe_type_bypasses: list[dict[str, Any]] = field(default_factory=list)
+    module_mocking: list[dict[str, Any]] = field(default_factory=list)
+    quadratic_accumulators: list[dict[str, Any]] = field(default_factory=list)
 
 
 def is_test_path(relative: str) -> bool:
@@ -287,15 +320,66 @@ def _py_call_name(node: ast.Call) -> str:
     return ""
 
 
-def _py_call_chain(node: ast.Call) -> str:
+def _py_expr_chain(node: ast.AST) -> str:
     parts: list[str] = []
-    cur: ast.AST = node.func
+    cur: ast.AST = node
     while isinstance(cur, ast.Attribute):
         parts.append(cur.attr)
         cur = cur.value
     if isinstance(cur, ast.Name):
         parts.append(cur.id)
     return ".".join(reversed(parts))
+
+
+def _py_call_chain(node: ast.Call) -> str:
+    return _py_expr_chain(node.func)
+
+
+def _is_sys_modules_expr(expr: ast.AST | None) -> bool:
+    return (
+        isinstance(expr, ast.Attribute)
+        and isinstance(expr.value, ast.Name)
+        and expr.value.id == "sys"
+        and expr.attr == "modules"
+    )
+
+
+def _enclosing_symbol(functions: list[FunctionMetrics], line: int) -> str:
+    """Return the innermost enclosing function symbol for a 1-based line number."""
+    return next(
+        (fn.symbol for fn in reversed(functions) if fn.start_line <= line <= fn.end_line),
+        "<module>",
+    )
+
+
+def _py_is_quadratic_acc_assign(stmt: ast.Assign) -> bool:
+    """Detect `acc = {**acc, ...}` / `[*acc, ...]` / `acc | {...}` / `acc + [...]` copies inside a loop."""
+    if len(stmt.targets) != 1 or not isinstance(stmt.targets[0], ast.Name):
+        return False
+    acc = stmt.targets[0].id
+    val = stmt.value
+    if isinstance(val, ast.Dict):
+        return any(
+            k is None and isinstance(v, ast.Name) and v.id == acc
+            for k, v in zip(val.keys, val.values)
+        )
+    if isinstance(val, (ast.List, ast.Tuple, ast.Set)):
+        return any(
+            isinstance(e, ast.Starred) and isinstance(e.value, ast.Name) and e.value.id == acc
+            for e in val.elts
+        )
+    if isinstance(val, ast.BinOp):
+        if isinstance(val.left, ast.Name) and val.left.id == acc:
+            if isinstance(val.op, ast.Add) and isinstance(val.right, (ast.List, ast.Tuple)):
+                return True
+            if isinstance(val.op, ast.BitOr) and isinstance(val.right, (ast.Dict, ast.Set)):
+                return True
+        if isinstance(val.right, ast.Name) and val.right.id == acc:
+            if isinstance(val.op, ast.Add) and isinstance(val.left, (ast.List, ast.Tuple)):
+                return True
+            if isinstance(val.op, ast.BitOr) and isinstance(val.left, (ast.Dict, ast.Set)):
+                return True
+    return False
 
 
 def _py_bool_op_count(expr: ast.AST | None) -> int:
@@ -373,6 +457,8 @@ def _py_measure_body(
         "stubs": 0,
         "panics": 0,
         "silent_fallbacks": [],
+        "unsafe_type_bypasses": [],
+        "quadratic_accumulators": [],
         "tokens": [],
     }
 
@@ -410,6 +496,11 @@ def _py_measure_body(
                 chain = _py_call_chain(cur)
                 if chain in {"breakpoint", "pdb.set_trace"}:
                     stats["stubs"] += 1
+                elif chain in {"cast", "typing.cast"} and not is_test:
+                    c_end = cur.end_lineno or cur.lineno
+                    line_slice = "\n".join(line_texts[max(0, cur.lineno - 2) : c_end])
+                    if not TYPE_JUSTIFICATION_RE.search(line_slice):
+                        stats["unsafe_type_bypasses"].append((cur.lineno, c_end, "unjustified_type_assertion"))
                 elif _py_call_name(cur) == "print" and cur.args:
                     first = cur.args[0]
                     if isinstance(first, ast.Constant) and isinstance(first.value, str):
@@ -418,7 +509,7 @@ def _py_measure_body(
             for child in ast.iter_child_nodes(cur):
                 stack.append(child)
 
-    def walk_stmt(stmt: ast.stmt, depth: int, *, in_except: bool = False) -> int:
+    def walk_stmt(stmt: ast.stmt, depth: int, *, in_except: bool = False, in_loop: bool = False) -> int:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             stats["tokens"].append("NESTED_DEF")
             return depth
@@ -430,15 +521,15 @@ def _py_measure_body(
             stats["tokens"].append("IF")
             scan_expr(stmt.test)
             for child in stmt.body:
-                local_max = max(local_max, walk_stmt(child, depth + 1))
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             local_max = max(local_max, depth + 1)
             if len(stmt.orelse) == 1 and isinstance(stmt.orelse[0], ast.If):
                 stats["tokens"].append("ELIF")
-                local_max = max(local_max, walk_stmt(stmt.orelse[0], depth))
+                local_max = max(local_max, walk_stmt(stmt.orelse[0], depth, in_except=in_except, in_loop=in_loop))
             elif stmt.orelse:
                 stats["tokens"].append("ELSE")
                 for child in stmt.orelse:
-                    local_max = max(local_max, walk_stmt(child, depth + 1))
+                    local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
                 local_max = max(local_max, depth + 1)
             return local_max
 
@@ -446,8 +537,10 @@ def _py_measure_body(
             stats["cc"] += 1
             stats["tokens"].append("FOR")
             scan_expr(stmt.iter)
-            for child in [*stmt.body, *stmt.orelse]:
-                local_max = max(local_max, walk_stmt(child, depth + 1))
+            for child in stmt.body:
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=True))
+            for child in stmt.orelse:
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             return max(local_max, depth + 1)
 
         if isinstance(stmt, ast.While):
@@ -455,14 +548,16 @@ def _py_measure_body(
             stats["max_bool_ops"] = max(stats["max_bool_ops"], _py_bool_op_count(stmt.test))
             stats["tokens"].append("WHILE")
             scan_expr(stmt.test)
-            for child in [*stmt.body, *stmt.orelse]:
-                local_max = max(local_max, walk_stmt(child, depth + 1))
+            for child in stmt.body:
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=True))
+            for child in stmt.orelse:
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             return max(local_max, depth + 1)
 
         if isinstance(stmt, (ast.Try, getattr(ast, "TryStar", ast.Try))):
             stats["tokens"].append("TRY")
             for child in stmt.body:
-                local_max = max(local_max, walk_stmt(child, depth + 1))
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             for handler in stmt.handlers:
                 stats["cc"] += 1
                 stats["tokens"].append("EXCEPT")
@@ -476,9 +571,9 @@ def _py_measure_body(
                             stats["panics"] += 1
                         stats["silent_fallbacks"].append((handler.lineno, h_end))
                 for child in handler.body:
-                    local_max = max(local_max, walk_stmt(child, depth + 1, in_except=True))
+                    local_max = max(local_max, walk_stmt(child, depth + 1, in_except=True, in_loop=in_loop))
             for child in [*stmt.orelse, *stmt.finalbody]:
-                local_max = max(local_max, walk_stmt(child, depth + 1))
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             return max(local_max, depth + 1)
 
         if isinstance(stmt, (ast.With, ast.AsyncWith)):
@@ -486,7 +581,7 @@ def _py_measure_body(
             for item in stmt.items:
                 scan_expr(item.context_expr)
             for child in stmt.body:
-                local_max = max(local_max, walk_stmt(child, depth + 1))
+                local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             return max(local_max, depth + 1)
 
         if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
@@ -500,7 +595,7 @@ def _py_measure_body(
                     stats["max_bool_ops"] = max(stats["max_bool_ops"], _py_bool_op_count(case.guard))
                 stats["tokens"].append("CASE")
                 for child in case.body:
-                    local_max = max(local_max, walk_stmt(child, depth + 1))
+                    local_max = max(local_max, walk_stmt(child, depth + 1, in_except=in_except, in_loop=in_loop))
             return max(local_max, depth + 1)
 
         stats["tokens"].append(type(stmt).__name__.upper())
@@ -525,6 +620,8 @@ def _py_measure_body(
         else:
             if isinstance(stmt, ast.AugAssign):
                 stats["tokens"].append(f"AUG:{type(stmt.op).__name__}")
+            if in_loop and not is_test and isinstance(stmt, ast.Assign) and _py_is_quadratic_acc_assign(stmt):
+                stats["quadratic_accumulators"].append((stmt.lineno, stmt.end_lineno or stmt.lineno))
             for field_name in ("value", "test", "target", "iter"):
                 val = getattr(stmt, field_name, None)
                 if isinstance(val, ast.AST):
@@ -641,6 +738,95 @@ def _py_is_passthrough_fn(fn: ast.FunctionDef | ast.AsyncFunctionDef, cc: int) -
     return True
 
 
+def _py_has_stacked_patch_decorators(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Return True when a test function stacks 3+ @patch decorators."""
+    count = 0
+    for dec in node.decorator_list:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        dec_chain = _py_expr_chain(target)
+        if dec_chain == "patch" or dec_chain.endswith((".patch", ".patch.object")) or dec_chain == "patch.object":
+            count += 1
+    return count >= 3
+
+
+def _py_collect_type_ignores(
+    relative: str,
+    text: str,
+    line_texts: list[str],
+    functions: list[FunctionMetrics],
+) -> list[dict[str, Any]]:
+    """Flag bare `# type: ignore` comments lacking error codes or justification."""
+    if "ignore" not in text:
+        return []
+    findings: list[dict[str, Any]] = []
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except tokenize.TokenError:
+        # expected: malformed edge tokens are ignored after ast.parse succeeded
+        return []
+    for tok in tokens:
+        if tok.type != tokenize.COMMENT or not PY_BARE_TYPE_IGNORE_RE.search(tok.string):
+            continue
+        ln = tok.start[0]
+        line_slice = "\n".join(line_texts[max(0, ln - 2) : ln])
+        if TYPE_JUSTIFICATION_RE.search(line_slice):
+            continue
+        findings.append(
+            {
+                "path": relative,
+                "symbol": _enclosing_symbol(functions, ln),
+                "start_line": ln,
+                "end_line": ln,
+                "kind": "unjustified_type_ignore",
+                "signal": "unsafe_type_bypass",
+                "action": "justify-or-parse",
+            }
+        )
+    return findings
+
+
+def _py_collect_sys_modules_mocks(
+    relative: str,
+    tree: ast.AST,
+    text: str,
+    functions: list[FunctionMetrics],
+) -> list[dict[str, Any]]:
+    """Detect sys.modules monkeypatching in Python test files."""
+    if "sys.modules" not in text:
+        return []
+    findings: list[dict[str, Any]] = []
+    for node in ast.walk(tree):
+        ln = getattr(node, "lineno", 0)
+        if ln <= 0:
+            continue
+        end_ln = getattr(node, "end_lineno", ln) or ln
+        hit = False
+        if isinstance(node, ast.Assign):
+            hit = any(isinstance(t, ast.Subscript) and _is_sys_modules_expr(t.value) for t in node.targets)
+        elif isinstance(node, ast.AugAssign):
+            hit = isinstance(node.target, ast.Subscript) and _is_sys_modules_expr(node.target.value)
+        elif isinstance(node, ast.Call):
+            chain = _py_call_chain(node)
+            if chain.endswith(("monkeypatch.setitem", "patch.dict")):
+                arg0 = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "in_dict"), None)
+                hit = _is_sys_modules_expr(arg0) or (
+                    isinstance(arg0, ast.Constant) and arg0.value == "sys.modules"
+                )
+        if hit:
+            findings.append(
+                {
+                    "path": relative,
+                    "symbol": _enclosing_symbol(functions, ln),
+                    "start_line": ln,
+                    "end_line": end_ln,
+                    "kind": "sys_modules_patch",
+                    "signal": "module_mocking",
+                    "action": "use-dependency-seam",
+                }
+            )
+    return findings
+
+
 def analyze_python_file(relative: str, text: str) -> FileAnalysis:
     is_test = is_test_path(relative)
     line_texts = text.splitlines()
@@ -654,6 +840,9 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
     cosmetic_tests: list[dict[str, Any]] = []
     abstractions: list[dict[str, Any]] = []
     passthroughs: list[dict[str, Any]] = []
+    unsafe_type_bypasses: list[dict[str, Any]] = []
+    module_mocking: list[dict[str, Any]] = []
+    quadratic_accumulators: list[dict[str, Any]] = []
 
     def visit_block(stmts: list[ast.stmt], prefix: str, *, in_protocol: bool = False, in_class: bool = False) -> None:
         for node in stmts:
@@ -713,6 +902,18 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                     issue = _py_inspect_test_fn(relative, symbol, node)
                     if issue is not None:
                         cosmetic_tests.append(issue)
+                    if _py_has_stacked_patch_decorators(node):
+                        module_mocking.append(
+                            {
+                                "path": relative,
+                                "symbol": symbol,
+                                "start_line": node.lineno,
+                                "end_line": end_line,
+                                "kind": "stacked_patch_decorators",
+                                "signal": "module_mocking",
+                                "action": "use-dependency-seam",
+                            }
+                        )
                 if not is_test:
                     for fb_start, fb_end in metrics["silent_fallbacks"]:
                         silent_fallbacks.append(
@@ -723,6 +924,30 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                                 "end_line": fb_end,
                                 "signal": "silent_fallback",
                                 "action": "surface-failure",
+                            }
+                        )
+                    for tb_start, tb_end, tb_kind in metrics["unsafe_type_bypasses"]:
+                        unsafe_type_bypasses.append(
+                            {
+                                "path": relative,
+                                "symbol": symbol,
+                                "start_line": tb_start,
+                                "end_line": tb_end,
+                                "kind": tb_kind,
+                                "signal": "unsafe_type_bypass",
+                                "action": "justify-or-parse",
+                            }
+                        )
+                    for qa_start, qa_end in metrics["quadratic_accumulators"]:
+                        quadratic_accumulators.append(
+                            {
+                                "path": relative,
+                                "symbol": symbol,
+                                "start_line": qa_start,
+                                "end_line": qa_end,
+                                "kind": "loop_accumulator_copy",
+                                "signal": "quadratic_accumulator",
+                                "action": "mutate-local-accumulator",
                             }
                         )
                     if not in_class and _py_is_passthrough_fn(node, metrics["cc"]):
@@ -738,7 +963,23 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                 visit_block(node.body, symbol, in_protocol=in_protocol, in_class=False)
 
     visit_block(tree.body, "")
-    return FileAnalysis(relative, "python", is_test, functions, silent_fallbacks, cosmetic_tests, abstractions, passthroughs)
+    if not is_test:
+        unsafe_type_bypasses.extend(_py_collect_type_ignores(relative, text, line_texts, functions))
+    else:
+        module_mocking.extend(_py_collect_sys_modules_mocks(relative, tree, text, functions))
+    return FileAnalysis(
+        relative,
+        "python",
+        is_test,
+        functions,
+        silent_fallbacks,
+        cosmetic_tests,
+        abstractions,
+        passthroughs,
+        unsafe_type_bypasses=unsafe_type_bypasses,
+        module_mocking=module_mocking,
+        quadratic_accumulators=quadratic_accumulators,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -953,17 +1194,25 @@ def _neutralize_shell_text(text: str, *, stack: str) -> tuple[str, dict[int, str
     return "".join(out), {ln: " ".join(parts) for ln, parts in comments.items()}
 
 
-def _find_matching_brace(code: str, open_idx: int) -> int:
+def _find_matching_delimiter(code: str, open_idx: int, open_ch: str, close_ch: str) -> int:
     depth = 0
     for idx in range(open_idx, len(code)):
         ch = code[idx]
-        if ch == "{":
+        if ch == open_ch:
             depth += 1
-        elif ch == "}":
+        elif ch == close_ch:
             depth -= 1
             if depth == 0:
                 return idx
     return len(code) - 1
+
+
+def _find_matching_brace(code: str, open_idx: int) -> int:
+    return _find_matching_delimiter(code, open_idx, "{", "}")
+
+
+def _find_matching_paren(code: str, open_idx: int) -> int:
+    return _find_matching_delimiter(code, open_idx, "(", ")")
 
 
 RUST_FN_HDR_RE = re.compile(r"\bfn\s+([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\([^;{}]*\)\s*(?:->\s*[^{;]+)?$")
@@ -1265,8 +1514,184 @@ MOCK_CALL_RE = re.compile(
 MOCK_ASSERT_RE = re.compile(r"\b(?:toHaveBeenCalled\w*|verify|Should\s+-Invoke)\b")
 
 
+def _detect_brace_unsafe_type_bypasses(
+    relative: str,
+    symbol: str,
+    masked_body: str,
+    body_offset: int,
+    line_offsets: list[int],
+    comments: dict[int, str],
+    *,
+    stack: str,
+) -> list[dict[str, Any]]:
+    """Detect chained casts, widen-then-assert, and unjustified non-const type assertions."""
+    if not re.search(r"\bas\b", masked_body):
+        return []
+    findings: list[dict[str, Any]] = []
+    flagged_lines: set[int] = set()
+    chained_re = TS_CHAINED_ASSERT_RE if stack == "typescript" else DART_CHAINED_ASSERT_RE
+    widen_re = TS_WIDEN_DECL_RE if stack == "typescript" else DART_WIDEN_DECL_RE
+    single_re = TS_SINGLE_ASSERT_RE if stack == "typescript" else DART_SINGLE_ASSERT_RE
+
+    def _comment_around(ln: int) -> str:
+        return f"{comments.get(ln - 1, '')} {comments.get(ln, '')}"
+
+    def _record(s_line: int, e_line: int, kind: str) -> None:
+        flagged_lines.update(range(s_line, e_line + 1))
+        findings.append(
+            {
+                "path": relative,
+                "symbol": symbol,
+                "start_line": s_line,
+                "end_line": e_line,
+                "kind": kind,
+                "signal": "unsafe_type_bypass",
+                "action": "justify-or-parse",
+            }
+        )
+
+    for m in chained_re.finditer(masked_body):
+        s_line = _line_at(line_offsets, body_offset + m.start())
+        e_line = _line_at(line_offsets, body_offset + m.end())
+        if s_line in flagged_lines or STRICT_SAFETY_RE.search(_comment_around(s_line)):
+            continue
+        _record(s_line, e_line, "chained_type_assertion")
+
+    for m in widen_re.finditer(masked_body):
+        var_name = m.group(1)
+        narrow_re = re.compile(
+            rf"\b{re.escape(var_name)}\s+as\s+(?!const\b|unknown\b|any\b|dynamic\b|Object\b)[A-Za-z_$]"
+        )
+        m2 = narrow_re.search(masked_body, m.end())
+        if m2 is None:
+            continue
+        s_line = _line_at(line_offsets, body_offset + m2.start())
+        e_line = _line_at(line_offsets, body_offset + m2.end())
+        if s_line in flagged_lines or STRICT_SAFETY_RE.search(_comment_around(s_line)):
+            continue
+        _record(s_line, e_line, "widen_then_assert")
+
+    for m in single_re.finditer(masked_body):
+        s_line = _line_at(line_offsets, body_offset + m.start())
+        e_line = _line_at(line_offsets, body_offset + m.end())
+        if s_line in flagged_lines or TYPE_JUSTIFICATION_RE.search(_comment_around(s_line)):
+            continue
+        _record(s_line, e_line, "unjustified_type_assertion")
+
+    return findings
+
+
+def _detect_brace_quadratic_accumulators(
+    relative: str,
+    code: str,
+    line_offsets: list[int],
+    functions: list[FunctionMetrics],
+    *,
+    stack: str,
+) -> list[dict[str, Any]]:
+    """Detect O(n^2) accumulator spreads/copies inside JS/TS reduce and Dart fold callbacks."""
+    findings: list[dict[str, Any]] = []
+    if stack == "typescript":
+        if ".reduce" not in code:
+            return findings
+        for m in TS_REDUCE_RE.finditer(code):
+            acc = m.group(1)
+            open_paren = code.find("(", m.start())
+            if open_paren == -1:
+                continue
+            close_paren = _find_matching_paren(code, open_paren)
+            cb_body = code[m.end() : close_paren]
+            acc_re = re.compile(
+                rf"\.\.\.\s*{re.escape(acc)}\b|"
+                rf"\bObject\.assign\s*\(\s*\{{\s*\}}\s*,\s*{re.escape(acc)}\b|"
+                rf"\b{re.escape(acc)}\s*\.\s*(?:concat|slice)\s*\("
+            )
+            if acc_re.search(cb_body):
+                s_line = _line_at(line_offsets, m.start())
+                e_line = _line_at(line_offsets, close_paren)
+                findings.append(
+                    {
+                        "path": relative,
+                        "symbol": _enclosing_symbol(functions, s_line),
+                        "start_line": s_line,
+                        "end_line": e_line,
+                        "kind": "reduce_accumulator_copy",
+                        "signal": "quadratic_accumulator",
+                        "action": "mutate-local-accumulator",
+                    }
+                )
+        return findings
+
+    if stack != "dart" or ".fold" not in code:
+        return findings
+
+    for m in DART_FOLD_RE.finditer(code):
+        open_paren = code.find("(", m.start())
+        if open_paren == -1:
+            continue
+        close_paren = _find_matching_paren(code, open_paren)
+        args = code[open_paren + 1 : close_paren]
+        depth = 0
+        comma = -1
+        for idx, ch in enumerate(args):
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth = max(0, depth - 1)
+            elif ch == "," and depth == 0:
+                comma = idx
+                break
+        if comma == -1:
+            continue
+        cb_part = args[comma + 1 :]
+        pos = 0
+        acc = ""
+        cb_body = ""
+        while True:
+            p_open = cb_part.find("(", pos)
+            if p_open == -1:
+                break
+            p_close = _find_matching_paren(cb_part, p_open)
+            if not re.match(r"\s*(?:async\s*)?(?:=>|\{)", cb_part[p_close + 1 :]):
+                pos = p_close + 1
+                continue
+            param_str = cb_part[p_open + 1 : p_close]
+            p_depth = 0
+            p_comma = -1
+            for idx, ch in enumerate(param_str):
+                if ch in "([{<":
+                    p_depth += 1
+                elif ch in ")]}>":
+                    p_depth = max(0, p_depth - 1)
+                elif ch == "," and p_depth == 0:
+                    p_comma = idx
+                    break
+            if p_comma != -1:
+                m_acc = re.search(r"([A-Za-z_]\w*)$", param_str[:p_comma].strip())
+                if m_acc:
+                    acc = m_acc.group(1)
+                    cb_body = cb_part[p_close + 1 :]
+            break
+        if acc and re.search(rf"\.\.\.\s*{re.escape(acc)}\b", cb_body):
+            s_line = _line_at(line_offsets, m.start())
+            e_line = _line_at(line_offsets, close_paren)
+            findings.append(
+                {
+                    "path": relative,
+                    "symbol": _enclosing_symbol(functions, s_line),
+                    "start_line": s_line,
+                    "end_line": e_line,
+                    "kind": "fold_accumulator_copy",
+                    "signal": "quadratic_accumulator",
+                    "action": "mutate-local-accumulator",
+                }
+            )
+    return findings
+
+
 def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> FileAnalysis:
     is_test = is_test_path(relative)
+    is_ts_typed = stack == "typescript" and Path(relative).suffix.lower() in TS_TYPE_SUFFIXES
     if stack in ("shell", "powershell"):
         code, comments = _neutralize_shell_text(text, stack=stack)
     else:
@@ -1275,6 +1700,10 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
     line_offsets = [idx for idx, ch in enumerate(code) if ch == "\n"]
     spans = _extract_brace_functions(code, line_offsets, stack=stack)
     functions: list[FunctionMetrics] = []
+    unsafe_type_bypasses: list[dict[str, Any]] = []
+    module_mocking: list[dict[str, Any]] = []
+    quadratic_accumulators: list[dict[str, Any]] = []
+
     for idx, span in enumerate(spans):
         children = [
             other
@@ -1321,6 +1750,18 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
                 tokens=metrics["tokens"],
             )
         )
+        if not is_test and (is_ts_typed or stack == "dart"):
+            unsafe_type_bypasses.extend(
+                _detect_brace_unsafe_type_bypasses(
+                    relative,
+                    symbol,
+                    masked_body,
+                    span["open_idx"] + 1,
+                    line_offsets,
+                    comments,
+                    stack=stack,
+                )
+            )
 
     silent_fallbacks: list[dict[str, Any]] = []
     cosmetic_tests: list[dict[str, Any]] = []
@@ -1359,6 +1800,20 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
                         "action": "strengthen-test",
                     }
                 )
+        if stack == "typescript" and "mock" in code:
+            for m in TS_MODULE_MOCK_RE.finditer(code):
+                s_line = _line_at(line_offsets, m.start())
+                module_mocking.append(
+                    {
+                        "path": relative,
+                        "symbol": _enclosing_symbol(functions, s_line),
+                        "start_line": s_line,
+                        "end_line": s_line,
+                        "kind": "whole_module_mock",
+                        "signal": "module_mocking",
+                        "action": "use-dependency-seam",
+                    }
+                )
     else:
         for m in CATCH_EMPTY_OR_CONST_RE.finditer(code):
             s_line = _line_at(line_offsets, m.start())
@@ -1366,16 +1821,23 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
             around = " ".join(comments.get(ln, "") for ln in range(max(1, s_line - 1), e_line + 1))
             if RATIONALE_RE.search(around):
                 continue
-            enclosing = next((fn.symbol for fn in reversed(functions) if fn.start_line <= s_line <= fn.end_line), "<module>")
             silent_fallbacks.append(
                 {
                     "path": relative,
-                    "symbol": enclosing,
+                    "symbol": _enclosing_symbol(functions, s_line),
                     "start_line": s_line,
                     "end_line": e_line,
                     "signal": "silent_fallback",
                     "action": "surface-failure",
                 }
+            )
+        if stack in ("typescript", "dart"):
+            quadratic_accumulators = _detect_brace_quadratic_accumulators(
+                relative,
+                code,
+                line_offsets,
+                functions,
+                stack=stack,
             )
         if stack in ("typescript", "dart", "rust"):
             for m in re.finditer(r"\b(?:interface|abstract\s+class|trait)\s+([A-Za-z_]\w*)", code):
@@ -1390,7 +1852,19 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
                     }
                 )
 
-    return FileAnalysis(relative, stack, is_test, functions, silent_fallbacks, cosmetic_tests, abstractions, [])
+    return FileAnalysis(
+        relative,
+        stack,
+        is_test,
+        functions,
+        silent_fallbacks,
+        cosmetic_tests,
+        abstractions,
+        [],
+        unsafe_type_bypasses=unsafe_type_bypasses,
+        module_mocking=module_mocking,
+        quadratic_accumulators=quadratic_accumulators,
+    )
 
 
 def analyze_file_text(relative: str, text: str) -> FileAnalysis | None:
@@ -1699,6 +2173,8 @@ def rank_hotspots(
             "stubs": stubs,
             "panics": panics,
             "silent_fallbacks": len(a.silent_fallbacks),
+            "unsafe_type_bypasses": len(a.unsafe_type_bypasses),
+            "quadratic_accumulators": len(a.quadratic_accumulators),
             "hotspot_rank_key": (commits * max_cc) if git_status == "measured" else max_cc,
         }
         if coupling is not None and a.path in coupling:
@@ -1805,6 +2281,18 @@ def run_scan(
         key=lambda item: (item["path"], item["start_line"], item["symbol"]),
     )
     premature_abstractions = resolve_premature_abstractions(analyses, raw_texts)
+    unsafe_type_bypasses = sorted(
+        (item for a in analyses for item in a.unsafe_type_bypasses),
+        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+    )
+    module_mocking = sorted(
+        (item for a in analyses for item in a.module_mocking),
+        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+    )
+    quadratic_accumulators = sorted(
+        (item for a in analyses for item in a.quadratic_accumulators),
+        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+    )
 
     stacks_seen = sorted({a.stack for a in analyses})
     return {
@@ -1825,6 +2313,9 @@ def run_scan(
             "cosmetic_tests": len(cosmetic_tests),
             "silent_fallbacks": len(silent_fallbacks),
             "premature_abstractions": len(premature_abstractions),
+            "unsafe_type_bypasses": len(unsafe_type_bypasses),
+            "module_mocking": len(module_mocking),
+            "quadratic_accumulators": len(quadratic_accumulators),
         },
         "top_functions": [fn.to_dict() for fn in worst_functions[:top]],
         "hotspots": hotspots,
@@ -1833,8 +2324,36 @@ def run_scan(
             "cosmetic_tests": cosmetic_tests[:top],
             "silent_fallbacks": silent_fallbacks[:top],
             "premature_abstractions": premature_abstractions[:top],
+            "unsafe_type_bypasses": unsafe_type_bypasses[:top],
+            "module_mocking": module_mocking[:top],
+            "quadratic_accumulators": quadratic_accumulators[:top],
         },
     }
+
+
+def _new_guardrail_items(cur_items: list[dict[str, Any]], base_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return guardrail/low-evidence findings exceeding baseline per (symbol, kind) count."""
+    base_counts: Counter[tuple[str, str]] = Counter(
+        (item["symbol"], item.get("kind", item.get("signal", "")))
+        for item in base_items
+    )
+    added: list[dict[str, Any]] = []
+    for item in cur_items:
+        key = (item["symbol"], item.get("kind", item.get("signal", "")))
+        if base_counts[key] > 0:
+            base_counts[key] -= 1
+            continue
+        added.append(
+            {
+                "path": item["path"],
+                "symbol": item["symbol"],
+                "start_line": item["start_line"],
+                "end_line": item["end_line"],
+                "signal": item.get("kind") or item.get("signal", ""),
+                "action": item["action"],
+            }
+        )
+    return added
 
 
 def run_diff(
@@ -1961,24 +2480,37 @@ def run_diff(
                             }
                         )
 
-            old_fallbacks = len(base_analysis.silent_fallbacks) if base_analysis is not None else 0
-            if len(cur_analysis.silent_fallbacks) > old_fallbacks:
-                for fb in cur_analysis.silent_fallbacks[old_fallbacks:]:
-                    guardrail_regressions.append(fb)
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.silent_fallbacks,
+                    base_analysis.silent_fallbacks if base_analysis is not None else [],
+                )
+            )
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.unsafe_type_bypasses,
+                    base_analysis.unsafe_type_bypasses if base_analysis is not None else [],
+                )
+            )
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.quadratic_accumulators,
+                    base_analysis.quadratic_accumulators if base_analysis is not None else [],
+                )
+            )
         else:
-            old_cosmetic = len(base_analysis.cosmetic_tests) if base_analysis is not None else 0
-            if len(cur_analysis.cosmetic_tests) > old_cosmetic:
-                for ct in cur_analysis.cosmetic_tests[old_cosmetic:]:
-                    guardrail_regressions.append(
-                        {
-                            "path": ct["path"],
-                            "symbol": ct["symbol"],
-                            "start_line": ct["start_line"],
-                            "end_line": ct["end_line"],
-                            "signal": ct["kind"],
-                            "action": ct["action"],
-                        }
-                    )
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.cosmetic_tests,
+                    base_analysis.cosmetic_tests if base_analysis is not None else [],
+                )
+            )
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.module_mocking,
+                    base_analysis.module_mocking if base_analysis is not None else [],
+                )
+            )
 
     regressions.sort(key=lambda r: (r["path"], r["start_line"], r["symbol"], r["signal"]))
     guardrail_regressions.sort(key=lambda r: (r["path"], r["start_line"], r["symbol"], r["signal"]))
@@ -2011,13 +2543,16 @@ def format_markdown(payload: dict[str, Any]) -> str:
     )
     if mode == "scan":
         lines.append(
-            "- Files: {files} | Prod functions: {fns} | Duplicate groups: {dups} | Cosmetic tests: {ct} | Silent fallbacks: {sf} | Premature abstractions (advisory): {pa}".format(
+            "- Files: {files} | Prod functions: {fns} | Duplicate groups: {dups} | Cosmetic tests: {ct} | Silent fallbacks: {sf} | Premature abstractions (advisory): {pa} | Unsafe type bypasses: {utb} | Module mocking: {mm} | Quadratic accumulators: {qa}".format(
                 files=summary["files_scanned"],
                 fns=summary["production_functions"],
                 dups=summary["duplicate_groups"],
                 ct=summary["cosmetic_tests"],
                 sf=summary["silent_fallbacks"],
                 pa=summary["premature_abstractions"],
+                utb=summary["unsafe_type_bypasses"],
+                mm=summary["module_mocking"],
+                qa=summary["quadratic_accumulators"],
             )
         )
         if payload["hotspots"]:

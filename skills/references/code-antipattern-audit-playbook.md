@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-02"
@@ -14,12 +14,23 @@ risk_level: medium
 security_impact: none
 docs_impact: yes
 linked_systems:
+  - skills/002-sg-maintain/SKILL.md
   - skills/010-sg-technical/SKILL.md
+  - skills/102-sg-start/SKILL.md
+  - skills/103-sg-verify/SKILL.md
+  - skills/105-sg-check/SKILL.md
+  - skills/106-sg-fix/SKILL.md
+  - skills/400-sg-audit/SKILL.md
   - skills/010-sg-technical/references/technical-audit-protocol.md
   - skills/010-sg-technical/references/technical-project-audit.md
   - skills/010-sg-technical/references/technical-file-audit.md
+  - skills/010-sg-technical/references/technical-global-audit.md
+  - skills/010-sg-technical/references/technical-router.md
+  - skills/010-sg-technical/references/performance-audit-playbook.md
   - skills/400-sg-audit/references/audit-scope-and-routing.md
+  - skills/400-sg-audit/references/audit-consolidation-and-proof.md
   - skills/references/clean-code-quality-contract.md
+  - skills/references/implementation-excellence-preflight.md
   - skills/references/skill-invocation-registry.json
   - tools/code_antipattern_probe.py
   - tools/test_code_antipattern_probe.py
@@ -34,6 +45,7 @@ evidence:
   - "Operator request 2026-12-02: add deterministic change-risk, structural-signal, and duplication anti-pattern detection to technical code audits."
   - "Inspired by https://github.com/minikin/cargo-crap (cargo-crap and crapts): CRAP metric, unweighted structural signal vector, regression/delta gating, and 3-question duplicate triage."
   - "Operator approval 2026-12-02: extend anti-pattern audits with Git churn x complexity hotspots, AI false-guardrail checks (cosmetic tests, silent fallbacks, premature abstractions), and the zero-dependency local probe tools/code_antipattern_probe.py."
+  - "Operator selection 2026-12-02 (Option 1 + system-wide wiring): selectively inspired by https://github.com/dmmulroy/anti-slop, add unsafe_type_bypasses, module_mocking, and quadratic_accumulators while excluding stylistic/Effect-framework dogma and external plugin installs, and wire across development, fix, check, verify, audit, and maintenance workflows."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -104,11 +116,14 @@ Do not recommend merging `shared-shape-only` or `structural-obligation` groups m
 
 Combine per-file Git commit frequency (`--since "90 days ago"`) with unweighted structural risk (`max_cc`, `max_nesting`, `bumps`, `panics`) and optional import coupling (`fan_in`/`fan_out` from `tools/code_context_graph.py`) to rank unstable customer-regression zones above untouched legacy code. Never invent an opaque composite health grade; report raw churn and structural counts separately, and label shallow or non-Git repositories `git_history: unavailable`.
 
-## Lane 5 — AI-Drift And False-Guardrail Anti-Patterns
+## Lane 5 — AI-Drift, False-Guardrail And Low-Evidence Anti-Patterns
 
 - `cosmetic_tests`: assertionless tests, tautological assertions (`assert True`, `expect(true).toBe(true)`), or over-mocked tests verifying only mock calls without behavioral/state assertions (`-> strengthen-test`).
 - `silent_fallbacks`: production `catch`/`except` blocks silently dropping errors or returning empty/default values (`pass`, `None`, `null`, `[]`, `{}`) with no logging, diagnostic signal, re-raise, or explicit rationale comment (`-> surface-failure`).
 - `premature_abstractions`: single-implementation `interface`/`abstract class`/`ABC`/`Protocol`/`trait` or single-caller pass-through wrappers adding indirection without a real provider/boundary seam, respecting Rule of Three / AHA (`advisory`, `-> inline-abstraction`).
+- `unsafe_type_bypasses`: chained assertions (`as X as Y`), widen-then-assert, and unjustified non-const type assertions / `typing.cast` / bare `# type: ignore` lacking a `SAFETY:`/`INVARIANT:`/`intentional` rationale (excluding `as const` and `import`/`export` aliases) (`-> justify-or-parse`).
+- `module_mocking`: whole-module mocking in tests (`vi.mock`, `vi.doMock`, `jest.mock`, `jest.doMock`, `jest.unstable_mockModule`, `mock.module`, Python `sys.modules` patching, or `>= 3` stacked `@patch` decorators) instead of real dependency seams (`-> use-dependency-seam`).
+- `quadratic_accumulators`: O(n²) accumulator copies inside reducers or loops (TS/JS `.reduce`/`.reduceRight` spreads/`Object.assign({}, acc)`/`concat`/`slice`, Dart `.fold` spreads, Python loop dict/list copy reassignment) (`-> mutate-local-accumulator`).
 
 ## Local Zero-Dependency Probe (`tools/code_antipattern_probe.py`)
 
@@ -140,7 +155,7 @@ Every reported finding must include:
 - **Target & exact span:** symbol name and `file:line-line` range.
 - **Signal & delta:** signal name, measured value, and `old -> new` delta when a baseline or diff exists.
 - **Concrete impact:** maintenance, breakage, crash, or divergence risk (never bare aesthetic preference).
-- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `surface-failure`, or `inline-abstraction`.
+- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
 
 Read-only boundary: findings never grant fix authority; mutation requires explicit fix scope or an active lifecycle contract.
 
@@ -148,7 +163,7 @@ Read-only boundary: findings never grant fix authority; mutation requires explic
 
 Report a compact `Anti-Pattern & Risk Gate` line:
 
-`scope · mode (baseline/delta/snapshot) · CRAP/untested-complexity · structural signals · duplicate triage · hotspots · AI guardrails · tool/coverage limits`
+`scope · mode (baseline/delta/snapshot) · CRAP/untested-complexity · structural signals · duplicate triage · hotspots · AI guardrails & low-evidence signals · tool/coverage limits`
 
 Use exactly one verdict: `pass` | `partial` | `fail` | `not applicable`.
 

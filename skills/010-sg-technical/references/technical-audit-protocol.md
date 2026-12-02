@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-03"
 updated: "2026-12-02"
@@ -32,6 +32,6 @@ For authored code, apply `skills/references/clean-code-quality-contract.md` and 
 
 For project or global authored-code scope, apply `skills/references/dead-code-obsolescence-audit.md` and report its separate coverage verdict. Apply it to narrower scopes when unused, unreachable, obsolete, legacy, compatibility, deprecation, or cleanup concerns are explicit. Governed contexts orient discovery, while a separately derived application reachability graph and language-native evidence establish reachability; the ShipGlows skill/resource activation graph is never application-code proof.
 
-For project or global authored-code scope—and for narrower file, directory, diff, or PR audits naming complexity, duplication, maintainability, change-risk, CRAP, or anti-pattern concerns—apply `skills/references/code-antipattern-audit-playbook.md` and report an `Anti-Pattern & Risk Gate`. Use the zero-dependency local probe `tools/code_antipattern_probe.py` alongside declared ecosystem analyzers when available: keep the six structural signals unweighted, prefer delta/regression checks over composite scores, prioritize Git churn × complexity hotspots, check AI false-guardrails (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`), never fabricate CRAP without coverage or install missing scanners, and run 3-question semantic triage before proposing duplicate merges.
+For project or global authored-code scope—and for narrower file, directory, diff, or PR audits naming complexity, duplication, maintainability, change-risk, CRAP, or anti-pattern concerns—apply `skills/references/code-antipattern-audit-playbook.md` and report an `Anti-Pattern & Risk Gate`. Use the zero-dependency local probe `tools/code_antipattern_probe.py` alongside declared ecosystem analyzers when available: keep the six structural signals unweighted, prefer delta/regression checks over composite scores, prioritize Git churn × complexity hotspots, check AI false-guardrails and low-evidence signals (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`, `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`), never fabricate CRAP without coverage or install missing scanners, and run 3-question semantic triage before proposing duplicate merges.
 
 For applicable security scope, apply `skills/references/owasp-application-security-awareness.md` and report an `OWASP Security Gate`; map findings to relevant Top 10:2025 categories, selected ASVS v5.0.0 requirements, evidence, and residual owner route. Do not claim full OWASP coverage from static evidence or a scanner. In Claude Code, findings from the built-in `/security-review` command (diff scope only) are candidate evidence for this gate: verify each against the code before reporting it, and still audit the requested scope beyond the diff.

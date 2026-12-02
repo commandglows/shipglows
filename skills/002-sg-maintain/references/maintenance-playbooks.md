@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-10-20"
+updated: "2026-12-02"
 status: active
 source_skill: 002-sg-maintain
 scope: maintenance-playbooks
@@ -20,6 +20,8 @@ linked_systems:
   - skills/references/audit-cadence-matrix.json
   - skills/references/next-outcome-selection.md
   - skills/references/vercel-cost-conscious-operations.md
+  - skills/references/code-antipattern-audit-playbook.md
+  - tools/code_antipattern_probe.py
 depends_on:
   - artifact: skills/references/master-workflow-lifecycle.md
     artifact_version: "1.8.0"
@@ -57,7 +59,7 @@ triage and not the mutating `full` lifecycle. Inspect the current project only:
 - dependencies and supply-chain posture
 - security and trust-boundary gaps
 - documentation and governance drift, plus the read-only workflow tidy inventory (`tools/project_docs_tidy_audit.py`) as a proposal when its `--check` or the `workflow-tidy` cadence says due
-- checks, audits, and quality debt
+- checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails, and low-evidence anti-patterns as a proposal routed to `010-sg-technical audit`
 - stale generated, cache, build, or task residue only when ownership and disposability can be classified without deleting it
 
 Deduplicate findings by evidence identity, rank them by risk and leverage, name
@@ -102,7 +104,7 @@ For broad maintenance, collect independent read-only evidence first, then sequen
 
 Run `300-sg-docs tidy` inside the docs lane whenever `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/project_docs_tidy_audit.py" . --check` reports `due` (operational trigger, primary) or `tools/audit_cadence_status.py` reports the `workflow-tidy` domain overdue (time backstop); its own approval packet still gates every move, and a declined or deferred packet is reported, not retried in the same run.
 
-Use the shared lifecycle for readiness, validation, documentation reflection, closure, and ship. A finding crosses the implementation threshold when it is not safely resolved as factual read-only reporting and needs a durable work item or write.
+Use the shared lifecycle for readiness, validation, documentation reflection, closure, and ship; the `010-sg-technical audit` / `400-sg-audit` pass includes the `Anti-Pattern & Risk Gate` and Git churn × complexity hotspots. A finding crosses the implementation threshold when it is not safely resolved as factual read-only reporting and needs a durable work item or write.
 
 ## Delegated Roles
 

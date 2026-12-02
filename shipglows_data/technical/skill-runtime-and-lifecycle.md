@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.47.0"
+artifact_version: "2.48.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-02"
@@ -872,3 +872,4 @@ Proof and limits: `workflow/specs/quality-first-core-continuation-pilot.md` and
 the old pre-action checkpoints; declarations do not measure actual agent sessions.
 
 - Proportionate reporting distinguishes verified record confirmation, one factual question, and substantive work reports. Work-report conditions take precedence; real closure keeps reflection gates. See `../workflow/audits/2026-09-05-proportionate-reporting.md` for declared costs and fresh replay limitations.
+- System-wide anti-pattern and diff-probe wiring (2026-12-02): `skills/references/clean-code-quality-contract.md` and `skills/references/implementation-excellence-preflight.md` propagate read-only `tools/code_antipattern_probe.py` checks (`diff` / `scan` including AI false-guardrails and `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`) across `001-sg-build`, `102-sg-start`, `103-sg-verify`, `106-sg-fix`, and `010-sg-technical` without altering baseline token budgets; `103-sg-verify` registers `code-antipattern-audit` as a conditional gate loaded from `skills/103-sg-verify/references/verification-excellence.md`, alongside direct workflow leaves in `002-sg-maintain`, `105-sg-check`, `400-sg-audit`, and `010-sg-technical` (`technical-global-audit.md`, `technical-router.md`, `performance-audit-playbook.md`).

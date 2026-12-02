@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.14.0"
+artifact_version: "0.15.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-08-27"
+updated: "2026-12-02"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -60,6 +60,7 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `tui/`: cockpit terminal optionnel en lecture seule pour projets, taches, audits, specs et diagnostics.
 - `templates/`: templates d'artefacts versionnes.
 - `tools/shipglows_metadata_lint.py`: linter des frontmatters ShipGlows.
+- `tools/code_antipattern_probe.py`: sonde locale stdlib sans dependance externe (CRAP, signaux structurels, duplicatas, hotspots churn × complexite, faux garde-fous IA et signaux faible preuve `scan`/`diff`), adossee a `skills/references/code-antipattern-audit-playbook.md`.
 - `shipglows_data/workflow/playbooks/spec-driven-workflow.md`: doctrine de workflow.
 - `shipglows_data/technical/metadata-migration-guide.md`: doctrine de migration metadata.
 - `shipglows_data/editorial/content-map.md`: carte des surfaces de contenu, pages piliers, cocons semantiques et destinations de repurposing.

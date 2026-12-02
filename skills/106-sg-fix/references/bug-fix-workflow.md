@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: "shipglows"
 created: "2026-06-10"
-updated: "2026-08-12"
+updated: "2026-12-02"
 status: active
 source_skill: 106-sg-fix
 scope: "bug-fix-workflow"
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - "skills/106-sg-fix/SKILL.md"
+  - "skills/references/code-antipattern-audit-playbook.md"
+  - "tools/code_antipattern_probe.py"
   - "shipglows_data/workflow/bugs/*.md"
   - "shipglows_data/workflow/BUGS.md"
 depends_on:
@@ -105,6 +107,7 @@ When classified `direct`:
 - mark task in progress only when a clear tracker row exists
 - re-read trackers immediately before edits
 - run relevant checks and at least one user-story sanity check
+- on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref>` so the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, or cosmetic/module-mocked tests
 - append a Fix Attempts row
 - keep status `fix-attempted` until retest evidence exists
 - allow `fixed-pending-verify` only after passing retest
