@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""Deterministic tests for tools/code_antipattern_probe.py."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from tools.code_antipattern_probe import run_diff, run_scan
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
+def _init_git_repo(root: Path) -> None:
+    _git(root, "init")
+    _git(root, "config", "user.email", "test@shipglows.local")
+    _git(root, "config", "user.name", "ShipGlows Test")
+
+
+class CodeAntiPatternProbeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def test_python_ast_signals_and_nested_function_isolation(self) -> None:
+        (self.root / "module.py").write_text(
+            """def outer(a, b, c, d):
+    if a and b or c:
+        for i in range(3):
+            if i > 1:
+                pass
+    elif d:
+        while False:
+            if True:
+                break
+
+    def inner_helper(x):
+        if x:
+            raise NotImplementedError("later")
+        assert x > 0
+        return x
+
+    return inner_helper(1)
+""",
+            encoding="utf-8",
+        )
+
+        result = run_scan(self.root)
+        by_sym = {fn["symbol"]: fn for fn in result["top_functions"]}
+
+        outer = by_sym["outer"]
+        inner = by_sym["outer::inner_helper"]
+
+        # outer: 1 + if(1) + bool_op(2) + for(1) + if(1) + elif(1) + while(1) + if(1) = 9
+        self.assertEqual(9, outer["cc"])
+        self.assertEqual(3, outer["nesting"])  # elif(depth 1) -> while(depth 2) -> if(depth 3)
+        self.assertEqual(1, outer["bumps"])    # top-level `if` chain is 1 statement reaching depth 3
+        self.assertEqual(2, outer["bool_ops"]) # `a and b or c`
+        self.assertEqual(0, outer["stubs"])    # inner's NotImplementedError not double-counted
+        self.assertEqual(0, outer["panics"])   # inner's assert not double-counted
+
+        self.assertEqual(2, inner["cc"])
+        self.assertEqual(1, inner["stubs"])
+        self.assertEqual(1, inner["panics"])
+
+    def test_brace_languages_ts_dart_rust_and_shell_ignore_strings_and_comments(self) -> None:
+        (self.root / "handler.ts").write_text(
+            """export function processOrder(a: boolean, b: boolean, c: boolean, input: any) {
+  // Comments with .unwrap() todo!() if (x) { if (y) {} } and throw new Error("TODO") must be ignored
+  const msg = "if (a && b && c) { debugger; throw new Error('TODO'); }";
+  // @ts-ignore
+  const forced = input!.id as any;
+  if (a && b && c) {
+    for (let i = 0; i < 2; i++) {
+      if (i === 1) {
+        return forced;
+      }
+    }
+  }
+  throw new Error("TODO: finish branch");
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "client.dart").write_text(
+            """class ApiClient {
+  Future<void> send(String? id, dynamic payload) async {
+    // UnimplementedError() inside comment is ignored
+    final note = "dynamic x = y!; catch (e) {}";
+    if (id != null && id.isNotEmpty) {
+      print(id!);
+    }
+    throw UnimplementedError("TODO");
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "worker.rs").write_text(
+            """pub fn run_job(flag: bool, life: &str) -> i32 {
+    let text = "todo!() panic!() .unwrap()";
+    if flag {
+        return text.len().try_into().unwrap();
+    }
+    todo!("missing")
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "deploy.ps1").write_text(
+            """function Invoke-Clean {
+    # -ErrorAction SilentlyContinue in comment is ignored
+    $note = "-ErrorAction SilentlyContinue"
+    Get-Item "foo" -ErrorAction SilentlyContinue
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "build.sh").write_text(
+            """build_step() {
+  local base=${#1}
+  if [ "$base" -gt 0 ]; then
+    echo "ok"
+  fi
+}
+
+next_step() {
+  echo "done"
+}
+""",
+            encoding="utf-8",
+        )
+
+        result = run_scan(self.root)
+        by_path = {fn["path"]: fn for fn in result["top_functions"]}
+        by_sym = {(fn["path"], fn["symbol"]): fn for fn in result["top_functions"]}
+
+        ts_fn = by_path["handler.ts"]
+        self.assertEqual(3, ts_fn["nesting"])   # if -> for -> if
+        self.assertEqual(1, ts_fn["bumps"])
+        self.assertEqual(2, ts_fn["bool_ops"])  # a && b && c
+        self.assertEqual(1, ts_fn["stubs"])     # throw new Error("TODO: ...")
+        self.assertEqual(3, ts_fn["panics"])    # input!, as any, @ts-ignore
+
+        dart_fn = by_path["client.dart"]
+        self.assertEqual(1, dart_fn["stubs"])   # UnimplementedError
+        self.assertEqual(2, dart_fn["panics"])  # id! + dynamic
+
+        rust_fn = by_path["worker.rs"]
+        self.assertEqual(1, rust_fn["stubs"])   # real todo!(), string ignored
+        self.assertEqual(1, rust_fn["panics"])  # real .unwrap(), string ignored
+
+        ps_fn = by_path["deploy.ps1"]
+        self.assertEqual(1, ps_fn["panics"])    # real -ErrorAction SilentlyContinue only
+
+        sh_fn = by_sym[("build.sh", "build_step")]
+        next_sh_fn = by_sym[("build.sh", "next_step")]
+        self.assertLess(sh_fn["end_line"], next_sh_fn["start_line"])
+        self.assertEqual(2, sh_fn["cc"])
+
+    def test_lcov_computes_exact_crap_and_absent_lcov_is_not_measured(self) -> None:
+        (self.root / "calc.py").write_text(
+            """def branchy(a, b, c):
+    if a:
+        if b:
+            return 1
+        elif c:
+            return 2
+    return 0
+""",
+            encoding="utf-8",
+        )
+        (self.root / "widget.dart").write_text(
+            """int score(bool x) {
+  if (x) {
+    return 10;
+  }
+  return 0;
+}
+""",
+            encoding="utf-8",
+        )
+
+        no_cov = run_scan(self.root)
+        self.assertEqual("not_measured", no_cov["coverage_status"])
+        self.assertTrue(all("crap" not in fn for fn in no_cov["top_functions"]))
+
+        lcov = self.root / "lcov.info"
+        # calc.py: lines 2..7 -> 2 covered out of 4 DA lines = 50.0%
+        # widget.dart: lines 2..5 -> 2 covered out of 2 DA lines = 100.0%
+        lcov.write_text(
+            """SF:calc.py
+DA:2,1
+DA:3,0
+DA:4,0
+DA:7,1
+end_of_record
+SF:./widget.dart
+DA:2,1
+DA:3,1
+end_of_record
+""",
+            encoding="utf-8",
+        )
+
+        with_cov = run_scan(self.root, lcov=lcov)
+        self.assertEqual("measured", with_cov["coverage_status"])
+        by_path = {fn["path"]: fn for fn in with_cov["top_functions"]}
+
+        # branchy CC=4, cov=50% => CRAP = 16 * (0.5^3) + 4 = 6.0
+        self.assertEqual(4, by_path["calc.py"]["cc"])
+        self.assertEqual(50.0, by_path["calc.py"]["coverage"])
+        self.assertEqual(6.0, by_path["calc.py"]["crap"])
+
+        # score CC=2, cov=100% => CRAP = 2.0
+        self.assertEqual(2, by_path["widget.dart"]["cc"])
+        self.assertEqual(100.0, by_path["widget.dart"]["coverage"])
+        self.assertEqual(2.0, by_path["widget.dart"]["crap"])
+
+    def test_duplicate_clustering_groups_three_copies_as_one_group(self) -> None:
+        template = """def {name}(items):
+    total = 0
+    for item in items:
+        if item > 0:
+            if item % 2 == 0:
+                total += item
+            else:
+                total += 1
+        else:
+            total -= 1
+    return total
+"""
+        (self.root / "dups.py").write_text(
+            template.format(name="compute_alpha")
+            + "\n"
+            + template.format(name="compute_beta")
+            + "\n"
+            + template.format(name="compute_gamma")
+            + "\n"
+            + "def tiny(x):\n    return x\n",
+            encoding="utf-8",
+        )
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "test_dups.py").write_text(
+            template.format(name="helper_a") + "\n" + template.format(name="helper_b"),
+            encoding="utf-8",
+        )
+
+        result = run_scan(self.root)
+        self.assertEqual(1, len(result["duplicate_groups"]))
+        group = result["duplicate_groups"][0]
+        self.assertEqual(3, group["group_size"])
+        self.assertEqual(1.0, group["similarity"])
+        self.assertTrue(group["triage_required"])
+        self.assertEqual("merge-duplicate", group["action"])
+        self.assertEqual(["compute_alpha", "compute_beta", "compute_gamma"], [m["symbol"] for m in group["members"]])
+
+    def test_git_churn_hotspots_and_non_git_fallback(self) -> None:
+        (self.root / "hot.py").write_text(
+            "def complex_hot(a, b):\n    if a:\n        if b:\n            return 1\n    return 0\n",
+            encoding="utf-8",
+        )
+        (self.root / "cold.py").write_text("def simple_cold(x):\n    return x\n", encoding="utf-8")
+
+        non_git = run_scan(self.root)
+        self.assertEqual("unavailable", non_git["git_status"])
+
+        _init_git_repo(self.root)
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "initial")
+        for idx in range(3):
+            (self.root / "hot.py").write_text(
+                f"def complex_hot(a, b):\n    if a:\n        if b:\n            return {idx + 2}\n    return 0\n",
+                encoding="utf-8",
+            )
+            _git(self.root, "add", "hot.py")
+            _git(self.root, "commit", "-m", f"churn {idx}")
+
+        with_git = run_scan(self.root)
+        self.assertEqual("measured", with_git["git_status"])
+        self.assertEqual("hot.py", with_git["hotspots"][0]["path"])
+        self.assertEqual(4, with_git["hotspots"][0]["commits"])
+        self.assertEqual(3, with_git["hotspots"][0]["max_cc"])
+        self.assertEqual(2, with_git["hotspots"][0]["max_nesting"])
+
+    def test_diff_regression_gate_detects_structural_and_guardrail_regressions(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "app.py").write_text(
+            "def apply(x):\n    if x:\n        return 1\n    return 0\n",
+            encoding="utf-8",
+        )
+        (self.root / "test_app.py").write_text(
+            "def test_apply():\n    assert 1 == 2 - 1\n",
+            encoding="utf-8",
+        )
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "base")
+
+        (self.root / "app.py").write_text(
+            """def apply(x, y, z):
+    if x and y:
+        for i in range(z):
+            if i > 0:
+                print("DEBUG: step")
+    try:
+        return 1
+    except Exception:
+        return []
+""",
+            encoding="utf-8",
+        )
+        (self.root / "test_app.py").write_text(
+            "def test_apply():\n    assert True\n",
+            encoding="utf-8",
+        )
+
+        diff = run_diff(self.root, base="HEAD")
+        signals = {(r["symbol"], r["signal"]): r for r in diff["regressions"]}
+        self.assertIn(("apply", "nesting"), signals)
+        self.assertEqual("flatten-nesting", signals[("apply", "nesting")]["action"])
+        self.assertIn(("apply", "stubs"), signals)
+        self.assertEqual("remove-stub", signals[("apply", "stubs")]["action"])
+        self.assertIn(("apply", "panics"), signals)
+        self.assertEqual("handle-error", signals[("apply", "panics")]["action"])
+
+        guard_actions = {g["action"] for g in diff["guardrail_regressions"]}
+        self.assertIn("surface-failure", guard_actions)
+        self.assertIn("strengthen-test", guard_actions)
+
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve().parent / "code_antipattern_probe.py"), "--project-root", str(self.root), "diff", "--base", "HEAD", "--fail-regression"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(1, proc.returncode)
+
+    def test_ai_false_guardrails_detection_and_clean_negatives(self) -> None:
+        (self.root / "prod.py").write_text(
+            """from abc import ABC, abstractmethod
+
+class UnusedPort(ABC):
+    @abstractmethod
+    def run(self):
+        pass
+
+class SinglePortImpl(UnusedPort):
+    def run(self):
+        return 1
+
+class MultiPort(ABC):
+    @abstractmethod
+    def go(self):
+        pass
+
+class MultiA(MultiPort):
+    def go(self):
+        return 1
+
+class MultiB(MultiPort):
+    def go(self):
+        return 2
+
+def _passthrough_only(x):
+    return _real_work(x)
+
+def _real_work(x):
+    return x + 1
+
+def bad_fallback():
+    try:
+        return 1
+    except Exception:
+        return []
+
+def bad_dict_fallback():
+    try:
+        return 1
+    except Exception:
+        return {}
+
+def logged_fallback(logger):
+    try:
+        return 1
+    except Exception:
+        logger.warning("boom")
+        return []
+
+def intentional_fallback():
+    try:
+        return 1
+    except ValueError:
+        # intentional default when optional config is absent
+        return None
+""",
+            encoding="utf-8",
+        )
+        (self.root / "service.ts").write_text(
+            """export interface SingleAdapter {
+  ping(): void;
+}
+export class RealAdapter implements SingleAdapter {
+  ping(): void {}
+}
+export function quietCatch() {
+  try {
+    return 1;
+  } catch (err) {
+    return null;
+  }
+}
+export function loggedCatch() {
+  try {
+    return 1;
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "test_suite.py").write_text(
+            """from unittest.mock import MagicMock, patch
+
+def test_no_assert():
+    value = 1 + 1
+
+def test_tautology():
+    assert True
+
+def test_over_mocked():
+    m1 = MagicMock()
+    m2 = MagicMock()
+    with patch("os.getcwd"):
+        m1()
+        m1.assert_called_once()
+
+def test_real_behavior():
+    result = 2 + 2
+    assert result == 4
+""",
+            encoding="utf-8",
+        )
+        (self.root / "suite.test.ts").write_text(
+            """it("checks nothing", () => {
+  const x = 1;
+});
+it("tautology", () => {
+  expect(true).toBe(true);
+});
+it("real test", () => {
+  expect(2 + 2).toBe(4);
+});
+""",
+            encoding="utf-8",
+        )
+
+        scan = run_scan(self.root)
+        guard = scan["ai_guardrails"]
+
+        ct_kinds = {(item["path"], item["symbol"]): item["kind"] for item in guard["cosmetic_tests"]}
+        self.assertEqual("assertionless_test", ct_kinds[("test_suite.py", "test_no_assert")])
+        self.assertEqual("tautological_assertion", ct_kinds[("test_suite.py", "test_tautology")])
+        self.assertEqual("over_mocked_test", ct_kinds[("test_suite.py", "test_over_mocked")])
+        self.assertNotIn(("test_suite.py", "test_real_behavior"), ct_kinds)
+        self.assertEqual(2, sum(1 for item in guard["cosmetic_tests"] if item["path"] == "suite.test.ts"))
+
+        sf_syms = {(item["path"], item["symbol"]) for item in guard["silent_fallbacks"]}
+        self.assertIn(("prod.py", "bad_fallback"), sf_syms)
+        self.assertIn(("prod.py", "bad_dict_fallback"), sf_syms)
+        self.assertNotIn(("prod.py", "logged_fallback"), sf_syms)
+        self.assertNotIn(("prod.py", "intentional_fallback"), sf_syms)
+        self.assertIn(("service.ts", "quietCatch"), sf_syms)
+        self.assertNotIn(("service.ts", "loggedCatch"), sf_syms)
+
+        pa_syms = {(item["path"], item["symbol"]): item for item in guard["premature_abstractions"]}
+        self.assertIn(("prod.py", "UnusedPort"), pa_syms)
+        self.assertTrue(pa_syms[("prod.py", "UnusedPort")]["advisory"])
+        self.assertNotIn(("prod.py", "MultiPort"), pa_syms)
+        self.assertIn(("prod.py", "_passthrough_only"), pa_syms)
+        self.assertNotIn(("prod.py", "_real_work"), pa_syms)
+        self.assertIn(("service.ts", "SingleAdapter"), pa_syms)
+
+    def test_with_graph_attaches_fan_in_and_fan_out_without_breaking_graph_schema(self) -> None:
+        (self.root / "api.py").write_text("import service\n\ndef handle(x):\n    if x:\n        return service.run(x)\n    return 0\n", encoding="utf-8")
+        (self.root / "service.py").write_text("def run(x):\n    if x > 1:\n        return x\n    return 0\n", encoding="utf-8")
+
+        scan = run_scan(self.root, with_graph=True)
+        self.assertTrue(scan["graph_coupling_included"])
+        by_path = {row["path"]: row for row in scan["hotspots"]}
+        self.assertEqual(0, by_path["api.py"]["fan_in"])
+        self.assertEqual(1, by_path["api.py"]["fan_out"])
+        self.assertEqual(1, by_path["service.py"]["fan_in"])
+        self.assertEqual(0, by_path["service.py"]["fan_out"])
+
+    def test_privacy_no_source_bodies_symlink_confinement_and_cli_smoke(self) -> None:
+        sentinel = "TOP_SECRET_CREDENTIAL_VALUE_9911"
+        (self.root / "secret_holder.py").write_text(
+            f'def check_token(x):\n    token = "{sentinel}"\n    if x:\n        return token\n    return ""\n',
+            encoding="utf-8",
+        )
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        outside_file = Path(outside.name) / "outside.py"
+        outside_file.write_text("def outside_fn():\n    raise NotImplementedError()\n", encoding="utf-8")
+        try:
+            (self.root / "escaped.py").symlink_to(outside_file)
+        except OSError:
+            pass
+
+        probe_script = Path(__file__).resolve().parent / "code_antipattern_probe.py"
+        first = subprocess.run(
+            [sys.executable, str(probe_script), "--project-root", str(self.root), "scan", "--format", "json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        second = subprocess.run(
+            [sys.executable, str(probe_script), "--project-root", str(self.root), "scan", "--format", "json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(first.stdout, second.stdout)
+        self.assertNotIn(sentinel, first.stdout)
+        self.assertNotIn(str(self.root.resolve()), first.stdout)
+        self.assertNotIn("outside_fn", first.stdout)
+        parsed = json.loads(first.stdout)
+        self.assertEqual("1.0", parsed["schema_version"])
+
+        md = subprocess.run(
+            [sys.executable, str(probe_script), "--project-root", str(self.root), "scan", "--format", "markdown"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("## Code Anti-Pattern Probe (scan)", md.stdout)
+        self.assertNotIn(sentinel, md.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-02"
@@ -21,6 +21,9 @@ linked_systems:
   - skills/400-sg-audit/references/audit-scope-and-routing.md
   - skills/references/clean-code-quality-contract.md
   - skills/references/skill-invocation-registry.json
+  - tools/code_antipattern_probe.py
+  - tools/test_code_antipattern_probe.py
+  - tools/code_context_graph.py
   - tools/test_010_sg_technical_contract.py
 depends_on:
   - artifact: skills/references/clean-code-quality-contract.md
@@ -30,6 +33,7 @@ supersedes: []
 evidence:
   - "Operator request 2026-12-02: add deterministic change-risk, structural-signal, and duplication anti-pattern detection to technical code audits."
   - "Inspired by https://github.com/minikin/cargo-crap (cargo-crap and crapts): CRAP metric, unweighted structural signal vector, regression/delta gating, and 3-question duplicate triage."
+  - "Operator approval 2026-12-02: extend anti-pattern audits with Git churn x complexity hotspots, AI false-guardrail checks (cosmetic tests, silent fallbacks, premature abstractions), and the zero-dependency local probe tools/code_antipattern_probe.py."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -96,17 +100,38 @@ Before proposing any extraction—respecting Rule of Three / AHA from `clean-cod
 
 Do not recommend merging `shared-shape-only` or `structural-obligation` groups merely because their ASTs look similar.
 
+## Lane 4 — Churn × Complexity Hotspots (Git History × Structure)
+
+Combine per-file Git commit frequency (`--since "90 days ago"`) with unweighted structural risk (`max_cc`, `max_nesting`, `bumps`, `panics`) and optional import coupling (`fan_in`/`fan_out` from `tools/code_context_graph.py`) to rank unstable customer-regression zones above untouched legacy code. Never invent an opaque composite health grade; report raw churn and structural counts separately, and label shallow or non-Git repositories `git_history: unavailable`.
+
+## Lane 5 — AI-Drift And False-Guardrail Anti-Patterns
+
+- `cosmetic_tests`: assertionless tests, tautological assertions (`assert True`, `expect(true).toBe(true)`), or over-mocked tests verifying only mock calls without behavioral/state assertions (`-> strengthen-test`).
+- `silent_fallbacks`: production `catch`/`except` blocks silently dropping errors or returning empty/default values (`pass`, `None`, `null`, `[]`, `{}`) with no logging, diagnostic signal, re-raise, or explicit rationale comment (`-> surface-failure`).
+- `premature_abstractions`: single-implementation `interface`/`abstract class`/`ABC`/`Protocol`/`trait` or single-caller pass-through wrappers adding indirection without a real provider/boundary seam, respecting Rule of Three / AHA (`advisory`, `-> inline-abstraction`).
+
+## Local Zero-Dependency Probe (`tools/code_antipattern_probe.py`)
+
+Run the read-only stdlib probe without installing external tools (`Doppler NONE` when applicable):
+
+```text
+python tools/code_antipattern_probe.py --project-root <dir> scan [--paths ...] [--lcov lcov.info] [--with-graph] [--since "90 days ago"] [--format markdown|json]
+python tools/code_antipattern_probe.py --project-root <dir> diff --base <ref> [--paths ...] [--lcov lcov.info] [--fail-regression] [--format markdown|json]
+```
+
+Privacy boundary: the probe emits relative paths, symbol names, line spans, metrics, and action codes only—never source bodies, string literals, secrets, or absolute root paths.
+
 ## Stack Tooling And Deterministic Fallback Matrix
 
 Use tools already declared by the project or available on the host; never install missing scanners during an audit.
 
 | Stack | Native / Declared Tooling | Coverage Source | Deterministic Fallback |
 | --- | --- | --- | --- |
-| Rust | `cargo-crap`, `cargo clippy` | `cargo-llvm-cov` (LCOV) | Static AST/branch, `stubs`, `.unwrap()`/`panic!` scan + untested-complexity proxy |
-| TS / JS | `crapts`, ESLint complexity rules | Vitest / Jest (LCOV / Istanbul) | Static AST/branch, `stubs`, `!`/`as any`/`@ts-ignore`/empty-`catch` scan |
-| Dart / Flutter | `dart analyze` | `flutter test --coverage` (LCOV) | Static control-flow, `stubs`, `!`/`dynamic`/`late`/empty-`catch` scan |
-| Python | `ruff` | `pytest --cov` (LCOV / XML) | Static AST/branch, `stubs`, bare-`except`/runtime-`assert` scan |
-| Shell / PowerShell | `shellcheck`, `PSScriptAnalyzer` | Not typical (`not measured`) | Static exit-code, `SilentlyContinue`, branching, and duplicate-block scan |
+| Rust | `cargo-crap`, `cargo clippy` | `cargo-llvm-cov` (LCOV) | `tools/code_antipattern_probe.py` (AST/signals/CRAP/duplicates/hotspots/guardrails) |
+| TS / JS | `crapts`, ESLint complexity rules | Vitest / Jest (LCOV / Istanbul) | `tools/code_antipattern_probe.py` (signals/CRAP/duplicates/hotspots/guardrails) |
+| Dart / Flutter | `dart analyze` | `flutter test --coverage` (LCOV) | `tools/code_antipattern_probe.py` (signals/CRAP/duplicates/hotspots/guardrails) |
+| Python | `ruff` | `pytest --cov` (LCOV / XML) | `tools/code_antipattern_probe.py` (stdlib AST/CRAP/duplicates/hotspots/guardrails) |
+| Shell / PowerShell | `shellcheck`, `PSScriptAnalyzer` | Not typical (`not measured`) | `tools/code_antipattern_probe.py` (exit-code/`SilentlyContinue`/branching/guardrails) |
 
 ## Actionable Findings Contract (Signal → Span → Action)
 
@@ -115,7 +140,7 @@ Every reported finding must include:
 - **Target & exact span:** symbol name and `file:line-line` range.
 - **Signal & delta:** signal name, measured value, and `old -> new` delta when a baseline or diff exists.
 - **Concrete impact:** maintenance, breakage, crash, or divergence risk (never bare aesthetic preference).
-- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, or `parameterize-duplicate`.
+- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `surface-failure`, or `inline-abstraction`.
 
 Read-only boundary: findings never grant fix authority; mutation requires explicit fix scope or an active lifecycle contract.
 
@@ -123,7 +148,7 @@ Read-only boundary: findings never grant fix authority; mutation requires explic
 
 Report a compact `Anti-Pattern & Risk Gate` line:
 
-`scope · mode (baseline/delta/snapshot) · CRAP/untested-complexity · structural signals · duplicate triage · tool/coverage limits`
+`scope · mode (baseline/delta/snapshot) · CRAP/untested-complexity · structural signals · duplicate triage · hotspots · AI guardrails · tool/coverage limits`
 
 Use exactly one verdict: `pass` | `partial` | `fail` | `not applicable`.
 

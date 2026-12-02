@@ -293,6 +293,15 @@ class TechnicalContractTests(unittest.TestCase):
             "`add-tests`",
             "`merge-duplicate`",
             "`parameterize-duplicate`",
+            "Hotspots",
+            "churn",
+            "`cosmetic_tests`",
+            "`silent_fallbacks`",
+            "`premature_abstractions`",
+            "tools/code_antipattern_probe.py",
+            "`strengthen-test`",
+            "`surface-failure`",
+            "`inline-abstraction`",
             "never install missing scanners",
             "Anti-Pattern & Risk Gate",
         ):
@@ -300,10 +309,13 @@ class TechnicalContractTests(unittest.TestCase):
 
         self.assertIn("code-antipattern-audit-playbook.md", self.skill)
         self.assertIn("skills/references/code-antipattern-audit-playbook.md", protocol)
+        self.assertIn("tools/code_antipattern_probe.py", protocol)
         self.assertIn("Anti-Pattern & Risk Gate", protocol)
         self.assertIn("skills/references/code-antipattern-audit-playbook.md", project)
+        self.assertIn("tools/code_antipattern_probe.py", project)
         self.assertIn("Anti-Pattern & Risk Gate", project)
         self.assertIn("skills/references/code-antipattern-audit-playbook.md", file_audit)
+        self.assertIn("tools/code_antipattern_probe.py", file_audit)
         self.assertIn("Anti-Pattern & Risk Gate", file_audit)
         self.assertIn("anti-patterns/change-risk/duplication", audit_routing)
 
