@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-11-26"
+updated: "2026-12-02"
 status: active
 source_skill: 302-sg-help
 scope: help-modes-expert-catalog
@@ -51,6 +51,7 @@ from the named public skill mode.
 `shipglows test` -> `sg-engineering test` -> `107-sg-test`
 `shipglows browser` -> `sg-engineering browser` -> `108-sg-browser`
 `shipglows git` -> `sg-engineering github` -> `010-sg-technical`
+`shipglows review` (`revue`) -> `sg-engineering review` -> `010-sg-technical`
 `shipglows hygiene` -> `sg-maintenance hygiene` -> `002-sg-maintain`
 `shipglows hygiene git` -> `sg-engineering github clean` -> `010-sg-technical`
 `shipglows tidy` (`ménage`) -> `sg-maintenance tidy` -> `002-sg-maintain`

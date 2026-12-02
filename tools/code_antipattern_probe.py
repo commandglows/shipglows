@@ -2356,27 +2356,58 @@ def _new_guardrail_items(cur_items: list[dict[str, Any]], base_items: list[dict[
     return added
 
 
+def _git_show_text(root: Path, ref: str, rel: str) -> str | None:
+    """Read UTF-8 file text from a Git revision or return None when absent."""
+    proc = subprocess.run(
+        ["git", "-C", str(root), "show", f"{ref}:{rel}"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _read_diff_target_text(resolved_root: Path, rel: str, head: str | None) -> str | None:
+    """Read diff target content from a commit ref or the local working tree."""
+    if head is not None:
+        return _git_show_text(resolved_root, head, rel)
+    cur_file = resolved_root / rel
+    if cur_file.is_symlink() or not cur_file.is_file():
+        return None
+    if not cur_file.resolve().is_relative_to(resolved_root):
+        return None
+    return cur_file.read_text(encoding="utf-8", errors="replace")
+
+
+def _collect_diff_changed_paths(resolved_root: Path, base: str, head: str | None) -> list[str]:
+    """Verify Git diff refs and return sorted changed relative paths."""
+    try:
+        _run_git_lines(resolved_root, "rev-parse", "--verify", base)
+        if head is not None:
+            _run_git_lines(resolved_root, "rev-parse", "--verify", head)
+            return sorted(
+                set(_run_git_lines(resolved_root, "diff", "--name-only", "--diff-filter=ACMRT", base, head))
+            )
+        changed = set(_run_git_lines(resolved_root, "diff", "--name-only", "--diff-filter=ACMRT", base))
+        untracked = set(_run_git_lines(resolved_root, "ls-files", "--others", "--exclude-standard"))
+        return sorted(changed | untracked)
+    except (OSError, subprocess.CalledProcessError) as error:
+        target_label = f"{base}..{head}" if head is not None else base
+        raise ValueError(f"git diff failed for '{target_label}'") from error
+
+
 def run_diff(
     root: str | Path,
     *,
     base: str = "HEAD",
+    head: str | None = None,
     paths: Iterable[str] | None = None,
     lcov: Path | None = None,
 ) -> dict[str, Any]:
     resolved_root = Path(root).resolve()
     filters = _normalize_filter_paths(resolved_root, paths)
-    try:
-        subprocess.run(
-            ["git", "-C", str(resolved_root), "rev-parse", "--verify", base],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        changed = set(_run_git_lines(resolved_root, "diff", "--name-only", "--diff-filter=ACMRT", base))
-        untracked = set(_run_git_lines(resolved_root, "ls-files", "--others", "--exclude-standard"))
-        changed_paths = sorted(changed | untracked)
-    except (OSError, subprocess.CalledProcessError) as error:
-        raise ValueError(f"git diff failed for base '{base}'") from error
+    changed_paths = _collect_diff_changed_paths(resolved_root, base, head)
 
     lcov_data = parse_lcov(lcov, resolved_root) if lcov is not None else None
     regressions: list[dict[str, Any]] = []
@@ -2391,31 +2422,16 @@ def run_diff(
             continue
         if not _matches_filter(rel, filters):
             continue
-        cur_file = resolved_root / rel
-        if cur_file.is_symlink() or not cur_file.is_file():
+        cur_text = _read_diff_target_text(resolved_root, rel, head)
+        if cur_text is None:
             continue
-        try:
-            cur_file.resolve().relative_to(resolved_root)
-        except ValueError:
-            continue
-
-        cur_text = cur_file.read_text(encoding="utf-8", errors="replace")
         cur_analysis = analyze_file_text(rel, cur_text)
         if cur_analysis is None:
             continue
         files_checked += 1
 
-        try:
-            base_proc = subprocess.run(
-                ["git", "-C", str(resolved_root), "show", f"{base}:{rel}"],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=True,
-            )
-            base_analysis = analyze_file_text(rel, base_proc.stdout)
-        except subprocess.CalledProcessError:
-            base_analysis = None
+        base_text = _git_show_text(resolved_root, base, rel)
+        base_analysis = analyze_file_text(rel, base_text) if base_text is not None else None
 
         if not cur_analysis.is_test:
             cur_fns = cur_analysis.functions
@@ -2518,6 +2534,7 @@ def run_diff(
         "schema_version": SCHEMA_VERSION,
         "mode": "diff",
         "base": base,
+        "head": head or "worktree",
         "project_root_name": resolved_root.name,
         "repository": _repository_identity(resolved_root),
         "coverage_status": "measured" if lcov_data is not None else "not_measured",
@@ -2529,6 +2546,31 @@ def run_diff(
         "regressions": regressions,
         "guardrail_regressions": guardrail_regressions,
     }
+
+
+def _format_diff_markdown(payload: dict[str, Any]) -> list[str]:
+    """Format diff probe summary and regression bullets as Markdown lines."""
+    summary = payload["summary"]
+    head = payload.get("head", "worktree")
+    head_seg = f" | Head: `{head}`" if head != "worktree" else ""
+    lines = [
+        "- Base: `{base}`{head_seg} | Files checked: {fc} | Structural regressions: {sr} | AI guardrail regressions: {gr}".format(
+            base=payload["base"],
+            head_seg=head_seg,
+            fc=summary["files_checked"],
+            sr=summary["structural_regressions"],
+            gr=summary["guardrail_regressions"],
+        )
+    ]
+    for item in payload["regressions"]:
+        lines.append(
+            f"- `{item['symbol']}` `{item['path']}:{item['start_line']}-{item['end_line']}` `{item['signal']}` {item['old']} -> {item['new']} -> `{item['action']}`"
+        )
+    for item in payload["guardrail_regressions"]:
+        lines.append(
+            f"- `{item['symbol']}` `{item['path']}:{item['start_line']}-{item['end_line']}` `{item['signal']}` -> `{item['action']}`"
+        )
+    return lines
 
 
 def format_markdown(payload: dict[str, Any]) -> str:
@@ -2573,22 +2615,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                     f"| `{fn['symbol']}` | `{fn['path']}:{fn['start_line']}-{fn['end_line']}` | {fn['cc']} | {fn['nesting']} | {fn['lines']} | {fn['bumps']} | {fn['bool_ops']} | {fn['stubs']} | {fn['panics']} | {crap_str} |"
                 )
     else:
-        lines.append(
-            "- Base: `{base}` | Files checked: {fc} | Structural regressions: {sr} | AI guardrail regressions: {gr}".format(
-                base=payload["base"],
-                fc=summary["files_checked"],
-                sr=summary["structural_regressions"],
-                gr=summary["guardrail_regressions"],
-            )
-        )
-        for item in payload["regressions"]:
-            lines.append(
-                f"- `{item['symbol']}` `{item['path']}:{item['start_line']}-{item['end_line']}` `{item['signal']}` {item['old']} -> {item['new']} -> `{item['action']}`"
-            )
-        for item in payload["guardrail_regressions"]:
-            lines.append(
-                f"- `{item['symbol']}` `{item['path']}:{item['start_line']}-{item['end_line']}` `{item['signal']}` -> `{item['action']}`"
-            )
+        lines.extend(_format_diff_markdown(payload))
     return "\n".join(lines) + "\n"
 
 
@@ -2609,6 +2636,7 @@ def main() -> int:
 
     diff_parser = subparsers.add_parser("diff")
     diff_parser.add_argument("--base", default="HEAD")
+    diff_parser.add_argument("--head", default=None)
     diff_parser.add_argument("--paths", nargs="*")
     diff_parser.add_argument("--lcov", type=Path)
     diff_parser.add_argument("--fail-regression", action="store_true")
@@ -2635,6 +2663,7 @@ def main() -> int:
     payload = run_diff(
         args.project_root,
         base=args.base,
+        head=args.head,
         paths=args.paths,
         lcov=args.lcov,
     )

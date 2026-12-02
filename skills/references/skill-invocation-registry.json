@@ -203,6 +203,10 @@
               "parity"
             ],
             "hidden_modes": {
+              "review": {
+                "runtime_engine": "010-sg-technical",
+                "engine_mode": "audit"
+              },
               "verify": {
                 "runtime_engine": "103-sg-verify",
                 "engine_mode": "standard"
@@ -653,6 +657,20 @@
       "runtime_engine": "010-sg-technical",
       "resolution": "direct"
     },
+    "review": {
+      "public_owner": "sg-engineering",
+      "owner_mode": "review",
+      "runtime_engine": "010-sg-technical",
+      "engine_mode": "audit",
+      "resolution": "direct"
+    },
+    "revue": {
+      "public_owner": "sg-engineering",
+      "owner_mode": "review",
+      "runtime_engine": "010-sg-technical",
+      "engine_mode": "audit",
+      "resolution": "direct"
+    },
     "hygiene": {
       "public_owner": "sg-maintenance",
       "owner_mode": "hygiene",
@@ -842,6 +860,9 @@
           "code-antipattern-audit": [
             "skills/references/code-antipattern-audit-playbook.md"
           ],
+          "adversarial-code-review": [
+            "skills/references/adversarial-code-review-playbook.md"
+          ],
           "deps": [
             "skills/010-sg-technical/references/dependency-audit-playbook.md"
           ],
@@ -990,6 +1011,9 @@
           ],
           "code-antipattern-audit": [
             "skills/references/code-antipattern-audit-playbook.md"
+          ],
+          "adversarial-code-review": [
+            "skills/references/adversarial-code-review-playbook.md"
           ],
           "hosted-proof": [
             "skills/references/preview-proof-routing.md"

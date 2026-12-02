@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-30"
 updated: "2026-12-02"
@@ -121,6 +121,7 @@ coupling without altering the graph schema (`2.0`) or `SUPPORTED_SUFFIXES`:
 ```powershell
 python tools/code_antipattern_probe.py --project-root C:\path\to\project scan --with-graph --format markdown
 python tools/code_antipattern_probe.py --project-root C:\path\to\project diff --base HEAD --format markdown
+python tools/code_antipattern_probe.py --project-root C:\path\to\project diff --base HEAD~3 --head HEAD --format markdown
 ```
 
 It measures CRAP (when `--lcov` is supplied; otherwise `not_measured`), six

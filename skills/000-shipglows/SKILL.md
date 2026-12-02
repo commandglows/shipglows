@@ -129,7 +129,7 @@ Auto hands off to `709-sg-auto`. Legacy nolocal requires an objective,
 loads `no-local-execution-policy.md`, normalizes to `<objective> #nolocal` with ordinary
 ownership/approval; bare nolocal never invokes Blitz or selects work.
 
-`git`, `hygiene`, `tidy`/`ménage` and `verify` follow `expert-mode-aliases.md` (current-project,
+`git`, `review`/`revue`, `hygiene`, `tidy`/`ménage` and `verify` follow `expert-mode-aliases.md` (current-project,
 read-only defaults). Generic verification never replaces a specialist audit. Known helpers:
 context priming -> `301-sg-context`; cross-project state -> `308-sg-status`; paused work -> `706-continue`.
 

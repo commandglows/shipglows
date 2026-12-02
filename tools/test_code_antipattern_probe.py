@@ -808,6 +808,71 @@ it("adds", () => {
         )
         self.assertEqual(1, proc.returncode)
 
+    def test_diff_head_commit_range_ignores_unrelated_dirty_worktree(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "app.ts").write_text(
+            "export function sum(items: number[]) {\n  return items.reduce((acc, x) => acc + x, 0);\n}\n",
+            encoding="utf-8",
+        )
+        (self.root / "unrelated.py").write_text(
+            "def clean():\n    return 1\n",
+            encoding="utf-8",
+        )
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "base")
+
+        (self.root / "app.ts").write_text(
+            """export function sum(items: number[], raw: unknown) {
+  const user = raw as unknown as User;
+  return items.reduce((acc, x) => ({ ...acc, [x]: user }), {});
+}
+""",
+            encoding="utf-8",
+        )
+        _git(self.root, "add", "app.ts")
+        _git(self.root, "commit", "-m", "bad commit")
+
+        # Dirty unrelated file in working tree must be excluded when --head is explicit.
+        (self.root / "unrelated.py").write_text(
+            """def dirty_wip():
+    try:
+        raise NotImplementedError("wip")
+    except Exception:
+        return []
+""",
+            encoding="utf-8",
+        )
+
+        payload = run_diff(self.root, base="HEAD~1", head="HEAD")
+        self.assertEqual("HEAD", payload["head"])
+        self.assertEqual(1, payload["summary"]["files_checked"])
+        actions = {item["action"] for item in payload["guardrail_regressions"]}
+        self.assertEqual({"justify-or-parse", "mutate-local-accumulator"}, actions)
+        self.assertTrue(all(item["path"] == "app.ts" for item in payload["regressions"] + payload["guardrail_regressions"]))
+
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve().parent / "code_antipattern_probe.py"),
+                "--project-root",
+                str(self.root),
+                "diff",
+                "--base",
+                "HEAD~1",
+                "--head",
+                "HEAD",
+                "--fail-regression",
+                "--format",
+                "markdown",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(1, proc.returncode)
+        self.assertIn("Head: `HEAD`", proc.stdout)
+        self.assertNotIn("unrelated.py", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-17"
 updated: "2026-12-02"
@@ -13,7 +13,7 @@ confidence: high
 risk_level: high
 security_impact: yes
 docs_impact: yes
-linked_systems: [skills/010-sg-technical/SKILL.md]
+linked_systems: [skills/010-sg-technical/SKILL.md, skills/references/adversarial-code-review-playbook.md]
 depends_on: []
 supersedes: []
 evidence:
@@ -34,4 +34,4 @@ Choose one route before loading procedures:
 | Branch, PR, or Dependabot hygiene | `010-sg-technical github [...]` | `github-hygiene-playbook.md` |
 | Local-cloud state, access/entitlements, platform parity | `sync`, `access`, `parity` | named internal engine in `SKILL.md` |
 
-Default only to an unambiguous current project. Broad audit, checks, hosted truth, SEO, and translation retain their adjacent owners. `help` loads none; a valid substantive mode loads exactly one playbook (audit protocol plus one target branch). Ambiguity or a missing leaf blocks or asks one focused question. Label evidence and never infer mutation authority from findings.
+Default only to an unambiguous current project. Broad audit, checks, hosted truth, SEO, and translation retain their adjacent owners. `help` loads none; a valid substantive mode loads exactly one playbook (audit protocol plus one target branch; `sg-engineering review`, `shipglows review`/`revue`, or adversarial commit/batch review requests load `technical-file-audit.md` alongside `skills/references/adversarial-code-review-playbook.md`). Ambiguity or a missing leaf blocks or asks one focused question. Label evidence and never infer mutation authority from findings.

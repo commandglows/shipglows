@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-02"
 status: active
 source_skill: 001-sg-build
 scope: build-delivery-route
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/001-sg-build/SKILL.md
+  - skills/references/adversarial-code-review-playbook.md
+  - tools/code_antipattern_probe.py
 depends_on: []
 supersedes: []
 evidence:
@@ -30,5 +32,5 @@ Run `102-sg-start` only from a ready contract, then judge remaining evidence thr
 
 Evaluate `008-sg-customer` when a feature changes setup, first-run/empty state, permissions, integrations, settings, multi-step discovery, public promises, or support expectations. Route onboarding before closure when acceptance requires it; otherwise suggest only material adoption gains.
 
-`BUILD-CONTINUE-THROUGH-SHIP`: after verification passes, orchestrate `104-sg-end`, then `005-sg-ship` with chantier-bounded staging. Never ship unrelated dirty files or use all-dirty authority implicitly. Do not end with closure/ship as a manual operator command unless a named stop condition blocks automatic continuation.
+`BUILD-CONTINUE-THROUGH-SHIP`: on substantive code commit(s) or commit batches (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only adversarial review (`skills/references/adversarial-code-review-playbook.md` + `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`) and route any `P0 Blocker` or `P1 High` finding back to repair before closure or shipping. After verification passes, orchestrate `104-sg-end`, then `005-sg-ship` with chantier-bounded staging. Never ship unrelated dirty files or use all-dirty authority implicitly. Do not end with closure/ship as a manual operator command unless a named stop condition blocks automatic continuation.
 

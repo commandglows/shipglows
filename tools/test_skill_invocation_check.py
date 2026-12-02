@@ -210,6 +210,31 @@ class SkillInvocationCheckTests(unittest.TestCase):
         self.assertEqual(payload["status"], "valid")
         self.assertEqual(payload["mode"], "excellence")
 
+    def test_review_and_revue_aliases_route_to_engineering_adversarial_review(self) -> None:
+        for invocation in (
+            "shipglows review",
+            "shipglows review HEAD~3..HEAD",
+            "shipglows revue derniers commits",
+        ):
+            payload = check(invocation)
+            self.assertEqual("valid", payload["status"], invocation)
+            self.assertEqual("sg-engineering", payload["public_owner"], invocation)
+            self.assertEqual("review", payload["mode"], invocation)
+            self.assertEqual("010-sg-technical", payload["selected_internal_engine"], invocation)
+            self.assertEqual("audit", payload["selected_engine_mode"], invocation)
+            self.assertEqual("010-sg-technical", payload["activation_profile"], invocation)
+
+        direct = check("sg-engineering review HEAD~2..HEAD")
+        self.assertEqual("valid", direct["status"])
+        self.assertEqual("review", direct["mode"])
+        self.assertEqual("010-sg-technical", direct["selected_internal_engine"])
+        self.assertEqual("audit", direct["selected_engine_mode"])
+
+        planning = check("sg-planning review backlog")
+        self.assertEqual("valid", planning["status"])
+        self.assertEqual("sg-planning", planning["resolved_skill"])
+        self.assertEqual("011-sg-pilotage", planning["runtime_engine"])
+
     def test_missing_required_arguments_do_not_reuse_context(self) -> None:
         payload = check("900-shipglows-core build")
         self.assertEqual(payload["status"], "invalid")

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.9.0"
+artifact_version: "2.10.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-11-26"
+updated: "2026-12-02"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: skill-launch-cheatsheet
@@ -34,6 +34,7 @@ evidence:
   - "Operator decision 2026-08-20: local, nolocal, and ci become composable execution posture tags; nolocal remains a compatibility alias and auto keeps implicit nolocal."
   - "Operator decision 2026-08-20: distinguish native shipglows skills channel commands from agent workflow invocations."
   - "Operator decision 2026-08-24: expose sg-private memory as the fourteenth public métier while its operator data remains private."
+  - "Operator decision 2026-12-02: add shipglows review / revue and sg-engineering review for read-only adversarial commit/batch review plus natural-language routing."
 next_step: "/103-sg-verify public skill catalogue"
 ---
 
@@ -203,6 +204,10 @@ For manual Git hygiene, use `shipglows git` for the read-only dashboard,
 `shipglows git clean` to remove proven merged branches and worktrees. These are
 Codex skill routes, not PowerShell or shell commands. `shipglows hygiene git`
 is the exact safe alias of `shipglows git clean`, never native `git clean`.
+Use `shipglows review` (`shipglows revue`, `sg-engineering review`, or a natural-language
+*« revue adversariale »* request) for read-only adversarial review on uncommitted edits,
+the latest commit, or an explicit commit range (`HEAD~N..HEAD`), combining the
+anti-pattern/low-evidence diff probe with a 6-surface flaw hunt.
 
 Animation uses `sg-design animation <audit|design|implement|tune> [scope]`.
 GSAP is optional and must pass project-fit, accessibility, reduced-motion,
@@ -244,6 +249,8 @@ commands and not a second workflow taxonomy:
 ```text
 shipglows core <instruction>
 shipglows build <instruction>
+shipglows review [HEAD~N..HEAD]
+shipglows revue [HEAD~N..HEAD]
 shipglows verify <instruction>
 shipglows status
 shipglows resume <instruction>

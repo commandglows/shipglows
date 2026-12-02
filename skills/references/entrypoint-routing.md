@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.13.0"
+artifact_version: "1.14.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-08-27"
+updated: "2026-12-02"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -30,6 +30,7 @@ linked_systems:
   - skills/references/question-contract.md
   - skills/references/skill-execution-fidelity.md
   - skills/references/execution-posture-tags.md
+  - skills/references/adversarial-code-review-playbook.md
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
   - README.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
@@ -57,6 +58,7 @@ evidence:
   - "Operator correction 2026-07-17: deterministic micro-edits must bypass domain and lifecycle routing."
   - "Operator decision 2026-08-14: exact local routine reversible mutations may use fast validation without loading strategic-choice overhead."
   - "Operator decision 2026-08-20: execution posture is expressed by transversal #local, #nolocal, and #ci tags rather than métier modes."
+  - "Operator decision 2026-12-02: route natural-language adversarial code/commit/batch review requests to sg-engineering review (010-sg-technical audit + adversarial-code-review-playbook.md)."
 next_review: "2026-08-17"
 next_step: "Review at next_review"
 ---
@@ -213,6 +215,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Translation quality, localized copy review, or locale tone and terminology | public `sg-content`; internal `407-sg-translate audit` |
 | i18n keys, locale files, fallbacks, or missing localized strings | public `sg-engineering`; internal `407-sg-translate sync` |
 | Live Google Search Console data, GSC performance, Search Analytics, property sitemaps, or API URL inspection for a client site | public `sg-seo` with mode `monitoring`; load `skills/references/client-measurement-clis.md` and run `$SHIPGLOWS_ROOT/cli/shipglows-gsc.sh` per `skills/406-sg-seo/references/gsc-evidence-workflow.md` |
+| Adversarial code, commit, commit-batch, diff, or PR review (« revue adversariale », « challenge ces commits », « adversarial review ») | public `sg-engineering review`; internal `010-sg-technical audit` with conditional `skills/references/adversarial-code-review-playbook.md` (read-only by default, runs `tools/code_antipattern_probe.py diff`) |
 | One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing` gtm, copy or copywriting, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |

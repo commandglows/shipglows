@@ -350,6 +350,54 @@ class TechnicalContractTests(unittest.TestCase):
             ["skills/references/code-antipattern-audit-playbook.md"],
         )
 
+    def test_adversarial_code_review_playbook_and_end_of_batch_wiring(self) -> None:
+        playbook_path = ROOT / "skills" / "references" / "adversarial-code-review-playbook.md"
+        self.assertTrue(playbook_path.is_file())
+        playbook = playbook_path.read_text(encoding="utf-8")
+        for marker in (
+            "Adversarial Review Gate",
+            "tools/code_antipattern_probe.py diff",
+            "--head",
+            "P0 Blocker",
+            "pass_with_risks",
+            "changes_requested",
+            "read-only by default",
+            "Logic, state & edge cases (ZOMBIES)",
+            "Security, trust & data boundaries",
+            "Silent failures & type/contract lies",
+            "False-confidence tests",
+            "Performance & scaling traps",
+            "Scope, cohesion & docs/governance drift",
+        ):
+            self.assertIn(marker, playbook, marker)
+
+        registry = json.loads(
+            (ROOT / "skills" / "references" / "skill-invocation-registry.json").read_text(encoding="utf-8")
+        )
+        for skill_id in ("010-sg-technical", "103-sg-verify"):
+            self.assertEqual(
+                registry["activation_profiles"]["skills"][skill_id]["gates"]["adversarial-code-review"],
+                ["skills/references/adversarial-code-review-playbook.md"],
+                skill_id,
+            )
+
+        wiring_markers = {
+            "skills/sg-engineering/SKILL.md": ("`review`", "shipglows review", "adversarial-code-review-playbook.md"),
+            "skills/references/expert-mode-aliases.md": ("| `review`, `revue` | `sg-engineering` | `review` | `010-sg-technical` |", "adversarial-code-review-playbook.md"),
+            "skills/references/entrypoint-routing.md": ("sg-engineering review", "adversarial-code-review-playbook.md", "tools/code_antipattern_probe.py diff"),
+            "skills/references/implementation-excellence-preflight.md": ("adversarial-code-review-playbook.md", "--head <ref>", "P0 Blocker"),
+            "skills/001-sg-build/references/build-delivery-route.md": ("adversarial-code-review-playbook.md", "--head <ref>", "P0 Blocker"),
+            "skills/102-sg-start/references/implementation-and-proof.md": ("adversarial-code-review-playbook.md", "--head <ref>"),
+            "skills/103-sg-verify/references/verification-excellence.md": ("adversarial-code-review", "adversarial-code-review-playbook.md", "--head <ref>"),
+            "skills/106-sg-fix/references/bug-fix-workflow.md": ("adversarial-code-review-playbook.md", "--head <ref>"),
+            "skills/010-sg-technical/references/technical-file-audit.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "--head <ref>"),
+            "skills/010-sg-technical/references/technical-audit-protocol.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate"),
+        }
+        for rel_path, markers in wiring_markers.items():
+            text = (ROOT / rel_path).read_text(encoding="utf-8")
+            for marker in markers:
+                self.assertIn(marker, text, f"{rel_path}: missing {marker}")
+
     def test_tech_transfer_05_source_markers_and_depth(self) -> None:
         rows = {
             "401-sg-audit-code": ("audit", "technical-audit-playbook.md"),

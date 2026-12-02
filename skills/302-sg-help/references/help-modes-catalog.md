@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.8.0"
+artifact_version: "2.9.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-10-29"
+updated: "2026-12-02"
 status: active
 source_skill: 302-sg-help
 scope: help-modes-catalog
@@ -39,7 +39,7 @@ Return only the lines below for exact `302-sg-help mode`, `302-sg-help modes`, `
 `sg-design identity [scope] | interface [scope] | system [scope] | playground [route-path] | audit <ui|tokens|components|a11y> [scope] | animation <audit|design|implement|tune> [scope] | redesign [scope] | migration [scope] | library <add|retry|approve|list|status> ... | assets <social-kit|campaign|stores|video|audit|list> [scope]` — Brand identity, design systems, interfaces, accessibility, inspiration, motion, and marketing assets.
 `sg-experience <audit|flow|onboarding|recovery> <scope>` — Improve customer journeys, activation, trust, and recovery.
 `sg-bug [default|reproduce|fix|retest|close] <defect-or-BUG-ID>` — Reproduce, repair, prove, and close product defects.
-`sg-engineering <audit|architecture|deps|performance|migrate|github|sync|access|parity|verify|test|browser> [target]` — Own technical quality and proof; `github [audit|reconcile|clean|branches|dependabot|fix]` selects Git work and `verify` requires a target.
+`sg-engineering <audit|architecture|deps|performance|migrate|github|sync|access|parity|review|verify|test|browser> [target]` — Own technical quality and proof; `github [audit|reconcile|clean|branches|dependabot|fix]` selects Git work, `review` runs read-only adversarial commit/diff review, and `verify` requires a target.
 `sg-maintenance [quick|full|security|deps|docs|audits|global|hygiene|tidy] [scope] [no-ship]` — Default is full upkeep; `quick`/`global` inspect only, `hygiene` audits with separately authorized Git convergence, and `no-ship` suppresses delivery (also accepted alone).
 `sg-release [default|preview|prod|verify|ship|deploy] [target]` — Prepare, deploy, and verify releases, with `ship` selecting Git delivery and `deploy` the deployment workflow.
 `sg-content <plan|capture|clean-transcript|repurpose|draft|enrich|audit|editorial|apply|ship|publish|emailing> [source-or-target]` — Prepare and deliver audience content; `tmux`/`capture-full-conversation` alias capture, while `repurpose` requires a source and accepts `verbatim`.

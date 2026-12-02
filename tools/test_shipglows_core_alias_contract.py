@@ -25,6 +25,8 @@ EXPECTED_ALIASES = {
     "test",
     "browser",
     "git",
+    "review",
+    "revue",
     "hygiene",
     "tidy",
     "menage",
@@ -83,6 +85,7 @@ class ShipGlowsCoreAliasContractTests(unittest.TestCase):
         for expected in (
             "| `build` | `sg-development` | `build` | `001-sg-build` |",
             "| `spec` | `sg-planning` | `spec` | `100-sg-spec` |",
+            "| `review`, `revue` | `sg-engineering` | `review` | `010-sg-technical` |",
             "| `ship` | `sg-release` | `ship` | `005-sg-ship` |",
             "| `capture` | `sg-content` | `capture` | `800-tmux-capture-conversation` |",
             "| `tmux` | `sg-content` | `capture` | `800-tmux-capture-conversation` |",

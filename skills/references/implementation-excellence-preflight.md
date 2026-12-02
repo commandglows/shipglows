@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-21"
 updated: "2026-12-02"
@@ -22,6 +22,7 @@ linked_systems:
   - skills/references/design-system-token-contract.md
   - skills/references/clean-code-quality-contract.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/adversarial-code-review-playbook.md
   - skills/references/owasp-application-security-awareness.md
   - skills/references/interactive-state-transition-contract.md
   - tools/code_antipattern_probe.py
@@ -122,7 +123,7 @@ Re-run every applicable gate against the actual diff, not the initial intention.
 
 `classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations · shared boundaries/DRY · focused proof`
 
-Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref>` alongside focused checks to confirm zero structural, AI false-guardrail, or low-evidence regressions.
+Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` alongside focused checks and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` or `P1 High` finding before completion.
 
 ## Pressure Scenarios
 

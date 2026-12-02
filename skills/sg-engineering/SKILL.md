@@ -17,11 +17,14 @@ Resolve the product and technical surface, load `$SHIPGLOWS_ROOT/skills/referenc
 
 Resolve `$SHIPGLOWS_ROOT` through the shared canonical-path doctrine, verify the root and `$SHIPGLOWS_ROOT/skills/010-sg-technical/SKILL.md` exist, then load that canonical engine for the detailed engineering workflow and proof gates. If the root or file is missing, stop with a visible error; never fall back to a sibling runtime path. Continue it autonomously; `010-sg-technical` is expert/legacy only.
 
-Hidden expert modes are `verify`, `test`, and `browser`. They select
-`103-sg-verify`, `107-sg-test`, and `108-sg-browser` respectively while this
-skill retains technical-quality ownership. Their `shipglows` aliases are
-convenience routes only. When `verify` names an explicit design, SEO, release,
-or bug scope, the router preserves that specialist public owner instead.
+Hidden expert modes are `review`, `verify`, `test`, and `browser`. They select
+`010-sg-technical` (`audit` + `adversarial-code-review-playbook.md`), `103-sg-verify`,
+`107-sg-test`, and `108-sg-browser` respectively while this skill retains technical-quality
+ownership. Their `shipglows` aliases (`shipglows review` / `shipglows revue`, etc.) are
+convenience routes only; `review` runs a read-only adversarial review on uncommitted changes,
+the latest commit, or a commit range using `tools/code_antipattern_probe.py diff`. When `verify`
+names an explicit design, SEO, release, or bug scope, the router preserves that specialist
+public owner instead.
 
 i18n plumbing (locale keys, locale files, fallbacks, missing strings) belongs here;
 use `$SHIPGLOWS_ROOT/skills/407-sg-translate/SKILL.md` `sync` as the internal engine.
