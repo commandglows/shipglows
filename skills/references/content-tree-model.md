@@ -90,6 +90,7 @@ Rules:
 
 - Contracts: `shipglows-app-engine/shared/updates/` and `shipglows-app-engine/shared/roadmap/` (fields, semantic rules, Keep a Changelog and `CHANGELOG_*` mappings).
 - Rendering, collection schemas and agent producer rules: `@shipglows/astro-updates` and `@shipglows/astro-roadmap` (`shipglows-astro-engine/packages/{updates,roadmap}/README.md`).
+- Feature Map (`RoadmapMatrix` + `RoadmapViewSwitch`): optional `value` (`1..5`), `effort` (`1..5`), and `level` (`1..12`) coordinates, plus `visibility: teaser` (human-only; rendered only as a redacted placeholder on the Feature Map without exposing `id`, `title`, `summary`, or `body` in pages, registries, or votes).
 - Agent drafts from public history events: `context-history-and-head.md`.
 
 ## Taxonomy
