@@ -2316,6 +2316,9 @@ configure_command_wrappers() {
     fi
     if [ -x "$bin_dir/shipglows-fetch" ]; then
         echo -e "  ${GREEN}✅ Lecture de pages (HTTP → agent-browser → Crawl4AI local → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-fetch (stack : shipglows-scraping up)"
+        if ! command -v yt-dlp >/dev/null 2>&1; then
+            echo -e "  ${YELLOW}ℹ️  yt-dlp absent : uv tool install \"yt-dlp[default]\" (active sous-titres et transcription YouTube sans cookies)${NC}"
+        fi
     fi
     if [ -x "$bin_dir/shipglows-browse" ]; then
         echo -e "  ${GREEN}✅ Navigateur pilotable (agent-browser) disponible :${NC} /usr/local/bin/shipglows-browse"

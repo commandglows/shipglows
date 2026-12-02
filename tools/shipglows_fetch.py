@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Read public pages as Markdown with provider fallback: plain HTTP, agent-browser, local Crawl4AI, DeepSeek, Firecrawl, then Parallel.
 
-Plain HTTP reads static HTML without a browser in a fraction of a second; a
-JavaScript app shell, an HTTP error or a non-HTML answer moves the URL to the
-agent-browser Chrome (no Docker; skipped when the CLI is not installed), then to
-the Crawl4AI browser. A YouTube video page is read from the player data embedded in
-its static HTML (title, channel, date, duration, description), so it needs no
-browser. Each URL goes through the cascade on its own; a stopped
-local stack, a missing key, exhausted credits, a network error or an empty page
-moves to the next provider. Exit 3 means at least one URL failed every
-provider: use the agent's native fetch for it.
+Plain HTTP reads static HTML and RSS/Atom feeds without a browser in a fraction
+of a second; a JavaScript app shell, an HTTP error or a non-HTML/non-feed
+answer moves the URL to the agent-browser Chrome (no Docker; skipped when the
+CLI is not installed), then to the Crawl4AI browser. A YouTube video page is
+read without cookies from its embedded player data plus yt-dlp subtitles (with
+optional Groq/OpenAI Whisper audio transcription fallback when subtitles are
+absent). Each URL goes through the cascade on its own; a stopped local stack, a
+missing key, exhausted credits, a network error or an empty page moves to the
+next provider. Exit 3 means at least one URL failed every provider: use the
+agent's native fetch for it.
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +28,7 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from shipglows_feed import feed_to_markdown, is_feed_content_type, looks_like_feed  # noqa: E402
 from shipglows_html import filter_by_query, html_to_markdown, looks_like_js_shell  # noqa: E402
 from shipglows_http import (  # noqa: E402
     GATEWAY_HTTP_CODES,
@@ -39,6 +40,12 @@ from shipglows_http import (  # noqa: E402
 )
 from shipglows_parallel import ParallelError, normalize_public_url, request_extract  # noqa: E402
 from shipglows_scraping import CRAWL4AI_URL, autostart_in_background, crawl4ai_token  # noqa: E402
+from shipglows_youtube import (  # noqa: E402
+    LANGS_ENV,
+    TRANSCRIBE_ENV,
+    extract_video_id,
+    fetch_youtube,
+)
 
 FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
 DEEPSEEK_FETCH_URL = "https://api.deepseek.com/v1/tools/fetch"
@@ -51,16 +58,13 @@ HTTP_ENV = "SHIPGLOWS_FETCH_HTTP"
 HTTP_MAX_TIMEOUT = 15.0
 HTTP_MAX_BYTES = 5_000_000
 HTTP_USER_AGENT = "Mozilla/5.0 (compatible; ShipGlows-fetch/1.0)"
+HTTP_ACCEPT = "text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/xml;q=0.9,text/xml;q=0.8"
 # /crawl returns each page's raw and cleaned HTML next to the Markdown; the loopback service is trusted.
 CRAWL4AI_MAX_BYTES = 64 * 1024 * 1024
 EXIT_ALL_FAILED = 3
 TIMEOUT_ENV = "SHIPGLOWS_FETCH_TIMEOUT"
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_MAX_CHARS = 40000
-
-
-YOUTUBE_HOSTS = ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
-YOUTUBE_PLAYER_MARKER = re.compile(r"ytInitialPlayerResponse\s*=\s*")
 
 
 class ProviderSkipped(RuntimeError):
@@ -73,58 +77,76 @@ def require_markdown(provider: str, markdown: object) -> str:
     return markdown
 
 
-def is_youtube_url(url: str) -> bool:
-    host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower()
-    return host in YOUTUBE_HOSTS
-
-
-def youtube_markdown(html: str, url: str) -> tuple[str, str] | None:
-    """Title and Markdown of a YouTube video from its embedded player data, or None when absent."""
-    match = YOUTUBE_PLAYER_MARKER.search(html)
-    if match is None:
-        return None
+def _read_http_body(url: str, timeout: float, opener=None) -> tuple[str, str]:
+    request = Request(url, headers={"User-Agent": HTTP_USER_AGENT, "Accept": HTTP_ACCEPT})
     try:
-        player, _ = json.JSONDecoder().raw_decode(html, match.end())
-    except ValueError:
-        return None
-    details = player.get("videoDetails") if isinstance(player, dict) else None
-    if not isinstance(details, dict) or not isinstance(details.get("title"), str):
-        return None
-    microformat = (player.get("microformat") or {}).get("playerMicroformatRenderer") or {}
-    facts = [("Channel", details.get("author")), ("Published", microformat.get("publishDate")), ("URL", url)]
-    seconds = details.get("lengthSeconds")
-    if isinstance(seconds, str) and seconds.isdigit():
-        minutes, second = divmod(int(seconds), 60)
-        facts.insert(2, ("Duration", f"{minutes // 60}:{minutes % 60:02d}:{second:02d}" if minutes >= 60 else f"{minutes}:{second:02d}"))
-    lines = [f"# {details['title']}", ""]
-    lines += [f"- {label}: {value}" for label, value in facts if isinstance(value, str) and value]
-    description = details.get("shortDescription")
-    if isinstance(description, str) and description.strip():
-        lines += ["", "## Description", "", description.strip()]
-    return details["title"], "\n".join(lines) + "\n"
+        with (opener or urlopen)(request, timeout=min(timeout, HTTP_MAX_TIMEOUT)) as response:
+            headers = getattr(response, "headers", None)
+            content_type = headers.get("Content-Type", "") if headers is not None else "text/html"
+            charset = headers.get_content_charset() if headers is not None and hasattr(headers, "get_content_charset") else None
+            media_type = content_type.split(";", 1)[0].strip().lower()
+            is_html = "html" in content_type.lower()
+            is_feed_candidate = is_feed_content_type(content_type) or media_type == "text/plain"
+            if not is_html and not is_feed_candidate:
+                raise ProviderSkipped(f"not an HTML page ({media_type or 'unknown type'})")
+            body = response.read(HTTP_MAX_BYTES).decode(charset or "utf-8", "replace")
+            return content_type, body
+    except HTTPError as error:
+        raise ProviderError(f"HTTP {error.code}") from None
+    except (URLError, TimeoutError, OSError, LookupError) as error:
+        raise ProviderError(f"network error ({type(error).__name__})") from None
 
 
 def fetch_http(url: str, args: argparse.Namespace, opener=None) -> dict:
     if os.environ.get(HTTP_ENV, "").strip().lower() == "off":
         raise ProviderSkipped(f"{HTTP_ENV} is off")
-    request = Request(url, headers={"User-Agent": HTTP_USER_AGENT, "Accept": "text/html,application/xhtml+xml"})
-    try:
-        with (opener or urlopen)(request, timeout=min(args.timeout, HTTP_MAX_TIMEOUT)) as response:
-            headers = getattr(response, "headers", None)
-            content_type = headers.get("Content-Type", "") if headers is not None else "text/html"
-            if "html" not in content_type.lower():
-                raise ProviderSkipped(f"not an HTML page ({content_type.split(';')[0] or 'unknown type'})")
-            charset = headers.get_content_charset() if headers is not None and hasattr(headers, "get_content_charset") else None
-            html = response.read(HTTP_MAX_BYTES).decode(charset or "utf-8", "replace")
-    except HTTPError as error:
-        raise ProviderError(f"HTTP {error.code}") from None
-    except (URLError, TimeoutError, OSError, LookupError) as error:
-        raise ProviderError(f"network error ({type(error).__name__})") from None
-    video = youtube_markdown(html, url) if is_youtube_url(url) else None
-    if video is not None:
-        return {"title": video[0], "markdown": video[1]}
-    title, markdown = html_to_markdown(html, url, full=args.full)
-    if looks_like_js_shell(html, markdown):
+
+    if extract_video_id(url) is not None:
+        html: str | None = None
+        http_error: ProviderError | None = None
+        try:
+            content_type, body = _read_http_body(url, args.timeout, opener=opener)
+            if "html" in content_type.lower():
+                html = body
+        except ProviderSkipped:
+            pass
+        except ProviderError as error:
+            http_error = error
+        video = fetch_youtube(
+            url,
+            html=html,
+            timeout=args.timeout,
+            transcribe=getattr(args, "transcribe", None),
+            lang=getattr(args, "lang", None),
+            opener=opener,
+        )
+        if video is not None:
+            markdown = video["markdown"]
+            if args.query and not args.full:
+                markdown = filter_by_query(markdown, args.query)
+            return {"title": video["title"], "markdown": require_markdown("HTTP", markdown)}
+        if http_error is not None:
+            raise http_error
+        if html is None:
+            raise ProviderError("YouTube page could not be read")
+    else:
+        content_type, body = _read_http_body(url, args.timeout, opener=opener)
+
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if is_feed_content_type(content_type) or (media_type == "text/plain" and looks_like_feed(body)) or ("html" in content_type.lower() and looks_like_feed(body)):
+        feed = feed_to_markdown(body, url, full=args.full)
+        if feed is not None:
+            title, markdown = feed
+            if args.query and not args.full:
+                markdown = filter_by_query(markdown, args.query)
+            return {"title": title, "markdown": require_markdown("HTTP", markdown)}
+        if not ("html" in content_type.lower()):
+            raise ProviderSkipped(f"not an HTML page ({media_type or 'unknown type'})")
+    elif "html" not in content_type.lower():
+        raise ProviderSkipped(f"not an HTML page ({media_type or 'unknown type'})")
+
+    title, markdown = html_to_markdown(body, url, full=args.full)
+    if looks_like_js_shell(body, markdown):
         raise ProviderError("the static HTML is a JavaScript shell; a browser must render it")
     if args.query and not args.full:
         markdown = filter_by_query(markdown, args.query)
@@ -356,7 +378,7 @@ def fetch_one(url: str, args: argparse.Namespace, local: dict, opener=None) -> d
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="shipglows-fetch",
-        description="Read public pages as Markdown: plain HTTP first, then agent-browser, then the local Crawl4AI browser, then DeepSeek, Firecrawl and Parallel. "
+        description="Read public pages, RSS/Atom feeds, and YouTube videos (subtitles + optional Whisper fallback) as Markdown: plain HTTP first, then agent-browser, local Crawl4AI, DeepSeek, Firecrawl and Parallel. "
         "Exit 3 means a URL failed every provider: use the agent's native fetch for it.")
     parser.add_argument("url", nargs="+", metavar="URL", help="public http(s) URL; up to ten")
     parser.add_argument("--provider", choices=("auto", *PROVIDERS), default="auto",
@@ -367,6 +389,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help=f"truncate each page's Markdown (default {DEFAULT_MAX_CHARS}; 0 keeps everything)")
     parser.add_argument("--timeout", type=float,
                         help=f"per-attempt network timeout in seconds (default: ${TIMEOUT_ENV}, else 60)")
+    parser.add_argument("--transcribe", choices=("auto", "force", "off"), default=None,
+                        help=f"YouTube audio transcription fallback via Groq/OpenAI Whisper (default: ${TRANSCRIBE_ENV}, else auto <=30 min; force <=2h; off: subtitles only)")
+    parser.add_argument("--lang",
+                        help=f"preferred YouTube subtitle language codes, comma-separated (default: ${LANGS_ENV}, else original/fr/en)")
     return parser
 
 
