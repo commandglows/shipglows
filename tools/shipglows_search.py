@@ -9,11 +9,17 @@ exhausted credits, a rate limit, a network error, an empty result set or an
 unsupported filter moves to the next one. When
 every provider fails the command exits 3 so the calling agent falls back to
 its own native web search instead of stopping.
+
+Alongside the web results, each query is matched for free against the Firecrawl
+Alexandria catalogue (filings, registries, papers, law, prices, jobs...): the
+`alexandria_tools` list names structured sources an agent can query with
+`shipglows-alexandria run` instead of scraping pages.
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 import json
 import os
@@ -32,6 +38,7 @@ from shipglows_http import (  # noqa: E402
     safe_message,
     send_json,
 )
+import shipglows_alexandria as alexandria  # noqa: E402
 from shipglows_parallel import normalize_domain, request_search  # noqa: E402
 from shipglows_scraping import autostart_in_background  # noqa: E402
 
@@ -44,6 +51,7 @@ SEARXNG_MAX_TIMEOUT = 15.0
 PROVIDERS = ("searxng", "deepseek", "firecrawl", "parallel")
 EXIT_ALL_FAILED = 3
 TIMEOUT_ENV = "SHIPGLOWS_SEARCH_TIMEOUT"
+ALEXANDRIA_ENV = "SHIPGLOWS_SEARCH_ALEXANDRIA"
 DEFAULT_TIMEOUT = 30.0
 
 
@@ -256,6 +264,37 @@ SEARCHERS = {"searxng": search_searxng, "deepseek": search_deepseek, "firecrawl"
              "parallel": search_parallel}
 
 
+def alexandria_tools(queries: list[str], objective: str | None, opener=None) -> list[dict]:
+    """Free semantic match of the queries (and objective) against Alexandria; [] when off, keyless or failing."""
+    if os.environ.get(ALEXANDRIA_ENV, "").strip().lower() == "off":
+        return []
+    try:
+        key = alexandria.api_key()
+    except alexandria.AlexandriaSkipped:
+        return []
+    # Search operators (site:, -term, after:) mean nothing to a semantic catalogue match.
+    cleaned = [" ".join(re.sub(r'(?:^|\s)-?[A-Za-z_]+:\S+|(?:^|\s)-\S+|"', " ", ask).split())
+               for ask in [*([objective] if objective else []), *queries]]
+    asks = list(dict.fromkeys(ask for ask in cleaned if len(ask) >= 3))[:3]
+    if not asks:
+        return []
+
+    def lookup(ask):
+        try:
+            return alexandria.query_tools(ask, key=key, opener=opener)
+        except ProviderError:
+            return []
+    with ThreadPoolExecutor(max_workers=len(asks)) as pool:
+        found = [tool for tools in pool.map(lookup, asks) for tool in tools]
+    seen, unique = set(), []
+    for tool in found:
+        ident = (tool["provider"], tool["capability"])
+        if ident not in seen:
+            seen.add(ident)
+            unique.append(tool)
+    return unique[:10]
+
+
 def validate(args: argparse.Namespace) -> list[str]:
     queries = [query.strip() for query in [*args.terms, *(args.query or [])]]
     if not queries or any(not query for query in queries):
@@ -307,6 +346,9 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         print(f"shipglows-search: {error}", file=sys.stderr)
         return 2
     attempts = []
+    # Structured-source discovery runs beside the web cascade and never delays a failure.
+    tools_pool = ThreadPoolExecutor(max_workers=1)
+    tools_future = tools_pool.submit(alexandria_tools, queries, args.objective, opener)
     for provider in (PROVIDERS if args.provider == "auto" else (args.provider,)):
         try:
             results = SEARCHERS[provider](args, queries, opener=opener)
@@ -317,14 +359,23 @@ def main(argv: list[str] | None = None, opener=None) -> int:
             attempts.append({"provider": provider, "status": "failed", "reason": str(error)})
             continue
         attempts.append({"provider": provider, "status": "ok"})
-        print(json.dumps({
+        output = {
             "provider": provider,
             "attempts": attempts,
             "search_queries": queries,
             "result_order": f"{provider} relevance order; not a Google SERP position.",
             "results": results,
-        }, ensure_ascii=True, indent=2))
+        }
+        tools = tools_future.result()
+        tools_pool.shutdown()
+        if tools:
+            output["alexandria_tools"] = tools
+            output["alexandria_usage"] = ("Structured sources matching the queries (catalogue match, not executed): "
+                                          "shipglows-alexandria find --provider <provider> --detail, then "
+                                          "shipglows-alexandria run <provider> <capability> --options '{...}'.")
+        print(json.dumps(output, ensure_ascii=True, indent=2))
         return 0
+    tools_pool.shutdown(wait=False, cancel_futures=True)
     for attempt in attempts:
         print(f"shipglows-search: {attempt['provider']} {attempt['status']}: {attempt['reason']}", file=sys.stderr)
     print("shipglows-search: all providers failed; use the agent's native web search (WebSearch/WebFetch).", file=sys.stderr)

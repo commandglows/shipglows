@@ -3,7 +3,9 @@ from __future__ import annotations
 import io
 import json
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 from unittest.mock import patch
@@ -11,6 +13,7 @@ from unittest.mock import patch
 import tools.shipglows_fetch as fetch  # noqa: E402  (adds tools/ to sys.path)
 import shipglows_alexandria as alexandria  # noqa: E402
 import shipglows_http  # noqa: E402
+import tools.shipglows_search as search  # noqa: E402
 
 
 class FakeResponse:
@@ -64,9 +67,12 @@ class CompactTests(unittest.TestCase):
         data = {"observed_at_ms": 1, "quota": {"max": 3}, "name": "x", "empty": [], "none": None,
                 "versions": ["1", "2"],
                 "answers": [{"body_html": "<p>a</p>", "body_markdown": "a", "owner": {}, "nested": {"versions": [1]}}],
+                "comment": {"body": "plain", "body_html": "<p>plain</p>"}, "success": True,
                 "summary_html": "<b>kept: no Markdown twin</b>"}
+        self.assertEqual(alexandria.compact({"record": {"keep": 1, "bulky": {"rows": [1]}, "bulky_twin": 2}},
+                                            ("record.bulky",)), {"record": {"keep": 1, "bulky_twin": 2}})
         self.assertEqual(alexandria.compact(data, ("versions",)), {
-            "name": "x", "answers": [{"body_markdown": "a", "nested": {"versions": [1]}}],
+            "name": "x", "answers": [{"body_markdown": "a", "nested": {"versions": [1]}}], "comment": {"body": "plain"},
             "summary_html": "<b>kept: no Markdown twin</b>"})
 
     def test_request_id_is_stable_per_day_and_call(self):
@@ -89,7 +95,7 @@ class FetchAlexandriaTierTests(unittest.TestCase):
     PLAIN = "https://example.com/page"
 
     def setUp(self):
-        env = patch.dict(os.environ, {"DEEPSEEK_API_KEY": "", "CRAWL4AI_API_TOKEN": "", "FIRECRAWL_API_KEY": "fc-key",
+        env = patch.dict(os.environ, {fetch.HINTS_ENV: "off", "DEEPSEEK_API_KEY": "", "CRAWL4AI_API_TOKEN": "", "FIRECRAWL_API_KEY": "fc-key",
                                       "PARALLEL_API_KEY": "", fetch.BROWSER_ENV: "off", fetch.HTTP_ENV: ""})
         env.start()
         self.addCleanup(env.stop)
@@ -221,6 +227,154 @@ class RunCommandTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(self.executed, [{"provider": "p", "capability": "c", "options": {"name": "x"}}])
         self.assertEqual(json.loads(out)["data"], {"rows": [1]})
+
+
+class ResearchRouteTests(unittest.TestCase):
+    def test_research_routes_and_extracted_parameters(self):
+        cases = {
+            "https://arxiv.org/abs/2401.00001v2": ("arxiv-paper", {"url": "https://arxiv.org/abs/2401.00001v2"}),
+            "https://pubmed.ncbi.nlm.nih.gov/37742320/": ("pubmed-article", None),
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3531190/": ("pmc-article", None),
+            "https://doi.org/10.1038/s41586-020-2649-2": ("doi", None),
+            "https://clinicaltrials.gov/study/NCT04368728": ("clinical-trial", None),
+            "https://www.reddit.com/r/flutterdev/comments/1abc2d/some_title/": ("reddit-post", None),
+            "https://x.com/firecrawl/status/1790000000000000000": ("x-post", {"post_id": "1790000000000000000"}),
+            "https://data.inpi.fr/entreprises/552032534": ("fr-company-inpi", {"siren": "552032534"}),
+            "https://annuaire-entreprises.data.gouv.fr/entreprise/danone-552032534": ("fr-company-annuaire", None),
+            "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32016R0679": ("eur-lex-act", None),
+            "https://www.law.cornell.edu/uscode/text/42/1983": ("us-code-section", None),
+            "https://nvd.nist.gov/vuln/detail/CVE-2021-44228": ("nvd-cve", None),
+            "https://huggingface.co/meta-llama/Llama-3.1-8B": ("huggingface-card", None),
+            "https://hub.docker.com/_/nginx": ("docker-hub-repository", None),
+            "https://www.ycombinator.com/companies/firecrawl": ("yc-company", None),
+        }
+        for url, (name, options) in cases.items():
+            route = alexandria.route_for(url)
+            self.assertEqual(route.name if route else None, name, url)
+            self.assertEqual(alexandria.route_call(url, route)["options"], options or {"url": url}, url)
+        for url in ("https://www.reddit.com/r/flutterdev/", "https://x.com/firecrawl", "https://huggingface.co/models",
+                    "https://www.semanticscholar.org/paper/Attention/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+                    "https://www.nature.com/subjects/physics"):
+            self.assertIsNone(alexandria.route_for(url), url)
+
+    def test_full_switches_to_the_full_text_capability(self):
+        url = "https://www.nature.com/articles/s41586-020-2649-2"
+        route = alexandria.route_for(url)
+        self.assertEqual(alexandria.route_call(url, route)["capability"], "papers/get_article")
+        self.assertEqual(alexandria.route_call(url, route, full=True)["capability"], "papers/get_article_text")
+
+
+def find_tools_reply(items):
+    return FakeResponse({"success": True, "data": {"alexandria": [ok({"level": "tools", "total": len(items),
+                                                                       "items": items}, cost=0)]}})
+
+
+GITHUB_TOOLS = [
+    {"provider": "github-com", "capability": "repositories/repo", "description": "Repository", "creditsCost": 5,
+     "options": [{"name": "url", "about": "Repo URL. Pattern: ^(?:https?://)?github\\.com/[^/]+/[^/]+/?$."}]},
+    {"provider": "github-com", "capability": "repositories/user", "description": "Profile", "creditsCost": 5,
+     "options": [{"name": "url", "about": "Profile URL. Pattern: ^(?:https?://)?github\\.com/[^/]+/?$."}]},
+    {"provider": "github-com", "capability": "repositories/search_repos", "description": "Search", "creditsCost": 5,
+     "options": [{"name": "query", "about": "Query"}]},
+]
+
+
+class DiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        cache = patch.object(alexandria, "DOMAIN_CACHE", Path(folder.name) / "domains.json")
+        cache.start()
+        self.addCleanup(cache.stop)
+        env = patch.dict(os.environ, {"FIRECRAWL_API_KEY": "fc-key"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.sent = []
+
+    def opener(self, request, timeout):
+        self.sent.append(json.loads(request.data)["alexandria"][0]["options"])
+        return find_tools_reply(GITHUB_TOOLS)
+
+    def test_domain_tools_keep_url_tools_rank_by_pattern_and_cache_per_host(self):
+        tools = alexandria.domain_tools("github.com", key="k", timeout=5, opener=self.opener, now=1000)
+        self.assertEqual([tool["capability"] for tool in tools], ["repositories/repo", "repositories/user"])
+        self.assertEqual(alexandria.url_hints("https://github.com/firecrawl/firecrawl", tools),
+                         [{"provider": "github-com", "capability": "repositories/repo", "credits": 5,
+                           "description": "Repository"}])
+        alexandria.domain_tools("github.com", key="k", timeout=5, opener=self.opener, now=1000 + 3600)
+        self.assertEqual(len(self.sent), 1)  # cached
+        alexandria.domain_tools("github.com", key="k", timeout=5, opener=self.opener,
+                                now=1000 + alexandria.DOMAIN_CACHE_TTL + 1)
+        self.assertEqual(len(self.sent), 2)  # expired
+        self.assertEqual(self.sent[0]["urls"], ["https://github.com/"])
+
+    def test_fetch_attaches_domain_tools_to_pages_read_another_way(self):
+        def opener(request, timeout):
+            if request.full_url == alexandria.SCRAPE_URL:
+                return self.opener(request, timeout)
+            return FakeResponse(b"<html><head><title>Repo</title></head><body><main><p>" + b"Readable text. " * 30
+                                + b"</p></main></body></html>", "text/html")
+        out = io.StringIO()
+        with patch.dict(os.environ, {fetch.BROWSER_ENV: "off", fetch.HTTP_ENV: ""}), redirect_stdout(out), \
+                redirect_stderr(io.StringIO()):
+            status = fetch.main(["https://github.com/firecrawl/firecrawl"], opener=opener)
+        page = json.loads(out.getvalue())["pages"][0]
+        self.assertEqual((status, page["provider"]), (0, "http"))
+        self.assertEqual([tool["capability"] for tool in page["alexandria_tools"]], ["repositories/repo"])
+
+    def test_search_lists_matching_structured_sources(self):
+        def opener(request, timeout):
+            if request.full_url == alexandria.SCRAPE_URL:
+                self.sent.append(json.loads(request.data)["alexandria"][0]["options"])
+                return find_tools_reply([{"provider": "sec-gov", "capability": "filings/search",
+                                          "description": "SEC filings", "creditsCost": 5}])
+            return FakeResponse({"results": [{"title": "T", "url": "https://a.example", "content": "c"}]})
+        out = io.StringIO()
+        with patch.dict(os.environ, {search.SEARXNG_URL_ENV: "http://127.0.0.1:8888"}), redirect_stdout(out), \
+                redirect_stderr(io.StringIO()):
+            status = search.main(["10-K risk factors", "--objective", "company risk disclosures"], opener=opener)
+        output = json.loads(out.getvalue())
+        self.assertEqual(status, 0)
+        self.assertEqual(output["alexandria_tools"], [{"provider": "sec-gov", "capability": "filings/search",
+                                                       "credits": 5, "description": "SEC filings"}])
+        self.assertEqual(sorted(options["query"] for options in self.sent), ["10-K risk factors", "company risk disclosures"])
+        with patch.dict(os.environ, {search.ALEXANDRIA_ENV: "off"}):
+            self.assertEqual(search.alexandria_tools(["x"], None, opener=opener), [])
+
+
+class IndexCommandTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"FIRECRAWL_API_KEY": "fc-key"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.requests = []
+
+    def run_cli(self, argv, reply):
+        def opener(request, timeout):
+            self.requests.append(request)
+            return FakeResponse(reply)
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            status = alexandria.main(argv, opener=opener)
+        return status, json.loads(out.getvalue())
+
+    def test_papers_search_and_read(self):
+        status, output = self.run_cli(["papers", "GLP-1 alcohol", "--k", "3", "--from", "2024-01-01"],
+                                      {"success": True, "results": [{"paperId": "p1", "title": "T", "abstract": ""}]})
+        self.assertEqual((status, output), (0, {"results": [{"paperId": "p1", "title": "T"}]}))
+        self.assertEqual(self.requests[0].get_method(), "GET")
+        self.assertIn("/v2/search/research/papers?query=GLP-1+alcohol&k=3&from=2024-01-01&sort=relevance",
+                      self.requests[0].full_url)
+        self.run_cli(["paper", "arXiv:2401.00001", "--query", "dose"], {"success": True, "paper": {"title": "T"},
+                                                                         "passages": [{"text": "x"}]})
+        self.assertTrue(self.requests[1].full_url.endswith("/papers/arXiv%3A2401.00001?query=dose&k=4"))
+
+    def test_gov_posts_filters(self):
+        status, output = self.run_cli(["gov", "data broker", "--jurisdiction", "us-ca", "--cites", "42 U.S.C. 1983"],
+                                      {"success": True, "data": {"gov": [{"url": "https://a.gov", "title": "A"}]}})
+        self.assertEqual((status, output), (0, {"results": [{"url": "https://a.gov", "title": "A"}]}))
+        self.assertEqual(json.loads(self.requests[0].data), {"query": "data broker", "k": 10, "sources": ["gov"],
+                                                             "jurisdiction": "us-ca", "cites": ["42 U.S.C. 1983"]})
 
 
 if __name__ == "__main__":

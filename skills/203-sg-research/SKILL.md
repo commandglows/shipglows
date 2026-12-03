@@ -65,6 +65,7 @@ Use `/205-sg-veille` or other owners if this becomes recurring market monitoring
 ## Validation
 
 - Always produce a source list with dates or version context for technical claims.
+- Query structured primary sources (Alexandria tools from `shipglows-search`, `shipglows-alexandria`) before scraping pages; playbook Phase 1b.
 - Every valid research run saves a durable report; printing a synthesis without saving it is incomplete.
 - Use explicit uncertainty language for conflicts, unknowns, and unresolved consensus.
 - Never route to implementation directly without scope-aware handoff (`001`/`104` or owner skill as appropriate).

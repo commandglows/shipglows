@@ -42,6 +42,9 @@ Load before any external web search or page read made by a skill or agent.
 1. `doppler run --project dotfiles --config dev -- shipglows-search "<query>"`
    tries the free local SearXNG (`local/scraping/`), then DeepSeek
    ($0.75 per 1,000 requests), then Firecrawl, then Parallel, and reports each attempt in `attempts`.
+   With `FIRECRAWL_API_KEY`, the result also lists `alexandria_tools`: Firecrawl
+   Alexandria data providers matching the query (free catalogue match). Treat them
+   as structured primary sources to query before scraping pages (see below).
 2. Exit 3 means every CLI provider failed or was skipped: use a discovered
    Firecrawl or Parallel connector that was not already tried.
 3. Then use the agent's native web search and fetch tools.
@@ -67,8 +70,8 @@ provider. Failure reasons name the error type, its cause and the attempt count.
 
 - Never print, pass or persist provider keys; keys come only from the Doppler
   `dotfiles/dev` scope.
-- To read a page, RSS/Atom feed, or YouTube video, use `shipglows-fetch <url>` (first a Firecrawl Alexandria record for URLs routed in `shipglows-alexandria routes` — npm, PyPI, crates.io, Stack Exchange questions, App Store apps, Amazon products — compact JSON, 5 credits capped by `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS`; then plain HTTP including native RSS/Atom Markdown conversion and zero-cookie YouTube `yt-dlp` subtitles + optional Groq/OpenAI Whisper audio transcription via `doppler run --project dotfiles --config dev` with `--transcribe auto|force|off` and `--lang`, then agent-browser Chrome, then the local Crawl4AI browser for JavaScript pages, then DeepSeek, Firecrawl, then Parallel Extract; exit 3 means use the native fetch for that URL).
-- For structured data that is not a page (filings, prices, jobs, registries…), `shipglows-alexandria find --query "..."` lists Alexandria tools for free and `shipglows-alexandria run <provider> <capability> --options '{...}'` executes one within the credit cap; use `--provider http` on `shipglows-fetch` when the raw page text is needed instead of the record.
+- To read a page, RSS/Atom feed, or YouTube video, use `shipglows-fetch <url>` (first a Firecrawl Alexandria record for the 27 URL shapes routed in `shipglows-alexandria routes` — package registries, Docker Hub, Hugging Face, Stack Exchange, Reddit, X and LinkedIn posts, arXiv, PubMed/PMC, Europe PMC, Nature, DOI, ClinicalTrials.gov, EUR-Lex, Cornell LII, French company registries, CVE/NVD, YC, App Store, Amazon — compact JSON, usually 5 credits capped by `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS`; other pages get `alexandria_tools`, the site's tools that accept the URL; then plain HTTP including native RSS/Atom Markdown conversion and zero-cookie YouTube `yt-dlp` subtitles + optional Groq/OpenAI Whisper audio transcription via `doppler run --project dotfiles --config dev` with `--transcribe auto|force|off` and `--lang`, then agent-browser Chrome, then the local Crawl4AI browser for JavaScript pages, then DeepSeek, Firecrawl, then Parallel Extract; exit 3 means use the native fetch for that URL).
+- Structured sources (Firecrawl Alexandria, ≈ 640 providers): `shipglows-alexandria find --query "..."` (or `--url`, `--provider ... --detail`) lists tools for free; `shipglows-alexandria run <provider> <capability> --options '{...}'` executes one within the credit cap (`--max-credits` for a pricier tool, justified). Free indexes: `shipglows-alexandria papers "<question>"` / `paper <id> --query "..."` (biomedical and arXiv literature, full-text passages) and `shipglows-alexandria gov "<question>"` (US federal and state law). Research runs use them before scraping (`skills/203-sg-research/references/research-execution-playbook.md`, Phase 1b). Use `--provider http` on `shipglows-fetch` when the raw page text is needed instead of the record. Details: `local/scraping/README.md`.
 - `shipglows-browse <agent-browser command>` drives a real browser (snapshot, click, fill,
   screenshot, a11y) with safe defaults; it does not replace `s extension-lab` for extensions.
 - `shipglows-parallel` stays the tool for Task research and Monitor;

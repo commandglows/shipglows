@@ -56,6 +56,8 @@ FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
 DEEPSEEK_FETCH_URL = "https://api.deepseek.com/v1/tools/fetch"
 PROVIDERS = ("alexandria", "http", "agent-browser", "crawl4ai", "deepseek", "firecrawl", "parallel")
 ALEXANDRIA_ENV = "SHIPGLOWS_FETCH_ALEXANDRIA"
+HINTS_ENV = "SHIPGLOWS_FETCH_ALEXANDRIA_HINTS"
+ALEXANDRIA_MAX_WORKERS = 3
 BROWSER_ENV = "SHIPGLOWS_FETCH_BROWSER"
 BROWSER_BINARY = "agent-browser"
 BROWSER_MAX_WORKERS = 3
@@ -132,20 +134,41 @@ def alexandria_batch(urls: list[str], args: argparse.Namespace, opener=None) -> 
         key = alexandria.api_key()
     except alexandria.AlexandriaSkipped as reason:
         return {**results, **dict.fromkeys((url for url, _ in routed), ProviderSkipped(str(reason)))}
-    retry_codes = GATEWAY_HTTP_CODES if args.provider == "auto" else RETRYABLE_HTTP_CODES
+    # Firecrawl limits concurrent requests per team: few workers, and a 429 is retried
+    # (the idempotency key makes a retry replay rather than pay twice).
 
     def attempt(pair):
         url, route = pair
         try:
             item = alexandria.execute([alexandria.route_call(url, route, full=args.full)], key=key,
-                                      timeout=args.timeout, opener=opener, retry_codes=retry_codes)[0]
+                                      timeout=args.timeout, opener=opener)[0]
             error = alexandria.result_error(item, key)
             return ProviderError(error) if error else alexandria.record_page(item, route, args.full)
         except ProviderError as error:
             return error
-    with ThreadPoolExecutor(max_workers=min(8, len(routed))) as pool:
+    with ThreadPoolExecutor(max_workers=min(ALEXANDRIA_MAX_WORKERS, len(routed))) as pool:
         results.update(zip((url for url, _ in routed), pool.map(attempt, routed)))
     return results
+
+
+def start_alexandria_hints(urls: list[str], args: argparse.Namespace, opener=None):
+    """Look up, in the background, the Alexandria tools of each unrouted URL's domain (free, cached).
+
+    Returns (pool, future) or (None, None) when hints are off, the key is missing
+    or every URL already has a route.
+    """
+    if (args.provider != "auto" or os.environ.get(ALEXANDRIA_ENV, "").strip().lower() == "off"
+            or os.environ.get(HINTS_ENV, "").strip().lower() == "off"):
+        return None, None
+    unrouted = [url for url in urls if alexandria.route_for(url) is None]
+    try:
+        key = alexandria.api_key()
+    except alexandria.AlexandriaSkipped:
+        return None, None
+    if not unrouted:
+        return None, None
+    pool = ThreadPoolExecutor(max_workers=1)
+    return pool, pool.submit(alexandria.hints_for_urls, unrouted, key=key, opener=opener)
 
 
 def fetch_http(url: str, args: argparse.Namespace, opener=None) -> dict:
@@ -466,6 +489,7 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         print(f"shipglows-fetch: {error}", file=sys.stderr)
         return 2
     urls = list(dict.fromkeys(urls))
+    hints_pool, hints = start_alexandria_hints(urls, args, opener=opener)
     local: dict = {}
 
     def unread(names: tuple[str, ...]) -> list[str]:
@@ -487,6 +511,13 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         pending = unread(("alexandria", "http", "agent-browser"))
         local["crawl4ai"] = crawl4ai_batch(pending, args, opener=opener) if pending else {}
     pages = [fetch_one(url, args, local, opener=opener) for url in urls]
+    if hints is not None:
+        tools_by_url = hints.result()
+        hints_pool.shutdown()
+        for page in pages:
+            if page["provider"] != "alexandria" and tools_by_url.get(page["url"]):
+                # Structured sources for this page's site: `shipglows-alexandria run <provider> <capability>`.
+                page["alexandria_tools"] = tools_by_url[page["url"]]
     print(json.dumps({"pages": pages}, ensure_ascii=False, indent=2))
     failed = [page for page in pages if page["provider"] is None]
     for page in failed:

@@ -37,8 +37,9 @@ build/run instruction for this repository. Be concise and preserve unrelated wor
 
 External web research keeps its dedicated environment: use
 `doppler run --project dotfiles --config dev -- shipglows-search "..."`, which
-tries local SearXNG, then DeepSeek, then Firecrawl, then Parallel, and `shipglows-fetch <url>` to read
-a page, RSS/Atom feed, or YouTube video (Firecrawl Alexandria records first for routed npm/PyPI/crates.io/Stack Exchange/App Store/Amazon URLs, then plain HTTP, zero-cookie `yt-dlp` subtitles + optional Groq/OpenAI Whisper transcription, then agent-browser, then the local Crawl4AI browser for JavaScript pages);
+tries local SearXNG, then DeepSeek, then Firecrawl, then Parallel and lists matching Firecrawl Alexandria
+structured sources (`alexandria_tools`; query them with `shipglows-alexandria find|run|papers|gov`), and `shipglows-fetch <url>` to read
+a page, RSS/Atom feed, or YouTube video (Alexandria records first for routed URLs — registries, papers, trials, law, Reddit/X/LinkedIn posts — then plain HTTP, zero-cookie `yt-dlp` subtitles + optional Groq/OpenAI Whisper transcription, then agent-browser, then the local Crawl4AI browser for JavaScript pages);
 `shipglows-scraping up` starts the free local stack; on exit 3 use the agent's native web search
 (`skills/references/web-research-fallback.md`).
 That research-only configuration does not apply to project execution.

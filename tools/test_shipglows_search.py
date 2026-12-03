@@ -36,7 +36,7 @@ def attempt(output, provider):
 
 class SearchFallbackTests(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"DEEPSEEK_API_KEY": "", "FIRECRAWL_API_KEY": "fc-key", "PARALLEL_API_KEY": "pl-key",
+        env = patch.dict(os.environ, {search.ALEXANDRIA_ENV: "off", "DEEPSEEK_API_KEY": "", "FIRECRAWL_API_KEY": "fc-key", "PARALLEL_API_KEY": "pl-key",
                                       search.SEARXNG_URL_ENV: "off"})
         env.start()
         self.addCleanup(env.stop)
@@ -103,7 +103,7 @@ class SearchFallbackTests(unittest.TestCase):
 
 class SearxngProviderTests(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"DEEPSEEK_API_KEY": "", "FIRECRAWL_API_KEY": "fc-key", "PARALLEL_API_KEY": "",
+        env = patch.dict(os.environ, {search.ALEXANDRIA_ENV: "off", "DEEPSEEK_API_KEY": "", "FIRECRAWL_API_KEY": "fc-key", "PARALLEL_API_KEY": "",
                                       search.SEARXNG_URL_ENV: "http://127.0.0.1:8888/"})
         env.start()
         self.addCleanup(env.stop)

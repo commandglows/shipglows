@@ -15,6 +15,12 @@ a new charge (shipglows-fetch sends one request per URL for that reason).
     shipglows-alexandria find --url https://www.npmjs.com/package/react
     shipglows-alexandria find --query "SEC filings of a company"
     shipglows-alexandria run npmjs-com packages/get_package --options '{"name": "react"}'
+    shipglows-alexandria papers "GLP-1 agonists and alcohol use disorder"
+    shipglows-alexandria gov "data broker registration" --jurisdiction us-ca
+
+For research, `shipglows-search` adds the Alexandria tools matching each query
+and `shipglows-fetch` adds, for pages it read another way, the tools of their
+domain that accept the URL (free, cached per host for a week).
 """
 
 from __future__ import annotations
@@ -25,8 +31,13 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -40,16 +51,23 @@ from shipglows_http import (  # noqa: E402
 )
 
 SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
+PAPERS_URL = "https://api.firecrawl.dev/v2/search/research/papers"
+GOV_URL = "https://api.firecrawl.dev/v2/search/gov"
 API_KEY_ENV = "FIRECRAWL_API_KEY"
 MAX_CREDITS_ENV = "SHIPGLOWS_ALEXANDRIA_MAX_CREDITS"
 DEFAULT_MAX_CREDITS = 5
 TIMEOUT_ENV = "SHIPGLOWS_ALEXANDRIA_TIMEOUT"
 DEFAULT_TIMEOUT = 60.0
+HINT_TIMEOUT = 12.0
 MAX_CALLS = 10
 TERMS_ERROR = "THIRD_PARTY_DATA_TERMS_REQUIRED"
 # Bookkeeping fields that cost tokens and tell the reader nothing about the page.
-NOISE_KEYS = frozenset({"observed_at_ms", "upstream_requests", "quota"})
-_ANY_QUERY = r"/?(?:[?#].*)?$"
+NOISE_KEYS = frozenset({"observed_at_ms", "upstream_requests", "quota", "success"})
+DOMAIN_CACHE = Path(tempfile.gettempdir()) / "shipglows-alexandria-domains.json"
+DOMAIN_CACHE_TTL = 7 * 24 * 3600
+MAX_HINTS = 8
+_END = r"/?(?:[?#].*)?$"
+_TAIL = r"(?:[/?#].*)?$"
 
 
 @dataclass(frozen=True)
@@ -61,33 +79,89 @@ class Route:
     provider: str
     capability: str
     credits: int
+    params: tuple[tuple[str, str], ...] = ()
+    """Capability options taken from named groups of `pattern`; empty sends the page URL as `url`."""
     drop: tuple[str, ...] = ()
-    """Top-level fields left out unless --full (bulky history the page summary does not need)."""
+    """Field paths (dotted for nested ones) left out unless --full: bulky lists the page reader does not need."""
     full_options: tuple[tuple[str, object], ...] = ()
     """Extra capability options sent with --full."""
+    full_capability: str = ""
+    """Capability used instead with --full (for example an article's full text)."""
+
+    def match(self, url: str):
+        return re.match(self.pattern, url, re.IGNORECASE)
 
     def matches(self, url: str) -> bool:
-        return re.match(self.pattern, url, re.IGNORECASE) is not None
+        return self.match(url) is not None
 
 
-# Only pages where the record carries what an agent reads the page for, and the
-# free HTTP path is either much larger or blocked. Order matters: first match wins.
+# Pages where the record carries what an agent reads the page for, and the free
+# HTTP path is much larger, blocked, or a JavaScript app. Each route was run
+# live before it was added. Order matters: first match wins.
 ROUTES: tuple[Route, ...] = (
-    Route("npm-version", r"^https://(?:www\.)?npmjs\.com/package/(?:@[^/?#]+/)?[^/?#]+/v/[^/?#]+" + _ANY_QUERY,
+    # Package registries
+    Route("npm-version", r"^https://(?:www\.)?npmjs\.com/package/(?:@[^/?#]+/)?[^/?#]+/v/[^/?#]+" + _END,
           "npmjs-com", "packages/get_package_version", 5),
-    Route("npm-package", r"^https://(?:www\.)?npmjs\.com/package/(?:@[^/?#]+/)?[^/?#]+" + _ANY_QUERY,
+    Route("npm-package", r"^https://(?:www\.)?npmjs\.com/package/(?:@[^/?#]+/)?[^/?#]+" + _END,
           "npmjs-com", "packages/get_package", 5, full_options=(("include_readme", True),)),
-    Route("pypi-project", r"^https://pypi\.org/project/[^/?#]+" + _ANY_QUERY,
+    Route("pypi-project", r"^https://pypi\.org/project/[^/?#]+" + _END,
           "pypi-org", "packages/project", 5, drop=("versions", "files")),
-    Route("crates-crate", r"^https://crates\.io/crates/[^/?#]+(?:/[^/?#]+)?" + _ANY_QUERY,
+    Route("crates-crate", r"^https://crates\.io/crates/[^/?#]+(?:/[^/?#]+)?" + _END,
           "crates-io", "packages/get_crate", 5),
+    Route("docker-hub-repository", r"^https://hub\.docker\.com/(?:_|r/[^/?#]+)/[^/?#]+" + _TAIL,
+          "hub-docker-com", "container-images/get_repository", 5),
+    Route("huggingface-card", r"^https://(?:huggingface\.co|hf\.co)/(?:datasets/)?[^/?#]+/[^/?#]+" + _TAIL,
+          "huggingface-co", "hub/card", 5),
+    # Q&A and social
     Route("stackexchange-question",
           r"^https://(?:[a-z0-9-]+\.)*(?:stackoverflow\.com|stackexchange\.com|superuser\.com|serverfault\.com"
-          r"|askubuntu\.com|mathoverflow\.net|stackapps\.com)/(?:questions|q)/\d+(?:[/?#].*)?$",
+          r"|askubuntu\.com|mathoverflow\.net|stackapps\.com)/(?:questions|q)/\d+" + _TAIL,
           "stackexchange-com", "questions/question", 5, drop=("accepted_answer",)),
-    Route("app-store-app", r"^https://apps\.apple\.com/(?:[a-z]{2}/)?app/(?:[^/?#]+/)?id\d+" + _ANY_QUERY,
+    Route("reddit-post", r"^https://(?:(?:www|old|new)\.)?reddit\.com/r/[^/?#]+/comments/[a-z0-9]+" + _TAIL,
+          "scrapecreators", "reddit/post-comments", 1),
+    Route("x-post", r"^https://(?:www\.)?(?:x|twitter)\.com/[^/?#]+/status/(?P<post_id>\d+)" + _TAIL,
+          "x-com", "posts/lookup", 5, params=(("post_id", "post_id"),)),
+    Route("linkedin-post", r"^https://(?:[a-z]{2,3}\.)?linkedin\.com/(?:posts|feed/update)/[^?#]+" + _TAIL,
+          "scrapecreators", "linkedin/post", 1),
+    # Research literature
+    Route("arxiv-paper", r"^https://(?:www\.)?arxiv\.org/(?:abs|pdf|html)/[^?#]+" + _TAIL,
+          "arxiv-org", "papers/get_paper", 5),
+    Route("pubmed-article", r"^https://pubmed\.ncbi\.nlm\.nih\.gov/\d+" + _END,
+          "pubmed-ncbi-nlm-nih-gov", "publications/article", 5, drop=("references",)),
+    Route("pmc-article", r"^https://(?:pmc\.ncbi\.nlm\.nih\.gov|www\.ncbi\.nlm\.nih\.gov/pmc)/articles/PMC\d+" + _TAIL,
+          "pubmed-ncbi-nlm-nih-gov", "publications/full_text", 5),
+    Route("europepmc-article", r"^https://(?:www\.)?europepmc\.org/(?:article|abstract|articles)/[^?#]+" + _TAIL,
+          "europepmc-org", "publications/get", 5, drop=("related",)),
+    Route("nature-article", r"^https://(?:www\.)?nature\.com/articles/[^/?#]+" + _END,
+          "nature-com", "papers/get_article", 5, drop=("references",), full_capability="papers/get_article_text"),
+    Route("doi", r"^https://(?:dx\.)?doi\.org/10\.[^?#]+" + _TAIL,
+          "doi-org", "identifiers/resolve", 5),
+    Route("clinical-trial", r"^https://(?:www\.)?clinicaltrials\.gov/(?:study|ct2/show)/NCT\d{8}" + _TAIL,
+          "clinicaltrials-gov", "clinical-trials/study", 5,
+          drop=("record.derivedSection", "record.documentSection", "record.protocolSection.contactsLocationsModule",
+                "api_url")),
+    # Law, registries, security
+    Route("eur-lex-act", r"^https://eur-lex\.europa\.eu/(?:legal-content/[A-Z]{2}/(?:TXT|ALL)/|LexUriServ/LexUriServ\.do)"
+          r"\?[^#]*uri=CELEX(?::|%3A)[^&#]+" + r"(?:[&#].*)?$",
+          "eu-institutions-law-eur-lex-official", "law/act", 5, full_capability="law/act_text"),
+    Route("us-code-section", r"^https://(?:www\.)?law\.cornell\.edu/uscode/text/[^?#]+" + _TAIL,
+          "law-cornell-edu", "legislation/get_us_code_section", 5),
+    Route("cfr-section", r"^https://(?:www\.)?law\.cornell\.edu/cfr/text/[^?#]+" + _TAIL,
+          "law-cornell-edu", "legislation/get_cfr_section", 5),
+    Route("fr-company-annuaire", r"^https://annuaire-entreprises\.data\.gouv\.fr/(?:entreprise|etablissement)/[^?#]+" + _TAIL,
+          "recherche-entreprises-api-gouv-fr", "companies/get_company", 5),
+    Route("fr-company-inpi", r"^https://data\.inpi\.fr/entreprises/(?P<siren>\d{9})" + _TAIL,
+          "data-inpi-fr", "intellectual-property-registers/get_company", 5, params=(("siren", "siren"),)),
+    Route("cve-record", r"^https://(?:www\.)?cve\.org/CVERecord\?id=CVE-\d{4}-\d+" + r"(?:[&#].*)?$",
+          "cve-org", "vulnerabilities/cve_record", 5),
+    Route("nvd-cve", r"^https://nvd\.nist\.gov/vuln/detail/CVE-\d{4}-\d+" + _TAIL,
+          "nvd-nist-gov", "vulnerabilities/cve", 5, drop=("cve.cpe_matches",)),
+    # Companies and commerce
+    Route("yc-company", r"^https://(?:www\.)?ycombinator\.com/companies/[^/?#]+" + _TAIL,
+          "ycombinator-com", "companies/company", 5),
+    Route("app-store-app", r"^https://apps\.apple\.com/(?:[a-z]{2}/)?app/(?:[^/?#]+/)?id\d+" + _END,
           "apps-apple-com", "apps/app", 5),
-    Route("amazon-product", r"^https://(?:www\.)?amazon\.com/(?:[^?#]*/)?(?:dp|gp/product)/[A-Z0-9]{10}(?:[/?#].*)?$",
+    Route("amazon-product", r"^https://(?:www\.)?amazon\.com/(?:[^?#]*/)?(?:dp|gp/product)/[A-Z0-9]{10}" + _TAIL,
           "amazon-com", "products/product", 5),
 )
 
@@ -128,10 +202,13 @@ def request_id(calls: list[dict], today: str | None = None) -> str:
 
 
 def route_call(url: str, route: Route, full: bool = False) -> dict:
-    options: dict = {"url": url}
+    match = route.match(url)
+    options: dict = ({name: match.group(group) for name, group in route.params} if route.params and match
+                     else {"url": url})
     if full:
         options.update(dict(route.full_options))
-    return {"provider": route.provider, "capability": route.capability, "options": options}
+    capability = route.full_capability if full and route.full_capability else route.capability
+    return {"provider": route.provider, "capability": capability, "options": options}
 
 
 def _http_error(code: int, body: bytes, secret: str) -> str:
@@ -186,21 +263,28 @@ def result_error(item: dict, secret: str = "") -> str | None:
     return message
 
 
-def compact(value, drop: tuple[str, ...] = (), _top: bool = True):
-    """Drop empty values, bookkeeping noise and HTML twins of Markdown/text fields."""
+def compact(value, drop: tuple[str, ...] = ()):
+    """Drop empty values, bookkeeping noise, HTML twins of Markdown/text fields, and the `drop` paths.
+
+    A path is a top-level key, or dotted keys for a nested one (`record.derivedSection`).
+    """
+    return _compact(value, [tuple(path.split(".")) for path in drop])
+
+
+def _compact(value, paths: list[tuple[str, ...]]):
     if isinstance(value, dict):
         kept = {}
         for key, item in value.items():
-            if key in NOISE_KEYS or (_top and key in drop):
+            if key in NOISE_KEYS or (key,) in paths:
                 continue
-            if key.endswith("_html") and any(f"{key[:-5]}{suffix}" in value for suffix in ("_markdown", "_text")):
+            if key.endswith("_html") and any(f"{key[:-5]}{suffix}" in value for suffix in ("", "_markdown", "_text")):
                 continue
-            item = compact(item, drop, _top=False)
+            item = _compact(item, [path[1:] for path in paths if len(path) > 1 and path[0] == key])
             if item not in (None, "", [], {}):
                 kept[key] = item
         return kept
     if isinstance(value, list):
-        return [item for item in (compact(entry, drop, _top=False) for entry in value) if item not in (None, "", [], {})]
+        return [item for item in (_compact(entry, paths) for entry in value) if item not in (None, "", [], {})]
     return value
 
 
@@ -252,9 +336,148 @@ def tool_summary(tool: dict, detail: bool) -> dict:
     return summary
 
 
+def _url_pattern(about: object) -> str | None:
+    """The `Pattern: ^...$` a contract documents for its url option, when Python can compile it."""
+    match = re.search(r"Pattern: (\^.*?\$)", about if isinstance(about, str) else "")
+    if not match:
+        return None
+    try:
+        re.compile(match.group(1))
+    except re.error:
+        return None
+    return match.group(1)
+
+
+def _read_domain_cache() -> dict:
+    try:
+        data = json.loads(DOMAIN_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_domain_cache(host: str, entry: dict) -> None:
+    cache = _read_domain_cache()
+    cache[host] = entry
+    try:
+        scratch = DOMAIN_CACHE.with_name(f"{DOMAIN_CACHE.name}.{os.getpid()}.tmp")
+        scratch.write_text(json.dumps(cache), encoding="utf-8")
+        os.replace(scratch, DOMAIN_CACHE)
+    except OSError:
+        pass
+
+
+def domain_tools(host: str, *, key: str, timeout: float, opener=None, now: float | None = None) -> list[dict]:
+    """Tools whose provider matches `host` and that accept a page URL (free); cached per host for a week."""
+    now = time.time() if now is None else now
+    entry = _read_domain_cache().get(host)
+    if isinstance(entry, dict) and isinstance(entry.get("tools"), list) and now - entry.get("at", 0) < DOMAIN_CACHE_TTL:
+        return entry["tools"]
+    page = find_tools({"urls": [f"https://{host}/"], "level": "tools", "expand": ["options"], "limit": 100},
+                      key=key, timeout=timeout, opener=opener)
+    tools = []
+    for item in page.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        options = {option.get("name"): option for option in item.get("options") or [] if isinstance(option, dict)}
+        if "url" not in options:
+            continue
+        tools.append({"provider": item.get("provider"), "capability": item.get("capability"),
+                      "credits": item.get("creditsCost"), "perRecord": bool(item.get("perRecord")),
+                      "description": " ".join(str(item.get("description") or "").split())[:160],
+                      "url_pattern": _url_pattern(options["url"].get("about"))})
+    _write_domain_cache(host, {"at": now, "tools": tools})
+    return tools
+
+
+def url_hints(url: str, tools: list[dict]) -> list[dict]:
+    """Domain tools worth running on `url`: those whose documented URL pattern matches it first."""
+    ranked = []
+    for tool in tools:
+        pattern = tool.get("url_pattern")
+        if pattern and not re.match(pattern, url, re.IGNORECASE):
+            continue
+        ranked.append((0 if pattern else 1, tool))
+    ranked.sort(key=lambda pair: pair[0])
+    return [{key: tool[key] for key in ("provider", "capability", "credits", "description") if tool.get(key) is not None}
+            for _, tool in ranked[:MAX_HINTS]]
+
+
+def hints_for_urls(urls: list[str], *, key: str, opener=None) -> dict:
+    """Map each URL to the Alexandria tools of its domain that accept it (free, cached); errors map to []."""
+    hosts = {url: (urlsplit(url).hostname or "").lower() for url in urls}
+
+    def lookup(host):
+        try:
+            return domain_tools(host, key=key, timeout=HINT_TIMEOUT, opener=opener)
+        except (ProviderError, AlexandriaSkipped):
+            return []
+    unique = sorted({host for host in hosts.values() if host})
+    with ThreadPoolExecutor(max_workers=max(1, min(6, len(unique)))) as pool:
+        by_host = dict(zip(unique, pool.map(lookup, unique)))
+    return {url: url_hints(url, by_host.get(host, [])) for url, host in hosts.items()}
+
+
+def query_tools(query: str, *, key: str, timeout: float = HINT_TIMEOUT, opener=None, limit: int = 6) -> list[dict]:
+    """Alexandria tools whose data matches a research question (free semantic discovery)."""
+    page = find_tools({"query": query, "level": "tools", "limit": limit, "expand": []},
+                      key=key, timeout=timeout, opener=opener)
+    return [{"provider": item.get("provider"), "capability": item.get("capability"),
+             "credits": item.get("creditsCost"), "description": " ".join(str(item.get("description") or "").split())[:200]}
+            for item in page.get("items") or [] if isinstance(item, dict) and item.get("provider")]
+
+
+def index_request(url: str, *, key: str, timeout: float, params: dict | None = None, body: dict | None = None,
+                  opener=None) -> dict:
+    """Call a Firecrawl search index (research papers, government) and return its JSON."""
+    query = {name: value for name, value in (params or {}).items() if value not in (None, "")}
+    target = f"{url}?{urlencode(query, doseq=True)}" if query else url
+    request = Request(target, data=json.dumps(body).encode("utf-8") if body is not None else None,
+                      headers={"Accept": "application/json", "Authorization": f"Bearer {key}",
+                               **({"Content-Type": "application/json"} if body is not None else {})},
+                      method="POST" if body is not None else "GET")
+    data = send_json(request, provider="Firecrawl index", secret=key, timeout=timeout, opener=opener,
+                     http_error=lambda code, raw: _http_error(code, raw, key))
+    if data.get("success") is False:
+        raise ProviderError(f"Firecrawl index request failed: {safe_message(data.get('error') or 'unknown error', key)}")
+    return data
+
+
+def command_papers(args, opener) -> int:
+    data = index_request(PAPERS_URL, key=api_key(), timeout=args.timeout, opener=opener, params={
+        "query": args.query, "k": args.k, "authors": args.authors, "categories": args.categories,
+        "from": args.date_from, "to": args.date_to, "sort": args.sort})
+    print(json.dumps(compact({"results": data.get("results")}), ensure_ascii=False, indent=2))
+    return 0
+
+
+def command_paper(args, opener) -> int:
+    params = {"query": args.query, "k": args.k if args.query else None}
+    data = index_request(f"{PAPERS_URL}/{quote(args.paper_id, safe='')}", key=api_key(), timeout=args.timeout,
+                         opener=opener, params=params)
+    data.pop("success", None)
+    print(json.dumps(compact(data), ensure_ascii=False, indent=2))
+    return 0
+
+
+def command_gov(args, opener) -> int:
+    body = {"query": args.query, "k": args.k, "sources": ["gov"]}
+    for name in ("jurisdiction", "domain", "court"):
+        if getattr(args, name):
+            body[name] = getattr(args, name)
+    if args.cites:
+        body["cites"] = args.cites
+    data = index_request(GOV_URL, key=api_key(), timeout=args.timeout, opener=opener, body=body)
+    payload = data.get("data") if isinstance(data.get("data"), dict) else {}
+    print(json.dumps(compact({"results": payload.get("gov") or payload.get("web")}), ensure_ascii=False, indent=2))
+    return 0
+
+
 def command_routes(_args, _opener) -> int:
     print(json.dumps([{"name": route.name, "pattern": route.pattern, "provider": route.provider,
-                       "capability": route.capability, "credits": route.credits, "drop": list(route.drop)}
+                       "capability": route.capability, "credits": route.credits,
+                       **({"full_capability": route.full_capability} if route.full_capability else {}),
+                       **({"drop": list(route.drop)} if route.drop else {})}
                       for route in ROUTES], indent=2))
     return 0
 
@@ -332,6 +555,28 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-credits", type=int, help=f"credit cap for this call (default: ${MAX_CREDITS_ENV}, else 5)")
     run.add_argument("--raw", action="store_true", help="print the provider payload without compaction")
     run.set_defaults(handler=command_run)
+    papers = commands.add_parser("papers", help="Firecrawl research index: biomedical and arXiv papers for a question")
+    papers.add_argument("query")
+    papers.add_argument("--k", type=int, default=10, help="papers to return (default 10, max 500)")
+    papers.add_argument("--authors", help="author substring filter")
+    papers.add_argument("--categories", help="category filter, e.g. cs.CL")
+    papers.add_argument("--from", dest="date_from", help="earliest date YYYY-MM-DD")
+    papers.add_argument("--to", dest="date_to", help="latest date YYYY-MM-DD")
+    papers.add_argument("--sort", choices=("relevance", "date_desc"), default="relevance")
+    papers.set_defaults(handler=command_papers)
+    paper = commands.add_parser("paper", help="research index: one paper's metadata, or its passages for --query")
+    paper.add_argument("paper_id", help="paperId or source id from `papers` (DOI, arXiv id, PMID...)")
+    paper.add_argument("--query", help="question whose full-text passages to return")
+    paper.add_argument("--k", type=int, default=4, help="passages to return with --query (max 50)")
+    paper.set_defaults(handler=command_paper)
+    gov = commands.add_parser("gov", help="free Firecrawl government index: US federal/state law, regulations, opinions")
+    gov.add_argument("query")
+    gov.add_argument("--k", type=int, default=10, help="results to return (default 10, max 100)")
+    gov.add_argument("--jurisdiction", help="us, or us-<state> such as us-ca")
+    gov.add_argument("--court", help="CourtListener court id such as scotus or ca9")
+    gov.add_argument("--domain", help="keep one site, such as irs.gov")
+    gov.add_argument("--cites", action="append", help="keep pages citing this law or case (repeatable)")
+    gov.set_defaults(handler=command_gov)
     return parser
 
 
