@@ -82,21 +82,29 @@ class Pattern:
 
 PATTERNS = (
     Pattern(
+        "hardcoded !important override",
+        re.compile(r"!important\b"),
+    ),
+    Pattern(
+        "hardcoded inline style",
+        re.compile(r"""\bstyle\s*=\s*["'][^"']*(?:#|rgba?\(|hsla?\(|px|rem|em|!important)"""),
+    ),
+    Pattern(
         "hardcoded color",
         re.compile(
-            r"(#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(|\bColor\(0x[0-9a-fA-F]{6,8}\)|\bColors\.[A-Za-z])"
+            r"(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b|\brgba?\(|\bhsla?\(|\boklch\(|\bColor\(0x[0-9a-fA-F]{6,8}\)|\bColors\.(?!transparent\b)[A-Za-z])"
         ),
     ),
     Pattern(
         "hardcoded CSS dimension",
         re.compile(
-            r"\b(font-size|line-height|letter-spacing|gap|row-gap|column-gap|padding|padding-[a-z]+|margin|margin-[a-z]+|inset|top|right|bottom|left|width|height|min-width|max-width|min-height|max-height|border-radius|z-index)\s*:\s*-?(?!0(?:[;,\s)]|px|rem|em|%))[0-9]+(?:\.[0-9]+)?(?:px|rem|em|vh|vw|dvh|svh|lvh|%)?"
+            r"\b(?:font-size|line-height|letter-spacing|gap|row-gap|column-gap|padding|padding-[a-z]+|margin|margin-[a-z]+|inset|top|right|bottom|left|width|height|min-width|max-width|min-height|max-height|border-radius|z-index)\s*:\s*(?!0(?:[;,\s)]|px|rem|em|%)|100%[;,\s)]|-?1[;,\s)])-?[0-9]+(?:\.[0-9]+)?(?:px|rem|em|vh|vw|dvh|svh|lvh|%)?"
         ),
     ),
     Pattern(
         "hardcoded JS/RN/Flutter style value",
         re.compile(
-            r"\b(fontSize|lineHeight|letterSpacing|gap|padding|padding[A-Z][A-Za-z]*|margin|margin[A-Z][A-Za-z]*|borderRadius|elevation|shadowRadius|shadowOpacity|zIndex|height|width|top|right|bottom|left|inset)\s*[:=]\s*-?(?!0(?:[;,\s})]))[0-9]+(?:\.[0-9]+)?"
+            r"\b(fontSize|lineHeight|letterSpacing|gap|padding|padding[A-Z][A-Za-z]*|margin|margin[A-Z][A-Za-z]*|borderRadius|elevation|shadowRadius|shadowOpacity|zIndex|height|width|top|right|bottom|left|inset)\s*[:=]\s*-?(?!0(?:[;,\s})]))[0-9]+(?:\.[0-9]+)?(?!(?:px|rem|em|vh|vw|dvh|svh|lvh|%))\b"
         ),
     ),
     Pattern(
@@ -302,7 +310,7 @@ def should_skip_line(path: Path, line: str) -> bool:
         return True
     if is_probable_token_source(path):
         return True
-    if has_token_usage(line):
+    if has_token_usage(line) and "!important" not in line:
         return True
     return False
 

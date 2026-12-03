@@ -128,8 +128,8 @@ Treat the existing project declaration as authoritative. If it is missing, infer
 - Tailwind: theme variables/config tokens; for Tailwind v4 prefer `@theme` CSS variables and `var(--...)` runtime access.
 
 Tailwind v4 class checks stay in this contract. `@shadcn/lint` enforces them through the package ESLint config on Vue, JSX, and TypeScript. Enabled errors are `shadcn/no-arbitrary-values`, `shadcn/no-raw-colors`, `shadcn/no-inline-styles`, and `shadcn/no-unknown-classes`. `no-restyle` stays off. Do not add a separate skill for this gate. Oxlint does not read Vue templates. `@shadcn/lint` does not read `.astro` markup; those classes still follow this contract, without linter proof.
-- Astro and Vue (Tauri webview) components: consume tokens through CSS variables, variant systems, or typed theme objects, not local literals.
-- Flutter: `ThemeData`, `ColorScheme`, `TextTheme`, `ThemeExtension`, shared `EdgeInsets`/radius/duration/curve/constants, and component themes.
+- Astro and Vue (Tauri webview) components: consume tokens through CSS variables, variant systems, or typed theme objects, not local literals. Avoid `!important` cascade overrides, inline visual `style="..."` literals, and unresolvable `var(--...)` references; verify token resolution and cascade hygiene in site tests alongside `design_system_drift_check.py`.
+- Flutter: `ThemeData`, `ColorScheme`, `TextTheme`, `ThemeExtension`, shared `EdgeInsets`/radius/duration/curve/constants, and component themes. Enable `shipglows_design_lints` (color, spacing, radius, typography, shadow, opacity) in `analysis_options.yaml` and run `dart analyze` alongside `flutter analyze` because `flutter analyze` ignores analyzer plugins.
 - Native mobile: platform theme resources/tokens and adaptive layout APIs, not per-screen numeric drift.
 
 If multiple sources exist, stop or ask one targeted question to choose the canonical source before writing design values. Record the decision in the project design-system authority artifact, not only in the final report.

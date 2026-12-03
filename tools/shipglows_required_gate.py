@@ -216,6 +216,11 @@ def _flutter_lane(project: Path, manifest: Path) -> Lane:
     root = _posix(root_path.relative_to(project))
     lane_id = "flutter" if root == "." else re.sub(r"[^a-z0-9]+", "-", root.lower()).strip("-") + "-flutter"
     commands = ["flutter pub get", "flutter analyze"]
+    analysis_options = root_path / "analysis_options.yaml"
+    if analysis_options.is_file() and re.search(
+        r"(?m)^plugins:\s*$", analysis_options.read_text(encoding="utf-8")
+    ):
+        commands.append("dart analyze")
     if (root_path / "test").is_dir():
         commands.append("flutter test")
     paths = ("**",) if root == "." else (f"{root}/**",)

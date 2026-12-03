@@ -90,8 +90,17 @@ class RequiredGateContractTests(unittest.TestCase):
         self.assertEqual(("corepack enable && pnpm install --frozen-lockfile", "pnpm run check", "pnpm run test:unit", "pnpm run build"), site.commands)
         self.assertEqual("24", site.node_version)
         self.assertEqual("stable", app_lane.flutter_version)
+        self.assertNotIn("dart analyze", app_lane.commands)
         self.assertIn('node-version: "24"', gate.render_workflow(contract))
         self.assertIn(f"    runs-on: {gate.DEFAULT_RUNNER}", gate.render_workflow(contract))
+
+    def test_flutter_lane_with_plugins_adds_dart_analyze(self):
+        self.write("app/pubspec.yaml", "name: app\n")
+        self.write("app/analysis_options.yaml", "plugins:\n  shipglows_design_lints:\n    path: ../lints\n")
+        self.write("app/test/example_test.dart", "void main() {}\n")
+        contract = gate.inspect_project(self.project)
+        app_lane = next(lane for lane in contract.lanes if lane.id == "app-flutter")
+        self.assertIn("dart analyze", app_lane.commands)
 
     def test_detects_node_version_from_package_engines(self):
         self.write("package.json", json.dumps({"engines": {"node": ">=24.0.0 <25"}, "scripts": {"test": "node --test"}}))
