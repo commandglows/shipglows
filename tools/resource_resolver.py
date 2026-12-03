@@ -12,6 +12,21 @@ import sys
 import unicodedata
 from typing import Iterable
 
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.append(_TOOLS_DIR)
+
+from markdown_sections import (  # noqa: E402
+    Section,
+    SectionError,
+    estimate_tokens,
+    file_sha256,
+    find_section,
+    parse_sections,
+    section_text,
+    text_sha256,
+)
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_FILE_BYTES = 512_000
@@ -63,6 +78,7 @@ class Resource:
             "estimated_tokens": self.estimated_tokens,
             "score": self.score,
             "reasons": list(self.reasons),
+            "sha256": file_sha256(self.path),
         }
 
 
@@ -515,6 +531,64 @@ def _print_text(resources: list[Resource], pack: ResourcePack | None = None) -> 
         )
 
 
+def _section_entry(text: str, section: Section, with_content: bool = False) -> dict[str, object]:
+    body = section_text(text, section)
+    normalized = body.replace("\r\n", "\n")
+    entry: dict[str, object] = {
+        "slug": section.slug,
+        "title": section.title,
+        "level": section.level,
+        "path": "/".join(section.path),
+        "line": section.start + 1,
+        "estimated_tokens": estimate_tokens(normalized),
+    }
+    if with_content:
+        entry["sha256"] = text_sha256(body)
+        entry["content"] = normalized
+    return entry
+
+
+def _section_payload(
+    resource: Resource,
+    outline: bool,
+    queries: list[str] | None,
+) -> list[dict[str, object]]:
+    text = resource.path.read_bytes().decode("utf-8")
+    sections = parse_sections(text)
+    if outline:
+        return [_section_entry(text, section) for section in sections]
+    selected: list[Section] = []
+    for query in queries or []:
+        section = find_section(sections, query)
+        if section not in selected:
+            selected.append(section)
+    return [_section_entry(text, section, with_content=True) for section in selected]
+
+
+def _print_sections_text(resource: Resource, sections: list[dict[str, object]], outline: bool) -> None:
+    if outline:
+        print(f"{resource.resource_id} sha256={file_sha256(resource.path)[:12]}")
+        for section in sections:
+            indent = "  " * (int(section["level"]) - 1)
+            print(f"{indent}{section['title']} [{section['path']}] ~{section['estimated_tokens']} tokens")
+        return
+    for section in sections:
+        print(f"{resource.resource_id} § {section['path']} sha256={str(section['sha256'])[:12]}")
+        content = str(section["content"])
+        print(content, end="" if content.endswith("\n") else "\n")
+
+
+def _runtime_info() -> dict[str, object]:
+    version: str | None = None
+    try:
+        payload = json.loads((ROOT / "shipglows-version.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        payload = None
+    if isinstance(payload, dict) and isinstance(payload.get("version"), str):
+        version = payload["version"]
+    return {"root": str(ROOT), "version": version}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skill", help="Registered ShipGlows skill identity")
@@ -522,6 +596,17 @@ def main() -> int:
     parser.add_argument("--intent", default="", help="Natural-language bounded intent")
     parser.add_argument("--get", help="Resolve one stable resource ID")
     parser.add_argument("--expand", help="Stable resource ID to expand")
+    parser.add_argument(
+        "--outline",
+        action="store_true",
+        help="With --get: list the heading sections of the resource",
+    )
+    parser.add_argument(
+        "--section",
+        action="append",
+        metavar="QUERY",
+        help="With --get: return one heading section by slug, path or title (repeatable)",
+    )
     parser.add_argument("--limit", type=int, default=8)
     parser.add_argument(
         "--max-tokens",
@@ -537,6 +622,10 @@ def main() -> int:
         selected_actions = sum(bool(value) for value in (args.skill, args.get, args.expand))
         if selected_actions != 1:
             raise ResolverError("Choose exactly one of --skill, --get, or --expand")
+        if (args.outline or args.section) and not args.get:
+            raise ResolverError("--outline and --section are only valid with --get")
+        if args.outline and args.section:
+            raise ResolverError("Choose only one of --outline or --section")
         if args.get:
             resources = [get_resource(ROOT, args.get, args.include_inactive)]
             pack = None
@@ -567,8 +656,34 @@ def main() -> int:
         print(json.dumps({"status": "error", "error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
+    sections: list[dict[str, object]] | None = None
+    if args.outline or args.section:
+        try:
+            sections = _section_payload(resources[0], args.outline, args.section)
+        except SectionError as error:
+            print(
+                json.dumps(
+                    {
+                        "status": "error",
+                        "code": error.code,
+                        "error": str(error),
+                        "query": error.query,
+                        "candidates": error.candidates,
+                    },
+                    ensure_ascii=False,
+                ),
+                file=sys.stderr,
+            )
+            return 1
+        except (OSError, UnicodeError) as error:
+            print(json.dumps({"status": "error", "error": str(error)}, ensure_ascii=False), file=sys.stderr)
+            return 2
+
     if args.format == "text":
-        _print_text(resources, pack)
+        if sections is not None:
+            _print_sections_text(resources[0], sections, args.outline)
+        else:
+            _print_text(resources, pack)
     else:
         budget = None
         skipped: list[dict[str, object]] = []
@@ -583,15 +698,19 @@ def main() -> int:
                 "skipped_count": len(pack.skipped),
             }
             skipped = [exclusion.public_dict() for exclusion in pack.skipped]
+        results = [resource.public_dict() for resource in resources]
+        if sections is not None:
+            results[0]["sections"] = sections
         print(
             json.dumps(
                 {
                     "status": "ok",
                     "query": query,
                     "count": len(resources),
-                    "results": [resource.public_dict() for resource in resources],
+                    "results": results,
                     "budget": budget,
                     "skipped": skipped,
+                    "runtime": _runtime_info(),
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -602,4 +721,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Section bodies may contain characters outside the console code page (for example arrows).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     raise SystemExit(main())

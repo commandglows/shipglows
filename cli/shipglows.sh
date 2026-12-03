@@ -62,6 +62,30 @@ if [ "${1:-}" = "private-data" ]; then
     exec python3 "$SCRIPT_DIR/private_data.py" "$@"
 fi
 
+# Resource and document tools are lightweight control planes like private-data:
+# they bypass the DevServer menu/bootstrap and pass arguments through unchanged.
+if [ "${1:-}" = "resource" ]; then
+    shift
+    if ! shipglows_python3_ready; then
+        shipglows_python3_diagnose "ShipGlows resource commands"
+        exit 2
+    fi
+    exec python3 "$SCRIPT_DIR/../tools/resource_resolver.py" "$@"
+fi
+
+if [ "${1:-}" = "doc" ]; then
+    shift
+    if ! shipglows_python3_ready; then
+        shipglows_python3_diagnose "ShipGlows doc commands"
+        exit 2
+    fi
+    if [ ! -f "$SCRIPT_DIR/../tools/doc_patch.py" ]; then
+        echo "ShipGlows doc control-plane script not found: tools/doc_patch.py is missing from this checkout." >&2
+        exit 2
+    fi
+    exec python3 "$SCRIPT_DIR/../tools/doc_patch.py" "$@"
+fi
+
 # Closed application control plane. Input and output are JSON; it bypasses the
 # interactive DevServer bootstrap and accepts no shell command fragments.
 if [ "${1:-}" = "project" ]; then

@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 """Scenario tests for deterministic ShipGlows resource discovery."""
 
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import hashlib
+import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+from tools import resource_resolver
+from tools.markdown_sections import parse_sections
 from tools.resource_resolver import (
     DEFAULT_MAX_TOKENS,
     Resource,
@@ -208,6 +217,201 @@ class ResourceResolverTests(unittest.TestCase):
             catalog = build_catalog(root)
             self.assertIn("shared:active", catalog)
             self.assertNotIn("shared:retired", catalog)
+
+GUIDE_TEXT = """---
+artifact: contract
+status: active
+scope: fixture-guide
+---
+# Guide
+
+Intro line.
+
+## Setup
+
+Setup body.
+
+### Windows
+
+Windows body.
+
+## Dépendances
+
+Deps body.
+
+## Release notes
+
+Release body.
+
+## Release notes archive
+
+Archive body.
+"""
+
+
+class ResourceSectionCliTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.temporary = Path(temporary.name).resolve()
+        self.root = self.temporary / "with-version"
+        _write_guide_fixture(self.root, with_version=True)
+        self.guide_bytes = (self.root / "skills/references/guide.md").read_bytes()
+
+    def _run(self, *argv: str, root: Path | None = None) -> tuple[int, str, str]:
+        stdout, stderr = StringIO(), StringIO()
+        with (
+            patch.object(resource_resolver, "ROOT", root or self.root),
+            patch.object(sys, "argv", ["resource_resolver.py", *argv]),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            code = resource_resolver.main()
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_json_result_carries_raw_file_sha256_and_runtime_version(self) -> None:
+        code, out, _ = self._run("--get", "shared:guide")
+        payload = json.loads(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["results"][0]["sha256"], hashlib.sha256(self.guide_bytes).hexdigest())
+        self.assertEqual(payload["runtime"], {"root": str(self.root), "version": "9.9.9"})
+
+    def test_runtime_version_is_null_when_version_file_is_absent(self) -> None:
+        bare = self.temporary / "without-version"
+        _write_guide_fixture(bare, with_version=False)
+        code, out, _ = self._run("--get", "shared:guide", root=bare)
+        payload = json.loads(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["runtime"], {"root": str(bare), "version": None})
+
+    def test_outline_lists_every_section_with_line_path_and_tokens(self) -> None:
+        code, out, _ = self._run("--get", "shared:guide", "--outline")
+        sections = json.loads(out)["results"][0]["sections"]
+        lines = GUIDE_TEXT.splitlines()
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [section["slug"] for section in sections],
+            ["guide", "setup", "windows", "dependances", "release-notes", "release-notes-archive"],
+        )
+        windows = sections[2]
+        self.assertEqual(windows["path"], "guide/setup/windows")
+        self.assertEqual(windows["level"], 3)
+        self.assertEqual(windows["line"], lines.index("### Windows") + 1)
+        self.assertGreaterEqual(windows["estimated_tokens"], 1)
+        self.assertNotIn("content", windows)
+
+    def test_section_returns_only_the_selected_section_content(self) -> None:
+        code, out, _ = self._run("--get", "shared:guide", "--section", "windows")
+        section = json.loads(out)["results"][0]["sections"][0]
+        self.assertEqual(code, 0)
+        self.assertEqual(section["content"], "### Windows\n\nWindows body.\n\n")
+        self.assertEqual(section["path"], "guide/setup/windows")
+        self.assertEqual(section["sha256"], hashlib.sha256(section["content"].encode("utf-8")).hexdigest())
+
+    def test_parent_section_includes_children_but_not_siblings(self) -> None:
+        _, out, _ = self._run("--get", "shared:guide", "--section", "setup")
+        content = json.loads(out)["results"][0]["sections"][0]["content"]
+        self.assertIn("### Windows", content)
+        self.assertNotIn("Deps body.", content)
+
+    def test_repeated_section_flags_keep_query_order_and_drop_duplicates(self) -> None:
+        code, out, _ = self._run(
+            "--get", "shared:guide",
+            "--section", "dependances",
+            "--section", "windows",
+            "--section", "Dependances",
+        )
+        sections = json.loads(out)["results"][0]["sections"]
+        self.assertEqual(code, 0)
+        self.assertEqual([section["slug"] for section in sections], ["dependances", "windows"])
+
+    def test_unknown_section_exits_one_with_json_error_and_candidates(self) -> None:
+        code, out, err = self._run("--get", "shared:guide", "--section", "missing")
+        error = json.loads(err)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertEqual(error["status"], "error")
+        self.assertEqual(error["code"], "sectionNotFound")
+        self.assertEqual(error["query"], "missing")
+        self.assertIn("guide/setup/windows", error["candidates"])
+
+    def test_ambiguous_section_exits_one_with_json_error_and_candidates(self) -> None:
+        code, out, err = self._run("--get", "shared:guide", "--section", "release")
+        error = json.loads(err)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertEqual(error["code"], "sectionAmbiguous")
+        self.assertEqual(error["candidates"], ["guide/release-notes", "guide/release-notes-archive"])
+
+    def test_section_and_outline_require_get_and_are_mutually_exclusive(self) -> None:
+        for flag in (("--section", "windows"), ("--outline",)):
+            code, out, err = self._run("--skill", "009-sg-marketing", "--intent", "landing", *flag)
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "")
+            self.assertEqual(json.loads(err)["status"], "error")
+        code, _, err = self._run("--get", "shared:guide", "--outline", "--section", "windows")
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(err)["status"], "error")
+
+    def test_text_format_prints_section_header_then_exact_content(self) -> None:
+        code, out, _ = self._run("--get", "shared:guide", "--section", "windows", "--format", "text")
+        header, _, body = out.partition("\n")
+        self.assertEqual(code, 0)
+        self.assertRegex(header, r"^shared:guide § guide/setup/windows sha256=[0-9a-f]{12}$")
+        self.assertEqual(body, "### Windows\n\nWindows body.\n\n")
+
+    def test_text_format_outline_header_and_indented_sections(self) -> None:
+        code, out, _ = self._run("--get", "shared:guide", "--outline", "--format", "text")
+        lines = out.splitlines()
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[0], f"shared:guide sha256={hashlib.sha256(self.guide_bytes).hexdigest()[:12]}")
+        self.assertRegex(lines[1], r"^Guide \[guide\] ~\d+ tokens$")
+        self.assertRegex(lines[2], r"^  Setup \[guide/setup\] ~\d+ tokens$")
+        self.assertRegex(lines[3], r"^    Windows \[guide/setup/windows\] ~\d+ tokens$")
+
+
+class ResourceSectionRealRepoTests(unittest.TestCase):
+    RESOURCE_ID = "shared:decision-quality-contract"
+    RELATIVE = "skills/references/decision-quality-contract.md"
+
+    def _cli(self, *argv: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(ROOT / "tools/resource_resolver.py"), "--get", self.RESOURCE_ID, *argv],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+
+    def test_real_contract_outline_and_section_via_subprocess(self) -> None:
+        raw = (ROOT / self.RELATIVE).read_bytes()
+        sections = parse_sections(raw.decode("utf-8"))
+
+        outline = self._cli("--outline")
+        self.assertEqual(outline.returncode, 0, outline.stderr)
+        payload = json.loads(outline.stdout)
+        self.assertEqual(payload["results"][0]["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(payload["runtime"]["root"], str(ROOT))
+        self.assertEqual(len(payload["results"][0]["sections"]), len(sections))
+
+        section = self._cli("--section", "Safety Gate")
+        self.assertEqual(section.returncode, 0, section.stderr)
+        selected = json.loads(section.stdout)["results"][0]["sections"][0]
+        self.assertEqual(selected["slug"], "safety-gate")
+        self.assertTrue(selected["content"].startswith("## Safety Gate\n"))
+        self.assertNotIn("## Product Gate", selected["content"])
+
+
+def _write_guide_fixture(root: Path, with_version: bool) -> None:
+    references = root / "skills" / "references"
+    references.mkdir(parents=True)
+    (references / "guide.md").write_text(GUIDE_TEXT, encoding="utf-8")
+    if with_version:
+        (root / "shipglows-version.json").write_text(
+            json.dumps({"schemaVersion": 1, "version": "9.9.9"}), encoding="utf-8"
+        )
+
 
 
 if __name__ == "__main__":

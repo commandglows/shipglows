@@ -127,6 +127,44 @@ if ($Action.Trim().ToLowerInvariant() -eq 'private-data') {
     exit $LASTEXITCODE
 }
 
+# Resource and document tools are lightweight control planes: no DevServer
+# bootstrap, menu, registry, or module import. Their scripts live in the source
+# checkout (running from a clone's cli\windows) or, for an installed runtime
+# that ships no tools\, in the workspace checkout. The workspace is resolved
+# exactly like Get-SgDevConfig (SHIPGLOWS_WINDOWS_WORKSPACE, else
+# %USERPROFILE%\ShipGlows), inlined because importing ShipGlows.DevServer.psm1
+# would load DevServer state before the tool runs.
+function Invoke-SgToolScript([string]$Label, [string]$ScriptName, [string[]]$ToolArguments) {
+    $workspace = if ($env:SHIPGLOWS_WINDOWS_WORKSPACE) { $env:SHIPGLOWS_WINDOWS_WORKSPACE } else { Join-Path $env:USERPROFILE 'ShipGlows' }
+    $toolCandidates = @(
+        [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\..\tools\$ScriptName")),
+        [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetFullPath($workspace)) "shipglows\tools\$ScriptName"))
+    )
+    $toolScript = $toolCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $toolScript) {
+        [Console]::Error.WriteLine("ShipGlows $Label control-plane script ($ScriptName) not found in the source checkout or the workspace checkout.")
+        exit 2
+    }
+    $python = @(
+        Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue
+        Get-Command python3.exe -CommandType Application -ErrorAction SilentlyContinue
+    ) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $python) {
+        [Console]::Error.WriteLine("ShipGlows $Label commands require Python 3.")
+        exit 2
+    }
+    & $python.Source $toolScript @ToolArguments
+    exit $LASTEXITCODE
+}
+
+if ($Action.Trim().ToLowerInvariant() -eq 'resource') {
+    Invoke-SgToolScript 'resource' 'resource_resolver.py' @($ShortcutPath)
+}
+
+if ($Action.Trim().ToLowerInvariant() -eq 'doc') {
+    Invoke-SgToolScript 'doc' 'doc_patch.py' @($ShortcutPath)
+}
+
 function Test-SgImmediateAction([string]$RequestedAction, [string[]]$RemainingPath) {
     return @($RemainingPath).Count -eq 0 -and $RequestedAction.Trim().ToLowerInvariant() -in @('h','help','x','exit')
 }
@@ -176,6 +214,8 @@ function Show-SgShortcutHelp {
     Write-Host '                    remove Gradle versions no registered project pins, prune npm/uv/pnpm caches over budget (or under disk pressure)' -ForegroundColor DarkGray
     Write-Host '  s disk schedule   Register the daily 04:00 task that runs s disk clean -Unattended' -ForegroundColor DarkGray
     Write-Host '  s private-data ...              Manage the explicit private-data connection and capability'
+    Write-Host '  s resource ...                  Resolve ShipGlows skill references and resources (read-only)'
+    Write-Host '  s doc ...                       Inspect and apply documentation patches (tools\doc_patch.py)'
     Write-Host '  s env inspect|plan|verify|status|apply    Manage the current project environment'
     Write-Host '  s u      Update ShipGlows from the active stable or linked channel'
     Write-Host '  s update status  Show the active ShipGlows update channel'
