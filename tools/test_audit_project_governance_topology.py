@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -113,6 +115,55 @@ class GovernanceTopologyAuditTests(unittest.TestCase):
         report = audit(root)
         self.assertEqual(report.status, "compliant")
         self.assertEqual(report.hygiene_signals, ["dist-site"])
+
+    def git(self, root: Path, *args: str, stdin: str | None = None) -> str:
+        return subprocess.run(
+            ["git", "-C", str(root), *args],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def git_project(self) -> tuple[tempfile.TemporaryDirectory[str], Path]:
+        if shutil.which("git") is None:
+            self.skipTest("git is unavailable")
+        temp, root = self.project()
+        self.addCleanup(temp.cleanup)
+        self.git(root, "init", "-q")
+        self.git(root, "config", "core.symlinks", "false")
+        return temp, root
+
+    def test_git_ignored_local_copies_are_not_migration_sources(self) -> None:
+        _, root = self.git_project()
+        (root / ".gitignore").write_text("/.csr-*/\n", encoding="utf-8")
+        (root / ".csr-scratch" / "shipglows_data").mkdir(parents=True)
+        report = audit(root)
+        self.assertEqual(report.status, "compliant")
+        self.assertEqual(report.migration_sources, [])
+
+    def test_frozen_fixture_snapshots_are_not_migration_sources(self) -> None:
+        temp, root = self.project()
+        self.addCleanup(temp.cleanup)
+        (root / "tools" / "fixtures" / "case" / "frozen" / "shipglows_data").mkdir(parents=True)
+        self.assertEqual(audit(root).status, "compliant")
+
+    def test_agents_symlink_recorded_in_git_index_is_accepted_without_os_symlink(self) -> None:
+        _, root = self.git_project()
+        (root / "AGENT.md").write_text("entry", encoding="utf-8")
+        (root / "AGENTS.md").write_text("AGENT.md", encoding="utf-8")
+        blob = self.git(root, "hash-object", "-w", "--stdin", stdin="AGENT.md")
+        self.git(root, "update-index", "--add", "--cacheinfo", f"120000,{blob},AGENTS.md")
+        self.assertEqual(audit(root).status, "compliant")
+
+    def test_agents_git_symlink_to_wrong_target_still_requires_migration(self) -> None:
+        _, root = self.git_project()
+        (root / "AGENTS.md").write_text("OTHER.md", encoding="utf-8")
+        blob = self.git(root, "hash-object", "-w", "--stdin", stdin="OTHER.md")
+        self.git(root, "update-index", "--add", "--cacheinfo", f"120000,{blob},AGENTS.md")
+        self.assertIn(
+            "AGENTS.md (points to OTHER.md, expected AGENT.md)", audit(root).migration_sources
+        )
 
     def test_missing_canonical_corpus_requires_review(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

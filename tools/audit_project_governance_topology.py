@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -45,7 +46,10 @@ GENERATED_ROOT_NAMES = {
     "node_modules",
     "test-results",
 }
-SKIP_DIR_NAMES = GENERATED_ROOT_NAMES | {".git", "__pycache__"}
+# Test fixtures hold frozen snapshots of past corpora on purpose; they are data,
+# not live governance to migrate.
+SKIP_DIR_NAMES = GENERATED_ROOT_NAMES | {".git", "__pycache__", "fixtures"}
+GIT_SYMLINK_MODE = "120000"
 
 
 @dataclass(frozen=True)
@@ -73,6 +77,54 @@ def is_nested_standalone(path: Path, root: Path) -> bool:
     return False
 
 
+def git_output(root: Path, *args: str, stdin: str | None = None) -> str | None:
+    """Run a read-only git query in root; None when git or the repo is unavailable."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), *args],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+    except OSError:
+        return None
+    # check-ignore exits 1 when nothing matches: still a valid answer.
+    if result.returncode not in (0, 1):
+        return None
+    return result.stdout
+
+
+def is_git_worktree_root(root: Path) -> bool:
+    return (root / ".git").exists()
+
+
+def git_ignored(root: Path, paths: list[Path]) -> set[Path]:
+    """Return the paths Git ignores; local ignored copies are not project governance."""
+    if not paths or not is_git_worktree_root(root):
+        return set()
+    rels = [relative(path, root) for path in paths]
+    # NUL-delimited: Windows text-mode pipes would otherwise turn "\n" into "\r\n".
+    output = git_output(root, "check-ignore", "-z", "--stdin", stdin="\0".join(rels) + "\0")
+    if not output:
+        return set()
+    ignored = {item for item in output.split("\0") if item}
+    return {path for path, rel in zip(paths, rels) if rel in ignored}
+
+
+def git_symlink_target(root: Path, name: str) -> str | None:
+    """Return the target Git records for a symlink entry, even when the checkout
+    materialised it as a plain file (Windows with core.symlinks=false)."""
+    if not is_git_worktree_root(root):
+        return None
+    entry = git_output(root, "ls-files", "-s", "--", name)
+    if not entry or not entry.split()[0] == GIT_SYMLINK_MODE:
+        return None
+    target = git_output(root, "cat-file", "-p", f":{name}")
+    return target.strip() if target is not None else None
+
+
 def governance_dirs(root: Path) -> list[Path]:
     found: list[Path] = []
     pending = [root]
@@ -91,7 +143,8 @@ def governance_dirs(root: Path) -> list[Path]:
                 found.append(child)
                 continue
             pending.append(child)
-    return sorted(found)
+    ignored = git_ignored(root, found)
+    return sorted(path for path in found if path not in ignored)
 
 
 def audit(root: Path) -> TopologyReport:
@@ -125,10 +178,14 @@ def audit(root: Path) -> TopologyReport:
 
     agents = root / "AGENTS.md"
     if agents.exists() or agents.is_symlink():
-        if not agents.is_symlink():
+        if agents.is_symlink():
+            target = agents.readlink().as_posix()
+        else:
+            target = git_symlink_target(root, "AGENTS.md")
+        if target is None:
             migration.append("AGENTS.md (must be a symlink to AGENT.md)")
-        elif agents.readlink() != Path("AGENT.md"):
-            migration.append(f"AGENTS.md (points to {agents.readlink()}, expected AGENT.md)")
+        elif target != "AGENT.md":
+            migration.append(f"AGENTS.md (points to {target}, expected AGENT.md)")
 
     for name in sorted(GENERATED_ROOT_NAMES):
         if (root / name).exists():
