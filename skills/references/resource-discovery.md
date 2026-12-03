@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-08-12"
+updated: "2026-12-03"
 status: active
 source_skill: 102-sg-start
 scope: progressive-resource-discovery
@@ -102,6 +102,21 @@ python3 "$SHIPGLOWS_ROOT/tools/resource_resolver.py" \
 ```
 
 The JSON result exposes stable ID, resolved canonical path, type, actual status, score, reasons, estimated tokens, aggregate token use, and skipped candidates. Use `--format text` only for compact human inspection.
+
+### Targeted Section Reads
+
+When the task needs one topic from a resource, load only that section instead of the whole file:
+
+```bash
+python3 "$SHIPGLOWS_ROOT/tools/resource_resolver.py" --get shared:resource-discovery --outline --format text
+python3 "$SHIPGLOWS_ROOT/tools/resource_resolver.py" --get shared:resource-discovery --section starter-pack-budget
+python3 "$SHIPGLOWS_ROOT/tools/resource_resolver.py" --get shared:resource-discovery --section "Resolver Commands" --section "Authority Boundary"
+```
+
+- `--outline` lists the heading sections with slug, path, line and estimated tokens; pick the one that answers the question.
+- `--section QUERY` (repeatable) matches a slug, a `parent/child` path, a title (case and accent insensitive) or a unique title substring. A miss or an ambiguous query exits 1 with `sectionNotFound` or `sectionAmbiguous` and `candidates`; retry with one of them.
+- `sha256` is the raw file hash, and a section read also returns the section's own hash. `runtime` (`root`, `version`) names the ShipGlows checkout that served the resource.
+- The same arguments work through `shipglows resource ...` (`s resource ...` on Windows).
 
 ## Starter-Pack Budget
 

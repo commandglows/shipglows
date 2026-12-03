@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-06-30"
-updated: "2026-07-13"
+updated: "2026-12-03"
 status: active
 source_skill: 900-shipglows-core
 scope: documentation-governance-rules
@@ -115,6 +115,7 @@ Documentation in a ShipGlows-governed project must live in the canonical place, 
 - Missing docs should be classified precisely: bootstrap gap, migration debt, drift, or non-compliance.
 - Missing or stale term-based recovery should be classified precisely: `technical navigation bootstrap gap` or `technical navigation drift`.
 - Documentation fixes should state the owner artifact, not only the symptom.
+- To change an existing governed Markdown file, prefer a targeted patch: `shipglows doc inspect FILE --section QUERY` to read the sections, then `shipglows doc apply FILE --base-sha256 <sha256> --ops OPS.json` (run `--check` first). On `staleBase`, re-read the file and retry; on `invalidResult`, fix the reported errors in the operations and never bypass the refusal.
 
 ## What `#docs` Should Trigger
 

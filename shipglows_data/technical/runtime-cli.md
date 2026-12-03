@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.49.4"
+artifact_version: "1.50.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-11-06"
+updated: "2026-12-03"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -360,6 +360,13 @@ ShipGlows preserves the existing owner and reports the conflict.
   session identity block inside the same top frame.
 - `cli/lib.sh::ui_screen_header`: prints consistent subcommand screen headers from
   one title plus an optional variant such as `danger` or `success`.
+
+### Resource and document control planes
+
+- `shipglows resource ...` (`s resource ...` on Windows) forwards its arguments to `tools/resource_resolver.py`; `shipglows doc inspect|apply ...` (`s doc ...`) forwards to `tools/doc_patch.py`. Like the private-data plane, both bypass the DevServer bootstrap and menu: no registry, lock, module import or session state. `resource` and `doc inspect` are read-only; `doc apply` (without `--check`) is the only write, and it proceeds only when `--base-sha256` matches the file's current bytes.
+- Exit codes: `0` success; `1` refusal or lookup failure, reported as JSON on stderr with a `code` (`staleBase`, `sectionNotFound`, `sectionAmbiguous`, `invalidOperation`, `invalidResult`); `2` usage or I/O error, or no Python 3.
+- Windows lookup: the tools come from the source checkout (`cli\windows\..\..\tools`) when the wrapper runs from a clone, otherwise from `<SHIPGLOWS_WINDOWS_WORKSPACE or %USERPROFILE%\ShipGlows>\shipglows\tools`. If neither exists, the command exits 2.
+- Parity: `tests/windows/cli-resource-commands.ps1` checks the Windows and Unix wrappers (run with the managed pwsh; it needs Git Bash). Unit tests: `tools.test_markdown_sections`, `tools.test_resource_resolver`, `tools.test_doc_patch`.
 
 ## Linux Flox environment boundaries
 

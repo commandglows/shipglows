@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.49.0"
+artifact_version: "2.50.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-02"
+updated: "2026-12-03"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -436,7 +436,8 @@ The canonical behavior contract for profile resolution, precedence, fallback, an
 | --- | --- | --- |
 | `skills/*/SKILL.md` | Executable skill contracts | Keep descriptions compact; route heavy detail to references |
 | `skills/references/*.md` | Shared doctrine and provider-specific references | Resolve from `${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}` |
-| `tools/resource_resolver.py` | Read-only progressive discovery of relevant shared references, skill-local references, and reusable workflow playbooks | Run only after owner skill/mode selection; resolve from `${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}` and canonical roots |
+| `tools/resource_resolver.py` | Read-only progressive discovery of relevant shared references, skill-local references, and reusable workflow playbooks; `--get <id> --outline` and repeatable `--section QUERY` read one heading section at a time | Run only after owner skill/mode selection; resolve from `${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}` and canonical roots |
+| `tools/doc_patch.py`, `tools/markdown_sections.py` | `shipglows doc inspect|apply`: precondition-checked section and frontmatter patches of existing governed Markdown, and the shared heading-section model | `doc apply` requires `--base-sha256`, writes atomically, and refuses any new structural, metadata-lint or capability-spec error; never bypass a refusal |
 | `skills/references/resource-discovery.md` | Resolver invocation, semantic resource IDs, bounded expansion, migration guidance, and authority boundary | Advisory discovery only; mandatory skill gates, project truth, freshness, owner, and proof contracts remain authoritative |
 | `skills/references/skill-instruction-layering.md` | Canonical layering contract for `SKILL.md` activation rules vs shared or skill-local references | Load before editing or compacting skills |
 | `skills/<skill>/references/*.md` | Skill-local heavy checklists, mode playbooks, and report matrices | Keep top-level SKILL focused on activation and gates |
@@ -765,7 +766,7 @@ Run focused `rg` checks for the affected skill contract and linked references.
 
 - `skills/*/SKILL.md` changed -> check this doc, `technical-docs-corpus.md`, and workflow docs.
 - New/renamed skill or visibility drift -> run `tools/shipglows_sync_skills.sh --check --skill <name>` or `--check --all`.
-- Resource/playbook discovery changed -> run `python3 -m unittest tools.test_resource_resolver`, a bounded live resolver example, metadata lint on the shared reference/spec, and `git diff --check`; do not treat resolver ranking as a replacement for required loaders or owner routing.
+- Resource/playbook discovery or doc patching changed -> run `python3 -m unittest tools.test_markdown_sections tools.test_resource_resolver tools.test_doc_patch`, a bounded live resolver example, metadata lint on the shared reference/spec, and `git diff --check`; do not treat resolver ranking as a replacement for required loaders or owner routing.
 - Playwright MCP usage changed -> check `skills/references/playwright-mcp-runtime.md`
   and `skills/109-sg-auth-debug/references/playwright-auth.md`.
 - Public-content skill changed -> check `editorial-content-corpus.md`, `docs/editorial/`, and workflow docs.
