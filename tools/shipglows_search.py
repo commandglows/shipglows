@@ -320,11 +320,18 @@ def validate(args: argparse.Namespace) -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Search the web through local SearXNG, falling back to DeepSeek, Firecrawl then Parallel. Exit 3 means "
-        "every provider failed: use the agent's native web search.")
+        prog="shipglows-search",
+        description="Search the web through local SearXNG, falling back to DeepSeek, Firecrawl then Parallel, and list the "
+        "Firecrawl Alexandria data providers that match the queries. Exit 3 means "
+        "every provider failed: use the agent's native web search.",
+        epilog="Run under `doppler run --project dotfiles --config dev --`. "
+        "Output: {provider, attempts, search_queries, results: [{title, url, ...}], alexandria_tools?}. "
+        "alexandria_tools are structured primary sources (filings, registries, law, papers...) matched for free, not "
+        "executed: inspect one with `shipglows-alexandria find --provider <provider> --detail`, run it with "
+        "`shipglows-alexandria run`. Read a result URL with `shipglows-fetch <url>`.")
     parser.add_argument("terms", nargs="*", metavar="QUERY", help="keyword query (same as --query)")
     parser.add_argument("--query", action="append", help="keyword query; repeat up to five times")
-    parser.add_argument("--objective", help="natural-language research objective (used by DeepSeek and Parallel)")
+    parser.add_argument("--objective", help="natural-language research objective (used by DeepSeek, Parallel and the Alexandria match)")
     parser.add_argument("--provider", choices=("auto", *PROVIDERS), default="auto",
                         help="auto tries SearXNG, DeepSeek, Firecrawl then Parallel (default); naming one disables fallback")
     policy = parser.add_mutually_exclusive_group()

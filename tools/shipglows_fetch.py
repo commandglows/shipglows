@@ -455,8 +455,16 @@ def fetch_one(url: str, args: argparse.Namespace, local: dict, opener=None) -> d
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="shipglows-fetch",
-        description="Read public pages, RSS/Atom feeds, and YouTube videos (subtitles + optional Whisper fallback) as Markdown: Alexandria records for routed URLs (npm, PyPI, crates.io, Stack Exchange, App Store, Amazon), then plain HTTP, agent-browser, local Crawl4AI, DeepSeek, Firecrawl and Parallel. "
-        "Exit 3 means a URL failed every provider: use the agent's native fetch for it.")
+        description="Read public pages, RSS/Atom feeds, and YouTube videos (subtitles + optional Whisper fallback) as Markdown: "
+        "a structured Firecrawl Alexandria record for known sites (papers, clinical trials, EUR-Lex/US law, company registries, "
+        "CVEs, package registries, Reddit/X/LinkedIn posts...; list: `shipglows-alexandria routes`), then plain HTTP, "
+        "agent-browser, local Crawl4AI, DeepSeek, Firecrawl and Parallel. "
+        "Exit 3 means a URL failed every provider: use the agent's native fetch for it.",
+        epilog="Run under `doppler run --project dotfiles --config dev --` so paid fallbacks and Alexandria have their keys. "
+        "Output: {pages: [{url, provider, attempts, title, truncated, markdown, credits?, alexandria_tools?}]}. "
+        "provider \"alexandria\" means markdown holds the record as compact JSON (credits = its catalogue price); "
+        "alexandria_tools lists the page's site tools that accept this URL: run one with "
+        "`shipglows-alexandria run <provider> <capability> --options '{\"url\": \"<url>\"}'`.")
     parser.add_argument("url", nargs="+", metavar="URL", help="public http(s) URL; up to ten")
     parser.add_argument("--provider", choices=("auto", *PROVIDERS), default="auto",
                         help="auto tries Alexandria (routed URLs), HTTP, agent-browser, Crawl4AI, DeepSeek, Firecrawl then Parallel (default); naming one disables fallback")

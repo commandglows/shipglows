@@ -534,28 +534,60 @@ def command_run(args, opener) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="shipglows-alexandria",
-        description="Firecrawl Alexandria data providers: free discovery, capped paid execution. "
-                    "shipglows-fetch uses the routes automatically.")
+        prog="shipglows-alexandria", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Query structured, sourced data instead of scraping pages: Firecrawl Alexandria\n"
+                    "(~640 data providers: SEC filings, company registries, law, papers, clinical\n"
+                    "trials, CVEs, packages, prices, jobs, social posts...) and Firecrawl's free\n"
+                    "research-paper and US-government indexes.",
+        epilog="""Needs FIRECRAWL_API_KEY: prefix commands with
+  doppler run --project dotfiles --config dev --
+
+Workflow
+  1. find what exists (free):    shipglows-alexandria find --query "10-K risk factors of a company"
+  2. read a tool's inputs (free): shipglows-alexandria find --provider sec-gov --detail
+  3. run it (paid, capped):      shipglows-alexandria run sec-gov filings/sections --options '{"ticker": "AAPL", "items": ["1A"]}'
+  Literature (free):  shipglows-alexandria papers "GLP-1 agonists alcohol use disorder"
+                      shipglows-alexandria paper <paperId> --query "effect size"
+  US law (free):      shipglows-alexandria gov "data broker registration" --jurisdiction us-ca
+
+shipglows-search lists matching tools as `alexandria_tools`; shipglows-fetch reads the
+URLs listed by `routes` as records and lists other pages' site tools as `alexandria_tools`.
+Output is JSON on stdout; exit 2 with a reason on stderr when a call fails or is refused.
+Run `shipglows-alexandria <command> --help` for each command.""")
     parser.add_argument("--timeout", type=float, help=f"network timeout in seconds (default: ${TIMEOUT_ENV}, else 60)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("routes", help="list the URL routes shipglows-fetch sends to Alexandria (offline)") \
         .set_defaults(handler=command_routes)
-    find = commands.add_parser("find", help="free: tools matching a website, a need, or a provider")
+    find = commands.add_parser(
+        "find", help="free: tools matching a website, a need, or a provider",
+        description="Free catalogue search. Prints {total, tools: [{provider, capability, description, "
+                    "creditsCost, perRecord}]}; --detail adds each tool's options. Feed provider and "
+                    "capability to `run`.",
+        epilog='Examples: find --query "clinical trials for a drug"; find --url https://github.com/org/repo; '
+               "find --provider pubmed-ncbi-nlm-nih-gov --detail")
     find.add_argument("--url", action="append", help="website URL whose domain has providers (repeatable)")
     find.add_argument("--query", help="natural-language description of the data needed")
     find.add_argument("--provider", action="append", help="provider id to list (repeatable)")
-    find.add_argument("--limit", type=int, default=20)
+    find.add_argument("--limit", type=int, default=20, help="tools to return (default 20)")
     find.add_argument("--detail", action="store_true", help="include each tool's options and requiresOneOf")
     find.set_defaults(handler=command_find)
-    run = commands.add_parser("run", help="paid: execute one capability within the credit cap")
-    run.add_argument("provider")
-    run.add_argument("capability")
+    run = commands.add_parser(
+        "run", help="paid: execute one capability within the credit cap",
+        description="Execute one catalogue tool. Its price is checked first (free) and the call is refused "
+                    "above the cap. Prints {provider, capability, credits, records, data}; data is compacted "
+                    "(empty fields and bookkeeping removed) unless --raw.",
+        epilog="Get valid --options from `find --provider <provider> --detail` (requiresOneOf lists "
+               "alternatives). Example: run npmjs-com packages/get_package --options '{\"name\": \"react\"}'")
+    run.add_argument("provider", help="provider id from find, e.g. npmjs-com")
+    run.add_argument("capability", help="capability from find, e.g. packages/get_package")
     run.add_argument("--options", help="capability options as a JSON object")
     run.add_argument("--max-credits", type=int, help=f"credit cap for this call (default: ${MAX_CREDITS_ENV}, else 5)")
     run.add_argument("--raw", action="store_true", help="print the provider payload without compaction")
     run.set_defaults(handler=command_run)
-    papers = commands.add_parser("papers", help="Firecrawl research index: biomedical and arXiv papers for a question")
+    papers = commands.add_parser(
+        "papers", help="free research index: biomedical (PubMed, bioRxiv, medRxiv) and arXiv papers for a question",
+        description="Ranked papers with ids (DOI, PMID, PMCID, arXiv), title, abstract and date. "
+                    "Pass a paperId to `paper` for full-text passages.")
     papers.add_argument("query")
     papers.add_argument("--k", type=int, default=10, help="papers to return (default 10, max 500)")
     papers.add_argument("--authors", help="author substring filter")
@@ -564,7 +596,8 @@ def build_parser() -> argparse.ArgumentParser:
     papers.add_argument("--to", dest="date_to", help="latest date YYYY-MM-DD")
     papers.add_argument("--sort", choices=("relevance", "date_desc"), default="relevance")
     papers.set_defaults(handler=command_papers)
-    paper = commands.add_parser("paper", help="research index: one paper's metadata, or its passages for --query")
+    paper = commands.add_parser(
+        "paper", help="free research index: one paper's metadata, or full-text passages answering --query")
     paper.add_argument("paper_id", help="paperId or source id from `papers` (DOI, arXiv id, PMID...)")
     paper.add_argument("--query", help="question whose full-text passages to return")
     paper.add_argument("--k", type=int, default=4, help="passages to return with --query (max 50)")

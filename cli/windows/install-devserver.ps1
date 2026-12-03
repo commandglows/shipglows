@@ -1004,6 +1004,8 @@ $($serviceLines -join [Environment]::NewLine)
 - Windows-supported Flutter targets: web, Android, Windows desktop
 - Flutter targets requiring another host: iOS and macOS require macOS; Linux desktop requires Linux
 
+Web research (any project): run doppler run --project dotfiles --config dev -- shipglows-search "<query>" for web results plus alexandria_tools (matching structured data providers: filings, registries, law, papers...), and shipglows-fetch <url> to read a page (papers, clinical trials, EU/US law, company registries, CVEs, package registries and Reddit/X/LinkedIn posts come back as structured records). shipglows-alexandria find|run|papers|gov queries those providers and the free paper and US-law indexes. Every command's --help shows its workflow and output format; full guide: skills/references/web-research-fallback.md in the ShipGlows checkout.
+
 For a managed project, read `<project-root>\ENVIRONMENT.md` for the durable URL assigned by the ShipGlows CLI, and read the Windows ShipGlows DevServer registry for live status. Do not derive the URL from `package.json`, framework defaults, or another project's port.
 
 ChatGPT apps/connectors and Codex CLI tools are separate surfaces. Installation or configuration does not make a tool callable in the current turn. Inspect both directly exposed tools and any deferred/searchable catalog provided by the current Codex host before declaring a configured tool unavailable; use only tools discovered and callable in that turn.
