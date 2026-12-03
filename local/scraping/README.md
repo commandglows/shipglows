@@ -29,7 +29,7 @@ Pas de mode furtif ni de contournement anti-bot : les sites protégés passent p
 
 ## Alexandria (premier palier)
 
-[Firecrawl Alexandria](https://docs.firecrawl.dev/features/alexandria) expose des fournisseurs de données typées (registres de paquets, Q&A, stores, e-commerce, dépôts publics…). Pour une URL qui correspond à une route de `tools/shipglows_alexandria.py` (`shipglows-alexandria routes`), `shipglows-fetch` demande d'abord l'enregistrement derrière la page plutôt que la page elle-même : JSON compact (champs vides, horodatages techniques et doublons HTML des champs Markdown retirés), en un seul appel groupé pour toutes les URL routées, sans navigateur. Les autres URL, ou un enregistrement en échec, suivent la cascade habituelle.
+[Firecrawl Alexandria](https://docs.firecrawl.dev/features/alexandria) expose des fournisseurs de données typées (registres de paquets, Q&A, stores, e-commerce, dépôts publics…). Pour une URL qui correspond à une route de `tools/shipglows_alexandria.py` (`shipglows-alexandria routes`), `shipglows-fetch` demande d'abord l'enregistrement derrière la page plutôt que la page elle-même : JSON compact (champs vides, horodatages techniques et doublons HTML des champs Markdown retirés), une requête par URL routée, en parallèle, sans navigateur. Les autres URL, ou un enregistrement en échec, suivent la cascade habituelle.
 
 | Route | Capacité | Pourquoi |
 |-------|----------|----------|
@@ -42,7 +42,7 @@ Pas de mode furtif ni de contournement anti-bot : les sites protégés passent p
 
 Mesuré le 2026-12-03 sur npm, PyPI, Stack Overflow et GitHub : la cascade gratuite met ≈ 32 s, et pour npm et Stack Overflow elle renvoie une page de défi anti-bot ou passe par un fournisseur payant ; Alexandria répond en un appel.
 
-- **Coût** : 5 crédits Firecrawl par page routée (prix catalogue), refusé au-delà de `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS` (5 par défaut ; `0` désactive l'exécution). La découverte (`routes`, `find`) est gratuite. Chaque requête porte une clé d'idempotence quotidienne (`x-request-id`) : la même URL relue le même jour UTC rejoue la première réponse au lieu de la réexécuter.
+- **Coût** : 5 crédits Firecrawl par page routée (prix catalogue), refusé au-delà de `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS` (5 par défaut ; `0` désactive l'exécution). La découverte (`routes`, `find`) est gratuite. Chaque URL porte sa clé d'idempotence quotidienne (`x-request-id`) : relue le même jour UTC (avec les mêmes options), elle rejoue la première réponse sans nouvelle facturation — vérifié le 2026-12-03 (solde inchangé). Le champ `credits` de la sortie reste le prix catalogue de l'appel.
 - **Clé** : `FIRECRAWL_API_KEY` (Doppler `dotfiles/dev`). Absente : le palier est sauté.
 - **Limites** : l'enregistrement remplace la page, pas forcément tout son texte (pas de README PyPI, métadonnées de paquet plutôt que la page rendue). Pour la page brute : `--provider http`. Une route dont le fournisseur exige des conditions d'utilisation renvoie l'URL d'acceptation (action d'un admin Firecrawl) puis passe au HTTP.
 - **Étendre** : `shipglows-alexandria find --url <url> --detail` liste les outils du domaine et leurs options ; ajouter une route seulement si l'enregistrement couvre ce qu'un agent lit sur la page et si le HTTP gratuit est nettement plus gros ou bloqué. Les tâches de données hors URL (dépôts SEC, prix, emplois…) passent par `shipglows-alexandria find --query` puis `run`.

@@ -104,7 +104,11 @@ def _read_http_body(url: str, timeout: float, opener=None) -> tuple[str, str]:
 
 
 def alexandria_batch(urls: list[str], args: argparse.Namespace, opener=None) -> dict:
-    """Read every routed URL in one Alexandria request; map each URL to a record page or the exception to report."""
+    """Read every routed URL from Alexandria; map each URL to a record page or the exception to report.
+
+    One request per URL, run in parallel: each carries its own daily idempotency
+    key, so a URL read again the same day replays for free whatever it is batched with.
+    """
     if os.environ.get(ALEXANDRIA_ENV, "").strip().lower() == "off":
         return dict.fromkeys(urls, ProviderSkipped(f"{ALEXANDRIA_ENV} is off"))
     results: dict = {}
@@ -128,18 +132,19 @@ def alexandria_batch(urls: list[str], args: argparse.Namespace, opener=None) -> 
         key = alexandria.api_key()
     except alexandria.AlexandriaSkipped as reason:
         return {**results, **dict.fromkeys((url for url, _ in routed), ProviderSkipped(str(reason)))}
-    calls = [alexandria.route_call(url, route, full=args.full) for url, route in routed]
     retry_codes = GATEWAY_HTTP_CODES if args.provider == "auto" else RETRYABLE_HTTP_CODES
-    try:
-        items = alexandria.execute(calls, key=key, timeout=args.timeout, opener=opener, retry_codes=retry_codes)
-    except ProviderError as error:
-        return {**results, **dict.fromkeys((url for url, _ in routed), error)}
-    for (url, route), item in zip(routed, items):
-        error = alexandria.result_error(item, key)
+
+    def attempt(pair):
+        url, route = pair
         try:
-            results[url] = ProviderError(error) if error else alexandria.record_page(item, route, args.full)
-        except ProviderError as failure:
-            results[url] = failure
+            item = alexandria.execute([alexandria.route_call(url, route, full=args.full)], key=key,
+                                      timeout=args.timeout, opener=opener, retry_codes=retry_codes)[0]
+            error = alexandria.result_error(item, key)
+            return ProviderError(error) if error else alexandria.record_page(item, route, args.full)
+        except ProviderError as error:
+            return error
+    with ThreadPoolExecutor(max_workers=min(8, len(routed))) as pool:
+        results.update(zip((url for url, _ in routed), pool.map(attempt, routed)))
     return results
 
 

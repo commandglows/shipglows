@@ -8,8 +8,8 @@ compact JSON that is usually a fraction of the page Markdown and needs no
 browser or anti-bot detour. Discovery (`routes`, `find`) is free; each executed
 capability costs its listed credits, capped by SHIPGLOWS_ALEXANDRIA_MAX_CREDITS
 (default 5, 0 disables execution). Requests carry a daily idempotency key, so
-the same call repeated the same UTC day replays the first response instead of
-running again.
+the same request repeated the same UTC day replays the first response without
+a new charge (shipglows-fetch sends one request per URL for that reason).
 
     shipglows-alexandria routes
     shipglows-alexandria find --url https://www.npmjs.com/package/react

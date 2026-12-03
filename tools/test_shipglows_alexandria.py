@@ -123,20 +123,24 @@ class FetchAlexandriaTierTests(unittest.TestCase):
                 if request.full_url == alexandria.SCRAPE_URL and "alexandria" in json.loads(request.data)]
 
     def test_routed_url_is_read_from_its_record_and_skips_http(self):
-        status, pages = self.run_fetch([self.NPM, self.PLAIN], lambda calls: [
-            ok({"name": "left-pad", "observed_at_ms": 1, "latest_version": "1.3.0"})])
+        pypi = "https://pypi.org/project/requests/"
+        status, pages = self.run_fetch([self.NPM, self.PLAIN, pypi], lambda calls: [
+            ok({"name": "left-pad" if "npmjs" in calls[0]["options"]["url"] else "requests",
+                "observed_at_ms": 1, "latest_version": "1.3.0"})])
         self.assertEqual(status, 0)
-        npm, plain = pages
+        npm, plain, _ = pages
         self.assertEqual((npm["provider"], npm["title"], npm["credits"]), ("alexandria", "left-pad", 5))
         self.assertIn('{"name":"left-pad","latest_version":"1.3.0"}', npm["markdown"])
         self.assertEqual(plain["provider"], "http")
         self.assertEqual(plain["attempts"][0], {"provider": "alexandria", "status": "skipped",
                                                 "reason": "no Alexandria route for this URL"})
-        sent = self.alexandria_requests()
-        self.assertEqual(len(sent), 1)
-        self.assertEqual(json.loads(sent[0].data)["alexandria"],
-                         [{"provider": "npmjs-com", "capability": "packages/get_package", "options": {"url": self.NPM}}])
-        self.assertTrue(sent[0].get_header("X-request-id").startswith("sg-"))
+        # One request per routed URL, each with its own idempotency key, so a URL replays whatever it is batched with.
+        sent = sorted(self.alexandria_requests(), key=lambda request: json.loads(request.data)["alexandria"][0]["provider"])
+        self.assertEqual([json.loads(request.data)["alexandria"] for request in sent], [
+            [{"provider": "npmjs-com", "capability": "packages/get_package", "options": {"url": self.NPM}}],
+            [{"provider": "pypi-org", "capability": "packages/project", "options": {"url": pypi}}]])
+        self.assertEqual(sent[0].get_header("X-request-id"), alexandria.request_id(json.loads(sent[0].data)["alexandria"]))
+        self.assertNotEqual(sent[0].get_header("X-request-id"), sent[1].get_header("X-request-id"))
         # Plain HTTP only read the unrouted page.
         self.assertEqual([r.full_url for r in self.requests if r.full_url != alexandria.SCRAPE_URL], [self.PLAIN])
 
