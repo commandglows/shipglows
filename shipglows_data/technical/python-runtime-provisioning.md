@@ -19,7 +19,7 @@ docs_impact: yes
 
 ## Rule
 
-ShipGlows requires **Python 3.9+** as `python3` for its CLI tools (`shipglows-fetch`, `shipglows-search`, `shipglows-scraping`, `shipglows-readwise`, and the `skills`, `env`, `private-data`, `project` control planes).
+ShipGlows requires **Python 3.9+** as `python3` for its CLI tools (`shipglows-fetch`, `shipglows-alexandria`, `shipglows-search`, `shipglows-scraping`, `shipglows-readwise`, and the `skills`, `env`, `private-data`, `project` control planes).
 
 1. **Who installs it**
    - Debian/Ubuntu server: `sudo ./cli/install.sh` installs `python3` and `python3-yaml` through apt. This is the only path that provisions Python system-wide.

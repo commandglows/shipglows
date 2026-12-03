@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - tools/shipglows_search.py
   - tools/shipglows_fetch.py
+  - tools/shipglows_alexandria.py
   - tools/shipglows_youtube.py
   - tools/shipglows_feed.py
   - tools/shipglows_browse.py
@@ -66,7 +67,8 @@ provider. Failure reasons name the error type, its cause and the attempt count.
 
 - Never print, pass or persist provider keys; keys come only from the Doppler
   `dotfiles/dev` scope.
-- To read a page, RSS/Atom feed, or YouTube video, use `shipglows-fetch <url>` (plain HTTP including native RSS/Atom Markdown conversion and zero-cookie YouTube `yt-dlp` subtitles + optional Groq/OpenAI Whisper audio transcription via `doppler run --project dotfiles --config dev` with `--transcribe auto|force|off` and `--lang`, then agent-browser Chrome, then the local Crawl4AI browser for JavaScript pages, then DeepSeek, Firecrawl, then Parallel Extract; exit 3 means use the native fetch for that URL).
+- To read a page, RSS/Atom feed, or YouTube video, use `shipglows-fetch <url>` (first a Firecrawl Alexandria record for URLs routed in `shipglows-alexandria routes` — npm, PyPI, crates.io, Stack Exchange questions, App Store apps, Amazon products — compact JSON, 5 credits capped by `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS`; then plain HTTP including native RSS/Atom Markdown conversion and zero-cookie YouTube `yt-dlp` subtitles + optional Groq/OpenAI Whisper audio transcription via `doppler run --project dotfiles --config dev` with `--transcribe auto|force|off` and `--lang`, then agent-browser Chrome, then the local Crawl4AI browser for JavaScript pages, then DeepSeek, Firecrawl, then Parallel Extract; exit 3 means use the native fetch for that URL).
+- For structured data that is not a page (filings, prices, jobs, registries…), `shipglows-alexandria find --query "..."` lists Alexandria tools for free and `shipglows-alexandria run <provider> <capability> --options '{...}'` executes one within the credit cap; use `--provider http` on `shipglows-fetch` when the raw page text is needed instead of the record.
 - `shipglows-browse <agent-browser command>` drives a real browser (snapshot, click, fill,
   screenshot, a11y) with safe defaults; it does not replace `s extension-lab` for extensions.
 - `shipglows-parallel` stays the tool for Task research and Monitor;

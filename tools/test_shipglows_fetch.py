@@ -27,6 +27,11 @@ class FakeResponse:
         return self.body[:size]
 
 
+def attempt(page, provider):
+    """The page's attempt record for one provider (positions shift as tiers are added)."""
+    return next(item for item in page["attempts"] if item["provider"] == provider)
+
+
 def crawl_result(url, markdown, fit=None, status=200, success=True):
     return {"results": [{"url": url, "success": success, "status_code": status, "error_message": "blocked",
                          "metadata": {"title": "Local"},
@@ -185,12 +190,12 @@ class HttpFirstTests(unittest.TestCase):
         _, output, calls = self.run_fetch(["https://app.example/"], HtmlResponse(SHELL_PAGE))
         page = output["pages"][0]
         self.assertEqual(page["provider"], "crawl4ai")
-        self.assertIn("JavaScript shell", page["attempts"][0]["reason"])
+        self.assertIn("JavaScript shell", attempt(page, "http")["reason"])
         self.assertTrue(calls[-1].endswith("/crawl"))
 
     def test_non_html_answer_goes_to_the_browser(self):
         _, output, _ = self.run_fetch(["https://app.example/"], HtmlResponse("%PDF", "application/pdf"))
-        self.assertEqual(output["pages"][0]["attempts"][0]["status"], "skipped")
+        self.assertEqual(attempt(output["pages"][0], "http")["status"], "skipped")
         self.assertEqual(output["pages"][0]["provider"], "crawl4ai")
 
 
@@ -232,9 +237,8 @@ class AgentBrowserTierTests(unittest.TestCase):
         _, output = self.run_fetch(["https://app.example/"], binary=None)
         page = output["pages"][0]
         self.assertEqual(page["provider"], "crawl4ai")
-        self.assertEqual(page["attempts"][1], {"provider": "agent-browser", "status": "skipped",
-                                               "reason": page["attempts"][1]["reason"]})
-        self.assertIn("not installed", page["attempts"][1]["reason"])
+        self.assertEqual(attempt(page, "agent-browser")["status"], "skipped")
+        self.assertIn("not installed", attempt(page, "agent-browser")["reason"])
 
     def test_browser_failure_still_closes_and_falls_back(self):
         _, output = self.run_fetch(["https://app.example/"], fail="read")

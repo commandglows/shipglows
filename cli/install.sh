@@ -2248,6 +2248,7 @@ configure_command_wrappers() {
     local fetch_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-fetch.sh"
     local browse_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-browse.sh"
     local scraping_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-scraping.sh"
+    local alexandria_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-alexandria.sh"
     local readwise_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-readwise.sh"
     local turso_login_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-login.sh"
     local turso_ssh_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-ssh.sh"
@@ -2277,6 +2278,9 @@ configure_command_wrappers() {
     if [ -f "$scraping_target" ]; then
         ln -sf "$scraping_target" "$bin_dir/shipglows-scraping"
     fi
+    if [ -f "$alexandria_target" ]; then
+        ln -sf "$alexandria_target" "$bin_dir/shipglows-alexandria"
+    fi
     if [ -f "$readwise_target" ]; then
         chmod +x "$readwise_target"
         ln -sf "$readwise_target" "$bin_dir/shipglows-readwise"
@@ -2289,7 +2293,7 @@ configure_command_wrappers() {
         ln -sf "$turso_ssh_target" "$bin_dir/shipglows-turso-ssh"
         ln -sf "$turso_ssh_target" "$bin_dir/turso-ssh"
     fi
-    chmod +x "$bin_dir/shipglows" "$bin_dir/sg" "$bin_dir/shipglows-gsc" "$bin_dir/gsc" "$bin_dir/shipglows-serp" "$bin_dir/shipglows-parallel" "$bin_dir/shipglows-search" "$bin_dir/shipglows-fetch" "$bin_dir/shipglows-browse" "$bin_dir/shipglows-scraping" "$bin_dir/shipglows-turso-login" "$bin_dir/turso-login" "$bin_dir/shipglows-turso-ssh" "$bin_dir/turso-ssh" 2>/dev/null || true
+    chmod +x "$bin_dir/shipglows" "$bin_dir/sg" "$bin_dir/shipglows-gsc" "$bin_dir/gsc" "$bin_dir/shipglows-serp" "$bin_dir/shipglows-parallel" "$bin_dir/shipglows-search" "$bin_dir/shipglows-fetch" "$bin_dir/shipglows-browse" "$bin_dir/shipglows-scraping" "$bin_dir/shipglows-alexandria" "$bin_dir/shipglows-turso-login" "$bin_dir/turso-login" "$bin_dir/shipglows-turso-ssh" "$bin_dir/turso-ssh" 2>/dev/null || true
 
     if [ -x "$bin_dir/shipglows" ] && [ -x "$bin_dir/sg" ]; then
         echo -e "  ${GREEN}✅ Commandes système disponibles :${NC} /usr/local/bin/shipglows et /usr/local/bin/sg"
@@ -2315,7 +2319,7 @@ configure_command_wrappers() {
         echo -e "  ${GREEN}✅ Commande recherche web (SearXNG local → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-search"
     fi
     if [ -x "$bin_dir/shipglows-fetch" ]; then
-        echo -e "  ${GREEN}✅ Lecture de pages (HTTP → agent-browser → Crawl4AI local → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-fetch (stack : shipglows-scraping up)"
+        echo -e "  ${GREEN}✅ Lecture de pages (Alexandria → HTTP → agent-browser → Crawl4AI local → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-fetch (stack : shipglows-scraping up)"
         if ! command -v yt-dlp >/dev/null 2>&1; then
             echo -e "  ${YELLOW}ℹ️  yt-dlp absent : uv tool install \"yt-dlp[default]\" (active sous-titres et transcription YouTube sans cookies)${NC}"
         fi

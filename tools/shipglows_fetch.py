@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Read public pages as Markdown with provider fallback: plain HTTP, agent-browser, local Crawl4AI, DeepSeek, Firecrawl, then Parallel.
+"""Read public pages as Markdown with provider fallback: Alexandria, plain HTTP, agent-browser, local Crawl4AI, DeepSeek, Firecrawl, then Parallel.
 
-Plain HTTP reads static HTML and RSS/Atom feeds without a browser in a fraction
+A URL matching an Alexandria route (npm, PyPI, crates.io, Stack Exchange
+questions, App Store apps, Amazon products) is answered first by the provider
+record behind the page, as compact JSON: far fewer tokens than the page, no
+browser, capped credits (see shipglows_alexandria). Every other URL, or a
+failed record, continues below. Plain HTTP reads static HTML and RSS/Atom feeds without a browser in a fraction
 of a second; a JavaScript app shell, an HTTP error or a non-HTML/non-feed
 answer moves the URL to the agent-browser Chrome (no Docker; skipped when the
 CLI is not installed), then to the Crawl4AI browser. A YouTube video page is
@@ -38,6 +42,7 @@ from shipglows_http import (  # noqa: E402
     safe_message,
     send_json,
 )
+import shipglows_alexandria as alexandria  # noqa: E402
 from shipglows_parallel import ParallelError, normalize_public_url, request_extract  # noqa: E402
 from shipglows_scraping import CRAWL4AI_URL, autostart_in_background, crawl4ai_token  # noqa: E402
 from shipglows_youtube import (  # noqa: E402
@@ -49,7 +54,8 @@ from shipglows_youtube import (  # noqa: E402
 
 FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
 DEEPSEEK_FETCH_URL = "https://api.deepseek.com/v1/tools/fetch"
-PROVIDERS = ("http", "agent-browser", "crawl4ai", "deepseek", "firecrawl", "parallel")
+PROVIDERS = ("alexandria", "http", "agent-browser", "crawl4ai", "deepseek", "firecrawl", "parallel")
+ALEXANDRIA_ENV = "SHIPGLOWS_FETCH_ALEXANDRIA"
 BROWSER_ENV = "SHIPGLOWS_FETCH_BROWSER"
 BROWSER_BINARY = "agent-browser"
 BROWSER_MAX_WORKERS = 3
@@ -95,6 +101,46 @@ def _read_http_body(url: str, timeout: float, opener=None) -> tuple[str, str]:
         raise ProviderError(f"HTTP {error.code}") from None
     except (URLError, TimeoutError, OSError, LookupError) as error:
         raise ProviderError(f"network error ({type(error).__name__})") from None
+
+
+def alexandria_batch(urls: list[str], args: argparse.Namespace, opener=None) -> dict:
+    """Read every routed URL in one Alexandria request; map each URL to a record page or the exception to report."""
+    if os.environ.get(ALEXANDRIA_ENV, "").strip().lower() == "off":
+        return dict.fromkeys(urls, ProviderSkipped(f"{ALEXANDRIA_ENV} is off"))
+    results: dict = {}
+    routed: list[tuple[str, alexandria.Route]] = []
+    try:
+        cap = alexandria.max_credits()
+    except ProviderError as error:
+        return dict.fromkeys(urls, error)
+    for url in urls:
+        route = alexandria.route_for(url)
+        if route is None:
+            results[url] = ProviderSkipped("no Alexandria route for this URL")
+        elif route.credits > cap:
+            results[url] = ProviderSkipped(f"{route.provider}/{route.capability} costs {route.credits} credits, "
+                                           f"above {alexandria.MAX_CREDITS_ENV}={cap}")
+        else:
+            routed.append((url, route))
+    if not routed:
+        return results
+    try:
+        key = alexandria.api_key()
+    except alexandria.AlexandriaSkipped as reason:
+        return {**results, **dict.fromkeys((url for url, _ in routed), ProviderSkipped(str(reason)))}
+    calls = [alexandria.route_call(url, route, full=args.full) for url, route in routed]
+    retry_codes = GATEWAY_HTTP_CODES if args.provider == "auto" else RETRYABLE_HTTP_CODES
+    try:
+        items = alexandria.execute(calls, key=key, timeout=args.timeout, opener=opener, retry_codes=retry_codes)
+    except ProviderError as error:
+        return {**results, **dict.fromkeys((url for url, _ in routed), error)}
+    for (url, route), item in zip(routed, items):
+        error = alexandria.result_error(item, key)
+        try:
+            results[url] = ProviderError(error) if error else alexandria.record_page(item, route, args.full)
+        except ProviderError as failure:
+            results[url] = failure
+    return results
 
 
 def fetch_http(url: str, args: argparse.Namespace, opener=None) -> dict:
@@ -351,7 +397,7 @@ FETCHERS = {"deepseek": fetch_deepseek, "firecrawl": fetch_firecrawl, "parallel"
 
 
 def fetch_one(url: str, args: argparse.Namespace, local: dict, opener=None) -> dict:
-    """`local` maps each local provider (http, agent-browser, crawl4ai) to its precomputed {url: page or exception}."""
+    """`local` maps each batched provider (alexandria, http, agent-browser, crawl4ai) to its precomputed {url: page or exception}."""
     attempts = []
     for provider in (PROVIDERS if args.provider == "auto" else (args.provider,)):
         try:
@@ -370,20 +416,23 @@ def fetch_one(url: str, args: argparse.Namespace, local: dict, opener=None) -> d
         attempts.append({"provider": provider, "status": "ok"})
         markdown = page["markdown"]
         truncated = bool(args.max_chars) and len(markdown) > args.max_chars
-        return {"url": url, "provider": provider, "attempts": attempts, "title": page["title"],
-                "truncated": truncated, "markdown": markdown[:args.max_chars] if truncated else markdown}
+        result = {"url": url, "provider": provider, "attempts": attempts, "title": page["title"],
+                  "truncated": truncated, "markdown": markdown[:args.max_chars] if truncated else markdown}
+        if page.get("credits") is not None:
+            result["credits"] = page["credits"]
+        return result
     return {"url": url, "provider": None, "attempts": attempts, "error": "every provider failed"}
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="shipglows-fetch",
-        description="Read public pages, RSS/Atom feeds, and YouTube videos (subtitles + optional Whisper fallback) as Markdown: plain HTTP first, then agent-browser, local Crawl4AI, DeepSeek, Firecrawl and Parallel. "
+        description="Read public pages, RSS/Atom feeds, and YouTube videos (subtitles + optional Whisper fallback) as Markdown: Alexandria records for routed URLs (npm, PyPI, crates.io, Stack Exchange, App Store, Amazon), then plain HTTP, agent-browser, local Crawl4AI, DeepSeek, Firecrawl and Parallel. "
         "Exit 3 means a URL failed every provider: use the agent's native fetch for it.")
     parser.add_argument("url", nargs="+", metavar="URL", help="public http(s) URL; up to ten")
     parser.add_argument("--provider", choices=("auto", *PROVIDERS), default="auto",
-                        help="auto tries HTTP, agent-browser, Crawl4AI, DeepSeek, Firecrawl then Parallel (default); naming one disables fallback")
-    parser.add_argument("--full", action="store_true", help="whole page instead of the main content")
+                        help="auto tries Alexandria (routed URLs), HTTP, agent-browser, Crawl4AI, DeepSeek, Firecrawl then Parallel (default); naming one disables fallback")
+    parser.add_argument("--full", action="store_true", help="whole page instead of the main content (Alexandria: whole record, README where offered)")
     parser.add_argument("--query", help="keep the passages relevant to this query (term filter over HTTP and agent-browser, Crawl4AI BM25, Parallel objective)")
     parser.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS,
                         help=f"truncate each page's Markdown (default {DEFAULT_MAX_CHARS}; 0 keeps everything)")
@@ -413,16 +462,24 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         return 2
     urls = list(dict.fromkeys(urls))
     local: dict = {}
+
+    def unread(names: tuple[str, ...]) -> list[str]:
+        """URLs that none of the batched providers already run among `names` could read."""
+        return [url for url in urls if all(isinstance(local[name].get(url, ProviderError("")), Exception)
+                                           for name in names if name in local)]
+    if args.provider in ("auto", "alexandria"):
+        local["alexandria"] = alexandria_batch(urls, args, opener=opener)
     if args.provider in ("auto", "http"):
-        local["http"] = fetch_http_all(urls, args, opener=opener)
+        # A routed record already answers its URL; plain HTTP reads the rest.
+        pending = unread(("alexandria",))
+        local["http"] = fetch_http_all(pending, args, opener=opener) if pending else {}
     if args.provider in ("auto", "agent-browser"):
         # Only the pages plain HTTP could not read pay for a browser.
-        pending = [url for url in urls if isinstance(local.get("http", {}).get(url, ProviderError("")), Exception)]
+        pending = unread(("alexandria", "http"))
         local["agent-browser"] = agent_browser_batch(pending, args) if pending else {}
     if args.provider in ("auto", "crawl4ai"):
         # ... and Crawl4AI only gets what neither HTTP nor agent-browser could read.
-        pending = [url for url in urls if all(isinstance(local.get(name, {}).get(url, ProviderError("")), Exception)
-                                              for name in ("http", "agent-browser") if name in local)]
+        pending = unread(("alexandria", "http", "agent-browser"))
         local["crawl4ai"] = crawl4ai_batch(pending, args, opener=opener) if pending else {}
     pages = [fetch_one(url, args, local, opener=opener) for url in urls]
     print(json.dumps({"pages": pages}, ensure_ascii=False, indent=2))
