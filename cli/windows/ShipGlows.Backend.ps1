@@ -186,7 +186,108 @@ function Get-SgLifecycleConfig([object]$Config) {
     return $lifecycle
 }
 
-function Start-SgProject([object]$Config, [string]$ProjectPath, [int]$RequestedPort=0, [switch]$FlutterVisible, [switch]$RetryingFlutterStartup, [ValidateSet('','windows','android','chrome','web-server')][string]$FlutterDevice='', [string]$FlutterDeviceId='', [ValidateSet('','debug','profile')][string]$FlutterMode='', [ValidateSet('','dev','prd')][string]$FlutterEnvironment='', [ValidateSet('','windows','android')][string]$TauriDevice='', [string]$TauriDeviceId='', [ValidateSet('','dev','prd')][string]$TauriEnvironment='', [switch]$Restart, [ValidateSet('','own','shared')][string]$Frontend='', [switch]$Replace) {
+function Assert-SgStartupFields($Value, [string[]]$Fields) {
+    if ($null -eq $Value -or $Value -isnot [pscustomobject] -or
+        (@($Value.PSObject.Properties.Name | Sort-Object) -join ',') -cne (@($Fields | Sort-Object) -join ',')) {
+        throw 'Startup manifest fields are invalid (unknown and missing fields are forbidden).'
+    }
+}
+
+function Assert-SgStartupJsonKeys($Element) {
+    if ($Element.ValueKind -eq [Text.Json.JsonValueKind]::Object) {
+        $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($property in $Element.EnumerateObject()) {
+            if (-not $seen.Add($property.Name)) { throw 'Startup manifest contains duplicate JSON fields.' }
+            Assert-SgStartupJsonKeys $property.Value
+        }
+    } elseif ($Element.ValueKind -eq [Text.Json.JsonValueKind]::Array) {
+        foreach ($item in $Element.EnumerateArray()) { Assert-SgStartupJsonKeys $item }
+    }
+}
+
+function Read-SgStartupManifest([string]$ProjectPath) {
+    $path = Join-Path $ProjectPath '.shipglows.startup.json'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return [pscustomobject]@{ Dependencies = @() } }
+    Assert-SgFlutterRecipePath $path $ProjectPath
+    if ((Get-Item -LiteralPath $path).Length -gt 65536) { throw 'Startup manifest exceeds 64 KiB.' }
+    $raw = [IO.File]::ReadAllText($path)
+    try { $document = [Text.Json.JsonDocument]::Parse($raw) } catch { throw 'Startup manifest is not valid JSON.' }
+    try { Assert-SgStartupJsonKeys $document.RootElement } finally { $document.Dispose() }
+    try { $manifest = ConvertFrom-Json -InputObject $raw -ErrorAction Stop } catch { throw 'Startup manifest is not valid JSON.' }
+    Assert-SgStartupFields $manifest @('schemaVersion','dependencies')
+    if ($manifest.schemaVersion -isnot [string] -or $manifest.schemaVersion -cne 'shipglows.startup.v1') { throw 'Unsupported startup manifest schema.' }
+    if ($manifest.dependencies -isnot [array] -or $manifest.dependencies.Count -gt 16) { throw 'Startup dependencies must be an array of at most 16 workspace-relative project paths.' }
+    foreach ($dependency in $manifest.dependencies) {
+        if ($dependency -isnot [string] -or [string]::IsNullOrWhiteSpace($dependency) -or $dependency -cne $dependency.Trim()) {
+            throw 'Startup dependency paths must be non-empty workspace-relative strings.'
+        }
+    }
+    return $manifest
+}
+
+function Resolve-SgStartupDependencyPath([object]$Config, [string]$Dependency) {
+    $relative = $Dependency.Replace('/','\')
+    if ([IO.Path]::IsPathRooted($relative) -or $relative -match '^[A-Za-z]:' -or $relative -match '[\x00-\x1f:]') {
+        throw 'Startup dependency paths must be workspace-relative.'
+    }
+    $segments = @($relative -split '\\')
+    if ($segments.Count -eq 0 -or @($segments | Where-Object { $_ -in @('','.','..') }).Count -gt 0) {
+        throw 'Startup dependency paths cannot contain empty, current-directory or parent-directory segments.'
+    }
+    $workspace = ConvertTo-SgCanonicalPath ([string]$Config.Workspace)
+    $full = [IO.Path]::GetFullPath((Join-Path $workspace ($segments -join [IO.Path]::DirectorySeparatorChar)))
+    $prefix = $workspace.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+    if (-not $full.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'Startup dependency resolves outside the ShipGlows workspace.' }
+    $cursor = $workspace
+    foreach ($segment in $segments) {
+        $cursor = Join-Path $cursor $segment
+        if (-not (Test-Path -LiteralPath $cursor -PathType Container)) { throw "Startup dependency project does not exist: $Dependency" }
+        if ((Get-Item -LiteralPath $cursor).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Startup dependency paths cannot traverse a symbolic link or junction.' }
+    }
+    if (-not (Test-SgProjectPath $full $workspace)) { throw 'Startup dependency is outside the ShipGlows workspace.' }
+    $descriptors = @(Get-SgProjectDescriptors $full)
+    $matches = @($descriptors | Where-Object { [string]$_.LaunchPath -ieq $full })
+    if ($matches.Count -ne 1) { throw "Startup dependency must name one exact runnable project surface: $Dependency" }
+    return $full
+}
+
+function Get-SgStartupDependencyPlan([object]$Config, [string]$ProjectPath) {
+    $root = ConvertTo-SgCanonicalPath $ProjectPath
+    if (-not (Test-SgProjectPath $root ([string]$Config.Workspace))) { throw 'Project must be inside the ShipGlows workspace before startup dependency resolution.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $root '.shipglows.startup.json') -PathType Leaf)) { return }
+    $rootDescriptors = @(Get-SgProjectDescriptors $root)
+    $rootMatches = @($rootDescriptors | Where-Object { [string]$_.LaunchPath -ieq $root })
+    if ($rootMatches.Count -eq 0 -and $rootDescriptors.Count -eq 1) { $root = [string]$rootDescriptors[0].LaunchPath }
+    elseif ($rootMatches.Count -ne 1) { throw 'Startup dependencies require one exact runnable project surface.' }
+    $rootManifest = Read-SgStartupManifest $root
+    if ($rootManifest.dependencies.Count -eq 0) { return }
+
+    $ordered = [Collections.Generic.List[string]]::new()
+    $visited = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $visit = $null
+    $visit = {
+        param([string]$CurrentPath, [string[]]$Ancestors)
+        if ($Ancestors -contains $CurrentPath) {
+            $cycle = (@($Ancestors) + $CurrentPath) -join ' -> '
+            throw "Startup dependency cycle detected: $cycle"
+        }
+        if ($visited.Contains($CurrentPath)) { return }
+        $manifest = Read-SgStartupManifest $CurrentPath
+        [void](Read-SgBackendManifest $CurrentPath)
+        $direct = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($dependency in $manifest.dependencies) {
+            $dependencyPath = Resolve-SgStartupDependencyPath $Config ([string]$dependency)
+            if (-not $direct.Add($dependencyPath)) { throw "Startup dependency is declared more than once: $dependency" }
+            & $visit $dependencyPath (@($Ancestors) + $CurrentPath)
+        }
+        [void]$visited.Add($CurrentPath)
+        if ($CurrentPath -ine $root) { [void]$ordered.Add($CurrentPath) }
+    }
+    & $visit $root @()
+    return $ordered.ToArray()
+}
+
+function Start-SgProjectSingle([object]$Config, [string]$ProjectPath, [int]$RequestedPort=0, [switch]$FlutterVisible, [switch]$RetryingFlutterStartup, [ValidateSet('','windows','android','chrome','web-server')][string]$FlutterDevice='', [string]$FlutterDeviceId='', [ValidateSet('','debug','profile')][string]$FlutterMode='', [ValidateSet('','dev','prd')][string]$FlutterEnvironment='', [ValidateSet('','windows','android')][string]$TauriDevice='', [string]$TauriDeviceId='', [ValidateSet('','dev','prd')][string]$TauriEnvironment='', [switch]$Restart, [ValidateSet('','own','shared')][string]$Frontend='', [switch]$Replace) {
     $Config = Get-SgLifecycleConfig $Config
     $path = ConvertTo-SgCanonicalPath $ProjectPath
     if (-not (Test-SgProjectPath $path $Config.Workspace)) { throw 'Project must be inside the ShipGlows workspace before backend launch.' }
@@ -235,4 +336,16 @@ function Start-SgProject([object]$Config, [string]$ProjectPath, [int]$RequestedP
         if (-not $completed -and $backend -and (-not $oldBackend -or $backend.instanceId -ne $oldBackend.instanceId)) { Stop-SgBackend $backend }
         if ($locked) { $mutex.ReleaseMutex() }; $mutex.Dispose()
     }
+}
+
+function Start-SgProject([object]$Config, [string]$ProjectPath, [int]$RequestedPort=0, [switch]$FlutterVisible, [switch]$RetryingFlutterStartup, [ValidateSet('','windows','android','chrome','web-server')][string]$FlutterDevice='', [string]$FlutterDeviceId='', [ValidateSet('','debug','profile')][string]$FlutterMode='', [ValidateSet('','dev','prd')][string]$FlutterEnvironment='', [ValidateSet('','windows','android')][string]$TauriDevice='', [string]$TauriDeviceId='', [ValidateSet('','dev','prd')][string]$TauriEnvironment='', [switch]$Restart, [ValidateSet('','own','shared')][string]$Frontend='', [switch]$Replace) {
+    $dependencyPaths = @(Get-SgStartupDependencyPlan $Config $ProjectPath)
+    foreach ($dependencyPath in $dependencyPaths) {
+        try {
+            [void](Start-SgProjectSingle $Config $dependencyPath)
+        } catch {
+            throw "Required startup dependency '$dependencyPath' failed: $($_.Exception.Message)"
+        }
+    }
+    return Start-SgProjectSingle $Config $ProjectPath $RequestedPort -FlutterVisible:$FlutterVisible -RetryingFlutterStartup:$RetryingFlutterStartup -FlutterDevice $FlutterDevice -FlutterDeviceId $FlutterDeviceId -FlutterMode $FlutterMode -FlutterEnvironment $FlutterEnvironment -TauriDevice $TauriDevice -TauriDeviceId $TauriDeviceId -TauriEnvironment $TauriEnvironment -Restart:$Restart -Frontend $Frontend -Replace:$Replace
 }

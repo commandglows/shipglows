@@ -63,6 +63,27 @@ next_step: "/103-sg-verify Windows operator guide"
 
 # ShipGlows - Installation pour Windows
 
+## Dépendances de démarrage entre surfaces
+
+Une surface peut déclarer des surfaces DevServer à démarrer avant elle dans
+`.shipglows.startup.json` :
+
+```json
+{
+  "schemaVersion": "shipglows.startup.v1",
+  "dependencies": ["my-project/api", "shared-services/identity-site"]
+}
+```
+
+Les chemins sont relatifs à la racine du workspace ShipGlows, sans chemin absolu,
+segment `.`/`..`, lien symbolique ni jonction, et doivent désigner une surface
+Windows exécutable sans ambiguïté. Le lanceur valide d'abord le graphe complet,
+les manifestes de démarrage et les déclarations de backend, puis démarre les
+dépendances transitives dans l'ordre avant la surface demandée. Un cycle, une
+dépendance absente ou invalide bloque le lancement de la surface. Les surfaces
+dépendantes restent gérées séparément : arrêter la surface parente ne les arrête
+pas, car elles peuvent être partagées.
+
 ## Backend obligatoire au lancement
 
 Chaque surface exécutable déclare `.shipglows.backend.json` à sa racine. Le contrat
