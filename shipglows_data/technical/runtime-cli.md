@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.50.0"
+artifact_version: "1.51.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-03"
+updated: "2026-12-04"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -609,7 +609,8 @@ install prepares exact Firebase, Convex, Vercel, Supabase and Clerk CLIs in an
 isolated machine `mise` toolbox, FlutterFire through Dart Pub, and Google Cloud
 CLI through WinGet. Bounded project detection writes agent-native project
 configuration and activates only matching Dart, Playwright, official Firebase,
-Convex, Clerk, read-only Supabase and Vercel MCP entrypoints.
+Convex, Clerk, read-only Supabase and Vercel MCP entrypoints. Web or UI projects
+also receive the Hoverify MCP when its browser extension is detected locally.
 The generated machine-specific files are kept outside commits through each
 repository's local Git exclude file. GitHub's MCP is catalog-only (no startable
 agent sign-in; `gh` covers GitHub work). Google Cloud MCPs remain catalog-only until

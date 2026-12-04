@@ -908,6 +908,7 @@ function Write-SgGlobalDevelopmentEnvironment([hashtable]$AgentInfo, [pscustomob
     $playwrightVerified = if ($PlaywrightInfo.McpVerified) { 'yes, per-project configuration converged' } else { 'no' }
     $playwrightConfigPath = if ($PlaywrightInfo.ConfigPath) { $PlaywrightInfo.ConfigPath } else { 'not available' }
     $chromiumPath = if ($PlaywrightInfo.ChromiumPath) { $PlaywrightInfo.ChromiumPath } else { 'not available' }
+    $hoverifyStatus = if ($PlaywrightInfo.PSObject.Properties['Hoverify'] -and $PlaywrightInfo.Hoverify) { [string]$PlaywrightInfo.Hoverify } else { 'not evaluated' }
     $flutterInstalled = if ($FlutterReady) { 'yes' } else { 'no' }
     $androidToolchainReady = if ($AndroidInfo.ToolchainReady) { 'yes' } else { 'no' }
     $androidLicensesReady = if ($AndroidInfo.LicensesReady) { 'yes' } else { 'no' }
@@ -997,6 +998,7 @@ function Write-SgGlobalDevelopmentEnvironment([hashtable]$AgentInfo, [pscustomob
 - Playwright MCP verified: $playwrightVerified
 - Playwright MCP config: $playwrightConfigPath
 - Playwright Chromium path: $chromiumPath
+- Hoverify MCP (operator browser audits): $hoverifyStatus
 - Playwright CLI installed: $($PlaywrightRuntimeInfo.StableReady)
 - Playwright CLI version: $($PlaywrightRuntimeInfo.StableVersion)
 - Playwright Chromium revision: $($PlaywrightRuntimeInfo.StableRevision)
@@ -1779,6 +1781,18 @@ function Install-SgPlaywrightChromiumForAgents([bool]$AnyAgentReady, [string]$Np
     return [pscustomobject]@{ Ready=$true; Version=$version; Revision=$revision; ChromiumPath=[IO.Path]::GetFullPath($chromiumPath) }
 }
 
+function Resolve-SgHoverifyForAgents([bool]$AnyAgentReady, [string]$NpmPath) {
+    $absent = [pscustomobject]@{ Ready=$false; Detected=$false; Version=''; Browsers=@() }
+    if (-not $AnyAgentReady -or -not $NpmPath) { return $absent }
+    try { $extension = Get-SgHoverifyExtensionState -LocalAppData $env:LOCALAPPDATA }
+    catch { Write-SgInstallerWarning 'Hoverify extension detection failed; Hoverify MCP remains unconfigured.'; return $absent }
+    if (-not $extension.Detected) { return $absent }
+    try { $version = Resolve-SgNpmVersion $NpmPath ([string](Get-SgMcpCatalogServer 'hoverify' -RequiredField package).package) }
+    catch { Write-SgInstallerWarning 'Hoverify MCP exact version resolution failed; it remains unconfigured.'; return [pscustomobject]@{ Ready=$false; Detected=$true; Version=''; Browsers=@($extension.Browsers) } }
+    Write-Host "Hoverify extension detected ($(@($extension.Browsers) -join ', ')); Hoverify MCP $version is configured for web and UI projects." -ForegroundColor Green
+    return [pscustomobject]@{ Ready=$true; Detected=$true; Version=$version; Browsers=@($extension.Browsers) }
+}
+
 function Read-SgProjectMcpState([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return [pscustomobject]@{ schemaVersion=1; entries=@() } }
     try {
@@ -1856,7 +1870,7 @@ function Remove-SgMaintainerGlobalMcpConfigs([hashtable]$AgentReady) {
     if($AgentReady.Kilo){$resolved=Resolve-SgAgentConfigPath Kilo $env:USERPROFILE;Remove-SgGlobalJsonMcpEntries $resolved.Path $names kilo}
 }
 
-function Install-SgAgentMcpConfigs([hashtable]$AgentReady, [string]$DartPath, [string]$NpxPath, $Playwright, [string[]]$ProjectPaths, [hashtable]$ServiceVersions, [bool]$ReplaceExistingAgentConfigs = $false) {
+function Install-SgAgentMcpConfigs([hashtable]$AgentReady, [string]$DartPath, [string]$NpxPath, $Playwright, [string[]]$ProjectPaths, [hashtable]$ServiceVersions, [bool]$ReplaceExistingAgentConfigs = $false, $Hoverify = $null) {
     $results=@{}
     foreach($agentName in @('Codex','Claude','OpenCode','Kilo','Gemini')){$results[$agentName]=[pscustomobject]@{Installed=[bool]$AgentReady[$agentName];McpSummary=if($AgentReady[$agentName]){'pending'}else{'not applicable'};ReadyServers=@();PendingServers=@()}}
     if(-not $DartPath -or -not $NpxPath){Write-SgInstallerWarning 'Project MCP setup is pending because validated Dart or npx is unavailable.';return $results}
@@ -1866,7 +1880,7 @@ function Install-SgAgentMcpConfigs([hashtable]$AgentReady, [string]$DartPath, [s
     try {
         foreach($projectPath in @($ProjectPaths|Where-Object{$_}|Select-Object -Unique)){
             $needs=Get-SgProjectServiceNeeds -Workspace $projectPath
-            $projectServers[$projectPath]=@(Get-SgProjectMcpDefinitions -Needs $needs -Versions $ServiceVersions -DartPath $DartPath -NpxPath $NpxPath -Playwright $Playwright)
+            $projectServers[$projectPath]=@(Get-SgProjectMcpDefinitions -Needs $needs -Versions $ServiceVersions -DartPath $DartPath -NpxPath $NpxPath -Playwright $Playwright -Hoverify $Hoverify)
         }
     } catch {
         Write-SgInstallerWarning 'Project MCP definitions could not be resolved; setup remains pending and existing configurations and ownership state were preserved.'
@@ -2250,14 +2264,15 @@ $nativeNpx = Get-SgNativeNpxPath $npxPaths
 $serviceInfo = Install-SgDetectedServiceClis $Workspace $dartPath (Get-SgToolPath 'npm.cmd' $npmPaths) $nativeNpx $googleCloudReady
 $serviceInfo | Add-Member -NotePropertyName Doppler -NotePropertyValue $(if($dopplerReady){'ready'}else{'pending'}) -Force
 $playwright = Install-SgPlaywrightChromiumForAgents ($codexReady -or $claudeReady -or $opencodeReady -or $kiloReady -or $geminiReady) (Get-SgToolPath 'npm.cmd' $npmPaths) $nativeNpx
+$hoverify = Resolve-SgHoverifyForAgents ($codexReady -or $claudeReady -or $opencodeReady -or $kiloReady -or $geminiReady) (Get-SgToolPath 'npm.cmd' $npmPaths)
 [void](Complete-SgInstallerPhase $agentPhase)
 $activationPhase = Start-SgInstallerPhase -Operation (New-SgInstallerOperation -Id 'phase.activation' -Label 'Recording environment and activating commands' -TimeoutSeconds 7200) -EventSink $installerEventSink
 $script:activeInstallerPhase = $activationPhase
 $managedProjectPaths = @(Invoke-SgProjectEnvironmentMigration (Join-Path $runtimeDir 'ShipGlows.DevServer.psm1'))
-$agentInfo = Install-SgAgentMcpConfigs @{ Codex=$codexReady; Claude=$claudeReady; OpenCode=$opencodeReady; Kilo=$kiloReady; Gemini=$geminiReady } $dartPath $nativeNpx $playwright $managedProjectPaths $serviceInfo.Versions $ReplaceAgentConfigs.IsPresent
+$agentInfo = Install-SgAgentMcpConfigs @{ Codex=$codexReady; Claude=$claudeReady; OpenCode=$opencodeReady; Kilo=$kiloReady; Gemini=$geminiReady } $dartPath $nativeNpx $playwright $managedProjectPaths $serviceInfo.Versions $ReplaceAgentConfigs.IsPresent $hoverify
 $playwrightConfigured = @($agentInfo.Values | Where-Object { $_.ReadyServers -contains 'playwright' }).Count -gt 0
 $playwrightPending = @($agentInfo.Values | Where-Object { $_.PendingServers -contains 'playwright' }).Count -gt 0
-$playwrightInfo = [pscustomobject]@{ Installed=$playwright.Ready; McpConfigured=$playwrightConfigured; McpVerified=$playwrightConfigured -and -not $playwrightPending; ConfigPath='per-project agent configs; readiness listed below'; ChromiumPath=$playwright.ChromiumPath }
+$playwrightInfo = [pscustomobject]@{ Installed=$playwright.Ready; McpConfigured=$playwrightConfigured; McpVerified=$playwrightConfigured -and -not $playwrightPending; ConfigPath='per-project agent configs; readiness listed below'; ChromiumPath=$playwright.ChromiumPath; Hoverify=$(if ($hoverify.Ready) { "extension detected in $(@($hoverify.Browsers) -join ', '); hoverify-mcp $($hoverify.Version) configured for web and UI projects (see per-agent readiness); prove license and connection with get_status" } elseif ($hoverify.Detected) { 'extension detected; MCP pending (exact hoverify-mcp version unresolved)' } else { 'extension not detected; not configured' }) }
 $environmentPath = Write-SgGlobalDevelopmentEnvironment $agentInfo $playwrightInfo $playwrightRuntime $pythonInfo $flutterReady $androidInfo $ideInfo $serviceInfo (Test-SgWindowsDeveloperMode) $tauriInfo
 Write-Host "ShipGlows development environment recorded: $environmentPath" -ForegroundColor Green
 $agentInstructionChanges = @(Install-SgAgentEnvironmentInstructions -UserProfile $env:USERPROFILE -AgentReady @{ Codex=$codexReady; Claude=$claudeReady; OpenCode=$opencodeReady; Kilo=$kiloReady; Gemini=$geminiReady })

@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.33.3"
+artifact_version: "2.34.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-11-11"
+updated: "2026-12-04"
 status: reviewed
 source_skill: sg-start
 scope: installer-and-user-scope
@@ -307,6 +307,15 @@ sudo ./cli/install.sh
   `playwright` and `playwright-cli` through runtime wrappers, reads the stable
   package's `browsers.json`, and requires its exact Chromium revision before
   motion is reported ready. MCP ownership and browser revision remain separate.
+- Native Windows activates the Hoverify MCP (`hoverify-mcp`, operator-browser
+  SEO/accessibility/GEO audits, inspection and screenshots) beside Playwright in
+  web or UI project configs only when the Hoverify extension (Chrome Web Store id
+  in the MCP catalog) has a manifest under a `Default` or `Profile N` profile of
+  Chrome, Edge, Brave, Vivaldi or Chromium. The exact npm version is resolved
+  first; an unresolved version leaves it unconfigured. Firefox and Edge Add-ons
+  installs are not detected. Licence, sign-in and the extension's AI-agent switch
+  stay unobservable: agents prove them with `get_status`
+  (`skills/references/hoverify-mcp.md`). Neither MCP depends on the other.
 - Exact existing FlutterFire, Vercel, Clerk, Firebase, and other npm-global
   service CLIs are re-observed before installation and skipped when their
   executable proves the resolved version. Version drift still triggers bounded

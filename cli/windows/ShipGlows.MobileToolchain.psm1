@@ -506,7 +506,7 @@ function Resolve-SgAdoptiumJdkPackage {
 function Get-SgMcpCatalogServer {
     param(
         [Parameter(Mandatory=$true)][string]$Id,
-        [Parameter(Mandatory=$true)][ValidateSet('package','cliPackage','url')][string]$RequiredField
+        [Parameter(Mandatory=$true)][ValidateSet('package','cliPackage','url','extensionId')][string]$RequiredField
     )
     # The catalog ships beside this module in the source checkout and the installed
     # runtime. It supplies package and endpoint identities only; argv, activation,
@@ -528,6 +528,8 @@ function Get-SgMcpCatalogServer {
         $property = $server.PSObject.Properties[$field]
         if ($property -and [string]$property.Value -notmatch '^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$') { throw "ShipGlows MCP catalog entry $Id has an invalid $field identity." }
     }
+    $extension = $server.PSObject.Properties['extensionId']
+    if ($extension -and ($extension.Value -isnot [string] -or [string]$extension.Value -cnotmatch '^[a-p]{32}$')) { throw "ShipGlows MCP catalog entry $Id has an invalid Chromium extension identity." }
     $endpoint = $server.PSObject.Properties['url']
     if ($endpoint) {
         $uri = $null
@@ -759,14 +761,46 @@ function Get-SgStackMcpDefinitions {
     return $definitions.ToArray()
 }
 
+function Get-SgHoverifyExtensionState {
+    param([string]$LocalAppData = $env:LOCALAPPDATA)
+    # hoverify-mcp only relays calls to the Hoverify extension in the operator's own
+    # browser over 127.0.0.1, so activation follows local evidence of that extension.
+    # License, sign-in and the extension's agent switch cannot be observed here:
+    # agents prove them with the server's get_status tool before using a result.
+    $extensionId = [string](Get-SgMcpCatalogServer 'hoverify' -RequiredField extensionId).extensionId
+    $userDataRoots = [ordered]@{ Chrome='Google\Chrome\User Data'; Edge='Microsoft\Edge\User Data'; Brave='BraveSoftware\Brave-Browser\User Data'; Vivaldi='Vivaldi\User Data'; Chromium='Chromium\User Data' }
+    $browsers = New-Object Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($LocalAppData)) {
+        foreach ($browser in $userDataRoots.Keys) {
+            $userData = Join-Path $LocalAppData $userDataRoots[$browser]
+            if (-not (Test-Path -LiteralPath $userData -PathType Container)) { continue }
+            foreach ($profile in @(Get-ChildItem -LiteralPath $userData -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ceq 'Default' -or $_.Name -cmatch '^Profile \d+$' })) {
+                $extensionRoot = Join-Path $profile.FullName "Extensions\$extensionId"
+                if (-not (Test-Path -LiteralPath $extensionRoot -PathType Container)) { continue }
+                $installed = @(Get-ChildItem -LiteralPath $extensionRoot -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'manifest.json') -PathType Leaf })
+                if ($installed.Count) { $browsers.Add($browser); break }
+            }
+        }
+    }
+    return [pscustomobject]@{ Detected=($browsers.Count -gt 0); Browsers=$browsers.ToArray(); ExtensionId=$extensionId }
+}
+
 function Get-SgProjectMcpDefinitions {
-    param($Needs, [hashtable]$Versions, [string]$DartPath, [string]$NpxPath, $Playwright)
+    param($Needs, [hashtable]$Versions, [string]$DartPath, [string]$NpxPath, $Playwright, $Hoverify = $null)
     $definitions = New-Object Collections.Generic.List[object]
     if ($Needs.PSObject.Properties['Dart'] -and [bool]$Needs.Dart) {
         $definitions.Add([pscustomobject]@{ Name='dart'; Type='local'; Url=''; Command=$DartPath; Arguments=@('mcp-server','--force-roots-fallback') })
     }
-    if ($Needs.PSObject.Properties['Playwright'] -and [bool]$Needs.Playwright -and $Playwright.Ready) {
+    $webOrUi = $Needs.PSObject.Properties['Playwright'] -and [bool]$Needs.Playwright
+    if ($webOrUi -and $Playwright.Ready) {
         $definitions.Add([pscustomobject]@{ Name='playwright'; Type='local'; Url=''; Command=$NpxPath; Arguments=@('-y','--registry=https://registry.npmjs.org/',"$((Get-SgMcpCatalogServer 'playwright' -RequiredField package).package)@$($Playwright.Version)",'--headless','--browser','chromium') })
+    }
+    # Hoverify complements Playwright on the same web or UI projects. Neither depends
+    # on the other, and Hoverify needs its extension detected on this machine.
+    if ($webOrUi -and $Hoverify -and $Hoverify.PSObject.Properties['Ready'] -and [bool]$Hoverify.Ready) {
+        $version = [string]$Hoverify.Version
+        if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') { Write-Warning 'Hoverify MCP remains pending: no exact hoverify-mcp version was resolved.' }
+        else { $definitions.Add([pscustomobject]@{ Name='hoverify'; Type='local'; Url=''; Command=$NpxPath; Arguments=@('-y','--registry=https://registry.npmjs.org/',"$((Get-SgMcpCatalogServer 'hoverify' -RequiredField package).package)@$version") }) }
     }
     foreach ($definition in @(Get-SgStackMcpDefinitions -Needs $Needs -Versions $Versions -NpxPath $NpxPath)) { $definitions.Add($definition) }
     return $definitions.ToArray()
@@ -1652,7 +1686,7 @@ function Get-SgFlutterAndroidDiagnostic {
     }
 }
 
-Export-ModuleMember -Function Move-SgAtomicReplace,Get-SgTauriAndroidBaseline,Get-SgTauriAndroidProjectState,New-SgTauriAndroidMigrationHandoff,Get-SgTauriMiseConfig,Get-SgTauriAndroidHostPlan,Get-SgTauriRustWrapperContent,Get-SgTauriRustTargetAddArguments,Test-SgTauriRustTargetAddResult,Get-SgTauriDesktopBaseline,Get-SgTauriDesktopMiseConfig,Resolve-SgTrustedMisePath,Invoke-SgIsolatedTauriMise,Test-SgTauriDesktopRustToolchain,Test-SgTauriDesktopRustWrappers,Install-SgTauriDesktopRustToolchain,Get-SgWindowsWebView2State,Get-SgTauriWindowsEnvironmentObservation,Get-SgAndroidCoordinates,Test-SgSupportedAndroidArchitecture,Get-SgAndroidInstallPlan,Get-SgWindowsIdeInstallPlan,Get-SgAndroidStudioState,Get-SgVisualStudioCppState,Get-SgAndroidProvisionPlan,Test-SgAndroidLicenseResult,Test-SgWindowsDeveloperMode,Get-SgDeveloperModeGuidancePlan,Test-SgWindowsHypervisorEvidence,Test-SgAndroidAcceleration,Get-SgEmulatorProvisionPlan,Get-SgAndroidEmulatorProvisionState,Get-SgFlutterInstallState,Get-SgProjectServiceNeeds,Resolve-SgAndroidCommandLineToolsPackage,Resolve-SgAdoptiumJdkPackage,Get-SgServiceCliPlan,Get-SgMachineToolboxPlan,Get-SgMachineToolboxMiseConfig,Get-SgMachineToolboxWrapperContent,Get-SgAgentInstallPlan,Get-SgGeminiMcpAddArguments,Get-SgGeminiMcpConfigState,Get-SgStackMcpDefinitions,Get-SgProjectMcpDefinitions,Get-SgProjectAgentMcpConfigPlan,Get-SgManagedProjectConfigWritePlan,Write-SgManagedProjectConfig,Get-SgStringSha256,Test-SgServiceCliResult,Test-SgMiseVersionResult,Test-SgCodexMcpResult,Test-SgChromiumExecutableResult,Resolve-SgKiloCommand,Get-SgAgentMcpPlan,Get-SgAgentConfigWritePlan,Resolve-SgAgentConfigPath,Write-SgNewAgentConfig,Test-SgVersionCommand,Resolve-SgExistingJdk17,Resolve-SgExistingAndroidSdk,Set-SgResolvedToolProcessEnvironment,Expand-SgVerifiedZip,Invoke-SgBoundedProcess,Invoke-SgInteractiveBoundedProcess,Get-SgFlutterAndroidDiagnostic
+Export-ModuleMember -Function Move-SgAtomicReplace,Get-SgTauriAndroidBaseline,Get-SgTauriAndroidProjectState,New-SgTauriAndroidMigrationHandoff,Get-SgTauriMiseConfig,Get-SgTauriAndroidHostPlan,Get-SgTauriRustWrapperContent,Get-SgTauriRustTargetAddArguments,Test-SgTauriRustTargetAddResult,Get-SgTauriDesktopBaseline,Get-SgTauriDesktopMiseConfig,Resolve-SgTrustedMisePath,Invoke-SgIsolatedTauriMise,Test-SgTauriDesktopRustToolchain,Test-SgTauriDesktopRustWrappers,Install-SgTauriDesktopRustToolchain,Get-SgWindowsWebView2State,Get-SgTauriWindowsEnvironmentObservation,Get-SgAndroidCoordinates,Test-SgSupportedAndroidArchitecture,Get-SgAndroidInstallPlan,Get-SgWindowsIdeInstallPlan,Get-SgAndroidStudioState,Get-SgVisualStudioCppState,Get-SgAndroidProvisionPlan,Test-SgAndroidLicenseResult,Test-SgWindowsDeveloperMode,Get-SgDeveloperModeGuidancePlan,Test-SgWindowsHypervisorEvidence,Test-SgAndroidAcceleration,Get-SgEmulatorProvisionPlan,Get-SgAndroidEmulatorProvisionState,Get-SgFlutterInstallState,Get-SgProjectServiceNeeds,Resolve-SgAndroidCommandLineToolsPackage,Resolve-SgAdoptiumJdkPackage,Get-SgServiceCliPlan,Get-SgMachineToolboxPlan,Get-SgMachineToolboxMiseConfig,Get-SgMachineToolboxWrapperContent,Get-SgAgentInstallPlan,Get-SgGeminiMcpAddArguments,Get-SgGeminiMcpConfigState,Get-SgStackMcpDefinitions,Get-SgHoverifyExtensionState,Get-SgProjectMcpDefinitions,Get-SgProjectAgentMcpConfigPlan,Get-SgManagedProjectConfigWritePlan,Write-SgManagedProjectConfig,Get-SgStringSha256,Test-SgServiceCliResult,Test-SgMiseVersionResult,Test-SgCodexMcpResult,Test-SgChromiumExecutableResult,Resolve-SgKiloCommand,Get-SgAgentMcpPlan,Get-SgAgentConfigWritePlan,Resolve-SgAgentConfigPath,Write-SgNewAgentConfig,Test-SgVersionCommand,Resolve-SgExistingJdk17,Resolve-SgExistingAndroidSdk,Set-SgResolvedToolProcessEnvironment,Expand-SgVerifiedZip,Invoke-SgBoundedProcess,Invoke-SgInteractiveBoundedProcess,Get-SgFlutterAndroidDiagnostic
 Export-ModuleMember -Function Get-SgMcpCatalogServer
 Export-ModuleMember -Function Get-SgToolCatalogEntry
 Export-ModuleMember -Function Resolve-SgTrustedWingetIdentity

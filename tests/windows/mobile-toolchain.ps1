@@ -467,6 +467,35 @@ exit /b 23
     Assert-Sg ((($emptyClaudeConfig.Content | ConvertFrom-Json).mcpServers.PSObject.Properties | Measure-Object).Count -eq 0 -and -not @($emptyClaudeConfig.ServerNames | Where-Object { $_ }).Count) 'A project without detected MCPs must get an empty managed config that retires earlier servers.'
     $projectMcps = @(Get-SgProjectMcpDefinitions -Needs $many -Versions $stackVersions -DartPath 'C:\Program Files\flutter\bin\dart.bat' -NpxPath 'C:\Program Files\nodejs\npx.cmd' -Playwright ([pscustomobject]@{ Ready=$true; Version='0.0.42' }))
     Assert-Sg (($projectMcps.Name -join '|') -eq 'dart|firebase|convex|clerk|supabase|vercel') 'Per-project MCP inventory must combine language and detected providers without GitHub or Playwright in a non-web manifest.'
+    $hoverifyReady = [pscustomobject]@{ Ready=$true; Detected=$true; Version='1.4.2'; Browsers=@('Vivaldi') }
+    $nonWebHoverify = @(Get-SgProjectMcpDefinitions -Needs $many -Versions $stackVersions -DartPath 'dart.bat' -NpxPath 'npx.cmd' -Playwright ([pscustomobject]@{ Ready=$true; Version='0.0.42' }) -Hoverify $hoverifyReady)
+    Assert-Sg (-not @($nonWebHoverify | Where-Object Name -eq 'hoverify').Count) 'Hoverify MCP must stay off a project without a web or UI manifest.'
+    $webNeeds = [pscustomobject]@{ Dart=$false; Playwright=$true }
+    $webHoverify = @(Get-SgProjectMcpDefinitions -Needs $webNeeds -Versions @{} -DartPath 'dart.bat' -NpxPath 'C:\Program Files\nodejs\npx.cmd' -Playwright ([pscustomobject]@{ Ready=$true; Version='0.0.42' }) -Hoverify $hoverifyReady)
+    Assert-Sg (($webHoverify.Name -join '|') -eq 'playwright|hoverify') 'A web or UI project must receive Hoverify beside Playwright when the extension is detected.'
+    $hoverifyDefinition = $webHoverify | Where-Object Name -eq 'hoverify'
+    Assert-Sg ($hoverifyDefinition.Type -eq 'local' -and $hoverifyDefinition.Command -eq 'C:\Program Files\nodejs\npx.cmd' -and ($hoverifyDefinition.Arguments -join ' ') -eq '-y --registry=https://registry.npmjs.org/ hoverify-mcp@1.4.2') 'Hoverify MCP must run the exact resolved hoverify-mcp version over stdio.'
+    $hoverifyWithoutPlaywright = @(Get-SgProjectMcpDefinitions -Needs $webNeeds -Versions @{} -DartPath 'dart.bat' -NpxPath 'npx.cmd' -Playwright ([pscustomobject]@{ Ready=$false; Version='' }) -Hoverify $hoverifyReady)
+    Assert-Sg (($hoverifyWithoutPlaywright.Name -join '|') -eq 'hoverify') 'Hoverify activation must not depend on Playwright Chromium readiness.'
+    foreach ($absentHoverify in @($null, [pscustomobject]@{ Ready=$false; Detected=$false; Version=''; Browsers=@() })) {
+        $withoutHoverify = @(Get-SgProjectMcpDefinitions -Needs $webNeeds -Versions @{} -DartPath 'dart.bat' -NpxPath 'npx.cmd' -Playwright ([pscustomobject]@{ Ready=$true; Version='0.0.42' }) -Hoverify $absentHoverify)
+        Assert-Sg (($withoutHoverify.Name -join '|') -eq 'playwright') 'Hoverify MCP must not be configured without a detected extension.'
+    }
+    $inexactHoverify = @(Get-SgProjectMcpDefinitions -Needs $webNeeds -Versions @{} -DartPath 'dart.bat' -NpxPath 'npx.cmd' -Playwright ([pscustomobject]@{ Ready=$false; Version='' }) -Hoverify ([pscustomobject]@{ Ready=$true; Version='latest' }) 3>$null)
+    Assert-Sg (-not $inexactHoverify.Count) 'Hoverify MCP must never be configured with a floating version.'
+    $hoverifyCatalog = @(([IO.File]::ReadAllText((Join-Path $root 'cli\windows\ShipGlows.McpCatalog.json')) | ConvertFrom-Json).servers | Where-Object id -eq 'hoverify')
+    Assert-Sg ($hoverifyCatalog.Count -eq 1 -and $hoverifyCatalog[0].transport -eq 'local' -and $hoverifyCatalog[0].package -eq 'hoverify-mcp' -and (Get-SgMcpCatalogServer 'hoverify' -RequiredField extensionId).extensionId -ceq 'bbpokcagpggnekcmamgdieebhpkjmljm') 'The Hoverify catalog entry must carry the npm package and the Chrome Web Store extension identity.'
+    $hoverifyLocalAppData = Join-Path $fixture 'hoverify-localappdata'
+    Assert-Sg (-not (Get-SgHoverifyExtensionState -LocalAppData $hoverifyLocalAppData).Detected) 'A machine without browser profiles must not report Hoverify.'
+    $hoverifyExtensionRoot = Join-Path $hoverifyLocalAppData 'Vivaldi\User Data\Profile 2\Extensions\bbpokcagpggnekcmamgdieebhpkjmljm\4.9.54_0'
+    New-Item -ItemType Directory -Path $hoverifyExtensionRoot -Force | Out-Null
+    Assert-Sg (-not (Get-SgHoverifyExtensionState -LocalAppData $hoverifyLocalAppData).Detected) 'An extension folder without a manifest must not count as an installed Hoverify extension.'
+    New-Item -ItemType Directory -Path (Join-Path $hoverifyLocalAppData 'Google\Chrome\User Data\System Profile\Extensions\bbpokcagpggnekcmamgdieebhpkjmljm\1.0_0') -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $hoverifyLocalAppData 'Google\Chrome\User Data\System Profile\Extensions\bbpokcagpggnekcmamgdieebhpkjmljm\1.0_0\manifest.json'),'{}')
+    Assert-Sg (-not (Get-SgHoverifyExtensionState -LocalAppData $hoverifyLocalAppData).Detected) 'Only Default and numbered user profiles may prove a Hoverify installation.'
+    [IO.File]::WriteAllText((Join-Path $hoverifyExtensionRoot 'manifest.json'),'{"name":"Hoverify"}')
+    $hoverifyState = Get-SgHoverifyExtensionState -LocalAppData $hoverifyLocalAppData
+    Assert-Sg ($hoverifyState.Detected -and ($hoverifyState.Browsers -join '|') -eq 'Vivaldi') 'An installed Hoverify extension in a Chromium user profile must be detected per browser.'
     foreach ($agentName in @('Codex','Claude','Gemini','OpenCode','Kilo')) {
         $projectConfig = Get-SgProjectAgentMcpConfigPlan -Agent $agentName -ProjectPath $fixture -Servers $projectMcps
         Assert-Sg ($projectConfig.ConfigPath.StartsWith([IO.Path]::GetFullPath($fixture),[StringComparison]::OrdinalIgnoreCase)) "$agentName MCP configuration must be rooted in the managed project."
