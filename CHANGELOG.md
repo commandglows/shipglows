@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.16.1"
+artifact_version: "0.16.2"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-03"
+updated: "2026-12-04"
 status: draft
 source_skill: 300-sg-docs
 scope: documentation
@@ -34,6 +34,7 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 
 ## [Unreleased]
 
+- Agent entry files and skill bodies now have hard size caps: `AGENT.md` 6000 characters, repo `CLAUDE.md` 2000, the injected block 2500, the two router files 8500 and 9500, every other `SKILL.md` 9000 (`tools/skill_budget_audit.py`, raised only by a reviewed change to `shipglows_data/workflow/specs/capabilities/skill-context-budget.md`). Compaction moved `AGENT.md` from 11698 to 5110 characters (detail in `shipglows_data/technical/agent-entry-reference.md`) and seven skill files (both routers included) below their caps; `tools/normative_preservation_check.py --all-sentences` kept 736 of 736 sentences. New tools: `tools/context_load_report.py`, `tools/reference_anchor_lint.py` (section-anchored `path.md#anchor` pointers must resolve) and `tools/normative_preservation_check.py`. Procedure: `skills/references/skill-instruction-layering.md` and `skills/references/skill-context-budget.md`. The phase-2 compaction spec is superseded by `shipglows_data/workflow/specs/context-compaction-and-entry-budgets.md`.
 - `shipglows resource --get <id> --outline` lists a ShipGlows reference's heading sections, and `--section QUERY` (repeatable) returns only those sections; resource results now carry the file `sha256` and the serving `runtime` root and version. `shipglows doc inspect FILE` and `shipglows doc apply FILE --base-sha256 HEX --ops OPS.json [--check]` apply guarded structured edits (replace, append, insert or remove a section, set a frontmatter field) to existing governed Markdown: the apply refuses with `staleBase` when the file changed since it was read, and never writes a result that adds a structural, metadata-lint or capability-spec error. Writes are atomic. Tests: `tools/test_markdown_sections.py`, `tools/test_resource_resolver.py`, `tools/test_doc_patch.py`, and the Windows/Unix parity test `tests/windows/cli-resource-commands.ps1`. See `shipglows_data/technical/runtime-cli.md`.
 - Security audits and reviews of our own apps now use a defensive per-vulnerability-class checklist (`skills/references/owasp-stack-vulnerability-class-checklist.md`) detailing the OWASP Top 10:2025 grid for the supported stacks only (Astro/Vercel, Flutter, Convex, Clerk, Python, WXT extensions, Obsidian, Tauri, Supabase client exception, GitHub Actions): 21 classes, each with risk signal, expected control, verifiable proof and Top 10 category. It is loaded only from `owasp-application-security-awareness.md` during a dedicated security audit or review, or the security-proof step of a verification, and chains nothing. Inspired by Sachin Sharma / Claude-BugHunter (https://github.com/elementalsouls/Claude-BugHunter, CC BY 4.0), reformulated defensively. Contract test: `tools/test_owasp_application_security_contract.py`.
 

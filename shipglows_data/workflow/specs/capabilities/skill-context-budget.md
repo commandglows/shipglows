@@ -1,10 +1,10 @@
 ---
 artifact: capability_spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-11-22"
-updated: "2026-11-22"
+updated: "2026-12-04"
 status: active
 source_skill: 100-sg-spec
 scope: capability-skill-context-budget
@@ -112,6 +112,63 @@ A budget failure MUST be resolved by a smaller sufficient load or an explicit re
 - **THEN** detail moves behind an on-demand reference with an imperative pointer
 - **AND** every stop condition, security gate, and proof requirement of the skill remains reachable
 
+### Requirement: Always-loaded and router entry files stay under hard caps
+
+The audit SHALL treat each always-loaded or router entry file as a hard limit: `AGENT.md` at 6000 characters, repo `CLAUDE.md` at 2000 characters, the injected ShipGlows block at 2500 characters, `skills/000-shipglows/SKILL.md` at 8500 characters, and `plugins/shipglows/skills/shipglows/SKILL.md` at 9500 characters, counted LF-normalized with frontmatter included. A cap MUST NOT be raised except by a reviewed change to this capability.
+
+#### Scenario: File over cap is a hard violation
+
+- **WHEN** `tools/skill_budget_audit.py` reads an entry file longer than its cap
+- **THEN** it reports a hard violation naming that file
+- **AND** it exits non-zero, including when run with `--no-root-context`
+
+#### Scenario: Cap raise requires a spec change
+
+- **WHEN** a change raises one of the entry caps
+- **THEN** the change must also modify this capability spec, or the change is refused in review
+
+### Requirement: Activation bodies stay under a hard cap
+
+Every `skills/*/SKILL.md` other than the two router files SHALL stay at or below 9000 characters, counted LF-normalized with frontmatter included; exceeding the cap is a hard violation.
+
+#### Scenario: Activation body over 9000 characters
+
+- **WHEN** `tools/skill_budget_audit.py` reads a `SKILL.md` longer than 9000 characters
+- **THEN** it reports a hard violation and exits non-zero
+
+#### Scenario: Activation body at the cap
+
+- **WHEN** a `SKILL.md` is exactly 9000 characters
+- **THEN** the audit reports no violation for its size
+
+### Requirement: Section-anchored references resolve
+
+Every `path.md#anchor` reference in `AGENT.md`, `CLAUDE.md`, `skills/`, `plugins/shipglows/`, `shipglows_data/technical/` and `templates/` SHALL resolve to an existing section slug or slug path in the named file, and `tools/reference_anchor_lint.py` SHALL exit 1 when one does not.
+
+#### Scenario: Anchor does not resolve
+
+- **WHEN** a reference names an anchor that no section of the target file produces
+- **THEN** `tools/reference_anchor_lint.py` reports it and exits 1
+
+#### Scenario: Anchor resolves
+
+- **WHEN** every reference names an existing section
+- **THEN** `tools/reference_anchor_lint.py` exits 0
+
+### Requirement: Compaction moves text instead of dropping it
+
+A compaction SHALL move each sentence of the pre-compaction file verbatim into the compacted file or into a document it points to at depth 2; `tools/normative_preservation_check.py --base <pre-compaction ref> --all-sentences` MUST report zero missing sentences before the compaction lands.
+
+#### Scenario: A sentence is dropped
+
+- **WHEN** a compacted file no longer contains a sentence of the base version and no referenced document holds it
+- **THEN** `tools/normative_preservation_check.py` reports it as missing and exits non-zero
+
+#### Scenario: A sentence moves to a referenced section
+
+- **WHEN** a sentence of the base version appears verbatim in a section that a pointer reaches at depth 2
+- **THEN** the check reports it as preserved
+
 ## Change History
 
 | Date | Change spec | Operation | Requirement | Reason |
@@ -120,3 +177,7 @@ A budget failure MUST be resolved by a smaller sufficient load or an explicit re
 | 2026-11-22 | progressive-skill-discovery-and-activation-budgets | SEEDED | Portable discovery index stays within its ceiling; Budget never removes a protection | Seed; ceiling in force is 8500, superseding the earlier 8000. |
 | 2026-11-22 | progressive-loading-core-pilot | SEEDED | Declared activation scenarios enforce their budget | Seed from the spec, checked against skill_activation_budget.py. |
 | 2026-11-22 | (none: skill-context-budget.md 1.16.0) | SEEDED | Always-loaded root context is measured | Seed from the reference in force; no change spec found. |
+| 2026-12-04 | context-compaction-and-entry-budgets | ADDED | Always-loaded and router entry files stay under hard caps |  |
+| 2026-12-04 | context-compaction-and-entry-budgets | ADDED | Activation bodies stay under a hard cap |  |
+| 2026-12-04 | context-compaction-and-entry-budgets | ADDED | Section-anchored references resolve |  |
+| 2026-12-04 | context-compaction-and-entry-budgets | ADDED | Compaction moves text instead of dropping it |  |

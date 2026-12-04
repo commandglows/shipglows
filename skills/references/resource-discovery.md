@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-12-03"
+updated: "2026-12-04"
 status: active
 source_skill: 102-sg-start
 scope: progressive-resource-discovery
@@ -117,6 +117,13 @@ python3 "$SHIPGLOWS_ROOT/tools/resource_resolver.py" --get shared:resource-disco
 - `--section QUERY` (repeatable) matches a slug, a `parent/child` path, a title (case and accent insensitive) or a unique title substring. A miss or an ambiguous query exits 1 with `sectionNotFound` or `sectionAmbiguous` and `candidates`; retry with one of them.
 - `sha256` is the raw file hash, and a section read also returns the section's own hash. `runtime` (`root`, `version`) names the ShipGlows checkout that served the resource.
 - The same arguments work through `shipglows resource ...` (`s resource ...` on Windows).
+
+### Following Anchored Pointers
+
+A section pointer (a Markdown path plus `#anchor`) names one section. Read only that section with
+`shipglows doc inspect <path> --section <anchor>`, not the whole file. If the
+anchor is not found, report the broken pointer instead of reading the file to
+guess its section. `tools/reference_anchor_lint.py` checks these pointers.
 
 ## Starter-Pack Budget
 

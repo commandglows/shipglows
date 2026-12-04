@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.17.0"
+artifact_version: "1.18.0"
 project: ShipGlows
 created: "2026-04-29"
-updated: "2026-11-24"
+updated: "2026-12-04"
 status: active
 source_skill: 300-sg-docs
 scope: skill-context-budget
@@ -87,6 +87,47 @@ Warnings fail only with `--strict`; `--no-root-context` skips the measurement.
 Keep these files to what an agent cannot discover from code, with imperative
 on-demand pointers ("Before X, read Y"); never inject large indexes at session
 start when a pointer suffices.
+
+## Entry And Activation Caps
+
+Hard caps in characters (LF-normalized, frontmatter included). A file above its
+cap is a hard violation in `skill_budget_audit.py`: it exits non-zero, also with
+`--no-root-context`.
+
+| File | Cap |
+| --- | ---: |
+| `AGENT.md` | 6000 |
+| repo `CLAUDE.md` | 2000 |
+| injected block (`cli/windows/ShipGlows.AgentInstructions.psm1`) | 2500 |
+| `skills/000-shipglows/SKILL.md` | 8500 |
+| `plugins/shipglows/skills/shipglows/SKILL.md` | 9500 |
+| any other `skills/*/SKILL.md` | 9000 |
+
+Ratchet: raise a cap only through a reviewed change to
+`shipglows_data/workflow/specs/capabilities/skill-context-budget.md`, never in a
+tool or a reference alone. Excess detail moves behind a section pointer (a
+Markdown path plus `#anchor`); a cap is never met by deleting a normative sentence.
+
+## Compaction Tools
+
+Run before and after any compaction, and after any change to an entry file, a
+router, an activation body, or a section they point to:
+
+```bash
+python3 tools/context_load_report.py --format markdown
+python3 tools/context_load_report.py --ref <pre-compaction-ref> --format markdown
+python3 tools/reference_anchor_lint.py
+python3 tools/normative_preservation_check.py --base <pre-compaction-ref> --all-sentences <changed-files>
+python3 tools/skill_budget_audit.py --skills-root skills --catalog all --discovery-mode implicit --format markdown
+```
+
+- `context_load_report.py` shows the load per tier (always, router, activation,
+  on-demand) and duplicate units; `--ref` reads every file from a git baseline
+  for the before/after comparison.
+- `reference_anchor_lint.py` exits 1 when a section pointer (a Markdown path plus
+  `#anchor`) names no existing section. Run it after moving, renaming or splitting a section.
+- `normative_preservation_check.py --all-sentences` must report 0 missing before
+  a compaction lands. `elsewhere` is a warning; `missing` is a failure.
 
 ## Progressive Loading
 

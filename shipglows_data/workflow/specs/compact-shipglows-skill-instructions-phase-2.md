@@ -5,9 +5,9 @@ artifact_version: "1.0.0"
 project: "shipglows"
 created: "2026-05-16"
 created_at: "2026-05-16 12:17:29 UTC"
-updated: "2026-05-16"
+updated: "2026-12-04"
 updated_at: "2026-05-16 13:38:44 UTC"
-status: ready
+status: superseded
 source_skill: sg-spec
 source_model: "GPT-5 Codex"
 scope: "skill-governance-refactor"
@@ -63,6 +63,7 @@ evidence:
   - "Remaining >500-line skills: sg-init 718 lines, sg-audit-code 653 lines, sg-audit-copywriting 641 lines, sg-help 545 lines, sg-repurpose 523 lines, sg-audit-seo 507 lines."
   - "The user asked why only sg-audit-design appeared visibly changed and then confirmed proceeding with sg-spec for the next compaction pass."
 next_step: "none"
+superseded_by: shipglows_data/workflow/specs/context-compaction-and-entry-budgets.md
 ---
 
 # Spec: Compact ShipGlows Skill Instructions Phase 2
@@ -73,7 +74,9 @@ Compact ShipGlows Skill Instructions Phase 2
 
 ## Status
 
-ready
+superseded
+
+Progressive loading (PRs #146/#149/#157) and the 2026-12 compaction removed the >500-line bodies; see `shipglows_data/workflow/specs/context-compaction-and-entry-budgets.md`.
 
 ## User Story
 

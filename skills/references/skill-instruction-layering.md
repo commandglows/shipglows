@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.11.0"
+artifact_version: "1.12.0"
 project: ShipGlows
 created: "2026-05-16"
-updated: "2026-09-05"
+updated: "2026-12-04"
 status: active
 source_skill: 009-sg-skill-build
 scope: skill-instruction-layering
@@ -189,6 +189,36 @@ Safety beats line-count reduction.
 ## Followability Gate
 
 Every skill modification must pass two questions before completion: does the change prevent the target failure, and can a fresh agent still identify and follow the next required action from the activation body? If the answer is only achieved by adding more prose, move the doctrine to the narrowest shared reference, keep one local directive, and add a mechanical or scenario-first check instead of another warning block.
+
+## Anchored Pointers
+
+A pointer to one section names the file and the section:
+`$SHIPGLOWS_ROOT/skills/000-shipglows/references/router-routing.md#portfolio-index`.
+The anchor is a GitHub-style slug or a slug path (`parent/child`). Agents read
+only that section with `shipglows doc inspect <path> --section <anchor>`. Each
+pointer carries a "read when" hint on the same line, so the trigger is visible
+before the read. `reference_anchor_lint.py` must resolve every pointer in
+`AGENT.md`, `CLAUDE.md`, `skills/`, `plugins/shipglows/`,
+`shipglows_data/technical/` and `templates/`.
+
+## Compaction Proof
+
+When a compaction moves text out of an entry file, router, or activation body:
+
+1. Record the pre-compaction commit as the `--base` ref.
+2. Move each section verbatim into its reference. Leave a pointer with `#anchor`
+   and a "read when" hint where the text was.
+3. Run `python3 tools/normative_preservation_check.py --base <ref> --all-sentences <changed-files>`.
+   It must report 0 missing sentences before the compaction lands.
+4. Run `python3 tools/reference_anchor_lint.py`; it must exit 0.
+5. Run the whole Python contract suite, not only the modules that name the touched
+   files: many contracts assert that an owner still loads a shared reference
+   directly (for example `web-typography-contract.md` in `006-sg-design`), and a
+   loader moved verbatim into a reference passes step 3 but fails them. From the
+   repo root: `python3 -m unittest $(ls tools/test_*.py | sed 's#/#.#; s#\.py$##')`.
+   Then run `skill_budget_audit.py` against the caps in `skill-context-budget.md`.
+
+Measurement tools and when to run them are in `skill-context-budget.md`.
 
 ## Validation After Compaction
 
