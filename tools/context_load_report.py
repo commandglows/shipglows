@@ -5,7 +5,8 @@ Tiers:
   always      AGENT.md, CLAUDE.md and the block injected into every agent's global
               instructions (cli/windows/ShipGlows.AgentInstructions.psm1). AGENTS.md
               is listed as an alias when it points to AGENT.md and is never counted.
-  router      skills/000-shipglows/SKILL.md (frontmatter size reported separately).
+  router      skills/000-shipglows/SKILL.md and, when present,
+              plugins/shipglows/skills/shipglows/SKILL.md (frontmatter size reported separately).
   activation  every other skills/<name>/SKILL.md.
   on_demand   every other Markdown file under skills/.
 
@@ -49,6 +50,8 @@ AGENTS_FILE = "AGENTS.md"
 INJECTED_SOURCE = "cli/windows/ShipGlows.AgentInstructions.psm1"
 INJECTED_ENTRY = "injected-block:ShipGlows.AgentInstructions.psm1"
 ROUTER_FILE = "skills/000-shipglows/SKILL.md"
+PLUGIN_ROUTER_FILE = "plugins/shipglows/skills/shipglows/SKILL.md"
+ROUTER_FILES = (ROUTER_FILE, PLUGIN_ROUTER_FILE)
 BLOCK_BEGIN = "# >>> ShipGlows development environment >>>"
 BLOCK_END = "# <<< ShipGlows development environment <<<"
 
@@ -96,7 +99,7 @@ class WorkingTreeSource:
 
     def list_paths(self) -> set[str]:
         found: set[str] = set()
-        for name in (AGENT_FILE, CLAUDE_FILE, AGENTS_FILE, INJECTED_SOURCE):
+        for name in (AGENT_FILE, CLAUDE_FILE, AGENTS_FILE, INJECTED_SOURCE, PLUGIN_ROUTER_FILE):
             candidate = self.root / name
             if candidate.is_file() or os.path.islink(candidate):
                 found.add(name)
@@ -361,17 +364,17 @@ def build_report(
     always_files.append(_file_entry(INJECTED_ENTRY, injected, with_outline=False))
     always_files.sort(key=lambda item: item["path"])
 
-    router_text = source.read(ROUTER_FILE)
-    router_frontmatter, _ = split_frontmatter(router_text)
-    router_file = _file_entry(ROUTER_FILE, router_text)
-    router_tier = _tier_totals([router_file])
-    router_tier["frontmatter_chars"] = len(router_frontmatter)
-    router_tier["frontmatter_tokens"] = tokens_for(len(router_frontmatter))
+    router_docs = [Document(path, TIER_ROUTER, source.read(path)) for path in ROUTER_FILES if path in paths]
+    router_files = [_file_entry(doc.path, doc.text) for doc in router_docs]
+    router_frontmatter_chars = sum(len(split_frontmatter(doc.text)[0]) for doc in router_docs)
+    router_tier = _tier_totals(router_files)
+    router_tier["frontmatter_chars"] = router_frontmatter_chars
+    router_tier["frontmatter_tokens"] = tokens_for(router_frontmatter_chars)
 
     activation_docs: list[Document] = []
     on_demand_docs: list[Document] = []
     for path in sorted(paths):
-        if not path.startswith("skills/") or path == ROUTER_FILE or not path.lower().endswith(".md"):
+        if not path.startswith("skills/") or path in ROUTER_FILES or not path.lower().endswith(".md"):
             continue
         if _is_activation_path(path):
             activation_docs.append(Document(path, TIER_ACTIVATION, source.read(path)))
@@ -396,9 +399,9 @@ def build_report(
 
     always_tier = _tier_totals(always_files)
     always_tier["files"] = always_files
-    router_tier["files"] = [router_file]
+    router_tier["files"] = router_files
 
-    documents = always_docs + [Document(ROUTER_FILE, TIER_ROUTER, router_text)] + activation_docs + on_demand_docs
+    documents = always_docs + router_docs + activation_docs + on_demand_docs
     groups = find_duplicates(documents, min_chars)
     return {
         "schemaVersion": SCHEMA_VERSION,
@@ -454,9 +457,8 @@ def render_markdown(report: dict[str, Any], top: int) -> str:
     lines += _outline_rows(always["files"])
 
     router = tiers[TIER_ROUTER]
-    router_file = router["files"][0]
     lines += [
-        f"## Tier router: {router_file['path']}",
+        f"## Tier router: {', '.join(item['path'] for item in router['files'])}",
         "",
         f"- Total {router['total_chars']} chars, ~{router['total_tokens']} tokens "
         f"(frontmatter {router['frontmatter_chars']} chars, ~{router['frontmatter_tokens']} tokens)",

@@ -16,6 +16,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.append(_TOOLS_DIR)
+
+from context_load_report import (  # noqa: E402
+    AGENT_FILE,
+    CLAUDE_FILE,
+    INJECTED_SOURCE,
+    PLUGIN_ROUTER_FILE,
+    ROUTER_FILE,
+    ReportError,
+    decode_text,
+    extract_injected_block,
+)
+
 
 AGGREGATE_BUDGET = 8500
 DESCRIPTION_TARGET_MAX = 120
@@ -29,6 +44,14 @@ NAME_MAX = 64
 DEFAULT_BATCH_SIZE = 8
 ROOT_CONTEXT_FILE_WARNING = 12000
 ROOT_CONTEXT_AGGREGATE_WARNING = 30000
+# Ratchet caps after the 2026-12 compaction; raise only with a reviewed spec change (shipglows_data/workflow/specs/capabilities/skill-context-budget.md).
+AGENT_ENTRY_CAP = 6000
+CLAUDE_ENTRY_CAP = 2000
+INJECTED_BLOCK_ENTRY_CAP = 2500
+ROUTER_ENTRY_CAP = 8500
+PLUGIN_ROUTER_ENTRY_CAP = 9500
+SKILL_ENTRY_CAP = 9000
+ROUTER_SKILL_DIR = "000-shipglows"
 VALID_NAME = re.compile(r"^[a-z0-9-]+$")
 XML_TAG = re.compile(r"<[^>]+>")
 GENERIC_STARTS = {
@@ -185,6 +208,111 @@ def root_context_lines(report: RootContextReport) -> list[str]:
         else:
             lines.append(f"  {item.label}: absent (skipped)")
     lines.extend(f"WARN: {warning}" for warning in report.warnings)
+    return lines
+
+
+@dataclass
+class EntryCapRow:
+    label: str
+    chars: int | None
+    cap: int
+    status: str
+
+
+@dataclass
+class EntryCapReport:
+    rows: list[EntryCapRow] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+def _normalized_text(path: Path, label: str) -> str:
+    """Full file text with LF newlines; raises OSError or ReportError when unreadable."""
+
+    return decode_text(path.read_bytes(), label)
+
+
+def _measure_entry(report: EntryCapReport, label: str, path: Path, cap: int) -> None:
+    """Measure one optional entry file; an absent file is skipped, never an error."""
+
+    if not path.is_file():
+        report.rows.append(EntryCapRow(label, None, cap, "absent (skipped)"))
+        return
+    try:
+        chars = len(_normalized_text(path, label))
+    except (OSError, ReportError) as exc:
+        report.rows.append(EntryCapRow(label, None, cap, "unreadable"))
+        report.errors.append(f"entry-cap:{label}: cannot read: {exc}")
+        return
+    _record_entry_cap(report, label, label, chars, cap)
+
+
+def _record_entry_cap(report: EntryCapReport, label: str, error_id: str, chars: int, cap: int) -> None:
+    if chars > cap:
+        report.rows.append(EntryCapRow(label, chars, cap, "over"))
+        report.errors.append(f"entry-cap:{error_id}: {chars} chars exceeds cap {cap}")
+    else:
+        report.rows.append(EntryCapRow(label, chars, cap, "ok"))
+
+
+def audit_entry_caps(repo_root: Path) -> EntryCapReport:
+    """Hard caps on always-loaded entry files, measured in LF-normalized characters.
+
+    AGENT.md, CLAUDE.md and the plugin router are skipped when absent. The injected block
+    must be extractable from its source module, otherwise it is a hard error.
+    """
+
+    report = EntryCapReport()
+    _measure_entry(report, AGENT_FILE, repo_root / AGENT_FILE, AGENT_ENTRY_CAP)
+    _measure_entry(report, CLAUDE_FILE, repo_root / CLAUDE_FILE, CLAUDE_ENTRY_CAP)
+
+    block_label = f"injected-block:{Path(INJECTED_SOURCE).name}"
+    source = repo_root / INJECTED_SOURCE
+    try:
+        if not source.is_file():
+            raise ReportError(f"source module not found: {INJECTED_SOURCE}")
+        block = extract_injected_block(_normalized_text(source, INJECTED_SOURCE))
+    except (OSError, ReportError) as exc:
+        report.rows.append(EntryCapRow(block_label, None, INJECTED_BLOCK_ENTRY_CAP, "missing"))
+        report.errors.append(f"entry-cap:injected-block-missing: {exc}")
+    else:
+        _record_entry_cap(report, block_label, "injected-block", len(block), INJECTED_BLOCK_ENTRY_CAP)
+
+    _measure_entry(report, ROUTER_FILE, repo_root / ROUTER_FILE, ROUTER_ENTRY_CAP)
+    _measure_entry(report, PLUGIN_ROUTER_FILE, repo_root / PLUGIN_ROUTER_FILE, PLUGIN_ROUTER_ENTRY_CAP)
+    return report
+
+
+def apply_skill_entry_caps(audits: list[SkillAudit]) -> None:
+    """Cap every skill except the router (capped by audit_entry_caps); overages become hard errors."""
+
+    for audit in audits:
+        skill_dir = audit.path.parent.name
+        if skill_dir == ROUTER_SKILL_DIR:
+            continue
+        try:
+            chars = len(_normalized_text(audit.path, audit.display_path))
+        except (OSError, ReportError):
+            continue  # read_frontmatter already reports an unreadable SKILL.md
+        if chars > SKILL_ENTRY_CAP:
+            audit.errors.append(
+                f"entry-cap:skills/{skill_dir}/SKILL.md: {chars} chars exceeds cap {SKILL_ENTRY_CAP}"
+            )
+
+
+def entry_cap_lines(report: EntryCapReport) -> list[str]:
+    width = max(len(row.label) for row in report.rows)
+    lines = ["Entry caps (hard, LF-normalized chars):", f"  {'File':<{width}}  {'Chars':>6}  {'Cap':>5}  Status"]
+    for row in report.rows:
+        chars = "-" if row.chars is None else str(row.chars)
+        lines.append(f"  {row.label:<{width}}  {chars:>6}  {row.cap:>5}  {row.status}")
+    return lines
+
+
+def entry_cap_markdown_lines(report: EntryCapReport) -> list[str]:
+    lines = ["### Entry caps", "", "| File | Chars | Cap | Status |", "|---|---:|---:|---|"]
+    for row in report.rows:
+        chars = "-" if row.chars is None else str(row.chars)
+        lines.append(f"| `{markdown_escape(row.label)}` | {chars} | {row.cap} | {row.status} |")
     return lines
 
 
@@ -631,6 +759,7 @@ def print_text(
     aggregate_errors: list[str],
     runtimes: list[RuntimeReport],
     root_context: RootContextReport | None = None,
+    entry_caps: EntryCapReport | None = None,
 ) -> None:
     totals = summary(audits)
     selected_totals = summary(selected)
@@ -653,6 +782,9 @@ def print_text(
             print(f"ERROR [{runtime.root}]: {message}")
     if root_context is not None:
         for line in root_context_lines(root_context):
+            print(line)
+    if entry_caps is not None:
+        for line in entry_cap_lines(entry_caps):
             print(line)
     print()
 
@@ -687,6 +819,7 @@ def print_markdown(
     aggregate_errors: list[str],
     runtimes: list[RuntimeReport],
     root_context: RootContextReport | None = None,
+    entry_caps: EntryCapReport | None = None,
 ) -> None:
     totals = summary(audits)
     selected_totals = summary(selected)
@@ -721,6 +854,10 @@ def print_markdown(
         for line in root_context_lines(root_context):
             print(f"- {line.strip()}")
     print()
+    if entry_caps is not None:
+        for line in entry_cap_markdown_lines(entry_caps):
+            print(line)
+        print()
     print(
         "| Batch | Skill | Implicit | Description chars | Listing chars | Sentences | "
         "Lines | Body tokens est. | Status | Issues |"
@@ -749,7 +886,10 @@ def run(args: argparse.Namespace) -> int:
     registry = load_registry(registry_path)
     catalogs = build_catalogs(registry, {audit.name for audit in audits if audit.name})
     selected = select_audits(audits, catalogs, args.catalog, args.discovery_mode)
-    aggregate_errors = source_budget_errors(selected, catalogs, args.budget)
+    repo_root = lexical_absolute(Path(args.repo_root)) if args.repo_root else skills_root.parent
+    entry_caps = audit_entry_caps(repo_root)
+    apply_skill_entry_caps(audits)
+    aggregate_errors = source_budget_errors(selected, catalogs, args.budget) + entry_caps.errors
     runtimes = [
         audit_runtime(
             Path(runtime_root),
@@ -763,7 +903,6 @@ def run(args: argparse.Namespace) -> int:
     ]
     root_context = None
     if not args.no_root_context:
-        repo_root = lexical_absolute(Path(args.repo_root)) if args.repo_root else skills_root.parent
         try:
             home: Path | None = Path.home()
         except (RuntimeError, KeyError):
@@ -780,6 +919,7 @@ def run(args: argparse.Namespace) -> int:
             aggregate_errors,
             runtimes,
             root_context,
+            entry_caps,
         )
     else:
         print_text(
@@ -791,6 +931,7 @@ def run(args: argparse.Namespace) -> int:
             aggregate_errors,
             runtimes,
             root_context,
+            entry_caps,
         )
 
     has_errors = any(audit.errors for audit in audits)

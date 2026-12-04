@@ -14,6 +14,25 @@ from unittest import mock
 from tools import skill_budget_audit as audit
 
 
+BLOCK_BEGIN = "# >>> ShipGlows development environment >>>"
+BLOCK_END = "# <<< ShipGlows development environment <<<"
+ENTRY_DEFAULT_SIZES: dict[str, int | None] = {
+    "AGENT.md": 100,
+    "CLAUDE.md": 100,
+    "injected-block": 500,
+    "skills/000-shipglows/SKILL.md": 100,
+    "plugins/shipglows/skills/shipglows/SKILL.md": 100,
+    "skills/sg-alpha/SKILL.md": 100,
+}
+
+
+def sized_skill_text(name: str, chars: int) -> str:
+    """A valid SKILL.md of exactly chars characters (LF newlines)."""
+
+    head = f"---\nname: {name}\ndescription: Route {name} work.\n---\n\n# {name}\n\n"
+    return head + "y" * (chars - len(head) - 1) + "\n"
+
+
 class SkillBudgetAuditTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -289,12 +308,13 @@ class SkillBudgetAuditTests(unittest.TestCase):
         self.make_skill(skills_root, "sg-alpha")
         self.make_skill(skills_root, "shipglows")
         registry_path, _ = self.make_registry(skills_root)
-        (skills_root.parent / "AGENT.md").write_text(
-            "x" * (audit.ROOT_CONTEXT_FILE_WARNING + 1), encoding="utf-8"
-        )
+        self.write_injected_source(skills_root.parent)
         base = ["--skills-root", str(skills_root), "--registry", str(registry_path)]
-        home = self.root / "empty-home"
-        home.mkdir()
+        home = self.root / "home"
+        (home / ".claude").mkdir(parents=True)
+        (home / ".claude" / "CLAUDE.md").write_text(
+            "g" * (audit.ROOT_CONTEXT_FILE_WARNING + 1), encoding="utf-8"
+        )
 
         with mock.patch.object(Path, "home", return_value=home):
             output = io.StringIO()
@@ -305,8 +325,149 @@ class SkillBudgetAuditTests(unittest.TestCase):
                 skipped = audit.run(audit.parse_args([*base, "--strict", "--no-root-context"]))
 
         self.assertIn("Root context (always loaded)", output.getvalue())
-        self.assertIn("~/.claude/CLAUDE.md: absent (skipped)", output.getvalue())
+        self.assertIn(f"~/.claude/CLAUDE.md: {audit.ROOT_CONTEXT_FILE_WARNING + 1} chars", output.getvalue())
         self.assertEqual((relaxed, strict, skipped), (0, 1, 0))
+
+    def write_injected_source(self, repo: Path, block_chars: int = 500) -> None:
+        """Write the agent instruction module with one injected block of exactly block_chars."""
+
+        body = "x" * (block_chars - len(BLOCK_BEGIN) - len(BLOCK_END) - 3) + "\n"
+        module = "Set-StrictMode -Version Latest\n" + BLOCK_BEGIN + "\n" + body + BLOCK_END + "\n"
+        path = repo / "cli" / "windows" / "ShipGlows.AgentInstructions.psm1"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(module.encode("utf-8"))
+
+    def make_entry_repo(self, sizes: dict[str, int | None], name: str = "entry-repo") -> tuple[Path, Path]:
+        """Fixture repo whose entry files have exact sizes; a None size omits the file."""
+
+        repo = self.root / name
+        skills_root = repo / "skills"
+        values = {**ENTRY_DEFAULT_SIZES, **sizes}
+
+        def put(rel: str, text: str) -> None:
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode("utf-8"))
+
+        if values["AGENT.md"] is not None:
+            put("AGENT.md", "a" * values["AGENT.md"])
+        if values["CLAUDE.md"] is not None:
+            put("CLAUDE.md", "a" * values["CLAUDE.md"])
+        if values["injected-block"] is not None:
+            self.write_injected_source(repo, values["injected-block"])
+        if values["skills/000-shipglows/SKILL.md"] is not None:
+            put("skills/000-shipglows/SKILL.md", sized_skill_text("000-shipglows", values["skills/000-shipglows/SKILL.md"]))
+        if values["plugins/shipglows/skills/shipglows/SKILL.md"] is not None:
+            put(
+                "plugins/shipglows/skills/shipglows/SKILL.md",
+                sized_skill_text("shipglows", values["plugins/shipglows/skills/shipglows/SKILL.md"]),
+            )
+        put("skills/sg-alpha/SKILL.md", sized_skill_text("sg-alpha", values["skills/sg-alpha/SKILL.md"]))
+        self.make_skill(skills_root, "shipglows")
+        registry_path, _ = self.make_registry(skills_root)
+        return repo, registry_path
+
+    def run_audit(self, argv: list[str]) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.object(Path, "home", return_value=self.root / "no-home"):
+            with contextlib.redirect_stdout(output):
+                code = audit.run(audit.parse_args(argv))
+        return code, output.getvalue()
+
+    def run_entry_audit(self, repo: Path, registry: Path, *extra: str) -> tuple[int, str]:
+        return self.run_audit(["--skills-root", str(repo / "skills"), "--registry", str(registry), *extra])
+
+    def test_entry_caps_pass_at_cap_with_and_without_no_root_context(self) -> None:
+        repo, registry = self.make_entry_repo(
+            {
+                "AGENT.md": audit.AGENT_ENTRY_CAP,
+                "CLAUDE.md": audit.CLAUDE_ENTRY_CAP,
+                "injected-block": audit.INJECTED_BLOCK_ENTRY_CAP,
+                "skills/000-shipglows/SKILL.md": audit.ROUTER_ENTRY_CAP,
+                "plugins/shipglows/skills/shipglows/SKILL.md": audit.PLUGIN_ROUTER_ENTRY_CAP,
+                "skills/sg-alpha/SKILL.md": audit.SKILL_ENTRY_CAP,
+            },
+            name="at-cap",
+        )
+        for extra in ([], ["--no-root-context"]):
+            with self.subTest(extra=extra):
+                code, output = self.run_entry_audit(repo, registry, *extra)
+                self.assertEqual(code, 0, output)
+                self.assertNotIn("ERROR", output)
+
+    def test_each_entry_cap_is_a_hard_error_one_char_over(self) -> None:
+        cases = {
+            "AGENT.md": ("AGENT.md", audit.AGENT_ENTRY_CAP),
+            "CLAUDE.md": ("CLAUDE.md", audit.CLAUDE_ENTRY_CAP),
+            "injected-block": ("injected-block", audit.INJECTED_BLOCK_ENTRY_CAP),
+            "skills/000-shipglows/SKILL.md": ("skills/000-shipglows/SKILL.md", audit.ROUTER_ENTRY_CAP),
+            "plugins/shipglows/skills/shipglows/SKILL.md": (
+                "plugins/shipglows/skills/shipglows/SKILL.md",
+                audit.PLUGIN_ROUTER_ENTRY_CAP,
+            ),
+            "skills/sg-alpha/SKILL.md": ("skills/sg-alpha/SKILL.md", audit.SKILL_ENTRY_CAP),
+        }
+        for key, (error_id, cap) in cases.items():
+            for extra in ([], ["--no-root-context"]):
+                with self.subTest(file=key, extra=extra):
+                    repo, registry = self.make_entry_repo({key: cap + 1}, name=f"over-{error_id.replace('/', '_')}-{len(extra)}")
+                    code, output = self.run_entry_audit(repo, registry, *extra)
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(f"entry-cap:{error_id}: {cap + 1} chars exceeds cap {cap}", output)
+
+    def test_missing_injected_block_is_a_hard_error(self) -> None:
+        repo, registry = self.make_entry_repo({"injected-block": None}, name="no-module")
+        code, output = self.run_entry_audit(repo, registry, "--no-root-context")
+        self.assertEqual(code, 1, output)
+        self.assertIn("entry-cap:injected-block-missing", output)
+
+        repo, registry = self.make_entry_repo({}, name="no-markers")
+        (repo / audit.INJECTED_SOURCE).write_bytes(b"Set-StrictMode -Version Latest\n")
+        code, output = self.run_entry_audit(repo, registry, "--no-root-context")
+        self.assertEqual(code, 1, output)
+        self.assertIn("entry-cap:injected-block-missing", output)
+
+    def test_absent_optional_entry_files_are_skipped(self) -> None:
+        repo, registry = self.make_entry_repo(
+            {
+                "AGENT.md": None,
+                "CLAUDE.md": None,
+                "skills/000-shipglows/SKILL.md": None,
+                "plugins/shipglows/skills/shipglows/SKILL.md": None,
+            },
+            name="optional-absent",
+        )
+        code, output = self.run_entry_audit(repo, registry, "--no-root-context")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output.count("absent (skipped)"), 4)
+
+    def test_entry_caps_count_lf_normalized_characters(self) -> None:
+        repo, _ = self.make_entry_repo({}, name="crlf")
+        (repo / "AGENT.md").write_bytes(("a" * (audit.AGENT_ENTRY_CAP - 1) + "\r\n").encode("utf-8"))
+
+        report = audit.audit_entry_caps(repo)
+
+        row = next(item for item in report.rows if item.label == "AGENT.md")
+        self.assertEqual(row.chars, audit.AGENT_ENTRY_CAP)
+        self.assertEqual(row.status, "ok")
+        self.assertEqual(report.errors, [])
+
+    def test_entry_caps_table_renders_in_text_and_markdown(self) -> None:
+        repo, registry = self.make_entry_repo({}, name="render")
+        code, text = self.run_entry_audit(repo, registry, "--no-root-context")
+        self.assertEqual(code, 0, text)
+        self.assertIn("Entry caps (hard, LF-normalized chars):", text)
+        code, markdown = self.run_entry_audit(repo, registry, "--no-root-context", "--format", "markdown")
+        self.assertEqual(code, 0, markdown)
+        self.assertIn("### Entry caps", markdown)
+        self.assertIn("| `AGENT.md` | 100 | 6000 | ok |", markdown)
+
+    def test_real_repository_passes_entry_caps_and_skill_budget(self) -> None:
+        repo = Path(__file__).resolve().parents[1]
+        code, output = self.run_audit(["--skills-root", str(repo / "skills"), "--no-root-context"])
+        self.assertEqual(code, 0, output)
+        self.assertIn("AGENT.md", output)
+
 
 
 if __name__ == "__main__":

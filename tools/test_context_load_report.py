@@ -125,6 +125,29 @@ class TierClassificationTests(unittest.TestCase):
             self.assertEqual(router["files"][0]["chars"], len(ROUTER))
             self.assertEqual(router["total_chars"], len(ROUTER))
 
+    def test_plugin_router_joins_router_tier_when_present(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_repo(root)
+            plugin_text = "---\nname: shipglows\ndescription: Plugin router.\n---\n\n# Plugin\n\nPlugin router body.\n"
+            write(root, clr.PLUGIN_ROUTER_FILE, plugin_text)
+            tiers = build(root)["tiers"]
+
+            self.assertEqual(
+                [item["path"] for item in tiers["router"]["files"]],
+                [clr.ROUTER_FILE, clr.PLUGIN_ROUTER_FILE],
+            )
+            self.assertEqual(tiers["router"]["total_chars"], len(ROUTER) + len(plugin_text))
+            plugin_frontmatter = "---\nname: shipglows\ndescription: Plugin router.\n---\n"
+            router_frontmatter = "---\n" + ROUTER.split("---\n")[1] + "---\n"
+            self.assertEqual(
+                tiers["router"]["frontmatter_chars"],
+                len(router_frontmatter) + len(plugin_frontmatter),
+            )
+            self.assertEqual(tiers["on_demand"]["file_count"], 3)
+            self.assertNotIn(clr.PLUGIN_ROUTER_FILE, [item["path"] for item in tiers["on_demand"]["largest"]])
+            self.assertNotIn(clr.PLUGIN_ROUTER_FILE, [item["path"] for item in tiers["activation"]["files"]])
+
     def test_missing_required_file_is_an_error(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -364,6 +387,15 @@ class OutputTests(unittest.TestCase):
             self.assertIn("## Tier on_demand", out)
             self.assertIn("## Duplicate groups", out)
             self.assertIn("| File | Chars | Tokens |", out)
+
+    def test_markdown_lists_plugin_router_in_router_tier(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_repo(root)
+            write(root, clr.PLUGIN_ROUTER_FILE, "---\nname: shipglows\ndescription: Plugin router.\n---\n\n# Plugin\n\nPlugin router body.\n")
+            code, out, err = run_cli(["--root", str(root), "--format", "markdown"])
+            self.assertEqual(code, 0, err)
+            self.assertIn(f"## Tier router: {clr.ROUTER_FILE}, {clr.PLUGIN_ROUTER_FILE}", out)
 
     def test_json_output_is_deterministic(self) -> None:
         with TemporaryDirectory() as tmp:
