@@ -1,0 +1,78 @@
+---
+artifact: documentation
+metadata_schema_version: "1.0"
+artifact_version: "1.0.0"
+project: "ShipGlows"
+created: "2026-12-04"
+updated: "2026-12-04"
+status: active
+source_skill: manual
+scope: "agent-entry-reference"
+owner: "Diane"
+confidence: "high"
+risk_level: "medium"
+security_impact: "yes"
+docs_impact: "yes"
+linked_systems: ["AGENT.md", "CLAUDE.md", "shipglows_data/technical/README.md", "shipglows_data/technical/code-docs-map.md", "shipglows_data/technical/context.md", "tools/doc_patch.py", "tools/normative_preservation_check.py"]
+depends_on: []
+supersedes: []
+evidence: ["Repository structure and active context docs", "shipglows_data/editorial/content-map.md added as the content routing artifact", "Canonical path resolution added for ShipGlows-owned tools and references", "Technical documentation layer added for code-proximate agent routing", "Blacksmith CI/SSH Access routing added for APK build and log debugging.", "Business registries added for project competitors/inspirations and affiliate programs.", "App blueprints system added: app-blueprints.md contract, flutter-crud-content blueprint from ContentGlowz, Blueprint Gate in 001-sg-build.", "Operator decision 2026-08-14: two-tier mutation approval keeps explicit consent while reducing ceremony for exact local routine reversible actions.", "Operator correction 2026-08-17: factual append-only additions of supplied public links to an exact internal register are directly authorized and do not prompt twice.", "Compaction 2026-12-04: Route By Task, Context Docs and the web research environment moved verbatim from AGENT.md; AGENT.md keeps role, read order, approval, Git, build and Doppler NONE rules with pointers here."]
+next_review: "2026-12-18"
+next_step: "/sg-docs technical audit"
+---
+
+# Agent Entry Reference
+
+Détail sorti de `AGENT.md` lors de la compaction du 2026-12-04. `AGENT.md` garde les règles d'entrée (rôle, ordre de lecture, approbations, Git, builds, Doppler NONE) et renvoie ici par ancre. Lire une section sans charger le document : `python tools/doc_patch.py inspect shipglows_data/technical/agent-entry-reference.md --section <ancre>`.
+
+## Route By Task
+
+  - Sur le poste Windows de l'operatrice, la racine est `C:\Users\Diane\ShipGlows\shipglows` (canal `linked`, voir `%USERPROFILE%\.shipglows\development-channel.json`). La variable `SHIPGLOWS_ROOT` reste prioritaire ; ce chemin sert de repli documente, pas de substitut.
+- Si la tache touche la creation d'une app ou l'utilisation du Blueprint Gate (consommation), lire `$SHIPGLOWS_ROOT/skills/references/app-blueprints.md` puis `$SHIPGLOWS_ROOT/skills/app-blueprints/README.md`; le Blueprint Gate appartient à `001-sg-build`.
+- Si la tache touche l'extraction d'un blueprint depuis une app existante (creation/maintenance interne ShipGlows), lire `$SHIPGLOWS_ROOT/skills/references/app-blueprints.md` puis `$SHIPGLOWS_ROOT/skills/app-blueprints/README.md`; la creation d'un blueprint appartient à `900-shipglows-core build`.
+- Si la tache touche le CLI principal, commencer par `cli/shipglows.sh`, `cli/lib.sh`, puis `shipglows_data/technical/context.md`.
+- Si la tache touche le setup serveur ou Codex, lire `cli/install.sh`, `cli/config.sh`, puis `shipglows_data/technical/context.md`.
+- Si la tache touche le bootstrap d'installation (`install-shipglows.sh`, `install-shipglows.ps1`, `local/install.sh`, runtime Python), lire `shipglows_data/technical/bootstrap-matrix.md`, puis `shipglows_data/technical/python-runtime-provisioning.md`.
+- Si la tache touche les tunnels SSH locaux, lire `local/local.sh`, `local/dev-tunnel.sh`, puis `shipglows_data/technical/context-function-tree.md`.
+- Si la tache touche Blacksmith, runners CI, Testboxes, logs CI, APK/AAB Android, SSH Access runner ou debugging de build GitHub Actions, lire `shipglows_data/technical/blacksmith.md`; pour une verification deploy/logs, router via `skills/405-sg-prod/SKILL.md`, et pour une release complete via `skills/004-sg-deploy/SKILL.md`.
+- Si la tache touche les skills, lire `README.md`, `shipglows_data/workflow/playbooks/spec-driven-workflow.md`, puis les `skills/*/SKILL.md` concernes.
+  - Si la tache touche une spec, son delta `ADDED/MODIFIED/REMOVED` ou sa cloture, lire `skills/references/capability-spec-delta.md`; les exigences en vigueur par capacite sont dans `shipglows_data/workflow/specs/capabilities/`.
+  - Si la tache touche la metadata des docs, lire `$SHIPGLOWS_ROOT/shipglows_data/technical/metadata-migration-guide.md`, `$SHIPGLOWS_ROOT/tools/shipglows_metadata_lint.py`, puis `$SHIPGLOWS_ROOT/skills/300-sg-docs/SKILL.md`.
+- Si la tache touche un code area mappe, lire `shipglows_data/technical/code-docs-map.md`, puis le doc primaire dans `shipglows_data/technical/`. `AGENT.md` reste canonique; `AGENTS.md` ne doit etre qu'un symlink de compatibilite vers `AGENT.md`.
+- Si la tache touche contenu, repurposing, blog, docs publiques, landing pages ou cocons semantiques, lire `shipglows_data/editorial/content-map.md`, puis `skills/007-sg-content/references/repurpose-playbook.md` si la demande transforme une source en contenu.
+- Si la tache touche produit, audience, priorites ou scope, lire `shipglows_data/business/business.md`, `shipglows_data/business/product.md`, puis `shipglows_data/business/gtm.md` si la demande touche la promesse publique.
+- Si la tache touche concurrents, alternatives, inspirations, references marche, differenciation ou anti-patterns par projet, lire `shipglows_data/business/project-competitors-and-inspirations.md`, puis `shipglows_data/business/gtm.md`.
+- Si la tache touche affiliation, referral, sponsorship, partner programs, liens remuneres ou disclosure commerciale, lire `shipglows_data/business/affiliate-programs.md`, puis `shipglows_data/business/gtm.md`.
+- Si la tache touche architecture ou conventions techniques, lire `shipglows_data/technical/architecture.md`, `shipglows_data/technical/guidelines.md`, puis `shipglows_data/technical/context.md`.
+
+## Context Docs
+
+- `CLAUDE.md`: contraintes minimales non deductibles du code (poste Windows, sessions gerees, pointeurs "Avant de modifier X, lire Y").
+- `shipglows_data/technical/context.md`: architecture, entry points, flux, hotspots, invariants, ou modifier quoi.
+- `shipglows_data/technical/context-function-tree.md`: arbre de fonctions des scripts principaux.
+- `shipglows_data/editorial/content-map.md`: surfaces de contenu, pages piliers, cocons semantiques, destinations de repurposing.
+- `shipglows_data/workflow/playbooks/spec-driven-workflow.md`: doctrine de travail spec-first et artefacts.
+- `shipglows_data/technical/metadata-migration-guide.md`: doctrine de migration frontmatter.
+- `shipglows_data/technical/README.md`: index interne des docs techniques proches du code.
+- `shipglows_data/technical/code-docs-map.md`: map code -> docs, validations et triggers de mise a jour.
+- `shipglows_data/technical/blacksmith.md`: Blacksmith CI, APK builds, logs, Run History, Metrics, SSH Access, Testboxes.
+- `shipglows_data/business/business.md`: contrat business.
+- `shipglows_data/business/product.md`: contrat produit.
+- `shipglows_data/branding/branding.md`: contrat de marque.
+- `shipglows_data/business/gtm.md`: contrat de promesse publique et de distribution.
+- `shipglows_data/business/project-competitors-and-inspirations.md`: registre des concurrents, alternatives, inspirations et anti-patterns par projet.
+- `shipglows_data/business/affiliate-programs.md`: registre des programmes d'affiliation, referral, partner et disclosure par projet.
+- `shipglows_data/technical/architecture.md`: contrat de structure technique.
+- `shipglows_data/technical/guidelines.md`: conventions techniques et de contribution.
+- `skills/references/app-blueprints.md`: systeme de blueprints (squelettes de specs globales pour archetypes d'applications). Lire avant `001-sg-build` pour toute creation d'app.
+- `skills/app-blueprints/`: catalogue des blueprints disponibles, indexes dans `README.md`.
+
+## Web Research Environment
+
+External web research keeps its dedicated environment: use
+`doppler run --project dotfiles --config dev -- shipglows-search "..."`, which
+tries local SearXNG, then DeepSeek, then Firecrawl, then Parallel and lists matching Firecrawl Alexandria
+structured sources (`alexandria_tools`; query them with `shipglows-alexandria find|run|papers|gov`), and `shipglows-fetch <url>` to read
+a page, RSS/Atom feed, or YouTube video (Alexandria records first for routed URLs — registries, papers, trials, law, Reddit/X/LinkedIn posts — then plain HTTP, zero-cookie `yt-dlp` subtitles + optional Groq/OpenAI Whisper transcription, then agent-browser, then the local Crawl4AI browser for JavaScript pages);
+`shipglows-scraping up` starts the free local stack; on exit 3 use the agent's native web search
+(`skills/references/web-research-fallback.md`).

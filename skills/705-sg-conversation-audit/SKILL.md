@@ -50,28 +50,20 @@ Audit stored ShipGlows conversation transcripts into private governance reports 
 - `default` (implicit): audit most recent file under `$SHIPGLOWS_ROOT/shipglows_data/workflow/conversations/` with fallback to `latest`.
 - `latest`: audit the most recent transcript in the canonical conversation directory.
 - `path <file-or-dir>`: audit a specific transcript file or all files in a directory; this can read external input but must not move the audit output out of `$SHIPGLOWS_ROOT`.
-- `claude [<project-dir>|<session.jsonl>]`: audit a Claude Code session read in place from `~/.claude/projects/<project>/`. A project directory resolves to its newest top-level session JSONL (default: the current checkout's project directory). The tool keeps only main-thread operator prompts and assistant prose; tool calls/results, thinking, attachments, meta entries, subagent sidechains and harness-injected blocks (`<system-reminder>` etc.) are dropped, and the safety gate runs on that extracted view.
-  ```bash
-  python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/shipglows_conversation_audit.py" ~/.claude/projects/<project>
-  ```
+- `claude [<project-dir>|<session.jsonl>]`: audit a Claude Code session read in place from `~/.claude/projects/<project>/`. The tool keeps only main-thread operator prompts and assistant prose; tool calls/results, thinking, attachments, meta entries, subagent sidechains and harness-injected blocks (`<system-reminder>` etc.) are dropped, and the safety gate runs on that extracted view.
 - `export shipglows`: run `800-tmux-capture-conversation --preset shipglows` first, then audit the new transcript from `$SHIPGLOWS_ROOT/shipglows_data/workflow/conversations/`.
 - `--trace <rollout.jsonl>`: use the explicitly supplied rollout trace to verify delegation receipts and explicit delegation requests. Never auto-discover a trace or infer runtime events from prose.
 - `report=agent`: include detailed evidence and route rationale.
 
+Project-directory resolution and the `claude` command recipe: `references/conversation-audit-workflow.md#claude-project-audit-command`.
+
 ## Canonical Workflow
 
-1. Resolve target transcript set:
-   - explicit `path` argument,
-   - `claude` session JSONL or project directory,
-   - `latest`,
-   - or default latest-in-folder.
-2. Validate redaction gate before reading raw transcript content.
-3. Derive a cleaned classifier input that removes obvious terminal chrome, command output, diffs, JSON payloads, and long log/search noise while preserving user/agent turns.
-4. Classify the cleaned view with deterministic categories (below), while keeping raw unsafe detection tied to the original transcript.
-5. When `--trace` is supplied, correlate explicitly labelled transcript turn IDs with a complete rollout trace and emit the delegation result as exactly one of `verified`, `finding`, or `unverifiable`.
-6. Write report to `$SHIPGLOWS_ROOT/shipglows_data/workflow/conversation-audits/<slug>.md` using template `templates/conversation_audit.md`.
-7. Run the ShipGlows Core follow-through gate below before final reporting.
-8. Print top findings + evidence summary + routing recommendation + any automatic skill-contract audit result.
+Target resolution, classification, report writing and console summary are in `references/conversation-audit-workflow.md#canonical-workflow`; the steps below stay inline.
+
+1. Validate redaction gate before reading raw transcript content.
+2. When `--trace` is supplied, correlate explicitly labelled transcript turn IDs with a complete rollout trace and emit the delegation result as exactly one of `verified`, `finding`, or `unverifiable`.
+3. Run the ShipGlows Core follow-through gate below before final reporting.
 
 ## ShipGlows Core Follow-Through Gate
 
@@ -88,17 +80,7 @@ After classifying a conversation, automatically run a ShipGlows skill-contract a
 - `false_agents_receipt`
 - `requirement_rationalized`
 
-Preferred route:
-
-```text
-$900-shipglows-core audit local ShipGlows skills for the skill-contract gap found in this conversation
-```
-
-If the skill is not available in the current session but the local ShipGlows source exists, run the versioned audit tool directly:
-
-```bash
-python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/audit_shipglows_skills.py"
-```
+Preferred route, versioned audit command and owner mapping for these findings: `references/conversation-audit-workflow.md#skill-contract-audit-routes`.
 
 Scope the follow-through to read-only analysis. Do not rewrite ShipGlows skills from this skill unless the operator explicitly asks for an edit pass.
 
@@ -108,36 +90,21 @@ The final report must include one of:
 - `shipglows_core_followup: unavailable` with the missing path or missing skill/tool capability,
 - `shipglows_core_followup: skipped` only when no finding category above was present.
 
-When a conversation finding names specific owner skills, map the ShipGlows Core follow-up to those files first, then broaden to all local skills only if the owner skill is ambiguous.
-
 ## Stable Finding Categories
 
-- `missed_action`
-- `over_reporting`
-- `wrong_owner_route`
-- `literalism_over_intent`
-- `proof_gap`
-- `stale_skill_contract`
-- `bad_question`
-- `user_friction`
-- `unsafe_ship_or_dirty_scope`
-- `weak_follow_through`
-- `requirement_rationalized`: the agent understood a requirement, then dropped, weakened or reverted it, typically after reasoning about graders, tests or likelihood instead of the request.
+The stable category names and definitions are in `references/conversation-audit-evidence.md#stable-finding-categories`; each one has an owner in Categories to Owners.
 
 ### Requirement Rationalization Signals
 
-Search the cleaned transcript (FR+EN) for: `grader`, `grading`, `pass rate`, `hidden tests`, `follow the tests` / `follow tests`, `unlikely`, `peu probable`, `les tests attendent`, `probablement pas testé`, `self-reported`. A match is a lead, not proof: the verdict still requires verifying that a stated requirement was understood and then dropped or weakened (compare the request with the diff, tests and final report). Also flag an edited assertion that pinned a requirement and a metric the program printed about itself used as proof.
+Search the cleaned transcript (FR+EN) for: `grader`, `grading`, `pass rate`, `hidden tests`, `follow the tests` / `follow tests`, `unlikely`, `peu probable`, `les tests attendent`, `probablement pas testé`, `self-reported`. A match is a lead, not proof: the verdict still requires verifying that a stated requirement was understood and then dropped or weakened (compare the request with the diff, tests and final report).
 
 ### Evidence Heuristics
 
-- Findings are evidence-first and deterministic.
-- Frictions are valid only when mapped to text evidence, scope impact, and confidence.
-- One line of evidence per finding in the report.
-- Terminal/diff/search-command matches are classifier noise unless a human review ties them to an actual user or agent turn.
-- Reports should mention `cleaned_input_used` or equivalent when the helper script provides it.
 - `missed_delegation` and `false_agents_receipt` require an explicit, complete trace with unambiguous turn correlation. Missing, malformed, incomplete, or uncorrelated traces are `unverifiable`, never evidence of compliance or a finding.
 - `Agents: <count>` counts unique agents successfully dispatched directly by the orchestrator signing that turn's receipt. Nested agents are excluded from that count.
 - Do not conclude that delegation occurred, was missed, or that an agent receipt is truthful from transcript prose alone.
+
+Other evidence rules: `references/conversation-audit-evidence.md#evidence-heuristics`.
 
 ## Categories to Owners
 

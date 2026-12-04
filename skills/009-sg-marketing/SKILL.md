@@ -35,7 +35,9 @@ Default to `report=user`: concise, findings-first for audits and evidence limits
 
 `009-sg-marketing` is the sole public marketing-audit and market-study entrypoint. It selects exactly one explicit mode and one bounded local playbook; it is not an editorial lifecycle, research, SEO, veille, email, drafting, or implementation master.
 
-Marketing owns business positioning, offer, message strategy, and verbal brand foundations inside its existing `market`, `gtm`, `copy`, and `copywriting` modes. It hands visual identity-system creation to `sg-design identity`, visual marketing/social asset production under `shipglows_data/marketing/assets/` to `sg-design assets`, and editorial expression to `sg-content`; those handoffs do not create a hidden fifth marketing mode.
+It hands visual identity-system creation to `sg-design identity`, visual marketing/social asset production under `shipglows_data/marketing/assets/` to `sg-design assets`, and editorial expression to `sg-content`; those handoffs do not create a hidden fifth marketing mode.
+
+Owned modes and handoff detail: `references/marketing-mode-routing.md#mission-ownership-handoffs`.
 
 ## Mode Detection
 
@@ -45,11 +47,13 @@ Load `$SHIPGLOWS_ROOT/skills/references/decision-quality-contract.md` before sel
 
 Parse `$ARGUMENTS` exactly:
 
-- `market <target>` -> load `references/market-study-playbook.md` for demand, competitors, keywords, monetization, brand/domain, AI visibility, and a data-backed go/no-go view.
-- `gtm <target>` -> load `references/gtm-audit-playbook.md` for positioning, offer, funnel, trust, analytics, launch readiness, and product/claim coherence.
-- `copy <target>` -> load `references/copy-audit-playbook.md` for clarity, tone, readability, CTA, microcopy, friction, claim evidence, and public-surface coherence.
-- `copywriting <target>` -> load `references/copywriting-audit-playbook.md` for persona, offer, objections, persuasion sequence, proof, conversion strategy, and message-market fit.
+- `market <target>` -> load `references/market-study-playbook.md`.
+- `gtm <target>` -> load `references/gtm-audit-playbook.md`.
+- `copy <target>` -> load `references/copy-audit-playbook.md`.
+- `copywriting <target>` -> load `references/copywriting-audit-playbook.md`.
 - `help` -> list these modes and their examples; do not load a substantive playbook.
+
+Mode scope details: `references/marketing-mode-routing.md#mode-scope-details`.
 
 Bare input, an unknown mode, `audit` without a subtype, malformed mode/name input, or a substantive mode without a target is safe: list the four modes and one example each. For `market` without a target, ask for a niche, product idea, or market question; do not infer one from the repository.
 
@@ -72,8 +76,9 @@ Load only gates required by the selected mode:
 
 - `007-sg-content` remains the editorial lifecycle owner. Do not create an implicit chain of marketing modes.
 - Generic cited research -> `203-sg-research`; raw URL/source triage as the primary unmet need -> `205-sg-veille`; SEO -> `406-sg-seo`; email sequences -> `202-sg-emailing`.
-- Drafting, enrichment, publishing, documentation, or implementation requests route to their existing owner unless an active unique chantier explicitly owns bounded remediation under the selected mode.
 - `copy` may flag persuasion issues but does not silently become `copywriting`; `copywriting` may flag clarity issues but does not duplicate a full copy audit.
+
+Drafting, enrichment, publishing, documentation and implementation reroutes: `references/marketing-mode-routing.md#drafting-and-implementation-reroutes`.
 
 ## Core Safety Rules
 

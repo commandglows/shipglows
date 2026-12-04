@@ -79,6 +79,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | Doc | Open when the task touches |
 | --- | --- |
 | `code-docs-map.md` | Any code change, Reader pass, final integration, or docs gate |
+| `agent-entry-reference.md` | Detail moved out of `AGENT.md`: per-task routes, context document catalog, and the web research environment; read one section with `doc_patch.py inspect --section` |
 | `operator-guides/README.md` | Operator-facing Markdown guides, launch cheatsheets, focus tags, OpenCode, or KiloCode usage |
 | `google-search-console-cli.md` | `tools/shipglows_gsc.py`, `cli/shipglows-gsc.sh`, OAuth setup, read-only GSC commands, and evidence limits |
 | `serpapi-google-serp-cli.md` | `tools/shipglows_serp.py`, `cli/shipglows-serp.sh`, environment-only API key handling, localized SERP queries, quota, and distinction from GSC metrics |
