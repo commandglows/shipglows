@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-05-22"
-updated: "2026-08-21"
+updated: "2026-12-04"
 status: active
 source_skill: 102-sg-start
 scope: operational-record-format
@@ -27,6 +27,7 @@ evidence:
   - "Traffic-first Markdown operational record spec approved on 2026-05-22."
   - "Wave 14 removed a dependency on a non-existent historical spec; the durable contract and its current consumers are authoritative."
   - "Audit cadence hardening on 2026-08-21 added stable domain identifiers and optional due/trigger context for deterministic freshness checks."
+  - "Hybrid Markdown + runner order bridge alignment on 2026-12-04 added task scheduling/bridge fields, hidden technical keys rules, and sibling inbox/archive invariants."
 next_review: "2026-06-22"
 next_step: "/102-sg-start Traffic-first Markdown operational record format Batch 2"
 ---
@@ -75,11 +76,18 @@ Only those characters are escaped. A backslash before any other character remain
 
 | Kind | Required fields | Optional fields | Value rules |
 | --- | --- | --- | --- |
-| `task` | `status` | `area`, `id` | `status` is a non-empty workflow state token. Canonical output uses lower-case labels such as `todo`, `in_progress`, `blocked`, `done`, or `ready` when meaningful in the source. |
+| `task` | `status` | `area`, `id`, `pri`, `due`, `rec`, `t`, `tags`, `created`, `updated`, `order_id`, `run_id`, `signal_id`, `dedup_key`, `source` | `status` is a non-empty workflow state token (`todo`, `in_progress`, `waiting`, `blocked`, `done`, or `ready`). Scheduling/metadata syntax: `pri` (`high|medium|low`), `due` (`YYYY-MM-DD`), `rec` (`[+]N{d,b,w,m,y}`), `t` (`YYYY-MM-DD` or `[+-]?N{d,b,w,m}` deferral threshold). |
 | `audit` | `date`, `overall`, `issues` | `id`, `scope`, `domain`, `next_due`, `trigger` | `date` and `next_due` are ISO `YYYY-MM-DD`; `overall` is a short grade or documented equivalent; `issues` is a stable concise count or summary token; `domain` is a stable identifier from the applicable audit-cadence matrix. |
 | `spec` | `status`, `path`, `next` | `id` | `status` matches the spec lifecycle vocabulary; `path` is repository-relative Markdown; `next` is a short command or label, not executable parser input. |
 
 Specs keep YAML frontmatter and full contract sections. A `spec:` operational line is only a raw-scan summary. Canonical spec summary lines belong immediately after the `# Spec: ...` title block and before `## Title`.
+
+## Task Scheduling, Hidden Metadata & Sibling Files
+
+- **Deferred threshold (`t:`)**: tasks whose resolved `t:` date is in the future remain in `TASKS.md` intact and are excluded from immediately actionable next-step picks until due.
+- **Recurrence (`rec:`)**: `+` anchors on previous `due` (strict), otherwise on completion date; `b` counts Mon–Fri business days. On completion, mark the finished record `done` and append one passive `todo` line with a fresh `id` and computed `due`, never copying `order_id`, `run_id`, or `signal_id` and never launching an agent.
+- **Hidden technical keys (`hide_keys`)**: UI rows visually hide `id`, `uid`, `order_id`, `run_id`, `signal_id`, `dedup_key`, `source`, `created`, `updated`, `synced_at`; writers preserve them intact on disk and never invent or strip runner IDs.
+- **Sibling files**: optional `shipglows_data/workflow/INBOX.md` is an append-only local capture queue drained atomically into `TASKS.md` (never edit `inbox.staging` or `inbox.lock`); optional `shipglows_data/workflow/TASKS_DONE.md` is an explicit completed archive (never copy archived rows back into active `TASKS.md`).
 
 ## Dedupe
 
@@ -121,6 +129,7 @@ Writer skills must:
 - treat compact display lines that do not match this grammar as display-only output, never source format
 - include `domain` on new audit records when an audit-cadence matrix applies; readers may infer legacy records conservatively, but writers must not rely on title inference
 - include `next_due` when a project override differs from the shared cadence, and `trigger` when an event made the audit due independently of age
+- emit recurring `rec:` follow-ups passively (`status: todo`, fresh `id`, never copying `order_id`, `run_id`, or `signal_id`) and use `status: waiting` instead of `done` when a linked order or human approval remains pending
 
 ## Migration Compatibility
 

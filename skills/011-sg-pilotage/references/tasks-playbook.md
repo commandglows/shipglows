@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.4"
+artifact_version: "1.0.5"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-09-05"
+updated: "2026-12-04"
 status: active
 source_skill: 011-sg-pilotage
 scope: pilotage-tasks-mode
@@ -32,6 +32,7 @@ depends_on:
 supersedes: []
 evidence:
   - "Transferred from the non-session contract of 309-sg-tasks under the approved pilotage consolidation."
+  - "Updated on 2026-12-04 for sibling INBOX.md/TASKS_DONE.md files, future t: threshold exclusions, waiting approval state, and passive rec: recurrence spawn."
 next_step: "$011-sg-pilotage tasks"
 ---
 
@@ -56,6 +57,8 @@ This branch needs no portfolio analysis, spec trace, changelog or editorial rout
 - Treat archived central trackers as migration evidence, never as an active master dashboard.
 - Read git state, relevant files, tests, specs, and project docs only as needed to establish task truth.
 - Load `$SHIPGLOWS_ROOT/skills/references/operational-record-format.md` before any record write. Load `$SHIPGLOWS_ROOT/skills/references/task-registry-routing.md` for destination selection outside bounded capture.
+- Treat optional sibling `shipglows_data/workflow/INBOX.md` as an atomically drained local capture queue (never touch `inbox.staging` or `inbox.lock`, and inspect `INBOX.md` when present to avoid duplicates) and optional `shipglows_data/workflow/TASKS_DONE.md` as an explicit completed archive (never copy archived lines back into active `TASKS.md`).
+- Exclude tasks with a future deferral threshold (`t:`) from active next-action suggestions while leaving them in `TASKS.md`; when closing a task whose linked runner order or human approval is still pending, use `status: waiting` rather than `done`, and on `rec:` completion emit the next occurrence passively (`status: todo`, fresh `id`) without copying `order_id`, `run_id`, or `signal_id` or triggering agent execution.
 
 At a workspace root or when several projects are credible targets, load `$SHIPGLOWS_ROOT/skills/references/question-contract.md` and ask for one explicit project or portfolio scope before reading or writing a tracker. A portfolio view remains derived from project-local trackers and never creates or mutates a central master tracker.
 

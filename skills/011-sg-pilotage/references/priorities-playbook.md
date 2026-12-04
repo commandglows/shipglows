@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-08-21"
+updated: "2026-12-04"
 status: active
 source_skill: 011-sg-pilotage
 scope: pilotage-priorities-mode
@@ -25,6 +25,7 @@ supersedes: []
 evidence:
   - "Transferred from 702-sg-priorities under the approved pilotage consolidation."
   - "Operator correction 2026-08-21: the mandatory SUITE uses tracker priority only after current conversation, proof, delivery, and active-chantier continuity are resolved."
+  - "Alignment 2026-12-04 excluded future t: deferred tasks and waiting-approval items from immediately actionable priority picks."
 next_step: "$011-sg-pilotage priorities"
 ---
 
@@ -59,6 +60,8 @@ For every active candidate, state:
 - risk: security, reliability, trust, release, or opportunity cost of delay.
 
 Use `P0` for a true blocker, incident, security/data risk, or urgent high-impact bounded work; `P1` for important high-impact work; `P2` for meaningful but non-blocking work or high effort without urgency; and `P3` for low-value optional work. Do not inflate urgency to produce a decisive answer.
+
+Exclude tasks whose deferral threshold (`t:`) resolves to a future date and tasks with `status: waiting` (such as awaiting human approval on a linked order) from immediately actionable candidates; mention them only as blocker context when relevant.
 
 ## Tracker Write Protocol
 
