@@ -61,6 +61,8 @@ For a defect in Flutter code, load `$SHIPGLOWS_ROOT/skills/references/flutter-en
 
 Load `$SHIPGLOWS_ROOT/skills/references/master-delegation-semantics.md` only before choosing execution topology. Load `$SHIPGLOWS_ROOT/skills/references/master-workflow-lifecycle.md` before interpreting durable bug state. Load `$SHIPGLOWS_ROOT/skills/references/spec-driven-development-discipline.md` before fix, retest, verification, or closure claims.
 
+Load `$SHIPGLOWS_ROOT/skills/references/bug-validation-gate.md` after evidence and before writing a bug report or dispatching a repair (4-outcome gate: `PASS`, `KILL`, `CHAIN-REQUIRED`, `DOWNGRADE`).
+
 A missing required playbook blocks its mode; local playbooks never chain to another local playbook.
 
 ## Mode Detection

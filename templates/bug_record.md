@@ -12,7 +12,9 @@ owner: "[owner]"
 bug_id: "BUG-YYYY-MM-DD-NNN"
 title: "[short bug title]"
 bug_status: "open"
+validation_verdict: "pass"
 severity: "medium"
+chained_with: []
 reported_by: "[skill or operator]"
 first_observed: "YYYY-MM-DD"
 last_observed: "YYYY-MM-DD"
@@ -37,6 +39,7 @@ next_step: "/sg-fix BUG-YYYY-MM-DD-NNN"
 
 - Title: [short bug title]
 - Current status: `open`
+- Validation gate: PASS | DOWNGRADE (from [severity]) | CHAIN-REQUIRED (needs [signal]) | KILL
 - Severity: `medium`
 - Owner: [owner or unassigned]
 - Next command: `/sg-fix BUG-YYYY-MM-DD-NNN`

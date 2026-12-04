@@ -54,7 +54,7 @@ Normal flow: `generate protocol -> collect evidence -> log evidence -> route nex
 
 ## Durable And Security Boundaries
 
-`TEST_LOG.md` stores compact scenario history and pointers, never long logs. Failure or retest updates `shipglows_data/workflow/bugs/BUG-ID.md`; optional `BUGS.md` changes only when it already exists or the project workflow generates it.
+`TEST_LOG.md` stores compact scenario history and pointers, never long logs. Failure or retest updates `shipglows_data/workflow/bugs/BUG-ID.md`; optional `BUGS.md` changes only when it already exists or the project workflow generates it. Before creating or escalating a `BUG-ID.md` from a failure, apply `$SHIPGLOWS_ROOT/skills/references/bug-validation-gate.md` (`PASS`, `KILL`, `CHAIN-REQUIRED`, `DOWNGRADE`).
 
 Redact tokens, cookies, headers, private payloads/emails, PII, HAR, and sensitive screenshots. Large redacted evidence goes under `test-evidence/BUG-ID/`. Never commit or push.
 

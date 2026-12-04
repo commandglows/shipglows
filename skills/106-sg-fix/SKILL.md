@@ -40,6 +40,7 @@ Choose `regression-first`, `evidence-first`, or `exception-with-proof`. For non-
 ## Conditional Reference Map
 
 - For a `direct` classification, load `references/bug-fix-workflow.md` before bug-memory mutation or repair.
+- Load `bug-validation-gate.md` after evidence, before bug writes/fixes (`PASS|KILL|CHAIN-REQUIRED|DOWNGRADE`).
 - Before the first code write, load `implementation-excellence-preflight.md`, emit `🛡️ GARDE-FOUS`, then load `git-persistence-preflight.md`, `task-application-loop.md`, and `clean-code-quality-contract.md`.
 - Before selecting or claiming a retest surface, load `project-development-mode.md` and `references/bug-proof-and-reporting.md`.
 - Load `project-runtime-policy.md` for ShipGlows PM2 startup failures or crash loops.
@@ -74,7 +75,4 @@ Stop direct work when:
 
 ## Validation
 
-- `python3 -m unittest tools.test_106_sg_fix_compaction_contract tools.test_bug_proof_fidelity_contract tools.test_clean_code_quality_contract tools.test_owasp_application_security_contract tools.test_zombies_edge_case_contract`
-- `python3 tools/skill_budget_audit.py --skills-root skills --format markdown`
-- `python3 tools/shipglows_metadata_lint.py skills/106-sg-fix/references/bug-fix-workflow.md skills/106-sg-fix/references/bug-proof-and-reporting.md`
-- `tools/shipglows_sync_skills.sh --check --skill 106-sg-fix`
+Run `106-sg-fix`, `bug_proof_fidelity`, `clean_code_quality`, `owasp_application_security`, `zombies_edge_case`, and `bug_validation_gate` contract tests, `skill_budget_audit.py`, `shipglows_metadata_lint.py`, and `shipglows_sync_skills.sh --check --skill 106-sg-fix`.

@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-11-21"
+updated: "2026-12-04"
 status: active
 source_skill: 003-sg-bug
 scope: bug-evidence-routing
@@ -49,6 +49,10 @@ Load `$SHIPGLOWS_ROOT/skills/references/spec-driven-development-discipline.md`, 
 - `exception-with-proof`: regression automation is impractical; record why and name the alternate proof.
 
 Visual work keeps the stricter gate of the activation contract: a build, HTTP response, file signature, deployment or code diff never substitutes for rendered validation.
+
+## Validation Gate Before Report Or Repair
+
+After evidence and before creating a bug record or dispatching `106-sg-fix`, apply `skills/references/bug-validation-gate.md`: `PASS` proceeds, `KILL` drops without report or patch, `CHAIN-REQUIRED` holds until corroborated, and `DOWNGRADE` lowers severity with rationale.
 
 ## Apply Development Mode
 

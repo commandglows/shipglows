@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: "shipglows"
 created: "2026-06-10"
-updated: "2026-12-02"
+updated: "2026-12-04"
 status: active
 source_skill: 106-sg-fix
 scope: "bug-fix-workflow"
@@ -83,6 +83,8 @@ proof owner, scenario, proof type, and target or environment.
 ## Technical Triage
 
 Read only the 3-5 most relevant files and classify the bug as `direct` or `spec-first`.
+
+Apply `skills/references/bug-validation-gate.md` after evidence and before choosing `direct` or writing a bug file: `PASS` proceeds, `KILL` stops without a new bug record or patch, `CHAIN-REQUIRED` holds pending a corroborating signal or precondition, and `DOWNGRADE` adjusts severity explicitly before writing or fixing.
 
 Before choosing `direct`, verify:
 
