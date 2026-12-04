@@ -46,6 +46,19 @@ class BugValidationGateContractTests(unittest.TestCase):
             for verdict in VERDICTS:
                 self.assertIn(verdict, text, f"{path} missing {verdict}")
 
+    def test_audits_wire_the_gate_before_recording_findings(self) -> None:
+        self.assertIn("P1/P2 audit finding", self.gate)
+        consumers = (
+            ROOT / "skills" / "400-sg-audit" / "SKILL.md",
+            ROOT / "skills" / "010-sg-technical" / "references" / "technical-audit-protocol.md",
+        )
+        for path in consumers:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("bug-validation-gate.md", text, str(path))
+            for verdict in VERDICTS:
+                self.assertIn(verdict, text, f"{path} missing {verdict}")
+
+    def test_bug_template_records_the_verdict(self) -> None:
         template = (ROOT / "templates" / "bug_record.md").read_text(encoding="utf-8")
         self.assertIn("validation_verdict:", template)
         self.assertIn("chained_with:", template)

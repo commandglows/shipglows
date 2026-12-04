@@ -26,7 +26,7 @@ Start with actor, user outcome, observable success, linked systems, invariants, 
 
 Report Business metadata versions for business, brand and guideline contracts. Missing, stale, draft, low-confidence or unversioned material caps confidence; it cannot support an A for User Story Fit, Workflow Integrity, or Security.
 
-Audit is read-only unless exact fix scope is authorized explicitly or an active lifecycle contract grants it. Findings otherwise contain evidence, impact, findings and the proposed remediation only, proof gaps and a `Chantier potentiel` decision. Before any tracker write, load operational-record format, re-read the target immediately before a minimal change, and stop if the anchor remains ambiguous. Preserve traffic-first records and redact secrets, credentials, cookies, private payloads, customer data and raw logs.
+Audit is read-only unless exact fix scope is authorized explicitly or an active lifecycle contract grants it. Findings otherwise contain evidence, impact, findings and the proposed remediation only, proof gaps and a `Chantier potentiel` decision. Before reporting or recording a P1/P2 finding, apply `skills/references/bug-validation-gate.md` (`PASS`, `KILL`, `CHAIN-REQUIRED`, `DOWNGRADE`). Before any tracker write, load operational-record format, re-read the target immediately before a minimal change, and stop if the anchor remains ambiguous. Preserve traffic-first records and redact secrets, credentials, cookies, private payloads, customer data and raw logs.
 
 For authored code, apply `skills/references/clean-code-quality-contract.md` and report a proportional `Clean Code Gate`. Findings must identify concrete maintenance or correctness impact; preferences without evidence are not defects.
 
