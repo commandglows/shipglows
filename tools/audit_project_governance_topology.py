@@ -46,10 +46,11 @@ GENERATED_ROOT_NAMES = {
     "node_modules",
     "test-results",
 }
-# Test fixtures hold frozen snapshots of past corpora on purpose; they are data,
-# not live governance to migrate.
-SKIP_DIR_NAMES = GENERATED_ROOT_NAMES | {".git", "__pycache__", "fixtures"}
+SKIP_DIR_NAMES = GENERATED_ROOT_NAMES | {".git", "__pycache__"}
 GIT_SYMLINK_MODE = "120000"
+# A project declares frozen copies of a corpus (evidence snapshots, fixtures)
+# in .gitattributes, e.g. `tools/fixtures/** shipglows-governance-snapshot`.
+SNAPSHOT_ATTRIBUTE = "shipglows-governance-snapshot"
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,24 @@ def git_ignored(root: Path, paths: list[Path]) -> set[Path]:
     return {path for path, rel in zip(paths, rels) if rel in ignored}
 
 
+def git_declared_snapshots(root: Path, paths: list[Path]) -> set[Path]:
+    """Return the paths the project's .gitattributes declares as frozen corpus snapshots."""
+    if not paths or not is_git_worktree_root(root):
+        return set()
+    rels = [relative(path, root) for path in paths]
+    output = git_output(root, "check-attr", "-z", "--stdin", SNAPSHOT_ATTRIBUTE, stdin="\0".join(rels) + "\0")
+    if not output:
+        return set()
+    # -z output is a flat sequence of path, attribute, value triples.
+    fields = output.split("\0")
+    declared = {
+        fields[index]
+        for index in range(0, len(fields) - 2, 3)
+        if fields[index + 1] == SNAPSHOT_ATTRIBUTE and fields[index + 2] == "set"
+    }
+    return {path for path, rel in zip(paths, rels) if rel in declared}
+
+
 def git_symlink_target(root: Path, name: str) -> str | None:
     """Return the target Git records for a symlink entry, even when the checkout
     materialised it as a plain file (Windows with core.symlinks=false)."""
@@ -143,8 +162,8 @@ def governance_dirs(root: Path) -> list[Path]:
                 found.append(child)
                 continue
             pending.append(child)
-    ignored = git_ignored(root, found)
-    return sorted(path for path in found if path not in ignored)
+    excluded = git_ignored(root, found) | git_declared_snapshots(root, found)
+    return sorted(path for path in found if path not in excluded)
 
 
 def audit(root: Path) -> TopologyReport:

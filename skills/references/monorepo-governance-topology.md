@@ -112,7 +112,7 @@ When normalizing a monorepo:
 3. create surface subfolders only where the contract differs by surface
 4. delete duplicate shared-source docs after downstream references point to the canonical shared file
 
-`tools/audit_project_governance_topology.py` judges the versioned project, not the local disk: corpora in Git-ignored folders (local scratch copies) and under `fixtures/` (frozen test snapshots) are not migration sources, and `AGENTS.md` counts as the required symlink when the Git index records it as one (mode `120000` → `AGENT.md`) even if a `core.symlinks=false` checkout shows a plain file.
+`tools/audit_project_governance_topology.py` judges the versioned project, not the local disk: corpora in Git-ignored folders (local scratch copies) and in paths the project's `.gitattributes` marks `shipglows-governance-snapshot` (frozen evidence or fixture copies, declared explicitly) are not migration sources, and `AGENTS.md` counts as the required symlink when the Git index records it as one (mode `120000` → `AGENT.md`) even if a `core.symlinks=false` checkout shows a plain file.
 
 ## Maintenance Rule
 

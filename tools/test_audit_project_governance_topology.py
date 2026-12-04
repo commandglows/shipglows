@@ -142,11 +142,21 @@ class GovernanceTopologyAuditTests(unittest.TestCase):
         self.assertEqual(report.status, "compliant")
         self.assertEqual(report.migration_sources, [])
 
-    def test_frozen_fixture_snapshots_are_not_migration_sources(self) -> None:
-        temp, root = self.project()
-        self.addCleanup(temp.cleanup)
+    def test_declared_snapshot_corpora_are_not_migration_sources(self) -> None:
+        _, root = self.git_project()
+        (root / ".gitattributes").write_text(
+            "tools/fixtures/** shipglows-governance-snapshot\n", encoding="utf-8"
+        )
         (root / "tools" / "fixtures" / "case" / "frozen" / "shipglows_data").mkdir(parents=True)
         self.assertEqual(audit(root).status, "compliant")
+
+    def test_undeclared_fixture_corpus_still_requires_migration(self) -> None:
+        temp, root = self.project()
+        self.addCleanup(temp.cleanup)
+        (root / "tools" / "fixtures" / "case" / "shipglows_data").mkdir(parents=True)
+        report = audit(root)
+        self.assertEqual(report.status, "migration-required")
+        self.assertEqual(report.migration_sources, ["tools/fixtures/case/shipglows_data"])
 
     def test_agents_symlink_recorded_in_git_index_is_accepted_without_os_symlink(self) -> None:
         _, root = self.git_project()

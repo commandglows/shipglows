@@ -1,2 +1,4 @@
 # Byte-exact fixtures: frozen sha256 provenance must not see CRLF conversion.
 tools/fixtures/conditional_skill_routing/** -text
+# Frozen evidence snapshots: governance corpora copied here are data, not live docs to migrate.
+tools/fixtures/conditional_skill_routing/** shipglows-governance-snapshot
