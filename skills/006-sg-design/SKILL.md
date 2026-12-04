@@ -35,6 +35,9 @@ Load a gate's reference when it applies; full list: `references/design-reference
 - `$SHIPGLOWS_ROOT/skills/references/authenticated-experience-ui-contract.md` when authentication state changes global navigation.
 - `$SHIPGLOWS_ROOT/skills/references/blog-and-cms-experience-contract.md` when designing, implementing, auditing, or proving blog; `$SHIPGLOWS_ROOT/skills/references/public-author-and-social-identity-contract.md` for author cards, bylines, contact identity, or official social links.
 - `$SHIPGLOWS_ROOT/skills/600-sg-local-cloud-sync/references/sync-guidance-overlay-ui.md` for sync UI.
+- `$SHIPGLOWS_ROOT/skills/references/web-image-performance-contract.md` when creating, selecting, transforming, or auditing raster or SVG delivery assets.
+- `$SHIPGLOWS_ROOT/skills/references/web-typography-contract.md` when selecting, implementing, migrating, or auditing typography and font delivery.
+- `$SHIPGLOWS_ROOT/skills/references/ux-reference-intelligence.md` when a material journey, navigation model, common interaction, or visual direction needs cross-source convention evidence; load the shared `$SHIPGLOWS_ROOT/skills/references/ux-reference-connectors.md` only before selecting or using an external connector.
 
 ## Explicit Invocation Preflight
 
@@ -90,6 +93,7 @@ Every blocked report must include the exact next recovery route.
 
 ## Rules
 
+- Treat UX-reference providers as replaceable evidence adapters: current user evidence, accessibility, platform guidance, product/brand truth, and the project design system outrank pattern prevalence; preserve a complete fallback when no external connector is callable.
 - Always surface the token implementation handoff when centralization exists but site consumption is incomplete.
 - Verify visual claims with visible proof and specialist evidence, not only code scans.
 - Detail: `references/design-reference-index.md#rules-detail`.
