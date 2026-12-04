@@ -33,7 +33,8 @@ Compatibility core for broad audit orchestration. The activation, canonical-path
 2. If one domain is obvious, route directly to its owner; use this master only for cross-domain or cross-project consolidation.
 3. Before multi-domain fan-out, load the shared delegation and lifecycle references named by `../SKILL.md`. Parallelism is read-only and limited to disjoint project × domain cells. Every mutation returns to sequential owner execution unless a ready spec provides write-safe batches.
 4. Preserve findings-first reporting, bounded confidence, linked-system consequences, product-story coherence, documentation drift, design-system authority, and security/proof gaps. Never turn missing evidence into a passing grade.
-5. Durable audit/task records require the shared operational-record contract. Fixes require explicit authorization and the relevant owner workflow; never mutate logs, trackers, code, or docs during read-only fan-out.
+5. For web/UI cells, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` for optional complementary SEO/a11y/GEO evidence; unavailable Hoverify never blocks a cell.
+6. Durable audit/task records require the shared operational-record contract. Fixes require explicit authorization and the relevant owner workflow; never mutate logs, trackers, code, or docs during read-only fan-out.
 
 ## Direct Conditional Routes
 

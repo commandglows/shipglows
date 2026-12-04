@@ -80,7 +80,7 @@ Score the domains that apply:
 13. motion design tokens and reduced-motion behavior
 14. content, documentation, screenshot, and public-claim mismatches
 
-Treat unexplained visual literals, component-local styling bypasses, and first-paint/theme inconsistencies as design-system findings. Screenshots alone never prove accessibility.
+Treat unexplained visual literals, component-local styling bypasses, and first-paint/theme inconsistencies as design-system findings. Screenshots alone never prove accessibility. For rendered web UI, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` for optional `inspect_element`/`get_fonts`/`get_colors`/`capture_devices` evidence.
 
 ## Mandatory Checks
 

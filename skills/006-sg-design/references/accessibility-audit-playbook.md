@@ -48,7 +48,7 @@ Audit source is read-only. Operational records may be written only through the a
 
 ## Context Probes
 
-Inventory semantic landmarks/headings, images/media, forms and labels, custom roles, dialogs/popovers, live regions, keyboard handlers, tabindex, focus styles, reduced motion, drag/drop, help surfaces, and custom Flutter interaction widgets. Identify native/headless primitives before judging custom code. Visual screenshots alone never prove accessibility.
+Inventory semantic landmarks/headings, images/media, forms and labels, custom roles, dialogs/popovers, live regions, keyboard handlers, tabindex, focus styles, reduced motion, drag/drop, help surfaces, and custom Flutter interaction widgets. Identify native/headless primitives before judging custom code. Visual screenshots alone never prove accessibility. On a rendered web surface, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` for optional `audit_accessibility` evidence next to the code review; it never replaces it.
 
 ## Project Audit — Ten Phases
 

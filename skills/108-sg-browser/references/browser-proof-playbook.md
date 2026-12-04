@@ -31,7 +31,8 @@ next_step: none
 4. Use a screenshot for visual layout, blank/clipped/overlaid state, snapshot disagreement, or explicit request.
 5. Inspect console/network only when relevant or visible proof is incomplete; keep severe error count plus sanitized error family, method/path/status, redirect, timeout, or blocked state.
 6. For runtime apps, inspect reversible Settings/Support/Diagnostics/Debug/error-fallback surfaces and safe `Copy diagnostics`/`Copy logs` actions. Confirm redacted commit/build and Paris/UTC build-time headers when available.
-7. Decide only the requested objective.
+7. For SEO, accessibility, GEO, design or stack evidence, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` as optional complementary evidence; Playwright MCP stays the interaction lane.
+8. Decide only the requested objective.
 
 If screenshot and accessibility state disagree, evidence is `partial` or `blocked`. If a diagnostics surface is absent/auth-blocked/unsafe or clipboard extraction fails, name that limit before asking the operator.
 
