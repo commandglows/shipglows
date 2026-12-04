@@ -128,6 +128,19 @@ class AllSentencesTests(unittest.TestCase):
         self.assertEqual(report["files"][0]["normative_count"], 2)
         self.assertIn("read the project map before any substantial task", classes(report, "AGENT.md"))
 
+    def test_glob_stars_on_different_lines_do_not_erase_kept_text(self) -> None:
+        repo = Repo(self)
+        text = (
+            "- Scripts live in `cli/*.sh` and must stay POSIX.\n"
+            "- Never edit the generated block by hand without approval.\n"
+            "- Windows scripts live in `cli/windows/*.ps1` only.\n"
+        )
+        repo.write("CLAUDE.md", text)
+        repo.commit()
+        code, report = repo.report("--all-sentences", "CLAUDE.md")
+        self.assertEqual(code, 0)
+        self.assertEqual(report["files"][0]["missing"], 0)
+
 
 class ClassificationTests(unittest.TestCase):
     def setUp(self) -> None:

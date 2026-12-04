@@ -96,8 +96,11 @@ def haystack(text: str) -> str:
     Unlike extraction, the haystack keeps code blocks and headings: a rule
     copied anywhere in the new version counts as preserved.
     """
-    lines = [LIST_MARKER_RE.sub("", QUOTE_PREFIX_RE.sub("", line)) for line in text.splitlines()]
-    return normalize(" ".join(lines)).casefold()
+    # Emphasis is normalized per line: a lone `*` on one line (for example a
+    # `cli/*.sh` glob) must never pair with another line's `*` and erase the
+    # text in between.
+    lines = [normalize(LIST_MARKER_RE.sub("", QUOTE_PREFIX_RE.sub("", line))) for line in text.splitlines()]
+    return " ".join(line for line in lines if line).casefold()
 
 
 def strip_frontmatter(lines: list[str]) -> list[str]:
