@@ -208,6 +208,8 @@ et déconnexion sont conservées.
 
 Lancez le DevServer avec `s` ou `shipglows-dev`; n'invoquez pas `shipglows-devserver.ps1` directement. Les commandes ciblées `shipglows update`, `shipglows update status` et `shipglows rename rio <nom>` passent elles aussi par le runtime PowerShell 7.6.5 géré par ShipGlows. L'ancienne forme `shipglows update runtime` reste acceptée et est normalisée vers la mise à jour canonique. La première installation complète en ligne peut acquérir l'archive épinglée. Le mode hors ligne ne fonctionne qu'après validation locale du runtime ; sinon, reconnectez la machine et relancez l'installateur complet. Un échec de SHA, d'archive, de sonde, de verrou ou une corruption conserve le pointeur actif précédent. Une mise à jour aboutit même si une autre commande `shipglows-dev.exe` tourne : le launcher en cours d'exécution est renommé en `*.shipglows-old-*`, puis supprimé à l'installation suivante. Si la mise à jour échoue, le retour arrière restaure tous les fichiers qu'il peut et nomme les autres.
 
+Le contenu du runtime Windows est déclaré une seule fois dans `cli/windows/ShipGlows.RuntimeFiles.json` (`windows`, `bin`, `environment`, `cli`). `install-shipglows.ps1` lit ce manifeste dans l'archive avant d'extraire, puis en dérive l'extraction, la copie, les chemins gérés et la validation du paquet d'environnement. `install-devserver.ps1` en dérive les copies vers `runtime/bin`. Un fichier déclaré mais absent de l'archive fait échouer l'installation en le nommant. Pour ajouter ou retirer un fichier du runtime, modifiez uniquement ce manifeste.
+
 ## 🎯 Options d'installation
 
 Windows offre un parcours PowerShell natif sans WSL pour les tunnels et le

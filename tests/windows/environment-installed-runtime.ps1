@@ -36,21 +36,28 @@ function Fail([string]$Message) { throw $Message }
 try {
     $bootstrapText = [IO.File]::ReadAllText($bootstrap)
     $installerText = [IO.File]::ReadAllText($installer)
-    Assert-Contains $bootstrapText 'cli/\(\?:private_data\\\.py\|shipglows_readwise\\\.py\|readwise_oauth\\\.py\|environment/' 'Windows bootstrap does not use the closed private-data and environment package allowlist.'
+    # The closed runtime payload is declared once, in the manifest; installers derive from it.
+    $runtimeManifest = [IO.File]::ReadAllText((Join-Path $root 'cli\windows\ShipGlows.RuntimeFiles.json')) | ConvertFrom-Json
+    Assert-Contains $bootstrapText 'cli/windows/ShipGlows\\\.RuntimeFiles\\\.json' 'Windows bootstrap does not derive its closed package from the runtime manifest.'
+    Assert-Contains $installerText "'ShipGlows\.RuntimeFiles\.json'" 'Native installer does not derive runtime/bin from the runtime manifest.'
+    foreach ($cliFile in @('private_data.py','shipglows_readwise.py','readwise_oauth.py')) { if (@($runtimeManifest.cli) -notcontains $cliFile) { throw "Runtime manifest omits cli/$cliFile." } }
+    if (@($runtimeManifest.environment) -notcontains 'shipglows_environment.py') { throw 'Runtime manifest omits the environment package.' }
+    foreach ($lab in @('ShipGlows.ExtensionLab.js','ShipGlows.ObsidianLab.js')) {
+        if (@($runtimeManifest.windows) -notcontains $lab -or @($runtimeManifest.bin) -notcontains $lab) { throw "Runtime manifest does not ship $lab in cli/windows and runtime/bin." }
+    }
+    foreach ($binFile in @($runtimeManifest.bin)) { if (@($runtimeManifest.windows) -notcontains $binFile) { throw "Runtime manifest copies $binFile to bin without shipping it." } }
+    foreach ($declared in @(@($runtimeManifest.windows | ForEach-Object { "cli\windows\$_" }) + @($runtimeManifest.environment | ForEach-Object { "cli\environment\$_" }) + @($runtimeManifest.cli | ForEach-Object { "cli\$_" }))) {
+        if (-not (Test-Path -LiteralPath (Join-Path $root $declared) -PathType Leaf)) { throw "Runtime manifest declares a file the checkout does not have: $declared" }
+    }
     Assert-Contains $bootstrapText 'environmentDirectory\s*=\s*Join-Path\s+\$ShipglowsDir' 'Windows bootstrap does not target the selected runtime.'
     Assert-Contains $bootstrapText "'cli\\environment'" 'Windows bootstrap does not target runtime\cli\environment.'
-    Assert-Contains $bootstrapText "'ShipGlows\.ExtensionLab\.js'" 'Windows bootstrap does not include Extension Lab in its closed Windows package.'
-    Assert-Contains $bootstrapText "'bin/ShipGlows\.ExtensionLab\.js'" 'Windows bootstrap does not manage Extension Lab in runtime/bin.'
-    Assert-Contains $bootstrapText "'ShipGlows\.ObsidianLab\.js'" 'Windows bootstrap does not include Obsidian Lab in its closed Windows package.'
-    Assert-Contains $bootstrapText "'bin/ShipGlows\.ObsidianLab\.js'" 'Windows bootstrap does not manage Obsidian Lab in runtime/bin.'
     Assert-Contains $installerText "cli\\environment\\shipglows_environment\.py" 'Native installer does not validate the packaged environment command.'
     Assert-Contains $installerText "cli\\environment\\schemas\\shipglows-environment-v1\.schema\.json" 'Native installer does not validate the packaged environment schema.'
     Assert-Contains $installerText 'ShipGlows\.PowerShellBootstrap\.ps1' 'Native command wrappers do not route through the managed PowerShell bootstrap.'
     Assert-Contains $installerText '\$Name -in @\(''npm'',''npx'',''corepack'',''pnpm''\)' 'Node command wrappers do not scope native Rust activation to package-manager children.'
-    Assert-Contains $installerText 'RUSTUP_TOOLCHAIN=1\.97\.1' 'Node command wrappers do not activate the validated Rust baseline for native Tauri children.'
+    Assert-Contains $installerText 'RUSTUP_TOOLCHAIN=__SHIPGLOWS_RUST_VERSION__' 'Node command wrappers do not activate the validated Rust baseline for native Tauri children.'
+    Assert-Contains $installerText "Replace\('__SHIPGLOWS_RUST_VERSION__', \[string\]\(Get-SgToolCatalogEntry 'rust'" 'Node command wrappers do not take the Rust baseline from the shared tool catalog.'
     Assert-Contains $installerText 'CARGO=%USERPROFILE%\\\.cargo\\bin\\cargo\.exe' 'Node command wrappers do not expose a native Cargo proxy to Tauri.'
-    Assert-Contains $installerText "'ShipGlows\.ExtensionLab\.js'" 'Native installer does not copy Extension Lab into runtime/bin.'
-    Assert-Contains $installerText "'ShipGlows\.ObsidianLab\.js'" 'Native installer does not copy Obsidian Lab into runtime/bin.'
     Assert-Contains $installerText 'setlocal DisableDelayedExpansion' 'Application wrappers leak their child activation environment into the caller.'
     Assert-Contains ([IO.File]::ReadAllText($entrypoint)) "PSEdition -ne 'Core'" 'The installed frontend source does not refuse direct Desktop execution.'
 
@@ -64,25 +71,23 @@ try {
     $archiveEnvironment = Join-Path $archiveSource 'cli\environment'
     $archiveLocal = Join-Path $archiveSource 'local'
     New-Item -ItemType Directory -Path $archiveWindows,(Join-Path $archiveEnvironment 'schemas'),$archiveLocal -Force | Out-Null
-    foreach ($windowsFile in @('ShipGlows.CliLauncher.cs','ShipGlows.MenuSession.ps1','shipglows-menu.cmd','shipglows-menu.txt','shipglows-readwise.cmd','ShipGlows.DevServer.psm1','ShipGlows.RuntimeStatus.psm1','ShipGlows.FlutterSupervisor.ps1','ShipGlows.FlutterConfiguration.ps1','ShipGlows.SecretRun.ps1','ShipGlows.Backend.ps1','ShipGlows.BackendSupervisor.ps1','ShipGlows.ProjectCatalogRefresh.ps1','ShipGlows.CodexMcp.psm1','ShipGlows.MobileToolchain.psm1','ShipGlows.BuildArtifacts.psm1','ShipGlows.DiskHygiene.psm1','shipglows-build-artifacts.ps1','ShipGlows.McpCatalog.json','ShipGlows.ToolCatalog.json','ShipGlows.InstallerEngine.psm1','ShipGlows.InstallerConsole.psm1','ShipGlows.AgentInstructions.psm1','ShipGlows.Auth.psm1','ShipGlows.DeveloperCorpus.psm1','ShipGlows.ExtensionLab.js','ShipGlows.ObsidianLab.js','ShipGlows.PowerShellRuntime.psm1','ShipGlows.PowerShellRuntime.json','ShipGlows.PowerShellBootstrap.ps1','ShipGlows.WslTurso.psm1','shipglows-environment-provider.ps1','shipglows-devserver.ps1','shipglows.ps1','install-devserver.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $root "cli\windows\$windowsFile") -Destination (Join-Path $archiveWindows $windowsFile)
+    # The fixture archive is the checkout's declared payload plus an undeclared decoy the installer must leave out.
+    $declaredArchivePaths = @(@($runtimeManifest.windows | ForEach-Object { "cli/windows/$_" }) + @($runtimeManifest.environment | ForEach-Object { "cli/environment/$_" }) + @($runtimeManifest.cli | ForEach-Object { "cli/$_" }) + @('shipglows-version.json'))
+    foreach ($declared in $declaredArchivePaths) {
+        $fixtureDestination = Join-Path $archiveSource $declared.Replace('/','\')
+        New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureDestination) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $root $declared.Replace('/','\')) -Destination $fixtureDestination
     }
-    Copy-Item -LiteralPath (Join-Path $root 'shipglows-version.json') -Destination (Join-Path $archiveSource 'shipglows-version.json')
     Copy-Item -LiteralPath (Join-Path $root 'local\install_local.ps1') -Destination (Join-Path $archiveLocal 'install_local.ps1')
-    Copy-Item -LiteralPath (Join-Path $root 'cli\private_data.py') -Destination (Join-Path $archiveSource 'cli\private_data.py')
-    foreach ($readwiseFile in @('shipglows_readwise.py','readwise_oauth.py')) { Copy-Item -LiteralPath (Join-Path $root "cli\$readwiseFile") -Destination (Join-Path $archiveSource "cli\$readwiseFile") }
-    Copy-Item -LiteralPath (Join-Path $root 'cli\install-turso-cloud.sh') -Destination (Join-Path $archiveSource 'cli\install-turso-cloud.sh')
-    foreach ($pythonFile in @('__init__.py','adapters.py','core.py','mise_backend.py','preparation.py','shipglows_environment.py','tool_catalog.py','versions.py','windows_tauri_backend.py')) {
-        Copy-Item -LiteralPath (Join-Path $environmentSource $pythonFile) -Destination (Join-Path $archiveEnvironment $pythonFile)
-    }
-    Copy-Item -LiteralPath (Join-Path $environmentSource 'schemas\shipglows-environment-v1.schema.json') -Destination (Join-Path $archiveEnvironment 'schemas\shipglows-environment-v1.schema.json')
+    [IO.File]::WriteAllText((Join-Path $archiveWindows 'undeclared-decoy.txt'), 'not part of the runtime')
     $archive = Join-Path $tempRoot 'complete.zip'
     & (Join-Path $env:WINDIR 'System32\tar.exe') -a -cf $archive -C (Split-Path $archiveSource -Parent) (Split-Path $archiveSource -Leaf)
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete installer fixture archive.' }
     $extract = Join-Path $tempRoot 'archive-extract'
     New-Item -ItemType Directory -Path $extract | Out-Null
     $entries = @(Extract-ShipglowsWindowsFiles -ArchivePath $archive -DestinationPath $extract -FullMode $true)
-    if ($entries.Count -ne 46) { throw "Installer extracted $($entries.Count) files instead of the closed set of 46." }
+    if ($entries.Count -ne $declaredArchivePaths.Count) { throw "Installer extracted $($entries.Count) files instead of the $($declaredArchivePaths.Count) the runtime manifest declares." }
+    if ($entries -match 'undeclared-decoy\.txt$') { throw 'Installer extracted a file the runtime manifest does not declare.' }
     if (-not ($entries -match 'ShipGlows\.CliLauncher\.cs$')) { throw 'Installer did not extract the native CLI launcher source.' }
     if (-not ($entries -match 'ShipGlows\.ExtensionLab\.js$')) { throw 'Installer did not extract the Extension Lab runtime.' }
     if (-not ($entries -match 'ShipGlows\.ObsidianLab\.js$')) { throw 'Installer did not extract the Obsidian Lab runtime.' }
@@ -114,7 +119,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the incomplete installer fixture archive.' }
     $rejected = $false
     try { [void](Extract-ShipglowsWindowsFiles -ArchivePath $incompleteArchive -DestinationPath $extract -FullMode $true) }
-    catch { $rejected = $_.Exception.Message -match 'The ShipGlows archive is missing' }
+    catch { $rejected = $_.Exception.Message -match 'The ShipGlows archive is missing runtime files declared in ShipGlows\.RuntimeFiles\.json: cli/windows/ShipGlows\.FlutterSupervisor\.ps1$' }
     if (-not $rejected) { throw 'Installer accepted an incomplete environment package archive.' }
 
     $runtime = Join-Path $tempRoot 'runtime'

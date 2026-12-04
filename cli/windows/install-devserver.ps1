@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$ShipglowsDir = (Join-Path (Join-Path $env:USERPROFILE '.shipglows') 'runtime'),
     [string]$Workspace = (Join-Path $env:USERPROFILE 'ShipGlows'),
@@ -134,10 +134,13 @@ function Get-SgInstallerDiagnosticExcerpt {
 }
 
 $launcher = Join-Path $runtimeDir 'shipglows-devserver.ps1'
-foreach ($launcherModule in @('ShipGlows.CliLauncher.cs','ShipGlows.DevServer.psm1','ShipGlows.RuntimeStatus.psm1','ShipGlows.FlutterSupervisor.ps1','ShipGlows.FlutterConfiguration.ps1','ShipGlows.SecretRun.ps1','ShipGlows.ApiProxy.cjs','ShipGlows.Backend.ps1','ShipGlows.BackendSupervisor.ps1','ShipGlows.ProjectCatalogRefresh.ps1','ShipGlows.Auth.psm1','ShipGlows.MobileToolchain.psm1','ShipGlows.BuildArtifacts.psm1','ShipGlows.DiskHygiene.psm1','shipglows-build-artifacts.ps1','ShipGlows.McpCatalog.json','ShipGlows.ToolCatalog.json','ShipGlows.ExtensionLab.js','ShipGlows.ObsidianLab.js','ShipGlows.PowerShellRuntime.psm1','ShipGlows.PowerShellRuntime.json','ShipGlows.PowerShellBootstrap.ps1','shipglows.ps1')) {
+# runtime/bin copies come from the same manifest the bootstrap installs from.
+$runtimeManifestPath = Join-Path $sourceDir 'ShipGlows.RuntimeFiles.json'
+if (-not (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf)) { throw "Missing ShipGlows runtime manifest: $runtimeManifestPath" }
+$runtimeManifest = [IO.File]::ReadAllText($runtimeManifestPath) | ConvertFrom-Json
+foreach ($launcherModule in @($runtimeManifest.bin)) {
     Copy-Item -LiteralPath (Join-Path $sourceDir $launcherModule) -Destination $runtimeDir -Force
 }
-Copy-Item -LiteralPath (Join-Path $sourceDir 'shipglows-devserver.ps1') -Destination $launcher -Force
 $menuCommand = [IO.File]::ReadAllText((Join-Path $sourceDir 'shipglows-menu.cmd')) -replace '\r?\n', "`r`n"
 [IO.File]::WriteAllText((Join-Path $runtimeDir 'shipglows-menu.cmd'), $menuCommand, [Text.Encoding]::ASCII)
 Copy-Item -LiteralPath (Join-Path $sourceDir 'shipglows-menu.txt') -Destination $runtimeDir -Force
@@ -883,7 +886,11 @@ function Install-SgDefaultPython([string[]]$UvPaths, [string[]]$PythonPaths) {
 }
 
 function Assert-SgEnvironmentPythonPackage([string]$PythonPath, [string]$EnvironmentDirectory) {
-    $pythonFiles = @('__init__.py','adapters.py','core.py','mise_backend.py','preparation.py','shipglows_environment.py','tool_catalog.py','versions.py','windows_tauri_backend.py') | ForEach-Object { Join-Path $EnvironmentDirectory $_ }
+    # The package's modules are those the runtime manifest ships (cli/windows sits beside cli/environment).
+    $manifestPath = Join-Path (Split-Path -Parent $EnvironmentDirectory) 'windows\ShipGlows.RuntimeFiles.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Missing ShipGlows runtime manifest: $manifestPath" }
+    $pythonFiles = @(([IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json).environment | Where-Object { $_ -like '*.py' } | ForEach-Object { Join-Path $EnvironmentDirectory $_ })
+    if (-not $pythonFiles.Count) { throw 'The ShipGlows runtime manifest declares no environment Python modules.' }
     # Windows PowerShell 5.1 removes embedded double quotes while rebuilding a
     # native argv. Python accepts single-quoted literals, which survive that
     # boundary and keep the -c program intact.

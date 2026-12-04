@@ -238,9 +238,13 @@ with tempfile.TemporaryDirectory() as directory:
 
     copied_root = fixture / "copied-runtime"
     copied_environment = copied_root / "cli" / "environment"
-    copied_environment.mkdir(parents=True)
-    for name in ("__init__.py", "core.py", "preparation.py", "shipglows_environment.py", "versions.py"):
-        shutil.copy2(ROOT / "cli" / "environment" / name, copied_environment / name)
+    # Reproduce the installed layout from the runtime manifest, not from a restated file list.
+    runtime_manifest = json.loads((ROOT / "cli" / "windows" / "ShipGlows.RuntimeFiles.json").read_text(encoding="utf-8"))
+    installed = [f"cli/environment/{name}" for name in runtime_manifest["environment"]]
+    installed += [f"cli/windows/{name}" for name in runtime_manifest["windows"] if name == "ShipGlows.ToolCatalog.json"]
+    for relative in installed:
+        (copied_root / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, copied_root / relative)
     process = subprocess.run(
         [sys.executable, str(copied_environment / "shipglows_environment.py"), "inspect", "--project", str(project), "--state-root", str(state_root)],
         check=False,

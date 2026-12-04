@@ -142,11 +142,29 @@ function Extract-ShipglowsWindowsFiles([string]$ArchivePath, [string]$Destinatio
         $entries += $versionEntries[0]
     }
     if ($FullMode) {
-        $entries += @($archiveEntries | Where-Object { $_ -match '^[^/]+/cli/windows/(ShipGlows\.CliLauncher\.cs|ShipGlows\.MenuSession\.ps1|shipglows-menu\.cmd|shipglows-menu\.txt|shipglows-readwise\.cmd|ShipGlows\.DevServer\.psm1|ShipGlows\.RuntimeStatus\.psm1|ShipGlows\.FlutterSupervisor\.ps1|ShipGlows\.FlutterConfiguration\.ps1|ShipGlows\.SecretRun\.ps1|ShipGlows\.ApiProxy\.cjs|ShipGlows\.Backend\.ps1|ShipGlows\.BackendSupervisor\.ps1|ShipGlows\.ProjectCatalogRefresh\.ps1|ShipGlows\.CodexMcp\.psm1|ShipGlows\.MobileToolchain\.psm1|ShipGlows\.BuildArtifacts\.psm1|ShipGlows\.DiskHygiene\.psm1|shipglows-build-artifacts\.ps1|ShipGlows\.McpCatalog\.json|ShipGlows\.ToolCatalog\.json|ShipGlows\.InstallerEngine\.psm1|ShipGlows\.InstallerConsole\.psm1|ShipGlows\.AgentInstructions\.psm1|ShipGlows\.Auth\.psm1|ShipGlows\.DeveloperCorpus\.psm1|ShipGlows\.ExtensionLab\.js|ShipGlows\.ObsidianLab\.js|ShipGlows\.PowerShellRuntime\.psm1|ShipGlows\.PowerShellRuntime\.json|ShipGlows\.PowerShellBootstrap\.ps1|ShipGlows\.WslTurso\.psm1|shipglows-environment-provider\.ps1|shipglows-devserver\.ps1|shipglows\.ps1|install-devserver\.ps1)$' })
-        $entries += @($archiveEntries | Where-Object { $_ -match '^[^/]+/cli/(?:private_data\.py|shipglows_readwise\.py|readwise_oauth\.py|environment/(?:__init__\.py|adapters\.py|core\.py|mise_backend\.py|preparation\.py|shipglows_environment\.py|tool_catalog\.py|versions\.py|windows_tauri_backend\.py|schemas/shipglows-environment-v1\.schema\.json))$' })
-        $entries += @($archiveEntries | Where-Object { $_ -match '^[^/]+/cli/install-turso-cloud\.sh$' })
-        $entries += @($archiveEntries | Where-Object { $_ -match '^[^/]+/shipglows-version\.json$' })
-        if ($entries.Count -ne 51) { Fail 'The ShipGlows archive is missing the native CLI launcher, Flutter configuration, Windows DevServer, runtime status, version metadata, ShipGlows command, build-artifact helper, Extension/Obsidian Lab, managed PowerShell runtime, MCP catalog, WSL/Turso bootstrap, developer corpus channel, project catalogue refresher, Flutter supervisor, installer engine/UI, authentication, agent instructions, provider, environment control-plane, or private-data control-plane files.' }
+        # The archive declares its own runtime payload (cli/windows/ShipGlows.RuntimeFiles.json):
+        # read it first, then extract exactly the files it lists, naming any that are missing.
+        $manifestEntries = @($archiveEntries | Where-Object { $_ -match '^[^/]+/cli/windows/ShipGlows\.RuntimeFiles\.json$' })
+        if ($manifestEntries.Count -ne 1) { Fail 'The ShipGlows archive is missing its runtime manifest cli/windows/ShipGlows.RuntimeFiles.json.' }
+        $archivePrefix = $manifestEntries[0].Substring(0, $manifestEntries[0].IndexOf('/') + 1)
+        & $tarPath -xf $ArchivePath -C $DestinationPath $manifestEntries[0]
+        if ($LASTEXITCODE -ne 0) { Fail 'Could not extract the ShipGlows runtime manifest.' }
+        try { $runtimeManifest = [IO.File]::ReadAllText((Join-Path $DestinationPath $manifestEntries[0])) | ConvertFrom-Json }
+        catch { Fail 'The ShipGlows runtime manifest is not valid JSON.' }
+        if ([int]$runtimeManifest.schemaVersion -ne 1) { Fail 'The ShipGlows runtime manifest has an unsupported schemaVersion.' }
+        $declared = @(
+            @($runtimeManifest.windows | ForEach-Object { "cli/windows/$_" }) +
+            @($runtimeManifest.environment | ForEach-Object { "cli/environment/$_" }) +
+            @($runtimeManifest.cli | ForEach-Object { "cli/$_" }) +
+            @('shipglows-version.json')
+        )
+        foreach ($relative in $declared) {
+            if ($relative -notmatch '^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$' -or $relative -match '(^|/)\.\.?(/|$)') { Fail "The ShipGlows runtime manifest declares an unsafe path: $relative" }
+        }
+        $available = [Collections.Generic.HashSet[string]]::new([string[]]$archiveEntries)
+        $missing = @($declared | Where-Object { -not $available.Contains($archivePrefix + $_) })
+        if ($missing.Count) { Fail "The ShipGlows archive is missing runtime files declared in ShipGlows.RuntimeFiles.json: $($missing -join ', ')" }
+        $entries += @($declared | ForEach-Object { $archivePrefix + $_ })
     }
 
     & $tarPath -xf $ArchivePath -C $DestinationPath $entries
@@ -230,19 +248,10 @@ function Assert-PowerShellSyntax([string]$Path) {
     }
 }
 
-function Assert-EnvironmentPackage([string]$EnvironmentDirectory) {
-    $required = @(
-        '__init__.py',
-        'adapters.py',
-        'core.py',
-        'mise_backend.py',
-        'preparation.py',
-        'shipglows_environment.py',
-        'tool_catalog.py',
-        'versions.py',
-        'windows_tauri_backend.py',
-        'schemas\shipglows-environment-v1.schema.json'
-    )
+function Assert-EnvironmentPackage([string]$EnvironmentDirectory, [string[]]$RequiredFiles) {
+    # RequiredFiles is the manifest's environment list; the package shape is not restated here.
+    if (-not $RequiredFiles -or -not $RequiredFiles.Count) { Fail 'The ShipGlows runtime manifest declares no environment files.' }
+    $required = @($RequiredFiles | ForEach-Object { $_.Replace('/','\') })
     foreach ($relativePath in $required) {
         $path = Join-Path $EnvironmentDirectory $relativePath
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail "Installed environment control-plane file not found: $path" }
@@ -525,37 +534,40 @@ try {
                 }
         )
         if ($environmentCandidates.Count -ne 1) { Fail 'Environment control-plane directory was not found in the archive.' }
-        $windowsFiles = @('ShipGlows.CliLauncher.cs','ShipGlows.MenuSession.ps1','shipglows-menu.cmd','shipglows-menu.txt','shipglows-readwise.cmd','ShipGlows.DevServer.psm1','ShipGlows.RuntimeStatus.psm1','ShipGlows.FlutterSupervisor.ps1','ShipGlows.FlutterConfiguration.ps1','ShipGlows.SecretRun.ps1','ShipGlows.ApiProxy.cjs','ShipGlows.Backend.ps1','ShipGlows.BackendSupervisor.ps1','ShipGlows.ProjectCatalogRefresh.ps1','ShipGlows.CodexMcp.psm1','ShipGlows.MobileToolchain.psm1','ShipGlows.BuildArtifacts.psm1','ShipGlows.DiskHygiene.psm1','shipglows-build-artifacts.ps1','ShipGlows.McpCatalog.json','ShipGlows.ToolCatalog.json','ShipGlows.InstallerEngine.psm1','ShipGlows.InstallerConsole.psm1','ShipGlows.AgentInstructions.psm1','ShipGlows.Auth.psm1','ShipGlows.DeveloperCorpus.psm1','ShipGlows.ExtensionLab.js','ShipGlows.ObsidianLab.js','ShipGlows.PowerShellRuntime.psm1','ShipGlows.PowerShellRuntime.json','ShipGlows.PowerShellBootstrap.ps1','ShipGlows.WslTurso.psm1','shipglows-environment-provider.ps1','shipglows-devserver.ps1','shipglows.ps1','install-devserver.ps1')
-        $pythonFiles = @('__init__.py','adapters.py','core.py','mise_backend.py','preparation.py','shipglows_environment.py','tool_catalog.py','versions.py','windows_tauri_backend.py')
-        $managedRelativePaths = @($windowsFiles | ForEach-Object { "cli/windows/$_" }) + @($pythonFiles | ForEach-Object { "cli/environment/$_" }) + @('cli/private_data.py','cli/shipglows_readwise.py','cli/readwise_oauth.py','cli/environment/schemas/shipglows-environment-v1.schema.json','cli/install-turso-cloud.sh','shipglows-version.json','private_data.py') + @('bin/ShipGlows.CliLauncher.cs','bin/shipglows-dev.exe','bin/sg.exe','bin/ShipGlows.DevServer.psm1','bin/ShipGlows.RuntimeStatus.psm1','bin/ShipGlows.FlutterSupervisor.ps1','bin/ShipGlows.FlutterConfiguration.ps1','bin/ShipGlows.Backend.ps1','bin/ShipGlows.BackendSupervisor.ps1','bin/ShipGlows.ProjectCatalogRefresh.ps1','bin/ShipGlows.Auth.psm1','bin/ShipGlows.MobileToolchain.psm1','bin/ShipGlows.McpCatalog.json','bin/ShipGlows.ToolCatalog.json','bin/ShipGlows.BuildArtifacts.psm1','bin/ShipGlows.DiskHygiene.psm1','bin/shipglows-build-artifacts.ps1','bin/ShipGlows.ExtensionLab.js','bin/ShipGlows.ObsidianLab.js','bin/ShipGlows.PowerShellRuntime.psm1','bin/ShipGlows.PowerShellRuntime.json','bin/ShipGlows.PowerShellBootstrap.ps1','bin/shipglows-devserver.ps1','bin/shipglows.ps1')
+        # Every runtime file list below comes from the manifest the archive declared; none is restated here.
+        $runtimeManifest = [IO.File]::ReadAllText((Join-Path $windowsCandidates[0].FullName 'ShipGlows.RuntimeFiles.json')) | ConvertFrom-Json
+        $windowsFiles = @($runtimeManifest.windows)
+        $environmentFiles = @($runtimeManifest.environment)
+        $cliFiles = @($runtimeManifest.cli)
+        $binFiles = @($runtimeManifest.bin)
+        foreach ($binFile in $binFiles) { if ($windowsFiles -notcontains $binFile) { Fail "The ShipGlows runtime manifest copies $binFile to bin but does not ship it in cli/windows." } }
+        $managedRelativePaths = @($windowsFiles | ForEach-Object { "cli/windows/$_" }) + @($environmentFiles | ForEach-Object { "cli/environment/$_" }) + @($cliFiles | ForEach-Object { "cli/$_" }) + @('shipglows-version.json','private_data.py') + @($binFiles | ForEach-Object { "bin/$_" }) + @('bin/shipglows-dev.exe','bin/sg.exe')
         $actionGeneratedRelativePaths = @('bin/shipglows-dev.exe','bin/sg.exe')
         $stagedWindows = Join-Path $payloadRoot 'cli\windows'
         $stagedCli = Join-Path $payloadRoot 'cli'
         $stagedEnvironment = Join-Path $payloadRoot 'cli\environment'
         $stagedBin = Join-Path $payloadRoot 'bin'
-        New-Item -ItemType Directory -Path $stagedWindows,(Join-Path $stagedEnvironment 'schemas'),$stagedBin -Force | Out-Null
+        New-Item -ItemType Directory -Path $stagedWindows,$stagedEnvironment,$stagedBin -Force | Out-Null
         foreach ($windowsFile in $windowsFiles) {
             Copy-Item -LiteralPath (Join-Path $windowsCandidates[0].FullName $windowsFile) -Destination (Join-Path $stagedWindows $windowsFile)
             if ([IO.Path]::GetExtension($windowsFile) -in @('.ps1','.psm1')) { Assert-PowerShellSyntax -Path (Join-Path $stagedWindows $windowsFile) }
         }
-        $privateDataSource = Join-Path (Split-Path -Parent $windowsCandidates[0].FullName) 'private_data.py'
-        if (-not (Test-Path -LiteralPath $privateDataSource -PathType Leaf)) { Fail 'Private-data control-plane script was not found in the archive.' }
-        Copy-Item -LiteralPath $privateDataSource -Destination (Join-Path $payloadRoot 'cli\private_data.py')
-        Copy-Item -LiteralPath $privateDataSource -Destination (Join-Path $payloadRoot 'private_data.py')
-        foreach ($readwiseFile in @('shipglows_readwise.py','readwise_oauth.py')) {
-            $readwiseSource = Join-Path (Split-Path -Parent $windowsCandidates[0].FullName) $readwiseFile
-            if (-not (Test-Path -LiteralPath $readwiseSource -PathType Leaf)) { Fail "Readwise CLI file was not found in the archive: $readwiseFile" }
-            Copy-Item -LiteralPath $readwiseSource -Destination (Join-Path $stagedCli $readwiseFile)
+        $cliSourceRoot = Split-Path -Parent $windowsCandidates[0].FullName
+        foreach ($cliFile in $cliFiles) {
+            $cliSource = Join-Path $cliSourceRoot $cliFile
+            if (-not (Test-Path -LiteralPath $cliSource -PathType Leaf)) { Fail "ShipGlows CLI file was not found in the archive: cli/$cliFile" }
+            Copy-Item -LiteralPath $cliSource -Destination (Join-Path $stagedCli $cliFile)
         }
+        # The private-data control plane is also exposed at the runtime root.
+        Copy-Item -LiteralPath (Join-Path $stagedCli 'private_data.py') -Destination (Join-Path $payloadRoot 'private_data.py')
         Copy-Item -LiteralPath $versionCandidates[0].FullName -Destination (Join-Path $payloadRoot 'shipglows-version.json')
-        foreach ($pythonFile in $pythonFiles) { Copy-Item -LiteralPath (Join-Path $environmentCandidates[0].FullName $pythonFile) -Destination (Join-Path $stagedEnvironment $pythonFile) }
-        Copy-Item -LiteralPath (Join-Path $environmentCandidates[0].FullName 'schemas\shipglows-environment-v1.schema.json') -Destination (Join-Path $stagedEnvironment 'schemas\shipglows-environment-v1.schema.json')
-        $tursoInstallerSource = Join-Path (Split-Path $windowsCandidates[0].FullName -Parent) 'install-turso-cloud.sh'
-        if (-not (Test-Path -LiteralPath $tursoInstallerSource -PathType Leaf)) { Fail 'Bundled Turso Cloud installer was not found in the extracted payload.' }
-        Copy-Item -LiteralPath $tursoInstallerSource -Destination (Join-Path $stagedCli 'install-turso-cloud.sh')
-        Assert-EnvironmentPackage -EnvironmentDirectory $stagedEnvironment
-        foreach ($launcherModule in @('ShipGlows.CliLauncher.cs','ShipGlows.DevServer.psm1','ShipGlows.RuntimeStatus.psm1','ShipGlows.FlutterSupervisor.ps1','ShipGlows.FlutterConfiguration.ps1','ShipGlows.SecretRun.ps1','ShipGlows.ApiProxy.cjs','ShipGlows.Backend.ps1','ShipGlows.BackendSupervisor.ps1','ShipGlows.ProjectCatalogRefresh.ps1','ShipGlows.Auth.psm1','ShipGlows.MobileToolchain.psm1','ShipGlows.BuildArtifacts.psm1','ShipGlows.DiskHygiene.psm1','shipglows-build-artifacts.ps1','ShipGlows.McpCatalog.json','ShipGlows.ToolCatalog.json','ShipGlows.ExtensionLab.js','ShipGlows.ObsidianLab.js','ShipGlows.PowerShellRuntime.psm1','ShipGlows.PowerShellRuntime.json','ShipGlows.PowerShellBootstrap.ps1','shipglows.ps1')) { Copy-Item -LiteralPath (Join-Path $stagedWindows $launcherModule) -Destination (Join-Path $stagedBin $launcherModule) }
-        Copy-Item -LiteralPath (Join-Path $stagedWindows 'shipglows-devserver.ps1') -Destination (Join-Path $stagedBin 'shipglows-devserver.ps1')
+        foreach ($environmentFile in $environmentFiles) {
+            $environmentDestination = Join-Path $stagedEnvironment $environmentFile
+            New-Item -ItemType Directory -Path (Split-Path -Parent $environmentDestination) -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $environmentCandidates[0].FullName $environmentFile) -Destination $environmentDestination
+        }
+        Assert-EnvironmentPackage -EnvironmentDirectory $stagedEnvironment -RequiredFiles $environmentFiles
+        foreach ($binFile in $binFiles) { Copy-Item -LiteralPath (Join-Path $stagedWindows $binFile) -Destination (Join-Path $stagedBin $binFile) }
     }
     $versionDocument = [IO.File]::ReadAllText((Join-Path $payloadRoot 'shipglows-version.json')) | ConvertFrom-Json
     if ([string]$versionDocument.version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') { Fail 'ShipGlows runtime version metadata is invalid.' }

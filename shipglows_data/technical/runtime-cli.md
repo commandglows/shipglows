@@ -435,7 +435,7 @@ target the environment root, never only the nested application directory.
 
 `s obsidian-lab -ProjectPath <plugin>` accepts an already-built specialized Obsidian plugin and never runs repository scripts. It hashes and checks the local BRAT artifact set, creates a disposable profile and vault under the ShipGlows runtime, binds CDP to loopback, launches Obsidian 1.12.7+ with that exact profile, and distinguishes artifact, host-load, interaction, visual, and diagnostic states. `-InteractionCommand <id>` runs one registered command; `-ClickSelector <css>` clicks only one exact match; `-VisualSelector <css>` returns bounded text, geometry, visibility, and computed CSS; `-Screenshot` retains visual evidence outside the disposable run. JSON groups screenshot status/path/viewport and DOM evidence under `visual`. The exact Lab process tree is stopped and the temporary profile/vault are removed. This separates local Obsidian data but does not sandbox hostile plugin code from the Windows account.
 
-The full Windows bootstrap must package `ShipGlows.ExtensionLab.js` and `ShipGlows.ObsidianLab.js` in both `cli/windows` and `runtime/bin` through the managed-file transaction.
+The full Windows bootstrap must package `ShipGlows.ExtensionLab.js` and `ShipGlows.ObsidianLab.js` in both `cli/windows` and `runtime/bin` through the managed-file transaction; both are declared in the `windows` and `bin` lists of `cli/windows/ShipGlows.RuntimeFiles.json`.
 
 See `skills/references/browser-extension-lab.md` for agent semantics and `shipglows_data/technical/operator-guides/browser-extension-lab.md` for the beginner journey.
 
