@@ -17,6 +17,7 @@ VERIFY = ROOT / "skills/103-sg-verify/references/verification-baseline.md"
 END = ROOT / "skills/104-sg-end/SKILL.md"
 BLOCK = ROOT / "cli/windows/ShipGlows.AgentInstructions.psm1"
 TEST_POLICY_SURFACES = (
+    ROOT / "skills/references/astro-site-playbook.md",
     ROOT / "skills/references/flutter-engineering-playbook.md",
     ROOT / "skills/references/flutter-quality-playbook.md",
     ROOT / "skills/references/operator-roles/flutter-specialist.md",
@@ -92,7 +93,18 @@ class RequirementStickinessTests(unittest.TestCase):
             self.assertIn(phrase, text)
 
     def test_policy_surfaces_allow_checks_and_gate_builds(self) -> None:
-        stale = re.compile(r"only when the operator asks or a bug is confirmed|unless requested or a bug is confirmed")
+        stale = re.compile(
+            r"only when the operator asks or a bug is confirmed"
+            r"|unless requested or a bug is confirmed"
+            r"|run only on explicit request or on a confirmed bug"
+            r"|only on request or for a confirmed bug"
+            r"|run only on request or a confirmed bug"
+            r"|No lint or test before commit"
+            r"|No build, test, golden, analyze or CI run happened unless requested"
+            r"|Silent `flutter analyze`, `flutter test`"
+            r"|running `flutter analyze` or `flutter test` unasked"
+            r"|no lint,"
+        )
         for path in TEST_POLICY_SURFACES:
             self.assertIsNone(stale.search(read(path)), path)
         block = read(BLOCK)

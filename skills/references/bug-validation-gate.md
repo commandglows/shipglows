@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-04"
-updated: "2026-12-04"
+updated: "2026-12-05"
 status: active
 source_skill: 003-sg-bug
 scope: bug-validation-gate
@@ -23,6 +23,7 @@ linked_systems:
   - templates/bug_record.md
   - skills/400-sg-audit/SKILL.md
   - skills/010-sg-technical/references/technical-audit-protocol.md
+  - skills/references/adversarial-code-review-playbook.md
 depends_on: []
 supersedes: []
 evidence:
@@ -50,7 +51,7 @@ proposing a code repair (`106-sg-fix`), or reporting a confirmed defect to the
 operator. Audits apply it to each P1/P2 audit finding before reporting it or
 writing it to `AUDIT_LOG.md` or `TASKS.md`: `KILL` drops it, `CHAIN-REQUIRED`
 lists it as needing corroboration instead of a task, and `DOWNGRADE` records
-the lowered severity.
+the lowered severity. In adversarial code reviews (`skills/references/adversarial-code-review-playbook.md`), any `KILL`-triaged candidate stays visible in the review's `Dismissed / Écarté` ledger with its one-line factual rationale so the operator can overrule a filter.
 
 ## The Four Canonical Verdicts
 

@@ -266,6 +266,85 @@ class ZoneMemoryTests(unittest.TestCase):
         self.assertEqual(0, ok_cli.returncode)
         self.assertEqual("attention", json.loads(ok_cli.stdout)["verdict"])
 
+    def test_rust_and_vue_blast_radius_and_blocking_invariant(self) -> None:
+        crate = self.root / "app" / "src-tauri"
+        (crate / "src" / "auth").mkdir(parents=True, exist_ok=True)
+        (crate / "Cargo.toml").write_text('[package]\nname = "sample"\n', encoding="utf-8")
+        (crate / "src" / "auth" / "guard.rs").write_text(
+            "pub fn require_owner() -> bool { true }\n",
+            encoding="utf-8",
+        )
+        (crate / "src" / "commands.rs").write_text(
+            "use crate::auth::guard::require_owner;\n"
+            "#[tauri::command]\n"
+            "pub fn save_state() -> bool { require_owner() }\n",
+            encoding="utf-8",
+        )
+        (self.root / "ext" / "src" / "utils").mkdir(parents=True, exist_ok=True)
+        (self.root / "ext" / "src" / "utils" / "state.ts").write_text(
+            "export function syncState() { return true; }\n",
+            encoding="utf-8",
+        )
+        (self.root / "ext" / "src" / "App.vue").write_text(
+            "<script setup lang=\"ts\">\nimport { syncState } from '@/utils/state';\nsyncState();\n</script>\n",
+            encoding="utf-8",
+        )
+        blocking = ZoneMemoryEntry(
+            id="tauri-auth-guard",
+            title="Never drop Rust owner guard",
+            severity="blocking",
+            status="active",
+            touches=("app/src-tauri/src/auth/**",),
+            author="Diane",
+            created="2026-12-05",
+            updated="2026-12-05",
+            decided=("Enforce require_owner on Tauri state writes",),
+            ruled_out=("Renderer-only auth check",),
+            watch_out=("Check Tauri IPC callers",),
+            source_path="shipglows_data/memory/tauri-auth-guard.md",
+            sha256="",
+        )
+        write_zone_memory_entry(self.root, blocking)
+
+        rust_report = run_precommit_check(self.root, changed_paths=["app/src-tauri/src/auth/guard.rs"])
+        self.assertEqual("blocked", rust_report["verdict"])
+        self.assertEqual(["tauri-auth-guard"], rust_report["unacknowledged_blocking"])
+        self.assertEqual(["app/src-tauri/src/commands.rs"], rust_report["blast_radius"]["direct_dependents"])
+        self.assertIn("tauri:save_state", rust_report["blast_radius"]["affected_routes"])
+
+        overridden = run_precommit_check(
+            self.root,
+            changed_paths=["app/src-tauri/src/auth/guard.rs"],
+            overrides={"tauri-auth-guard": "Verified owner check remains enforced"},
+        )
+        self.assertEqual("attention", overridden["verdict"])
+
+        vue_report = run_precommit_check(self.root, changed_paths=["ext/src/utils/state.ts"])
+        self.assertEqual("attention", vue_report["verdict"])
+        self.assertEqual(["ext/src/App.vue"], vue_report["blast_radius"]["direct_dependents"])
+
+    def test_lifecycle_wiring_of_zone_memory_and_impact_gate(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        wired_paths = (
+            "skills/references/implementation-excellence-preflight.md",
+            "skills/102-sg-start/references/implementation-and-proof.md",
+            "skills/103-sg-verify/references/verification-baseline.md",
+            "skills/103-sg-verify/references/verification-excellence.md",
+            "skills/104-sg-end/references/closure-bookkeeping-playbook.md",
+            "skills/001-sg-build/references/build-delivery-route.md",
+            "skills/005-sg-ship/references/ship-execution-playbook.md",
+            "skills/106-sg-fix/references/bug-fix-workflow.md",
+            "skills/references/adversarial-code-review-playbook.md",
+            "skills/references/git-milestone-delivery-contract.md",
+        )
+        for rel_path in wired_paths:
+            text = (repo_root / rel_path).read_text(encoding="utf-8")
+            self.assertIn("skills/references/zone-memory-and-impact-gate.md", text, rel_path)
+            self.assertTrue(
+                "tools.zone_memory" in text or "zone_memory.py" in text,
+                f"{rel_path}: missing zone_memory CLI wiring",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

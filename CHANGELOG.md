@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.16.2"
+artifact_version: "0.16.3"
 project: "shipglows"
 created: "2026-04-25"
 updated: "2026-12-05"
@@ -33,6 +33,8 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 # ShipGlows Changelog
 
 ## [Unreleased]
+
+- Extended `tools/code_context_graph.py` (schema `2.2`) to Rust (`.rs`, `#[tauri::command]` IPC routes) and Vue (`.vue`, `@/` aliases), wired `skills/references/zone-memory-and-impact-gate.md` (`tools/zone_memory.py check`) across pre-write, checkpoint, bug-fix, adversarial review, verification, closure, shipping, and milestone delivery playbooks, added the transparent `Dismissed / Écarté` ledger to `skills/references/adversarial-code-review-playbook.md`, and aligned `astro-site-playbook.md`, `flutter-quality-playbook.md`, and `flutter-engineering-playbook.md` with risk-proportionate autonomous checks (`tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_010_sg_technical_contract.py`, `tools/test_requirement_stickiness_contract.py`).
 
 - Added scoped zone memory (`shipglows_data/memory/*.md`), `blocking` vs `guidance` invariants, deterministic TypeScript/JavaScript/Astro/Dart `package:` dependency & reverse blast-radius indexing (`tools/code_context_graph.py` schema `2.1`), `code-docs-map.md` pre-commit alignment & invariant checks (`tools/zone_memory.py`), capsule/MCP integration (`tools/context_capsule.py`, `tools/codebase-mcp/server.py`), and governance reference `skills/references/zone-memory-and-impact-gate.md`. Tests: `tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_context_capsule.py`.
 
@@ -480,6 +482,8 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 - README, workflow doctrine, help, and chantier tracking now present `001-sg-build` as the recommended end-user entrypoint while preserving atomic skills for expert control and recovery.
 
 ## [Unreleased]
+
+- Extended `tools/code_context_graph.py` (schema `2.2`) to Rust (`.rs`, `#[tauri::command]` IPC routes) and Vue (`.vue`, `@/` aliases), wired `skills/references/zone-memory-and-impact-gate.md` (`tools/zone_memory.py check`) across pre-write, checkpoint, bug-fix, adversarial review, verification, closure, shipping, and milestone delivery playbooks, added the transparent `Dismissed / Écarté` ledger to `skills/references/adversarial-code-review-playbook.md`, and aligned `astro-site-playbook.md`, `flutter-quality-playbook.md`, and `flutter-engineering-playbook.md` with risk-proportionate autonomous checks (`tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_010_sg_technical_contract.py`, `tools/test_requirement_stickiness_contract.py`).
 
 - Added scoped zone memory (`shipglows_data/memory/*.md`), `blocking` vs `guidance` invariants, deterministic TypeScript/JavaScript/Astro/Dart `package:` dependency & reverse blast-radius indexing (`tools/code_context_graph.py` schema `2.1`), `code-docs-map.md` pre-commit alignment & invariant checks (`tools/zone_memory.py`), capsule/MCP integration (`tools/context_capsule.py`, `tools/codebase-mcp/server.py`), and governance reference `skills/references/zone-memory-and-impact-gate.md`. Tests: `tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_context_capsule.py`.
 

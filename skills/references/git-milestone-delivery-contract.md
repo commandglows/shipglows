@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-09-01"
+updated: "2026-12-05"
 status: active
 source_skill: 900-shipglows-core
 scope: git-milestone-delivery-contract
@@ -19,6 +19,8 @@ linked_systems:
   - skills/102-sg-start/SKILL.md
   - skills/104-sg-end/SKILL.md
   - skills/005-sg-ship/SKILL.md
+  - skills/references/zone-memory-and-impact-gate.md
+  - tools/zone_memory.py
 depends_on:
   - artifact: skills/references/mutation-plan-approval.md
     artifact_version: "1.12.0"
@@ -59,6 +61,7 @@ Before crossing a milestone boundary:
 - confirm required focused proof passed
 - inspect the staged diff and exclude every unrelated or pre-existing path
 - scan the staged scope for suspected secrets or sensitive data
+- on substantive code milestones (or when `shipglows_data/memory/` exists), run `python -m tools.zone_memory check --project-root <dir> --path <staged...>` (`skills/references/zone-memory-and-impact-gate.md`) and stop on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`)
 - create one non-interactive commit with an accurate project-conventional subject
 - push the current branch to its configured unambiguous upstream without force
 - reconcile the validated slice into the canonical integration branch when it is on a temporary branch and integration is mechanically safe
@@ -84,7 +87,7 @@ Every intentional mutation, including documentation-only work, follows the same 
 
 ## Stop And Recovery
 
-Stop before commit for ambiguous scope, unrelated staged paths, suspected secrets, failed required proof, protected-surface failure, or an ambiguous repository/branch. Preserve all work unstaged or locally committed as appropriate.
+Stop before commit for ambiguous scope, unrelated staged paths, suspected secrets, failed required proof, protected-surface or `verdict=blocked` zone-memory failure (unless explicitly human-overridden), or an ambiguous repository/branch. Preserve all work unstaged or locally committed as appropriate.
 
 On missing remote, authentication failure, rejection, network failure, branch protection, or other push error, keep the local commits intact, report branch/upstream/status and the actionable error, and leave the chantier `delivery pending`. Never amend, reset, force, merge, switch branches, or widen staging merely to make delivery succeed.
 

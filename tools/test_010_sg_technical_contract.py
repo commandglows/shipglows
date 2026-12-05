@@ -368,6 +368,13 @@ class TechnicalContractTests(unittest.TestCase):
             "False-confidence tests",
             "Performance & scaling traps",
             "Scope, cohesion & docs/governance drift",
+            "Dismissed / Considered & Rejected",
+            "Dismissed: none",
+            "Alertes examinées et écartées",
+            "dismissed=",
+            "impact=",
+            "skills/references/zone-memory-and-impact-gate.md",
+            "tools.zone_memory",
         ):
             self.assertIn(marker, playbook, marker)
 
@@ -390,8 +397,8 @@ class TechnicalContractTests(unittest.TestCase):
             "skills/102-sg-start/references/implementation-and-proof.md": ("adversarial-code-review-playbook.md", "--head <ref>"),
             "skills/103-sg-verify/references/verification-excellence.md": ("adversarial-code-review", "adversarial-code-review-playbook.md", "--head <ref>"),
             "skills/106-sg-fix/references/bug-fix-workflow.md": ("adversarial-code-review-playbook.md", "--head <ref>"),
-            "skills/010-sg-technical/references/technical-file-audit.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "--head <ref>"),
-            "skills/010-sg-technical/references/technical-audit-protocol.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate"),
+            "skills/010-sg-technical/references/technical-file-audit.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "--head <ref>", "zone-memory-and-impact-gate.md", "tools.zone_memory", "Dismissed / Écarté"),
+            "skills/010-sg-technical/references/technical-audit-protocol.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "zone-memory-and-impact-gate.md", "tools.zone_memory", "Dismissed / Écarté"),
         }
         for rel_path, markers in wiring_markers.items():
             text = (ROOT / rel_path).read_text(encoding="utf-8")

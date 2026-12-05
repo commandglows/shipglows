@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-05"
 updated: "2026-12-05"
@@ -17,6 +17,16 @@ linked_systems:
   - skills/301-sg-context/SKILL.md
   - skills/references/context-quality-contract.md
   - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/implementation-excellence-preflight.md
+  - skills/references/adversarial-code-review-playbook.md
+  - skills/references/git-milestone-delivery-contract.md
+  - skills/001-sg-build/references/build-delivery-route.md
+  - skills/005-sg-ship/references/ship-execution-playbook.md
+  - skills/102-sg-start/references/implementation-and-proof.md
+  - skills/103-sg-verify/references/verification-baseline.md
+  - skills/103-sg-verify/references/verification-excellence.md
+  - skills/104-sg-end/references/closure-bookkeeping-playbook.md
+  - skills/106-sg-fix/references/bug-fix-workflow.md
   - skills/references/skill-invocation-registry.json
   - tools/code_context_graph.py
   - tools/context_capsule.py
@@ -30,6 +40,7 @@ depends_on:
 supersedes: []
 evidence:
   - "2026-12-05 implementation of canonical `<project-root>/shipglows_data/memory/*.md` format, `tools/zone_memory.py`, deterministic TypeScript/Astro/Dart dependency graph in `tools/code_context_graph.py`, and capsule/MCP wiring."
+  - "2026-12-05: extended reverse blast-radius graph to Rust (.rs, Tauri commands) and Vue (.vue, @/ aliases), and wired pre-write, checkpoint, review, verify, closure, and pre-commit enforcement across lifecycle playbooks."
 next_review: "2027-06-05"
 next_step: none
 ---
@@ -57,9 +68,15 @@ Store durable module decisions and non-negotiable guardrails in `<project-root>/
 
 Run `python -m tools.zone_memory check --project-root <root>` (or the `precommit_impact_check` MCP tool) before committing or opening reviews on code changes:
 
-1. **Blast radius (`tools/code_context_graph.py`):** computes reverse-dependency files (`direct_dependents`, `transitive_dependents`), `affected_routes`, and `affected_tables` deterministically across Python, Dart (`relative` + `package:<name>/...`), TypeScript/JavaScript, and Astro without LLM calls.
+1. **Blast radius (`tools/code_context_graph.py`):** computes reverse-dependency files (`direct_dependents`, `transitive_dependents`), `affected_routes` (including HTTP routes and `#[tauri::command]` IPC handlers), and `affected_tables` deterministically across Python, Dart (`relative` + `package:<name>/...`), TypeScript/JavaScript (`relative` + `@/` aliases), Astro, Vue (`.vue`), and Rust (`.rs`) without LLM calls.
 2. **Zone invariant check:** matches changed paths against active `shipglows_data/memory/*.md` entries and reports unacknowledged `blocking` invariants or mutated blocking files (`verdict=blocked`, exit code `2`).
 3. **Documentation alignment (`code-docs-map.md`):** cross-references changed paths against `shipglows_data/technical/code-docs-map.md` to surface `docs_to_align` (`already_touched` vs unaligned) and `recommended_validations` (`verdict=attention` when unaligned docs or dependents remain).
+
+### Lifecycle Checkpoints
+
+- **Context & pre-write:** `301-sg-context`, `implementation-excellence-preflight.md` (Phase 1), and `102-sg-start` query matching zone memories before mutating code so `blocking` invariants and `Ruled Out` lessons shape the slice upfront.
+- **Checkpoints, fixes & review:** `implementation-excellence-preflight.md` (Phase 3), `102-sg-start`, `106-sg-fix`, and `adversarial-code-review-playbook.md` run `tools/zone_memory.py check` to catch unacknowledged blocking invariants and verify surfaced dependents/routes.
+- **Verification, closure & shipping:** `103-sg-verify`, `001-sg-build`, `104-sg-end` (`docs_to_align`), `005-sg-ship`, and `git-milestone-delivery-contract.md` enforce `verdict!=blocked` (unless explicitly human-overridden via `--override id=reason`) before verified closure, milestone commits, or pushes.
 
 ## Reporting
 

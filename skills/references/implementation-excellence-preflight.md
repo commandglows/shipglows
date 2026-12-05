@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-21"
 updated: "2026-12-05"
@@ -26,7 +26,9 @@ linked_systems:
   - skills/references/owasp-application-security-awareness.md
   - skills/references/interactive-state-transition-contract.md
   - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/zone-memory-and-impact-gate.md
   - tools/code_antipattern_probe.py
+  - tools/zone_memory.py
 depends_on:
   - artifact: skills/references/design-system-token-contract.md
     artifact_version: "1.4.0"
@@ -60,7 +62,7 @@ Branch-free copy, comment, formatting, metadata, or documentation-only micro-edi
 
 ## Phase 1 — Classify Before The First Write
 
-Inspect the repository's existing architecture, conventions, design authority, shared components, data boundaries, and relevant tests. Classify the intended write set as one or more of:
+Inspect the repository's architecture, conventions, design authority, shared components, data boundaries, matching zone memory (`python -m tools.zone_memory list --project-root <root> --path <target>` or `zone_memory_lookup` MCP per `skills/references/zone-memory-and-impact-gate.md`), and relevant tests so `blocking` invariants and `Ruled Out` decisions apply before the first write. Classify the intended write set as one or more of:
 
 `frontend · backend · shared/domain · infrastructure · documentation-only`
 
@@ -125,7 +127,7 @@ Re-run every applicable gate against the actual diff, not the initial intention.
 
 `classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations · shared boundaries/DRY · focused proof`
 
-Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` alongside focused checks and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` or `P1 High` finding before completion.
+Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` and `python -m tools.zone_memory check --project-root <root>` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before completion.
 
 ## Pressure Scenarios
 

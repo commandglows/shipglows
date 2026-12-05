@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-10-20"
+updated: "2026-12-05"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -86,7 +86,7 @@ These rules win over any Astro tutorial, skill default, scaffold template or age
 
 1. Dev servers only through `shipglows-dev` (alias `s`): `s start -ProjectPath <p>`, `s open -ProjectPath <p>`, `s stop -ProjectPath <p>`, `s status`. Never run `npm run dev`, `pnpm dev` or `astro dev` by hand. Read the project's `ENVIRONMENT.md` before any local-server or tool-dependent work.
 2. No `astro build`, `npm run build` or `pnpm build` unless the operator explicitly asks. Build-dependent proof becomes a stated proof gap with the exact command the operator can approve.
-3. `astro check`, type checks, lint, tests and `astro sync`-style validation run only on explicit request or on a confirmed bug. No lint or test before commit.
+3. `astro check`, type checks, lint, and focused tests run without asking for code, template, schema, or configuration changes, chosen proportionately to risk; never run them for content-only changes (Rule 4). Builds (Rule 2) and hosted previews still require explicit operator approval.
 4. Content-only changes (articles, Markdown, MDX, frontmatter, copy, skill pages) are never proved by a build. Their proof is frontmatter conformity with the declared collection schema, locale-peer parity, and editorial quality. See the Content Proof section.
 5. Doppler only through `doppler run -- <project-declared command>` for a scope the project declares as dev or staging. Never print, persist or download secret values. Never use a production scope without explicit approval.
 6. CI is manual. Never add push, pull_request or schedule triggers to an Astro workflow, and never run `gh workflow run` without operator agreement.
@@ -310,7 +310,7 @@ Astro is upgraded deliberately, one major version at a time.
 - Read the official upgrade guide for each major version crossed before editing. The current major is Astro 7 (upgrade guide reviewed 2026-10-20).
 - Astro 7 facts to check on every upgrade: Vite 8 is the bundler, the Rust compiler is stricter about invalid HTML (unclosed tags and invalid nesting now error), `compressHTML` defaults to `'jsx'`, Sätteri is the default Markdown processor (remark and rehype plugins need porting or an explicit `unified()` route), `src/fetch.ts` is reserved for advanced routing, `@astrojs/db` is removed, and several experimental flags are stable (cache and routeRules moved out of the experimental block).
 - Pin exact versions for Astro and first-party integrations used together. Keep the adapter version compatible with the Astro major.
-- An upgrade is a code change. Its proof (build, check, rendered comparison) runs only when the operator approves it. Report the proof gap otherwise.
+- An upgrade is a code change. Run proportional `astro check`, lint, and tests without asking; its build and hosted-preview proof runs only when the operator approves it. Report any unapproved build/preview gap.
 - Do not batch an upgrade with a content change or a redesign.
 
 ## Anti-Patterns
@@ -347,7 +347,7 @@ Proof, and only proof:
 3. Editorial quality against `content-quality-rubric.md`, the editorial corpus, the claim register for any sensitive claim, and the voice rules.
 4. Dates are real, `draft` is set as intended, and no secret or private path appears in the text.
 
-Run a build or a check only when code, templates, schema, or configuration changed in the same change, or when the operator explicitly asks. A passing build is never reported as proof of content quality.
+Never run a build, check, lint, or test for content-only edits. When code, templates, schema, or configuration changed in the same change, run proportional `astro check`, lint, and tests without asking; a build or hosted preview still requires explicit operator approval. A passing build is never reported as proof of content quality.
 
 ## Definition Of Done
 
@@ -361,7 +361,7 @@ An Astro change is done when all of the following are true, with each proof labe
 - Draft and preview content cannot appear in public output.
 - No secret, deploy key or private URL is in the repo, the client bundle or the report.
 - Dev verification happened through `s start` and `s open` when the change needs a rendered look.
-- Any build, check, hosted preview or CSP proof that was not run is listed as a proof gap with the exact command or step the operator can approve.
+- Any build, hosted preview, or CSP proof that was not run is listed as a proof gap with the exact command or step the operator can approve; proportional `astro check`, lint, and focused tests for code changes are already run and reported.
 - Git persistence followed `mutation-git-authority.md` and the operator's instructions.
 
 ## Pressure Scenarios
@@ -387,7 +387,7 @@ Stop and ask the operator, or report partial, when:
 - an integration, dependency, font, remote image host or hosted image service is needed and not already approved;
 - a React or other non-approved framework is already present and the request would extend it;
 - Doppler scope, a secret, or a production variable would be needed;
-- the proof requires a build, check or hosted preview that the operator has not approved;
+- the proof requires a build or hosted preview that the operator has not approved;
 - the change would require a CI trigger or a Git effect the operator's instructions forbid.
 
 ## Related References

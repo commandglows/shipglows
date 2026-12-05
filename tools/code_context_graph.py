@@ -34,6 +34,8 @@ SUPPORTED_SUFFIXES = {
     ".mjs",
     ".cjs",
     ".astro",
+    ".vue",
+    ".rs",
 }
 SOURCE_SUFFIXES = SUPPORTED_SUFFIXES | {
     ".c",
@@ -46,24 +48,27 @@ SOURCE_SUFFIXES = SUPPORTED_SUFFIXES | {
     ".kt",
     ".php",
     ".rb",
-    ".rs",
     ".sh",
     ".swift",
     ".toml",
-    ".vue",
     ".yaml",
     ".yml",
 }
-SCHEMA_VERSION = "2.1"
+SCHEMA_VERSION = "2.2"
 IGNORED_PARTS = {
+    ".astro",
     ".dart_tool",
     ".git",
     ".idea",
+    ".output",
     ".shipglows",
     ".venv",
+    ".wxt",
+    "__pycache__",
     "build",
     "dist",
     "node_modules",
+    "target",
     "venv",
 }
 SQL_TABLE_RE = re.compile(
@@ -100,6 +105,23 @@ TS_ROUTE_RE = re.compile(
 ASTRO_FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|\Z)")
 ASTRO_SCRIPT_RE = re.compile(r"<script(?:\s+[^>]*)?>([\s\S]*?)</script>", re.IGNORECASE)
 API_PATH_RE = re.compile(r"['\"]((?:/api|/v1)/[^'\"]+)['\"]")
+RUST_MOD_DECL_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z_]\w*)[ \t]*;", re.MULTILINE)
+RUST_USE_RE = re.compile(
+    r"^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+((?:crate|self|super)::[A-Za-z0-9_:{},\s*]+);",
+    re.MULTILINE,
+)
+RUST_TYPE_RE = re.compile(
+    r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait)\s+([A-Za-z_]\w*)\b",
+    re.MULTILINE,
+)
+RUST_FN_RE = re.compile(
+    r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern(?:\s+\"[^\"]+\")?\s+)?fn\s+([A-Za-z_]\w*)\s*[<(]",
+    re.MULTILINE,
+)
+RUST_TAURI_CMD_RE = re.compile(
+    r"#\[(?:tauri::)?command[^\]]*\](?:\s*#\[[^\]]*\])*\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_]\w*)\s*[<(]",
+    re.MULTILINE,
+)
 
 
 def _relative_files(root: Path) -> list[Path]:
@@ -290,11 +312,18 @@ def _dart_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[
     return nodes, edges
 
 
-def _resolve_ts_relative_import(root: Path, base_dir: Path, specifier: str) -> str | None:
-    if not (specifier.startswith("./") or specifier.startswith("../") or specifier in {".", ".."}):
+def _checked_rel_file(resolved_root: Path, candidate: Path) -> str | None:
+    if candidate.is_symlink():
         return None
-    resolved_root = root.resolve()
-    raw = base_dir / specifier
+    try:
+        resolved = candidate.resolve()
+        rel_path = resolved.relative_to(resolved_root).as_posix()
+    except (OSError, ValueError):
+        return None
+    return rel_path if resolved.is_file() else None
+
+
+def _resolve_ts_candidate_path(resolved_root: Path, raw: Path) -> str | None:
     candidates: list[Path] = []
     ext_map = {
         ".js": (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx"),
@@ -309,21 +338,47 @@ def _resolve_ts_relative_import(root: Path, base_dir: Path, specifier: str) -> s
             candidates.append(Path(f"{stem}{replacement}"))
     candidates.append(raw)
     if suffix == "":
-        for ext in (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".astro"):
+        for ext in (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".astro", ".vue"):
             candidates.append(Path(f"{raw}{ext}"))
-        for idx in ("index.ts", "index.tsx", "index.js", "index.jsx"):
+        for idx in ("index.ts", "index.tsx", "index.js", "index.jsx", "index.vue"):
             candidates.append(raw / idx)
     for candidate in candidates:
-        if candidate.is_symlink():
-            continue
-        try:
-            resolved = candidate.resolve()
-            rel_path = resolved.relative_to(resolved_root).as_posix()
-        except (OSError, ValueError):
-            continue
-        if resolved.is_file():
+        rel_path = _checked_rel_file(resolved_root, candidate)
+        if rel_path is not None:
             return rel_path
     return None
+
+
+def _resolve_ts_relative_import(root: Path, base_dir: Path, specifier: str) -> str | None:
+    resolved_root = root.resolve()
+    if specifier.startswith("@/"):
+        subpath = specifier[2:]
+        if not subpath:
+            return None
+        current = base_dir.resolve()
+        while True:
+            try:
+                current.relative_to(resolved_root)
+            except ValueError:
+                break
+            src_dir = current / "src"
+            if src_dir.is_dir() and not src_dir.is_symlink():
+                try:
+                    resolved_src = src_dir.resolve()
+                    resolved_src.relative_to(resolved_root)
+                except (OSError, ValueError):
+                    resolved_src = None
+                if resolved_src is not None:
+                    hit = _resolve_ts_candidate_path(resolved_root, resolved_src / subpath)
+                    if hit is not None:
+                        return hit
+            if current == resolved_root or current.parent == current:
+                break
+            current = current.parent
+        return None
+    if not (specifier.startswith("./") or specifier.startswith("../") or specifier in {".", ".."}):
+        return None
+    return _resolve_ts_candidate_path(resolved_root, base_dir / specifier)
 
 
 def _ts_js_nodes_and_edges(
@@ -420,6 +475,233 @@ def _table_nodes_and_edges(relative: str, text: str) -> tuple[list[dict[str, Any
     return nodes, edges
 
 
+def _vue_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    nodes_by_id: dict[str, dict[str, Any]] = {}
+    edges_seen: set[tuple[str, str, str]] = set()
+    edges: list[dict[str, str]] = []
+    for script_match in ASTRO_SCRIPT_RE.finditer(text):
+        block = script_match.group(1)
+        offset = text.count("\n", 0, script_match.start(1))
+        b_nodes, b_edges = _ts_js_nodes_and_edges(
+            root, path, block, base_line_offset=offset, language_override="vue"
+        )
+        for node in b_nodes:
+            nodes_by_id.setdefault(node["id"], node)
+        for edge in b_edges:
+            key = (edge["source"], edge["target"], edge["kind"])
+            if key not in edges_seen:
+                edges_seen.add(key)
+                edges.append(edge)
+    return list(nodes_by_id.values()), edges
+
+
+def _nearest_rust_crate_src(root: Path, start_dir: Path) -> Path:
+    resolved_root = root.resolve()
+    current = start_dir.resolve()
+    fallback_dir: Path | None = None
+    while True:
+        try:
+            current.relative_to(resolved_root)
+        except ValueError:
+            break
+        cargo = current / "Cargo.toml"
+        if cargo.is_file() and not cargo.is_symlink():
+            src_dir = current / "src"
+            if src_dir.is_dir() and not src_dir.is_symlink():
+                try:
+                    resolved_src = src_dir.resolve()
+                    resolved_src.relative_to(resolved_root)
+                    return resolved_src
+                except (OSError, ValueError):
+                    pass
+            return current
+        if fallback_dir is None:
+            for marker in ("lib.rs", "main.rs"):
+                marker_path = current / marker
+                if marker_path.is_file() and not marker_path.is_symlink():
+                    fallback_dir = current
+                    break
+        if current == resolved_root or current.parent == current:
+            break
+        current = current.parent
+    return fallback_dir or start_dir.resolve()
+
+
+def _split_top_level_commas(text: str) -> list[str]:
+    parts: list[str] = []
+    depth = 0
+    start = 0
+    for idx, ch in enumerate(text):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            item = text[start:idx].strip()
+            if item:
+                parts.append(item)
+            start = idx + 1
+    tail = text[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _expand_rust_use_expr(expr: str) -> list[list[str]]:
+    cleaned = " ".join(expr.split())
+    brace_idx = cleaned.find("{")
+    if brace_idx == -1:
+        base = cleaned.split(" as ", 1)[0].strip()
+        segs = [s.strip() for s in base.split("::") if s.strip() and s.strip() != "*"]
+        return [segs] if segs else []
+
+    depth = 0
+    close_idx = -1
+    for idx in range(brace_idx, len(cleaned)):
+        if cleaned[idx] == "{":
+            depth += 1
+        elif cleaned[idx] == "}":
+            depth -= 1
+            if depth == 0:
+                close_idx = idx
+                break
+    if close_idx == -1:
+        return []
+    prefix = cleaned[:brace_idx].strip().rstrip(":")
+    prefix_segs = [s.strip() for s in prefix.split("::") if s.strip()]
+    inner = cleaned[brace_idx + 1 : close_idx]
+    results: list[list[str]] = []
+    for item in _split_top_level_commas(inner):
+        base_item = item.split(" as ", 1)[0].strip() if "{" not in item else item
+        if base_item in {"self", "*"}:
+            if prefix_segs:
+                results.append(list(prefix_segs))
+            continue
+        for sub in _expand_rust_use_expr(item):
+            results.append(prefix_segs + sub)
+    return results
+
+
+def _resolve_rust_mod_target(resolved_root: Path, current_file: Path, mod_name: str) -> str | None:
+    parent = current_file.parent
+    candidates: list[Path] = []
+    if current_file.name in {"lib.rs", "main.rs", "mod.rs"}:
+        candidates.extend((parent / f"{mod_name}.rs", parent / mod_name / "mod.rs"))
+    else:
+        sub_dir = parent / current_file.stem
+        candidates.extend(
+            (
+                sub_dir / f"{mod_name}.rs",
+                sub_dir / mod_name / "mod.rs",
+                parent / f"{mod_name}.rs",
+                parent / mod_name / "mod.rs",
+            )
+        )
+    for candidate in candidates:
+        rel_path = _checked_rel_file(resolved_root, candidate)
+        if rel_path is not None:
+            return rel_path
+    return None
+
+
+def _resolve_rust_use_target(
+    resolved_root: Path, crate_src: Path, current_file: Path, segs: list[str]
+) -> str | None:
+    if not segs:
+        return None
+    root_kind = segs[0]
+    if root_kind == "crate":
+        base_dir = crate_src
+        rest = segs[1:]
+    elif root_kind == "self":
+        if current_file.name in {"lib.rs", "main.rs", "mod.rs"}:
+            base_dir = current_file.parent
+        else:
+            stem_dir = current_file.parent / current_file.stem
+            base_dir = stem_dir if stem_dir.is_dir() else current_file.parent
+        rest = segs[1:]
+    elif root_kind == "super":
+        up_count = 0
+        while up_count < len(segs) and segs[up_count] == "super":
+            up_count += 1
+        cur = current_file.parent.parent if current_file.name == "mod.rs" else current_file.parent
+        for _ in range(up_count - 1):
+            cur = cur.parent
+        base_dir = cur
+        rest = segs[up_count:]
+    else:
+        return None
+
+    for k in range(len(rest), -1, -1):
+        if k == 0:
+            candidates = [
+                base_dir / "mod.rs",
+                base_dir.with_suffix(".rs"),
+                base_dir / "lib.rs",
+                base_dir / "main.rs",
+            ]
+        else:
+            target = base_dir.joinpath(*rest[:k])
+            candidates = [target.with_suffix(".rs"), target / "mod.rs"]
+        for candidate in candidates:
+            rel_path = _checked_rel_file(resolved_root, candidate)
+            if rel_path is not None:
+                return rel_path
+    return None
+
+
+def _rust_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    resolved_root = root.resolve()
+    relative = path.relative_to(root).as_posix()
+    file_id = f"file:{relative}"
+    crate_src = _nearest_rust_crate_src(root, path.parent)
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+    seen_symbols: set[str] = set()
+    seen_edges: set[tuple[str, str, str]] = set()
+
+    def add_import(target_rel: str | None) -> None:
+        if target_rel and target_rel != relative:
+            key = (file_id, f"file:{target_rel}", "imports")
+            if key not in seen_edges:
+                seen_edges.add(key)
+                edges.append(_edge(*key))
+
+    for match in RUST_MOD_DECL_RE.finditer(text):
+        add_import(_resolve_rust_mod_target(resolved_root, path, match.group(1)))
+
+    for match in RUST_USE_RE.finditer(text):
+        for segs in _expand_rust_use_expr(match.group(1)):
+            add_import(_resolve_rust_use_target(resolved_root, crate_src, path, segs))
+
+    for kind, pattern in (("type", RUST_TYPE_RE), ("function", RUST_FN_RE)):
+        for match in pattern.finditer(text):
+            name = match.group(1)
+            symbol_id = f"rs:{relative}:{name}"
+            if symbol_id in seen_symbols:
+                continue
+            seen_symbols.add(symbol_id)
+            line = text.count("\n", 0, match.start()) + 1
+            nodes.append(_node(symbol_id, kind, name, relative, line=line, language="rust"))
+            edges.append(_edge(file_id, symbol_id, "declares"))
+
+    for match in RUST_TAURI_CMD_RE.finditer(text):
+        name = match.group(1)
+        route_id = f"route:TAURI:{name}"
+        line = text.count("\n", 0, match.start()) + 1
+        nodes.append(_node(route_id, "route", f"tauri:{name}", relative, method="TAURI", line=line))
+        edges.append(_edge(f"rs:{relative}:{name}", route_id, "handles"))
+        edges.append(_edge(file_id, route_id, "exposes"))
+
+    for match in API_PATH_RE.finditer(text):
+        api_path = re.sub(r"\$\{[^}]+\}|\$\w+", "{param}", match.group(1))
+        api_id = f"api-path:{api_path}"
+        nodes.append(_node(api_id, "api_path", api_path, relative))
+        edges.append(_edge(file_id, api_id, "calls"))
+
+    return nodes, edges
+
+
 def _file_observation(root: Path, path: Path) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
     data = path.read_bytes()
@@ -438,6 +720,10 @@ def _file_observation(root: Path, path: Path) -> dict[str, Any]:
         parsed_nodes, parsed_edges = _ts_js_nodes_and_edges(root, path, text)
     elif suffix == ".astro":
         parsed_nodes, parsed_edges = _astro_nodes_and_edges(root, path, text)
+    elif suffix == ".vue":
+        parsed_nodes, parsed_edges = _vue_nodes_and_edges(root, path, text)
+    elif suffix == ".rs":
+        parsed_nodes, parsed_edges = _rust_nodes_and_edges(root, path, text)
     table_nodes, table_edges = _table_nodes_and_edges(relative, text)
     nodes.extend(parsed_nodes)
     nodes.extend(table_nodes)

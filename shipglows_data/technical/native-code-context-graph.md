@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-30"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 102-sg-start
 scope: native-code-context-graph
@@ -16,7 +16,10 @@ docs_impact: yes
 linked_systems:
   - tools/code_context_graph.py
   - tools/test_code_context_graph.py
+  - tools/zone_memory.py
+  - tools/test_zone_memory.py
   - skills/references/context-quality-contract.md
+  - skills/references/zone-memory-and-impact-gate.md
   - tools/code_antipattern_probe.py
   - tools/test_code_antipattern_probe.py
   - skills/references/code-antipattern-audit-playbook.md
@@ -30,6 +33,7 @@ evidence:
   - "Twelve deterministic unit tests cover graph construction, incremental updates, bounded explained queries, freshness diagnostics, migration, locking and path isolation."
   - "The ContentGlows trash pilot indexed 983 files and resolved exact content-assets, video-timelines and status-API seeds without truncation."
   - "2026-12-02: added sibling zero-dependency probe tools/code_antipattern_probe.py consuming code_context_graph.py coupling read-only without changing graph SCHEMA_VERSION or SUPPORTED_SUFFIXES; extended with low-evidence signals (unsafe_type_bypasses, module_mocking, quadratic_accumulators) and wired system-wide across technical, build, fix, check, verify, audit, and maintain flows."
+  - "2026-12-05: bumped code_context_graph.py to schema 2.2 adding Rust (.rs, mod/use/struct/enum/trait/fn and #[tauri::command] IPC routes) and Vue (.vue, <script> blocks and @/ alias resolution), plus tools/zone_memory.py pre-commit impact and blocking-invariant checks wired across the development lifecycle."
 next_review: "2026-09-30"
 next_step: Measure the ContentGlows trash pilot and add only evidenced relationship types.
 ---
@@ -37,8 +41,9 @@ next_step: Measure the ContentGlows trash pilot and add only evidenced relations
 # Native Code Context Graph
 
 ShipGlows can build a deterministic, repository-local graph of Python, Dart,
-SQL and governed Markdown surfaces. The graph is a disposable discovery index:
-Git, source code, specs and governed project documents remain authoritative.
+TypeScript/JavaScript, Astro, Vue, Rust, SQL, and governed Markdown surfaces.
+The graph is a disposable discovery index: Git, source code, specs and governed
+project documents remain authoritative.
 
 ## Commands
 
@@ -52,11 +57,15 @@ python tools/code_context_graph.py --project-root C:\path\to\project explain --g
 python tools/context_capsule.py --graph graph.json --task "content assets status" --accepted-outcome "Find owning surfaces" --seed table:content_assets
 ```
 
-Schema 2 records per-file observations so `update` reparses only new or changed
-supported files, removes deleted observations and reports deterministic
-same-content renames. Atomic replacement prevents partial graph writes. `query`
-and `explain` attach a reason to every selected node; `status` reports only
-aggregate freshness and identity state. Older schemas rebuild explicitly.
+Schema 2 (`2.2` current) records per-file observations so `update` reparses
+only new or changed supported files, removes deleted observations and reports
+deterministic same-content renames. It indexes Python (AST), Dart (relative and
+`package:<name>/...`), TypeScript/JavaScript (relative and `@/` aliases), Astro,
+Vue (`<script>` and `<script setup>`), and Rust (`mod`/`use`/declarations and
+`#[tauri::command]` IPC routes). Atomic replacement prevents partial graph
+writes. `query` and `explain` attach a reason to every selected node; `status`
+reports only aggregate freshness and identity state. Older schemas rebuild
+explicitly.
 
 `context_capsule.py` ranks explicit seeds, bounded task terms and graph edges.
 It emits authority, certainty, freshness, reason codes, gaps and truncation,
@@ -86,18 +95,38 @@ bounded and expose `truncated: true` when their neighborhood exceeds the cap.
 
 ## Known Limits
 
-- Python is parsed with the standard AST; Dart and embedded SQL use conservative
-  deterministic patterns.
-- Dynamic dispatch, generated routes and runtime dependency injection may be
-  missed. Pilot verification must record those misses rather than treating the
-  graph as complete.
-- TypeScript, Vue and dynamic runtime relationships remain unsupported. Status,
-  capsule gaps and targeted canonical fallback expose that limitation rather
-  than claiming completeness.
+- Python is parsed with the standard AST; Dart, TypeScript/JavaScript, Astro, Vue,
+  Rust, and embedded SQL use conservative deterministic patterns.
+- Dynamic dispatch, generated routes, cross-crate re-exports, and runtime
+  dependency injection may be missed. Pilot verification must record those
+  misses rather than treating the graph as complete.
+- Languages outside `SUPPORTED_SUFFIXES` (e.g., Go, Ruby, Java, C/C++) and
+  dynamic runtime relationships remain unsupported. Status, capsule gaps and
+  targeted canonical fallback expose that limitation rather than claiming
+  completeness.
 - Closure consumers refresh the bounded capsule after branch, HEAD, staged or
   dirty state changes. If that view is stale, absent, truncated, unsupported,
   or misses a changed path, they inspect the exact canonical source and
   `code-docs-map.md` before classifying documentation impact.
+
+## Zone Memory & Pre-Commit Impact Gate
+
+`tools/zone_memory.py` pairs `shipglows_data/memory/*.md` (`guidance` vs
+`blocking` invariants) with `compute_blast_radius()` in `code_context_graph.py`
+and `shipglows_data/technical/code-docs-map.md`:
+
+```powershell
+python -m tools.zone_memory --project-root C:\path\to\project list --path runner/src/auth/guard.ts --json
+python -m tools.zone_memory --project-root C:\path\to\project check --json
+```
+
+`check` returns `verdict=blocked` (exit code 2) on unacknowledged `blocking`
+invariants or mutated blocking files unless explicitly human-overridden via
+`--override id=reason`, and `verdict=attention` when reverse dependents,
+`affected_routes` (HTTP + `tauri:<command>`), `affected_tables`, or unaligned
+`docs_to_align` are surfaced. Enforced across context priming, pre-write
+preflight, checkpoints, bug fixes, adversarial code review, verification,
+closure documentation reflection, and pre-commit shipping (`skills/references/zone-memory-and-impact-gate.md`).
 
 ## 2026-08-30 Industrialization Baseline
 

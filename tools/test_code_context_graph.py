@@ -135,7 +135,7 @@ class TrashClient {
         updated, changes = update_graph({"schema_version": "1.0", "files": {}}, self.root)
 
         self.assertTrue(changes["rebuilt"])
-        self.assertEqual("2.1", updated["schema_version"])
+        self.assertEqual("2.2", updated["schema_version"])
 
     def test_worktree_identity_isolated_by_root(self) -> None:
         other_dir = tempfile.TemporaryDirectory()
@@ -232,6 +232,90 @@ class TrashClient {
 
         dart_radius = compute_blast_radius(graph, ["app/lib/core/tokens.dart"])
         self.assertEqual(["app/lib/main.dart"], dart_radius["direct_dependents"])
+
+    def test_vue_and_at_alias_imports_and_blast_radius(self) -> None:
+        (self.root / "ext" / "src" / "utils").mkdir(parents=True, exist_ok=True)
+        (self.root / "ext" / "src" / "components").mkdir(parents=True, exist_ok=True)
+        (self.root / "ext" / "src" / "utils" / "format.ts").write_text(
+            "export function formatItem(v: string) { return v.trim(); }\n",
+            encoding="utf-8",
+        )
+        (self.root / "ext" / "src" / "components" / "Card.vue").write_text(
+            "<script lang=\"ts\">\nexport function cardVersion() { return 1; }\n</script>\n"
+            "<script setup lang=\"ts\">\nimport { formatItem } from '@/utils/format';\nconst out = formatItem('x');\n</script>\n"
+            "<template><div>{{ out }}</div></template>\n",
+            encoding="utf-8",
+        )
+        (self.root / "ext" / "src" / "App.vue").write_text(
+            "<script setup lang=\"ts\">\nimport Card from './components/Card.vue';\n</script>\n<template><Card /></template>\n",
+            encoding="utf-8",
+        )
+
+        graph = build_graph(self.root)
+        node_ids = {node["id"] for node in graph["nodes"]}
+        edges = {(edge["source"], edge["target"], edge["kind"]) for edge in graph["edges"]}
+
+        self.assertIn("ts:ext/src/components/Card.vue:cardVersion", node_ids)
+        self.assertIn(("file:ext/src/components/Card.vue", "file:ext/src/utils/format.ts", "imports"), edges)
+        self.assertIn(("file:ext/src/App.vue", "file:ext/src/components/Card.vue", "imports"), edges)
+
+        radius = compute_blast_radius(graph, ["ext/src/utils/format.ts"])
+        self.assertEqual(["ext/src/components/Card.vue"], radius["direct_dependents"])
+        self.assertEqual(["ext/src/App.vue"], radius["transitive_dependents"])
+
+    def test_rust_tauri_commands_modules_and_blast_radius(self) -> None:
+        crate = self.root / "app" / "src-tauri"
+        (crate / "src" / "auth").mkdir(parents=True, exist_ok=True)
+        (crate / "target" / "debug").mkdir(parents=True, exist_ok=True)
+        (crate / "Cargo.toml").write_text('[package]\nname = "sample"\n', encoding="utf-8")
+        (crate / "target" / "debug" / "generated.rs").write_text("pub fn ignored_gen() {}\n", encoding="utf-8")
+        (crate / "src" / "lib.rs").write_text(
+            "pub mod auth;\nmod commands;\n",
+            encoding="utf-8",
+        )
+        (crate / "src" / "auth" / "mod.rs").write_text(
+            "pub mod guard;\n",
+            encoding="utf-8",
+        )
+        (crate / "src" / "auth" / "guard.rs").write_text(
+            "pub struct SessionGuard {}\n"
+            "pub fn verify_session() -> bool {\n"
+            "    // inline tests module must not resolve as external file\n"
+            "    true\n"
+            "}\n"
+            "#[cfg(test)]\nmod tests {\n    use super::verify_session;\n}\n",
+            encoding="utf-8",
+        )
+        (crate / "src" / "commands.rs").write_text(
+            "use crate::auth::{guard::verify_session, self};\n\n"
+            "#[tauri::command]\n"
+            "pub async fn check_session() -> Result<bool, String> {\n"
+            "    Ok(verify_session())\n"
+            "}\n",
+            encoding="utf-8",
+        )
+
+        graph = build_graph(self.root)
+        node_ids = {node["id"] for node in graph["nodes"]}
+        edges = {(edge["source"], edge["target"], edge["kind"]) for edge in graph["edges"]}
+
+        self.assertNotIn("app/src-tauri/target/debug/generated.rs", graph["files"])
+        self.assertIn("rs:app/src-tauri/src/auth/guard.rs:SessionGuard", node_ids)
+        self.assertIn("rs:app/src-tauri/src/auth/guard.rs:verify_session", node_ids)
+        self.assertIn("rs:app/src-tauri/src/commands.rs:check_session", node_ids)
+        self.assertIn("route:TAURI:check_session", node_ids)
+        self.assertIn(("file:app/src-tauri/src/lib.rs", "file:app/src-tauri/src/auth/mod.rs", "imports"), edges)
+        self.assertIn(("file:app/src-tauri/src/auth/mod.rs", "file:app/src-tauri/src/auth/guard.rs", "imports"), edges)
+        self.assertIn(("file:app/src-tauri/src/commands.rs", "file:app/src-tauri/src/auth/guard.rs", "imports"), edges)
+        self.assertIn(("file:app/src-tauri/src/commands.rs", "route:TAURI:check_session", "exposes"), edges)
+
+        radius = compute_blast_radius(graph, ["app/src-tauri/src/auth/guard.rs"])
+        self.assertEqual(
+            ["app/src-tauri/src/auth/mod.rs", "app/src-tauri/src/commands.rs"],
+            radius["direct_dependents"],
+        )
+        self.assertEqual(["app/src-tauri/src/lib.rs"], radius["transitive_dependents"])
+        self.assertIn("tauri:check_session", radius["affected_routes"])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-05"
@@ -26,8 +26,11 @@ linked_systems:
   - skills/references/implementation-excellence-preflight.md
   - skills/references/executable-invariants-and-property-testing.md
   - skills/references/sla-slo-sli-quality-gates.md
+  - skills/references/zone-memory-and-impact-gate.md
+  - skills/references/bug-validation-gate.md
   - skills/references/skill-invocation-registry.json
   - tools/code_antipattern_probe.py
+  - tools/zone_memory.py
   - tools/test_010_sg_technical_contract.py
 depends_on:
   - artifact: skills/references/code-antipattern-audit-playbook.md
@@ -64,22 +67,24 @@ Resolve exact Git boundaries first and state the resolved commits/refs and file 
    - If the working tree has no task-owned edits: review the latest commit (`--base HEAD~1 --head HEAD`), or the current unpushed/branch commit batch against its integration base when multiple task commits exist.
 4. **Stop condition:** if no readable diff exists or Git references fail verification, report `blocked` with the exact missing ref instead of reviewing from memory.
 
-## Phase 1 — Deterministic Probe Baseline
+## Phase 1 — Deterministic Probe & Impact Baseline
 
-Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius):
+Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius) and run read-only `python -m tools.zone_memory check --project-root <dir> [--path ...]` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`:
 
 ```text
 python tools/code_antipattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown
+python -m tools.zone_memory --project-root <dir> check [--path ...] --json
 ```
 
 Apply zero-tolerance scrutiny to newly introduced items surfaced on production or test paths:
+- Unacknowledged `blocking` zone invariants or mutated blocking memory files (`P0 Blocker` unless explicitly human-overridden via `--override id=reason`)
 - Structural regressions (`nesting`, `bumps`, `bool_ops`, `lines`, `cc`) without simplification payoff
 - Leftover `stubs`, unguarded `panics`/escape hatches, and `silent_fallbacks`
 - Low-evidence signals (`unsafe_type_bypasses`, `quadratic_accumulators`, `cosmetic_tests`, `module_mocking`)
 
 ## Phase 2 — Six-Surface Adversarial Attack Matrix
 
-Actively try to break the diff across six concrete surfaces on the touched change and its direct callers/consumers:
+Actively try to break the diff across six concrete surfaces on the touched change and its direct or transitive dependents, affected routes, and affected tables surfaced by `zone_memory check`:
 
 1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`).
 2. **Security, trust & data boundaries:** try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, path traversal/injection, secret or PII leaks in errors/logs, and malformed webhook/upload/API inputs.
@@ -97,15 +102,24 @@ Exclude pure style or subjective nitpicks. Every finding requires concrete break
 - **Failure mechanism:** exact input, state, or execution sequence that breaks the code.
 - **One deterministic action:** e.g., `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, `mutate-local-accumulator`, or exact owner route.
 
+### Transparent `Dismissed / Considered & Rejected` (`Écarté (et pourquoi)`) Ledger
+
+Every candidate alert from `tools/code_antipattern_probe.py`, `tools/zone_memory.py check`, `skills/references/bug-validation-gate.md` (`KILL`), or the six-surface matrix that was investigated and dismissed (not promoted to `P0`/`P1`/`P2`) MUST remain visible in a compact ledger rather than silently dropped:
+
+- Format each dismissed item with: target/signal (`symbol` or `file:line`), why it was flagged/investigated, and the concrete verified dismissal reason.
+- If no candidate was investigated and dismissed, emit `Dismissed: none` explicitly.
+- **Hard guard:** never dismiss a verified security, auth/authz, tenant-isolation, billing, data-loss, secret-exposure, or `blocking` zone-invariant defect (`skills/references/bug-validation-gate.md`).
+- **`report=user` mapping:** summarize dismissed items briefly in plain language under **« Alertes examinées et écartées »** (one-line reason per item) so the operator can overrule any filter without reading code.
+
 Emit one compact gate line at the end:
 
 ```text
-Adversarial Review Gate: <scope (commits/base)> · <probe diff summary> · <attack surfaces checked> · blockers=<P0/P1 counts> · <proof limits> · verdict=<pass|pass_with_risks|changes_requested|blocked>
+Adversarial Review Gate: <scope (commits/base)> · <probe diff summary> · impact=<clear|attention|blocked> · <attack surfaces checked> · blockers=<P0/P1 counts> · dismissed=<N> · <proof limits> · verdict=<pass|pass_with_risks|changes_requested|blocked>
 ```
 
-Never report `pass` when the diff is unreadable, probe execution failed, or proof boundaries (auth, hosted, browser, device, production) remain untested; a clean review of a diff still never substitutes for live runtime proof.
+Never report `pass` when the diff is unreadable, probe or impact execution failed, or proof boundaries (auth, hosted, browser, device, production) remain untested; a clean review of a diff still never substitutes for live runtime proof.
 
 ## End-Of-Batch Dev Gate Rules
 
 - Runs automatically in `001-sg-build`, `102-sg-start`, `106-sg-fix`, and `103-sg-verify` on substantive commits or commit batches before closure or shipping; skipped for branch-free copy/doc `IEP-MICRO-EDIT` changes.
-- Any unresolved `P0 Blocker` or `P1 High` finding yields `changes_requested` and blocks clean closure/ship until fixed and re-probed (or explicitly risk-accepted by the operator).
+- Any unresolved `P0 Blocker`/`P1 High` finding or `verdict=blocked` zone invariant yields `changes_requested` and blocks clean closure/ship until fixed and re-probed (or explicitly risk-accepted/overridden by the operator).

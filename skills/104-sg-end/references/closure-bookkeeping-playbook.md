@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.11.0"
+artifact_version: "1.12.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-04"
+updated: "2026-12-05"
 status: active
 source_skill: 104-sg-end
 scope: closure-bookkeeping-playbook
@@ -15,6 +15,8 @@ security_impact: none
 docs_impact: yes
 linked_systems:
   - skills/104-sg-end/SKILL.md
+  - skills/references/zone-memory-and-impact-gate.md
+  - tools/zone_memory.py
 depends_on: []
 supersedes: []
 evidence:
@@ -73,6 +75,7 @@ If proof or ship is not complete, never set `closed`.
 ## Step 3: documentation reflection
 
 - Resolve the exact task-owned changed paths, revalidate the bounded capsule after Git/spec/lockfile invalidation, and use a fresh Context Head or targeted canonical fallback.
+- When `shipglows_data/memory/` or `shipglows_data/technical/code-docs-map.md` exists, run `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) to cross-check `docs_to_align` and confirm no `verdict=blocked` zone invariant remains unresolved before `closed`.
 - Compare every changed code path with `shipglows_data/technical/code-docs-map.md`; missing coverage is `needs review`.
 - Classify documentation as `updated`, `not impacted — <concrete reason>`, or `needs review — <surface>`.
 - Apply directly mapped impacted documentation updates before setting `closed`.

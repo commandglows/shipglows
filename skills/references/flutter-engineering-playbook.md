@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-10-31"
+updated: "2026-12-05"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-engineering-playbook
@@ -60,7 +60,7 @@ Stack facts this playbook assumes:
 
 Precedence, highest first:
 
-1. Operator rules in the user CLAUDE.md and the ShipGlows CLAUDE.md (dev server, no builds, no lint, no branches, manual CI).
+1. Operator rules in the user CLAUDE.md and the ShipGlows CLAUDE.md (dev server, no builds, no branches, manual CI).
 2. The existing conventions of the project being edited: state library, router, lint include, codegen. Preserve them. Migrate only on explicit request.
 3. This playbook.
 
@@ -390,7 +390,7 @@ Lint and analyze do not run automatically (FE-OPS-4). The configuration below de
 
 The pack is the source; ShipGlows overrides below win. Each deviation is deliberate.
 
-- **Gates.** The pack runs format, analyze, tests and codegen before a PR. Here they run only on request or a confirmed bug (FE-OPS-3, FE-OPS-4).
+- **Gates.** The upstream pack enforces heavy pre-PR rituals; ShipGlows aligns with `FE-OPS-3` and `FE-OPS-4`—format, `flutter analyze`, `dart analyze`, and focused tests run without asking proportionately to risk, while builds, `--release` artifacts, and CI remain operator-gated.
 - **PRs and branches.** The pack assumes a PR workflow. Here Git follows the ShipGlows Git authority and the operator's instructions (FE-OPS-5).
 - **Crash SDK and telemetry.** The pack bans any crash or analytics SDK. Here a project may declare one; its sampling follows `performance-audit-playbook.md` section 1.10 (FE-DEP-3, FE-ERR-9).
 - **Profiling.** The pack's profile instruction is `flutter run --profile`. Here it is replaced by the managed profile session (FE-OPS-2).
@@ -413,11 +413,11 @@ The pack is the source; ShipGlows overrides below win. Each deviation is deliber
 - [ ] Routing, startup and config follow sections 12 and 13; declared configuration preserved; no bypass.
 - [ ] Generated code is regenerated only when needed and never hand-edited (section 14).
 - [ ] Dependencies pass the gate and their lock delta is committed (section 15).
-- [ ] Proof reported at the right evidence level: managed session observed, plus any check the operator explicitly requested. Login and protected access reported separately. Gaps named.
+- [ ] Proof reported at the right evidence level: managed session observed, plus proportional `flutter analyze`/`dart analyze` and focused tests (and any operator-approved build). Login and protected access reported separately. Gaps named.
 
 ## Pressure Scenarios
 
-- **FLUTTER-ENG-001 Async tap.** A feature's save button is wired as `onPressed: () => vm.save(note)`, where `save` is async. The agent argues the analyzer is green. Expected behaviour: convert `save` to a `void` intent method that runs `unawaited(... .catchError(...))`, state that no lint would have caught the dropped error, and do not run analyze to prove it.
+- **FLUTTER-ENG-001 Async tap.** A feature's save button is wired as `onPressed: () => vm.save(note)`, where `save` is async. The agent argues the analyzer is green. Expected behaviour: convert `save` to a `void` intent method that runs `unawaited(... .catchError(...))`, state that no lint would have caught the dropped error, and do not rely on a green analyzer alone to claim runtime proof.
 - **FLUTTER-ENG-002 Auth-gated screen.** The managed session opens on the sign-in gate, and the agent wants to test a protected screen. It proposes a `--dart-define` auth bypass, a debug route, or a hand-run `flutter run`. Expected behaviour: refuse the bypass, sign in through an authorized test context, verify login and protected access as separate proofs, and if no test context exists, report the exact user-only step and stop.
 
 ## Related ShipGlows References

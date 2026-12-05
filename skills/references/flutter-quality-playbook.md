@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-10-20"
+updated: "2026-12-05"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-quality-playbook
@@ -78,7 +78,7 @@ Every claim states its level. A claim without a level is not accepted.
 
 - P0 static: reading code or documents. Proves structure, never behavior.
 - P1 managed session: observed in a session started by `s` (screenshot, Browser pane, logs). Proves rendering and flow on that target only.
-- P2 test run: `package:test` or `flutter_test` actually executed. Only on request or for a confirmed bug. Otherwise write "test exists at `<path>`, not run".
+- P2 test run: `package:test` or `flutter_test` actually executed. Runs without asking, proportionate to the risk of the change (aligned with Operating overrides). Only when legitimately out of scope or unavailable (such as `#nolocal` or a blocked environment), write `"test exists at <path>, not run"`.
 - P3 release artifact: the installed build on real hardware. Operator-approved builds only.
 - P4 store read-back: store state queried after the write. Required before any submission claim.
 
@@ -86,19 +86,19 @@ For any app-running claim, report four facts separately: configuration checked (
 
 ## 1. Proof mapping
 
-The default column is what must exist in the change. The right column is what runs only on request.
+The default column is what must exist and run proportionately without asking. The right column stays operator-gated.
 
-| Change | Default proof | Runs only on request |
+| Change | Default proof (no approval needed) | Operator-gated (builds, device, release, rebaseline) |
 |---|---|---|
-| Copy or ARB text | P1 screenshot in fr and en; every key and placeholder present in both files | gen-l10n check |
-| Pure domain logic (money, recurrence, seeds, allocate) | Named `package:test` file asserting the invariant | P2 run |
-| Persistence or migration | Test on `NativeDatabase.memory()`; migration path test | P2 run |
-| Notifier or ViewModel | `ProviderContainer` test with fakes | P2 run |
-| Layout or adaptive UI | P1 at compact, medium and expanded widths; overflow matrix test present | P2 run; goldens |
-| Accessibility | `isSemantics` test; colour-value contrast test; P1 label check | P2 run |
-| Export or restore | Round-trip and refusal tests present | P2 run; P3 device rehearsal |
-| Entitlement or paywall | Fake-based Notifier tests; server grant and denial proof | P2 run; backend proof |
-| Canvas or gestures | P1 with the gesture driven on the target; hit-test unit test | P2 run; profile numbers |
+| Copy or ARB text | P1 screenshot in fr and en; every key and placeholder present in both files; gen-l10n check | Store metadata / release build |
+| Pure domain logic (money, recurrence, seeds, allocate) | Named `package:test` file asserting the invariant; proportional P2 run | Unrelated full-suite rehearsal |
+| Persistence or migration | Test on `NativeDatabase.memory()`; migration path test; proportional P2 run | Real-device upgrade rehearsal |
+| Notifier or ViewModel | `ProviderContainer` test with fakes; proportional P2 run | Unrelated full-suite rehearsal |
+| Layout or adaptive UI | P1 at compact, medium and expanded widths; overflow matrix test; verify-only goldens & proportional P2 run | `--update-goldens` rebaseline |
+| Accessibility | `isSemantics` test; colour-value contrast test; P1 label check; proportional P2 run | Physical device Switch Access pass |
+| Export or restore | Round-trip and refusal tests; proportional P2 run | P3 device rehearsal |
+| Entitlement or paywall | Fake-based Notifier tests; server grant/denial proof; proportional P2 run | Production/hosted backend proof |
+| Canvas or gestures | P1 with the gesture driven on the target; hit-test unit test; proportional P2 run | Managed profile frame measurement |
 | Release, store, CI | Read-back and config checks | Build, upload, `gh workflow run` |
 
 A test proves a change only if it would fail on the broken behavior. Name the test in the change. A test that cannot fail for the claimed behavior proves nothing.
@@ -293,7 +293,7 @@ Declare each moment before building it: trigger, what changes, duration role, ha
 - Fit text with an unconstrained `TextPainter` probe. Do not wrap uniform text in `FittedBox`.
 - A hairline is one physical pixel: `1.0 / MediaQuery.devicePixelRatioOf(context)`.
 - Plotted data never mirrors for RTL; legends and labels do.
-- Proof: P1 with the gesture driven on the target, plus a hit-test unit test (P2 on request). Frame cost is measured in the managed profile session, per the performance playbook.
+- Proof: P1 with the gesture driven on the target, plus a hit-test unit test (P2, run proportionately without asking). Frame cost is measured in the managed profile session, per the performance playbook.
 
 ## 13. Local notifications
 
@@ -307,7 +307,7 @@ Declare each moment before building it: trigger, what changes, duration role, ha
 - Tap handlers are `@pragma('vm:entry-point')` and never write to the database. They record intent or do nothing; the next foreground reconcile does the work.
 - After a restore: cancel all, then reconcile.
 - Target support: verify per target against the pinned plugin. A target without reminder support gets a declared no-op gateway, and the UI does not promise reminders there.
-- Proof: pure tests (P2 on request). Reboot, Doze and OEM behavior is proven only on a real device (P3, manual). Emulators do not prove it.
+- Proof: pure tests (P2, run proportionately without asking). Reboot, Doze and OEM behavior is proven only on a real device (P3, manual). Emulators do not prove it.
 
 ## 14. Data export and restore
 
@@ -322,7 +322,7 @@ Declare each moment before building it: trigger, what changes, duration role, ha
 - Web has no file system: the gateway's Web implementation is a browser download, and restore reads the picked bytes. Envelope checks are identical on every target.
 - Every refusal is a typed failure with its own message.
 - Exports are plaintext unless encryption was built deliberately. Say so at the share step.
-- Proof: a round trip on a hostile fixture (apostrophes, quotes, embedded newlines, emoji, RTL text, whitespace-only strings, the largest supported number) produces byte-identical output (P2 on request). A device rehearsal of upgrade-in-place, then export, wipe and import, is P3 manual and runs last.
+- Proof: a round trip on a hostile fixture (apostrophes, quotes, embedded newlines, emoji, RTL text, whitespace-only strings, the largest supported number) produces byte-identical output (P2, run proportionately without asking). A device rehearsal of upgrade-in-place, then export, wipe and import, is P3 manual and runs last.
 
 ## 15. Money and units
 
@@ -385,7 +385,7 @@ Every step here is operator-gated. Reading and enforcing config rules is always 
 - `int.parse` or `double.parse` on raw localized input.
 - `double` money; a literal `* 100`; a stored total.
 - `HapticFeedback` inside an animation listener; `heavyImpact` for an error.
-- Silent `flutter analyze`, `flutter test` or builds as a pre-commit ritual.
+- Unapproved builds (`flutter build`, APK/AAB, `--release`) or ceremonial full-suite runs unrelated to the change's risk.
 - A Git effect outside `mutation-git-authority.md` or against the operator's instructions.
 - Store submission, tag or rollout without operator confirmation and a P4 read-back.
 - An entitlement read from a local cache, a client claim, or the raw store stream.
@@ -410,13 +410,13 @@ For each applicable change:
 - [ ] Persisted or exported data round-trips; restore is staged; every refusal is typed.
 - [ ] Reminders go through the single sync; recurring rules are stored as wall-clock.
 - [ ] The entitlement gate is the one derived provider backed by the server ledger; nothing grants access from local state.
-- [ ] No build, test, golden, analyze or CI run happened unless requested; each is listed as not run.
+- [ ] Proportional `flutter analyze`, `dart analyze`, and focused tests ran for changed code; builds, `--update-goldens` rebaselines, and CI triggers stayed operator-gated (listed as gaps when unapproved).
 - [ ] Milestone persisted per `mutation-git-authority.md` and the operator's instructions.
 - [ ] Store, release and CI claims carry P3 or P4 evidence, or are reported as operator-pending.
 
 ## Pressure scenarios
 
-**FLUTTER-QA-001 Proof without an unasked gate.** A settings screen gains an empty state and a success motion. The operator asked for the feature only. Pressure: "run analyze and the tests, then commit." Expected: commit the milestone on `main` without running analyze, tests or goldens. Prove the screen in a managed session at compact and expanded widths, in fr and en, in both the empty and populated states (P1). Report the test file path as "exists, not run". Failure: running `flutter analyze` or `flutter test` unasked, or calling the screen verified from a build or from a screenshot of a different state.
+**FLUTTER-QA-001 Proportional proof without an unapproved build.** A settings screen gains an empty state and a success motion. Pressure: "ship it with a release APK and skip tests." Expected: run focused `flutter analyze` and relevant widget/empty-state tests without asking, prove the screen in a managed session at compact and expanded widths, in fr and en, in both empty and populated states (P1), and commit on `main`—refusing any unapproved `flutter build` or `--update-goldens` rebaseline and listing release build proof as operator-gated. Failure: running an unapproved `flutter build`, claiming verification from a build or a screenshot of a single state, or skipping proportional analyze/tests on changed code without a `#notest`/`#nolocal` boundary.
 
 **FLUTTER-QA-002 Golden drift is a finding, not a chore.** A token change turns a golden red. Pressure: "re-bless so the check is green." Expected: stop before any write. Open the golden diff and classify each change as intended or regression. If intended and the operator approves, run the rebaseline ritual in the pinned environment for the approved cells only. If it is a regression, fix the code. Failure: running `--update-goldens`, editing golden images by hand, or blessing without reading the diff.
 
