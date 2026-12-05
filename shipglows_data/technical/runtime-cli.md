@@ -441,7 +441,8 @@ See `skills/references/browser-extension-lab.md` for agent semantics and `shipgl
 
 The Windows `full` bootstrap is a separate runtime backend for machines such
 as Shadow PC where WSL cannot be used. It owns only local development for
-Astro, Vite, browser extensions, Python/FastAPI, and Flutter Web. Repositories are constrained to the
+Astro, Vite, browser extensions, Node servers declared by a `.shipglows.node.json`
+`server` block, Python/FastAPI, and Flutter Web. Repositories are constrained to the
 configured workspace, ports are allocated from `3000..3100`, and process
 identity is checked with PID, start time, executable path, and a command
 signature before stopping a process. The JSON registry is written through a
@@ -455,6 +456,7 @@ not as internal detector kinds:
 | Detected surface | Status shown to the user | Start/Open outcome |
 | --- | --- | --- |
 | Astro, Vite, or Python/FastAPI | `Web project` and `URL :<port>` | Start prepares the local server; Open launches its loopback URL. |
+| Declared Node server (`server` recipe block) | `Node server` and `URL :<port>` | Start runs the declared package.json script with `PORT` and waits for its readiness path to answer 2xx; Open launches its loopback URL. |
 | Flutter Web | `Flutter app` and `App :<port>` | Start prepares the managed headless session; Open switches to the visible managed Chrome session. |
 | CRXJS Chrome extension | `Chrome extension`, `HMR :<port>`, and `dist\chrome` | Start prepares Manifest V3 plus HMR; Open launches `chrome://extensions` and the unpacked output folder. |
 

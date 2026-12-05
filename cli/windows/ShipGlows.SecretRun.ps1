@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory=$true)][string]$SopsPath,
     [Parameter(Mandatory=$true)][string]$SecretsFile,
     [Parameter(Mandatory=$true)][string]$CommandBase64,
-    [string]$Keys = ''
+    [string]$Keys = '',
+    [string]$PreserveKeys = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -50,10 +51,15 @@ if ($requested.Count -gt 0) {
     foreach ($name in @($values.Keys)) { $selected[$name] = $values[$name] }
 }
 
+# -PreserveKeys names managed values (the assigned PORT) that the secrets file never overrides.
+$preserved = @($PreserveKeys.Split(',', [StringSplitOptions]::RemoveEmptyEntries) | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $child = [Diagnostics.ProcessStartInfo]::new($env:ComSpec)
 $child.Arguments = "/d /s /c `"$command`""
 $child.UseShellExecute = $false
-foreach ($name in @($selected.Keys)) { $child.Environment[$name] = [string]$selected[$name] }
+foreach ($name in @($selected.Keys)) {
+    if ($preserved -contains $name -and $null -ne [Environment]::GetEnvironmentVariable($name)) { continue }
+    $child.Environment[$name] = [string]$selected[$name]
+}
 $selected.Clear()
 $values.Clear()
 $run = [Diagnostics.Process]::Start($child)

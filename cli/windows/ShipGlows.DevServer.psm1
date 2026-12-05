@@ -840,6 +840,9 @@ function Get-SgProjectKind([string]$ProjectPath) {
         }
         if ($selection.surface -ne 'browser-extension') { throw 'Unsupported runtime surface selection. Expected tauri or browser-extension.' }
     }
+    # A plain Node server is never inferred: only a .shipglows.node.json server block opts in,
+    # so Astro, Vite and extension surfaces keep their classification.
+    if (Test-SgNodeServerRecipe $ProjectPath) { return 'node-server' }
     if (Get-SgObsidianPluginDescriptor $ProjectPath) { return 'obsidian-plugin' }
     if (Get-SgBrowserExtensionDescriptor $ProjectPath) { return 'browser-extension' }
     $package = Join-Path $ProjectPath 'package.json'
@@ -860,7 +863,7 @@ function Get-SgProjectKind([string]$ProjectPath) {
         if ([IO.File]::Exists((Join-Path $ProjectPath 'requirements.txt'))) { return 'python' }
     }
     if ([IO.File]::Exists((Join-Path $ProjectPath 'requirements.txt'))) { return 'python' }
-    throw "Unsupported or ambiguous project. Supported kinds: Obsidian plugins, Astro, Vite, browser extensions, Python/FastAPI with uv/requirements, Flutter."
+    throw "Unsupported or ambiguous project. Supported kinds: Obsidian plugins, Astro, Vite, browser extensions, Node servers declared by a .shipglows.node.json server block, Python/FastAPI with uv/requirements, Flutter."
 }
 
 function Get-SgExtensionManagerBrowser {
@@ -930,6 +933,17 @@ function Get-SgProjectExperience([string]$Kind, [int]$Port = 0, [string]$Flutter
                 StartNextAction = 'Next: run s open -ProjectPath <path> to open Chrome extension tools.'
                 OpenAction = 'Open chrome://extensions and the unpacked directory.'
                 OpenNextAction = "In Chrome, enable Developer mode, choose Load unpacked, and select $unpackedDirectory."
+            }
+        }
+        'node-server' {
+            return [pscustomobject]@{
+                Label = 'Node server'
+                PortLabel = "URL $portValue"
+                Artifact = $(if ($Port -gt 0) { "http://127.0.0.1:$Port" } else { 'local URL pending' })
+                StartOutcome = $(if ($Port -gt 0) { "Node server ready at http://127.0.0.1:$Port" } else { 'Local URL pending first start' })
+                StartNextAction = 'Call the server on its assigned loopback URL; run s logs -ProjectPath <path> to follow it.'
+                OpenAction = 'Open the managed local URL.'
+                OpenNextAction = 'Use the local server, then run s stop -ProjectPath <path> when finished.'
             }
         }
         'obsidian-plugin' {
@@ -2592,9 +2606,11 @@ function Read-SgNodeRecipe([string]$ProjectPath) {
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Node launch recipe cannot be a reparse point.' }
     if ($item.Length -gt 65536) { throw 'Node launch recipe exceeds 64 KiB.' }
     try { $recipe = [IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { throw 'Node launch recipe is not valid JSON.' }
+    if ($null -ne $recipe -and $recipe -isnot [array] -and @($recipe.PSObject.Properties.Name) -ccontains 'server') { Confirm-SgNodeServerBlock $recipe }
     if ($null -ne $recipe -and $recipe -isnot [array] -and @($recipe.PSObject.Properties.Name) -ccontains 'sops') { return (Confirm-SgSopsNodeRecipe $ProjectPath $recipe) }
     $hasInject = $null -ne $recipe -and $recipe -isnot [array] -and @($recipe.PSObject.Properties.Name) -ccontains 'inject'
     $keys = if ($hasInject) { @('doppler','inject','publicEnvironment','schemaVersion') } else { @('doppler','publicEnvironment','schemaVersion') }
+    if ($null -ne $recipe -and $recipe -isnot [array] -and $recipe.PSObject.Properties['server']) { $keys = @($keys + 'server' | Sort-Object) }
     if ($null -eq $recipe -or $recipe -is [array] -or (@($recipe.PSObject.Properties.Name | Sort-Object) -join ',') -cne ($keys -join ',')) { throw 'Node launch recipe fields are invalid.' }
     if ($recipe.schemaVersion -cne 'shipglows.node-recipe.v1') { throw 'Unsupported Node launch recipe version.' }
     if ($hasInject -and ($recipe.inject -isnot [string] -or $recipe.inject -cnotin @('public','all'))) { throw 'Node recipe inject must be "public" or "all".' }
@@ -2621,20 +2637,53 @@ function Read-SgNodeRecipe([string]$ProjectPath) {
     return $recipe
 }
 
-function Add-SgNodeRecipeLauncher([string]$ProjectPath, [string]$Command) {
+function Add-SgNodeRecipeLauncher([string]$ProjectPath, [string]$Command, [string[]]$PreserveEnvironment = @()) {
     # Wrap the managed `call "<tool>" ...` command so Doppler injects only the declared keys,
     # or the whole development/staging config when the recipe opts into inject: all.
+    # PreserveEnvironment names managed values (the assigned PORT) that a secret never overrides.
     $recipe = Read-SgNodeRecipe $ProjectPath
+    $preserve = @($PreserveEnvironment | Where-Object { $_ -cmatch '^[A-Z][A-Z0-9_]{0,95}$' })
     if ($recipe -and $recipe.PSObject.Properties['sopsFile']) {
         $keys = if ($recipe.injectAll) { @() } else { @($recipe.publicEnvironment) }
-        return (ConvertTo-SgSopsLaunchCommand $recipe.sopsFile $keys $Command 'Node')
+        return (ConvertTo-SgSopsLaunchCommand $recipe.sopsFile $keys $Command 'Node' $preserve)
     }
     if (-not $recipe -or ($recipe.doppler -is [string] -and $recipe.doppler -ceq 'NONE')) { return $Command }
     $doppler = Get-SgCommandPath @('doppler.exe')
     if (-not $doppler) { throw 'The declared Node recipe requires Doppler. No unauthenticated fallback is allowed.' }
     if (-not $Command.StartsWith('call "')) { throw 'Node launch command cannot be wrapped by its Doppler recipe.' }
     $only = if ($recipe.injectAll) { '' } else { "--only-secrets $(@($recipe.publicEnvironment) -join ',') " }
-    return "call `"$doppler`" run --project $($recipe.doppler.project) --config $($recipe.doppler.config) $only--no-fallback --no-check-version --silent -- " + $Command.Substring(5)
+    $keep = if ($preserve.Count -gt 0) { "--preserve-env=$($preserve -join ',') " } else { '' }
+    return "call `"$doppler`" run --project $($recipe.doppler.project) --config $($recipe.doppler.config) $only$keep--no-fallback --no-check-version --silent -- " + $Command.Substring(5)
+}
+
+function Confirm-SgNodeServerBlock([object]$Recipe) {
+    # Opt-in plain Node server: the package.json script ShipGlows runs (with PORT set to the
+    # assigned port) and an optional loopback path that must answer 2xx before the session is ready.
+    $server = $Recipe.server
+    if ($null -eq $server -or $server -is [string] -or $server -is [array] -or $server -is [ValueType]) { throw 'Node recipe server must be an object such as { "script": "start", "readiness": "/health" }.' }
+    $fields = @($server.PSObject.Properties | ForEach-Object { $_.Name } | Sort-Object) -join ','
+    if ($fields -cnotin @('script','readiness,script')) { throw 'Node recipe server fields are invalid; expected script and an optional readiness path.' }
+    if ($server.script -isnot [string] -or $server.script -cnotmatch '^[A-Za-z0-9][A-Za-z0-9:._-]{0,63}$') { throw 'Node recipe server script must name a package.json script such as start.' }
+    if ($server.PSObject.Properties['readiness'] -and ($server.readiness -isnot [string] -or $server.readiness -cnotmatch '^/[A-Za-z0-9._~/-]{0,127}$' -or $server.readiness -match '(^|/)\.\.(/|$)')) { throw 'Node recipe server readiness must be a local path such as /health.' }
+}
+
+function Test-SgNodeServerRecipe([string]$ProjectPath) {
+    # Cheap detection of the explicit opt-in: a .shipglows.node.json with a server block next to
+    # package.json. Full validation happens at launch, so a broken file never hides other surfaces.
+    $path = Join-Path $ProjectPath '.shipglows.node.json'
+    if (-not [IO.File]::Exists($path) -or -not [IO.File]::Exists((Join-Path $ProjectPath 'package.json'))) { return $false }
+    try {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -gt 65536) { return $false }
+        $recipe = [IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop
+    } catch { return $false }
+    return $null -ne $recipe -and $recipe -isnot [array] -and $recipe -isnot [string] -and @($recipe.PSObject.Properties.Name) -ccontains 'server'
+}
+
+function Get-SgNodeServerReadinessPath([string]$ProjectPath) {
+    $recipe = Read-SgNodeRecipe $ProjectPath
+    if ($recipe -and $recipe.PSObject.Properties['server'] -and $recipe.server.PSObject.Properties['readiness']) { return [string]$recipe.server.readiness }
+    return ''
 }
 
 function Get-SgSopsCheckoutRoot([string]$ProjectPath) {
@@ -2675,8 +2724,9 @@ function Resolve-SgSopsSecretsFile([string]$ProjectPath, [object]$Declaration, [
 function Confirm-SgSopsNodeRecipe([string]$ProjectPath, [object]$Recipe) {
     # Same contract as the Doppler recipe, with an encrypted file in place of the Doppler scope.
     $hasInject = @($Recipe.PSObject.Properties.Name) -ccontains 'inject'
-    $keys = if ($hasInject) { 'inject,publicEnvironment,schemaVersion,sops' } else { 'publicEnvironment,schemaVersion,sops' }
-    if ((@($Recipe.PSObject.Properties.Name | Sort-Object) -join ',') -cne $keys) { throw 'Node launch recipe fields are invalid.' }
+    $keys = if ($hasInject) { @('inject','publicEnvironment','schemaVersion','sops') } else { @('publicEnvironment','schemaVersion','sops') }
+    if ($Recipe.PSObject.Properties['server']) { $keys = @($keys + 'server' | Sort-Object) }
+    if ((@($Recipe.PSObject.Properties.Name | Sort-Object) -join ',') -cne ($keys -join ',')) { throw 'Node launch recipe fields are invalid.' }
     if ($Recipe.schemaVersion -cne 'shipglows.node-recipe.v1') { throw 'Unsupported Node launch recipe version.' }
     if ($hasInject -and ($Recipe.inject -isnot [string] -or $Recipe.inject -cnotin @('public','all'))) { throw 'Node recipe inject must be "public" or "all".' }
     if ($Recipe.publicEnvironment -isnot [array]) { throw 'Node recipe publicEnvironment must be an array.' }
@@ -2692,7 +2742,7 @@ function Confirm-SgSopsNodeRecipe([string]$ProjectPath, [object]$Recipe) {
     return $Recipe
 }
 
-function ConvertTo-SgSopsLaunchCommand([string]$SecretsFile, [string[]]$Keys, [string]$Command, [string]$Label) {
+function ConvertTo-SgSopsLaunchCommand([string]$SecretsFile, [string[]]$Keys, [string]$Command, [string]$Label, [string[]]$PreserveEnvironment = @()) {
     # Wrap a managed `call "<tool>" ... & rem <signature>` command: ShipGlows.SecretRun.ps1 decrypts the
     # file in memory and starts the original command with those values. The command travels base64-encoded
     # (no nested quoting) and the signature stays on the outer command line for process discovery.
@@ -2708,7 +2758,9 @@ function ConvertTo-SgSopsLaunchCommand([string]$SecretsFile, [string[]]$Keys, [s
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($body.Substring(0, $marker)))
     $declared = @($Keys | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     $only = if ($declared.Count -gt 0) { " -Keys $($declared -join ',')" } else { '' }
-    return "call `"$pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$helper`" -SopsPath `"$sops`" -SecretsFile `"$SecretsFile`"$only -CommandBase64 $encoded" + $body.Substring($marker)
+    $kept = @($PreserveEnvironment | Where-Object { $_ -cmatch '^[A-Z][A-Z0-9_]{0,95}$' })
+    $keep = if ($kept.Count -gt 0) { " -PreserveKeys $($kept -join ',')" } else { '' }
+    return "call `"$pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$helper`" -SopsPath `"$sops`" -SecretsFile `"$SecretsFile`"$only$keep -CommandBase64 $encoded" + $body.Substring($marker)
 }
 
 function Read-SgPythonRecipe([string]$ProjectPath) {
@@ -2918,7 +2970,7 @@ function Get-SgDependencyRelativeLabel([string]$BaseDirectory, [string]$Path) {
 }
 
 function Get-SgDependencyInputs([string]$ProjectPath, [string]$Kind) {
-    $node = $Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin')
+    $node = $Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin','node-server')
     $names = if ($node) {
         @('package.json','pnpm-lock.yaml','package-lock.json','npm-shrinkwrap.json')
     } elseif ($Kind -eq 'python') {
@@ -2961,7 +3013,7 @@ function Get-SgDependencyInputHashes([string]$ProjectPath, [string]$Kind) {
 }
 
 function New-SgDependencyPlan([string]$ProjectPath, [string]$Kind) {
-    if ($Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin')) {
+    if ($Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin','node-server')) {
         $workspaceRoot = Get-SgNodeDependencyWorkspace $ProjectPath
         if ($workspaceRoot) {
             $packageManager=Get-SgNodePackageManager $ProjectPath $workspaceRoot
@@ -3021,7 +3073,7 @@ function Test-SgDependencyArtifacts([string]$ProjectPath, [string]$Kind) {
         $extensionPackage = Read-SgNodePackage $ProjectPath
         if (-not (Get-SgBrowserExtensionFramework $extensionPackage) -and @(Get-SgNodeDependencyNames $extensionPackage).Count -eq 0) { return $true }
     }
-    if ($Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin')) {
+    if ($Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin','node-server')) {
         # Workspace members may own no node_modules; an npm workspace hoists every package to the root, and a pnpm workspace root holds .modules.yaml.
         $nodeModules = Join-Path $ProjectPath 'node_modules'
         $workspaceRoot=Get-SgNodeDependencyWorkspace $ProjectPath
@@ -3037,7 +3089,7 @@ function Test-SgDependencyArtifacts([string]$ProjectPath, [string]$Kind) {
             # WXT projects install wxt; only crxjs projects carry @crxjs/vite-plugin.
             $frameworkPackage=if((Get-SgBrowserExtensionFramework (Read-SgNodePackage $ProjectPath))-eq'wxt'){'wxt'}else{'@crxjs\vite-plugin'}
             $frameworkArtifact=& $frameworkExists (Join-Path $frameworkPackage 'package.json')
-        }elseif($Kind-eq'tauri'){$frameworkArtifact=& $frameworkExists '@tauri-apps\cli\package.json'}elseif($Kind-eq'obsidian-plugin'){$frameworkArtifact=& $frameworkExists 'obsidian\package.json'}else{$frameworkArtifact=& $frameworkExists (Join-Path $Kind 'package.json')}
+        }elseif($Kind-eq'node-server'){$frameworkArtifact=$true}elseif($Kind-eq'tauri'){$frameworkArtifact=& $frameworkExists '@tauri-apps\cli\package.json'}elseif($Kind-eq'obsidian-plugin'){$frameworkArtifact=& $frameworkExists 'obsidian\package.json'}else{$frameworkArtifact=& $frameworkExists (Join-Path $Kind 'package.json')}
         return $managerArtifact -and $frameworkArtifact
     }
     if ($Kind -eq 'python') { return Test-Path -LiteralPath (Join-Path $ProjectPath '.venv\Scripts\python.exe') -PathType Leaf }
@@ -3131,7 +3183,7 @@ function Get-SgDependencyKindLabel([string]$Kind, [string]$FlutterDevice) {
 # Inputs the setup command itself may legitimately rewrite. Locked installs (pnpm --frozen-lockfile,
 # npm ci, uv sync --locked) write none; flutter pub get re-resolves the project's own pubspec.lock.
 function Get-SgDependencySetupOutputLabels([string]$Kind) {
-    if ($Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin','python')) { return @() }
+    if ($Kind -in @('astro','vite','browser-extension','tauri','obsidian-plugin','node-server','python')) { return @() }
     return @('pubspec.lock')
 }
 
@@ -3387,6 +3439,19 @@ function Get-SgLaunchSpec([string]$ProjectPath, [string]$Kind, [int]$Port, [bool
             $command = "call `"$($packageManager.Manager)`" run dev -- --host 127.0.0.1 --port $Port & rem $signature"
         }
         $command = Add-SgNodeRecipeLauncher $ProjectPath $command
+        $args = @('/d','/s','/c',"`"$command`"")
+    } elseif ($Kind -eq 'node-server') {
+        # The declared package.json script runs through the project's own package manager; the
+        # assigned port reaches it as PORT, which a Doppler or sops value never overrides.
+        $recipe = Read-SgNodeRecipe $ProjectPath
+        if (-not $recipe -or -not $recipe.PSObject.Properties['server']) { throw 'A Node server needs a .shipglows.node.json server block.' }
+        $scriptName = [string]$recipe.server.script
+        if (-not (Get-SgNodeScript (Read-SgNodePackage $ProjectPath) $scriptName)) { throw "Node recipe server script '$scriptName' is not declared in package.json." }
+        $packageManager = Get-SgNodePackageManager $ProjectPath (Get-SgNodeDependencyWorkspace $ProjectPath)
+        $file = $env:ComSpec
+        $prefix = if (@($packageManager.PrefixArguments).Count -gt 0) { ' ' + (@($packageManager.PrefixArguments) -join ' ') } else { '' }
+        $command = "call `"$($packageManager.Manager)`"$prefix run $scriptName & rem $signature"
+        $command = Add-SgNodeRecipeLauncher $ProjectPath $command @('PORT')
         $args = @('/d','/s','/c',"`"$command`"")
     } elseif ($Kind -eq 'python') {
         $pythonRecipe = Read-SgPythonRecipe $ProjectPath
@@ -3656,6 +3721,14 @@ function Test-SgHttpReady([int]$Port) {
     }
 }
 
+function Test-SgHttpPathReady([int]$Port, [string]$Path) {
+    # A declared readiness path must answer 2xx: an open socket alone is not readiness.
+    try {
+        $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port$Path" -TimeoutSec 2 -MaximumRedirection 0 -ErrorAction Stop
+        return [int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300
+    } catch { return $false }
+}
+
 function Wait-SgHttpReady([int]$Port, [int]$TimeoutSeconds = 60) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
@@ -3735,7 +3808,7 @@ function Get-SgStartupFailure([string]$ErrorLogPath, [string]$Fallback = 'Proces
     return $Fallback
 }
 
-function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [string]$ErrorLogPath = '', [object]$TauriAndroid = $null, [string]$TauriDesktopLaunchPath = '') {
+function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [string]$ErrorLogPath = '', [object]$TauriAndroid = $null, [string]$TauriDesktopLaunchPath = '', [string]$ReadinessPath = '') {
     if ($Kind -eq 'flutter-web') { return Wait-SgFlutterReady $LogPath $TimeoutSeconds }
     $deadline = (Get-Date).AddSeconds([Math]::Min([Math]::Max(0, $TimeoutSeconds), 1800))
     $androidInstalledAt = $null
@@ -3743,7 +3816,8 @@ function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$
         if ($ProcessEntry -and -not (Test-SgProcessIdentity $ProcessEntry)) {
             return [pscustomobject]@{ Ready=$false; AppId=$null; Error=(Get-SgStartupFailure $ErrorLogPath) }
         }
-        if ((Test-SgHttpReady $Port) -and (-not $ProcessEntry -or (Test-SgProcessIdentity $ProcessEntry))) {
+        $answered = if ($ReadinessPath) { Test-SgHttpPathReady $Port $ReadinessPath } else { Test-SgHttpReady $Port }
+        if ($answered -and (-not $ProcessEntry -or (Test-SgProcessIdentity $ProcessEntry))) {
             if ($Kind -eq 'tauri') {
                 Start-Sleep -Milliseconds 1200
                 if ($ProcessEntry -and -not (Test-SgProcessIdentity $ProcessEntry)) {
@@ -3776,7 +3850,8 @@ function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$
         if ((Get-Date) -ge $deadline) { break }
         Start-Sleep -Milliseconds 250
     } while ($true)
-    return [pscustomobject]@{ Ready=$false; AppId=$null; Error='Application readiness timed out.' }
+    $timeoutError = if ($ReadinessPath) { "Application readiness timed out: GET http://127.0.0.1:$Port$ReadinessPath never answered 2xx." } else { 'Application readiness timed out.' }
+    return [pscustomobject]@{ Ready=$false; AppId=$null; Error=$timeoutError }
 }
 
 function Get-SgBrowserExtensionManifestPaths([string]$ProjectPath) {
@@ -4348,6 +4423,14 @@ function Write-SgProjectEnvironment([string]$ProjectPath, [int]$Port = 0, [strin
 - Load validation: watcher/build and exact artifact copy are reported separately from Obsidian's actual plugin load state.
 "@).TrimEnd() + "`n"
     } else { '' }
+    $serverGuidance = if ($Kind -eq 'node-server') {
+        $readinessPath = try { Get-SgNodeServerReadinessPath $ProjectPath } catch { '' }
+        $scriptName = try { [string](Read-SgNodeRecipe $ProjectPath).server.script } catch { '' }
+        $lines = @()
+        if ($scriptName) { $lines += "- Server script: ``$scriptName`` (package.json), with ``PORT`` set to the assigned port" }
+        if ($readinessPath) { $lines += "- Readiness check: ``GET $readinessPath`` must answer 2xx" }
+        if ($lines.Count -gt 0) { ($lines -join "`n") + "`n" } else { '' }
+    } else { '' }
     $block = @'
 <!-- >>> ShipGlows development environment >>> -->
 ## ShipGlows development environment
@@ -4361,7 +4444,7 @@ function Write-SgProjectEnvironment([string]$ProjectPath, [int]$Port = 0, [strin
 
 Use the assigned URL for ordinary web projects. Browser extensions use their generated unpacked directory and browser extension manager instead of a normal page URL. Do not substitute framework defaults such as Astro/Vite `4321` or a port from another project. Read the ShipGlows registry for `running` or `stopped`; this durable document is not rewritten on start or stop.
 <!-- <<< ShipGlows development environment <<< -->
-'@ -f $portValue,$urlValue,$script:ProjectEnvironmentSchema,$Kind,$extensionGuidance,$obsidianGuidance
+'@ -f $portValue,$urlValue,$script:ProjectEnvironmentSchema,$Kind,$extensionGuidance,($obsidianGuidance + $serverGuidance)
     $remainderText = if ($managed.Exists) { $existing.Remove($managed.Match.Index, $managed.Match.Length) } else { $existing }
     $remainder = $remainderText.Trim([char[]]"`r`n")
     $next = if ($remainder) { "$remainder`n`n$($block.Trim())`n" } else { "$($block.Trim())`n" }
@@ -5223,7 +5306,7 @@ function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$Reques
     if ($sessionPortRole -in @('primary','none')) { [void](Write-SgProjectEnvironment $entry.path $(if ($sessionPortRole -eq 'primary') { $port } else { 0 }) $kind) }
     $readyTimeout = if ([int]$settings.ReadyTimeoutSeconds -gt 0) { [int]$settings.ReadyTimeoutSeconds } else { 0 }
     $tauriDesktopReadiness = if ($kind -eq 'tauri' -and -not $tauriAndroid -and $frontendMode -eq 'shared') { $launchPath } else { '' }
-    $readiness = if($kind -eq 'flutter-web'){Wait-SgFlutterStartupReady $flutterLaunchDirectory $launchPath $entryData $resolvedFlutterDevice ([string]$settings.FlutterDevice)}elseif($kind-eq'browser-extension'){Wait-SgBrowserExtensionReady $launchPath $port $(if($readyTimeout){$readyTimeout}else{240}) $entryData $err $out}elseif($kind-eq'obsidian-plugin'){Wait-SgObsidianPluginReady $launchPath $(if($readyTimeout){$readyTimeout}else{90}) $entryData $err}else{Wait-SgProjectReady $kind $port $out $(if($readyTimeout){$readyTimeout}elseif($tauriAndroid -or $tauriDesktopReadiness){1800}else{300}) $entryData $err $tauriAndroid $tauriDesktopReadiness}
+    $readiness = if($kind -eq 'flutter-web'){Wait-SgFlutterStartupReady $flutterLaunchDirectory $launchPath $entryData $resolvedFlutterDevice ([string]$settings.FlutterDevice)}elseif($kind-eq'browser-extension'){Wait-SgBrowserExtensionReady $launchPath $port $(if($readyTimeout){$readyTimeout}else{240}) $entryData $err $out}elseif($kind-eq'obsidian-plugin'){Wait-SgObsidianPluginReady $launchPath $(if($readyTimeout){$readyTimeout}else{90}) $entryData $err}else{Wait-SgProjectReady $kind $port $out $(if($readyTimeout){$readyTimeout}elseif($tauriAndroid -or $tauriDesktopReadiness){1800}else{300}) $entryData $err $tauriAndroid $tauriDesktopReadiness $(if($kind-eq'node-server'){Get-SgNodeServerReadinessPath $launchPath}else{''})}
     if ($readiness.Ready) {
         $entryData.status = 'running'
         if ($kind -eq 'obsidian-plugin') {

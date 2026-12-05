@@ -60,6 +60,7 @@ run_ps "$ROOT/tests/windows/rio-tab-rename.ps1"
 for regression in \
   browser-extension-lab.ps1 \
   browser-extension-project.ps1 \
+  devserver-node-server.ps1 \
   obsidian-plugin.ps1 \
   obsidian-plugin-lab.ps1 \
   devserver-user-guidance.ps1 \

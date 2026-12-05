@@ -43,7 +43,7 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `cli/lib.sh`: coeur des actions, validations, integrations systeme et menus.
 - `cli/config.sh`: configuration centralisee et validation.
 - `cli/install.sh`: bootstrap serveur et configuration de l'environnement utilisateur.
-- `cli/windows/`: DevServer Windows natif pour Astro, Vite, extensions navigateur, Python/FastAPI et Flutter Web, sans WSL.
+- `cli/windows/`: DevServer Windows natif pour Astro, Vite, extensions navigateur, serveurs Node déclarés (recette `server`), Python/FastAPI et Flutter Web, sans WSL.
 - `install-shipglows.ps1`: bootstrap Windows public, choix tunnel local ou DevServer full.
 - `install-shipglows.sh`: bootstrap Unix/Termux, dispatch par plateforme et refus explicites. Matrice : `shipglows_data/technical/bootstrap-matrix.md`.
 - `local/local.sh`: UX locale des tunnels SSH.

@@ -223,7 +223,7 @@ ne sont pas requis par le parcours Shadow PC.
 **Avantages:**
 - ✅ Pas besoin de WSL ni de virtualisation imbriquée
 - ✅ Tunnels SSH avec OpenSSH natif
-- ✅ DevServer natif Astro, Vite, extensions navigateur, Python/FastAPI et Flutter Web, plus chaîne Flutter Android, en mode full
+- ✅ DevServer natif Astro, Vite, extensions navigateur, serveurs Node déclarés, Python/FastAPI et Flutter Web, plus chaîne Flutter Android, en mode full
 - ✅ Clone et registre local des dépôts directement dans `%USERPROFILE%\ShipGlows`
 - ✅ Git, GitHub CLI, Node/npm, pnpm et uv installés automatiquement en mode full
 - ✅ Android Studio proposé pour Android/Firebase Device Streaming et Visual Studio Community C++ pour compiler Flutter Windows
@@ -391,6 +391,7 @@ la prochaine commande à lancer.
 | Votre projet | Ce que ShipGlows affiche | Parcours |
 | --- | --- | --- |
 | Site Astro/Vite ou API Python/FastAPI | `Web project` et `URL :<port>` | Start prépare le serveur, Open ouvre l'URL locale. |
+| Serveur Node déclaré (recette `server`) | `Node server` et `URL :<port>` | Start lance le script déclaré et attend son chemin de disponibilité ; Open ouvre l'URL locale. |
 | Application Flutter Web | `Flutter app` et `App :<port>` | Start prépare la session gérée, Open ouvre la session Chrome visible avec le cycle Flutter. |
 | Extension Chrome CRXJS | `Chrome extension`, `HMR :<port>` et `dist\chrome` | Start construit Manifest V3 et lance HMR, Open ouvre le gestionnaire Chrome et le dossier à charger. |
 
@@ -490,6 +491,39 @@ déchiffre alors ce fichier du dépôt en mémoire via `ShipGlows.SecretRun.ps1`
 avec les mêmes règles `inject` / `publicEnvironment`. Modèle, clés et commandes :
 `shipglows_data/technical/sops-secrets.md`.
 
+#### Serveur Node déclaré (Express, Fastify…)
+
+Un serveur Node simple (sans Astro ni Vite) n'est jamais deviné depuis
+`package.json` : il devient une surface gérée seulement quand sa recette
+`.shipglows.node.json` porte un bloc `server`. Ce bloc nomme le script
+`package.json` à lancer (`script`) et, en option, un chemin local de
+disponibilité (`readiness`). La détection passe avant les autres signaux Node,
+mais une recette sans bloc `server` ne change rien au classement des sites
+Astro, Vite ou des extensions.
+
+```json
+{
+  "schemaVersion": "shipglows.node-recipe.v1",
+  "doppler": { "project": "contentglows_app", "config": "dev" },
+  "inject": "all",
+  "publicEnvironment": [],
+  "server": { "script": "start", "readiness": "/health" }
+}
+```
+
+`s start` installe les dépendances avec le gestionnaire du lockfile du projet
+(`pnpm install --frozen-lockfile` via Corepack quand `packageManager` épingle
+pnpm), puis lance `<gestionnaire> run <script>` dans `doppler run` (ou le
+déchiffrement SOPS) avec les mêmes règles `inject` / `publicEnvironment`. Le
+port attribué arrive dans `PORT` et l'emporte toujours sur une valeur Doppler ou
+SOPS du même nom (`--preserve-env=PORT`, `-PreserveKeys PORT`). Avec
+`readiness`, la session n'est prête que lorsque
+`GET http://127.0.0.1:<port><readiness>` répond 2xx : un port ouvert ne suffit
+pas. Le premier démarrage d'un serveur qui prépare un navigateur ou un bundle
+peut être long ; le délai par défaut est de 300 s (`SHIPGLOWS_READY_TIMEOUT_SECONDS`
+dans `.shipglows.env` pour l'ajuster). `ENVIRONMENT.md` indique le script et la
+vérification de disponibilité.
+
 #### Recette Doppler pour une API Python/FastAPI
 
 Sans recette, `s start` cherche `app/main.py` puis `main.py` et lance uvicorn sans
@@ -514,7 +548,7 @@ utiliser `s restart`.
 
 ### Monorepos, registre et Flutter Web
 
-Le DevServer détecte Astro, Vite, les extensions navigateur, Python/FastAPI et Flutter Web à partir des
+Le DevServer détecte Astro, Vite, les extensions navigateur, les serveurs Node déclarés par une recette `server`, Python/FastAPI et Flutter Web à partir des
 manifests et signaux de framework, jamais à partir d'un nom de dossier imposé.
 Une racine de dépôt ou un monorepo enregistré explicitement peut donc produire
 plusieurs surfaces. Chacune possède sa propre entrée de registre, son nom
