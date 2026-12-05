@@ -82,6 +82,7 @@ En tant que [actor], je veux [capability], afin de [value].
 ## Constraints
 
 - [Technical, product, security, timing, or compatibility constraint.]
+- SLI / SLO / SLA: [measured indicators, stricter internal SLO, declared SLA + breach action, or `None, because ...`]
 
 ## Dependencies
 
@@ -92,6 +93,7 @@ En tant que [actor], je veux [capability], afin de [value].
 ## Invariants
 
 - [Business, data, permission, or UX invariant that must remain true.]
+- Protected executable law & proof boundary: [law test/property/oracle + checked vs unchecked boundary, or `None, because ...`]
 
 ## Links & Consequences
 
@@ -154,6 +156,7 @@ None
 
 - Unit: [tests or `None, because ...`]
 - Integration: [tests or `None, because ...`]
+- Property / Invariant: [protected laws, PBT/oracle archetypes + pinned seed replay, or `None, because ...`]
 - Manual: [sanity checks or `None, because ...`]
 
 ## Test Contract

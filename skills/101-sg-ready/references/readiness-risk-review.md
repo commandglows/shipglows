@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-05"
 status: active
 source_skill: 101-sg-ready
 scope: readiness-risk-review
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/101-sg-ready/SKILL.md
+  - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence:
@@ -26,7 +28,7 @@ next_step: none
 
 ## Adversarial review
 
-Try to produce a plausible implementation that violates the user story, failure semantics, permissions, data integrity, adjacent systems, docs, product coherence, design authority, or proof. Check invalid/missing identifiers, duplicates, retries, concurrency, stale state, partial failures, dependency outages, step skipping, replay, bypasses, and silent success/failure proportionally.
+Try to produce a plausible implementation that violates the user story, failure semantics, permissions, data integrity, adjacent systems, docs, product coherence, design authority, or proof. Check invalid/missing identifiers, duplicates, retries, concurrency, stale state, partial failures, dependency outages, step skipping, replay, bypasses, and silent success/failure proportionally. For critical domain/state/security invariants or performance/reliability commitments, verify that the spec declares protected executable laws with an honest checked-vs-unchecked proof boundary (`skills/references/executable-invariants-and-property-testing.md`) and measurable SLI/SLO/SLA thresholds without invented contracts (`skills/references/sla-slo-sli-quality-gates.md`).
 
 ## Product and platform
 

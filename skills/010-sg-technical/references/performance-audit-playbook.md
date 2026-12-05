@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.2.0"
+artifact_version: "2.3.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 010-sg-technical
 scope: performance-audit-playbook
@@ -19,6 +19,7 @@ linked_systems:
   - skills/references/web-typography-contract.md
   - skills/references/preferred-stacks.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/sla-slo-sli-quality-gates.md
   - tools/code_antipattern_probe.py
 depends_on:
   - artifact: skills/references/web-image-performance-contract.md
@@ -106,6 +107,7 @@ Label every claim as `static` (code reading), `dev-session` (diagnostic only), `
 - **Astro dev server** serves unbundled Vite modules: never use it for CWV, weight or TTFB figures.
 - **Tauri dev session** runs a debug Rust host and the Vite dev server: valid for IPC call counts and interaction diagnostics, never for startup time, CPU cost of Rust code or binary size.
 - **Static O(n²) accumulator copies**: `tools/code_antipattern_probe.py` (`skills/references/code-antipattern-audit-playbook.md`) provides read-only `static` detection of `quadratic_accumulators` inside hot reducers and loops (TS/JS `.reduce`/`.reduceRight`, Dart `.fold`, Python loops) without installing scanners; treat hits as `static` until measured in a workload or profile session.
+- **Service-level quality gates & pinned multi-run medians**: load `$SHIPGLOWS_ROOT/skills/references/sla-slo-sli-quality-gates.md` whenever defining or gating latency, load, error-rate, or reliability thresholds. Pin baselines with explicit surface, device/hardware, network, and build mode, prove regressions/improvements using the **median of >=3 comparable runs** (reject single noisy runs), gate on `p95`/`p99` tail latency + error rate + saturation ceiling (never mean alone), distinguish internal SLO warnings (technical task) from declared SLA breaches (release block or approved remediation), and never invent undeclared contractual SLAs.
 
 ---
 
@@ -485,6 +487,7 @@ PERCEIVED LATENCY                    [A/B/C/D]
 ═══════════════════════════════════════════════════
 OVERALL                              [A/B/C/D]
 Evidence: static | profile | hosted | production (per finding)
+Service-Level Quality Gate: [SLIs/SLO/SLA + baseline median(n>=3) + remediation, when applicable]
 
 Fixed: X issues | Needs decision: Y
 ```

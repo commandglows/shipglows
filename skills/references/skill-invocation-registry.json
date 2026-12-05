@@ -863,6 +863,12 @@
           "adversarial-code-review": [
             "skills/references/adversarial-code-review-playbook.md"
           ],
+          "executable-invariants-and-property-testing": [
+            "skills/references/executable-invariants-and-property-testing.md"
+          ],
+          "sla-slo-sli-quality-gates": [
+            "skills/references/sla-slo-sli-quality-gates.md"
+          ],
           "deps": [
             "skills/010-sg-technical/references/dependency-audit-playbook.md"
           ],
@@ -1014,6 +1020,12 @@
           ],
           "adversarial-code-review": [
             "skills/references/adversarial-code-review-playbook.md"
+          ],
+          "executable-invariants-and-property-testing": [
+            "skills/references/executable-invariants-and-property-testing.md"
+          ],
+          "sla-slo-sli-quality-gates": [
+            "skills/references/sla-slo-sli-quality-gates.md"
           ],
           "hosted-proof": [
             "skills/references/preview-proof-routing.md"

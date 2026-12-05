@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: ShipGlows
 created: "2026-05-18"
-updated: "2026-11-21"
+updated: "2026-12-05"
 status: active
 source_skill: 102-sg-start
 scope: spec-driven-development-discipline
@@ -73,6 +73,7 @@ Agents revert or weaken a requirement when they guess what a test, grader or rev
 - Never edit the test to make it pass. Before claiming done, check `git diff` on test files; changing an assertion that pins a requirement is a requirement change and needs the operator's decision.
 - Never drop, soften or defer a stated requirement because it seems unlikely to be tested or graded. If it conflicts with another constraint, stop and report the conflict.
 - Verify claims externally: measure memory, time, size, calls or logs from outside the program (OS tools, profiler, harness, independent script); never trust numbers the program prints about itself.
+- Critical invariants or latency/load gates use `skills/references/executable-invariants-and-property-testing.md` or `skills/references/sla-slo-sli-quality-gates.md`.
 
 ## Stack-Agnostic Test and Proof Contract
 

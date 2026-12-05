@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-11-22"
+updated: "2026-12-05"
 status: active
 source_skill: 100-sg-spec
 scope: spec-contract-authoring
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/100-sg-spec/SKILL.md
+  - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence:
@@ -41,7 +43,7 @@ Before writing `Capability Delta`, load `$SHIPGLOWS_ROOT/skills/references/capab
 
 ## Proof and consequences
 
-The `Test Contract` declares surface/profile, automated proof, browser/auth/integration/provider/manual proof order, checklist path/required rows when applicable, and explicit exceptions. `Links & Consequences` names upstream/downstream consumers and revalidation. Documentation coherence names impacted artifacts or `None, because ...`.
+The `Test Contract` declares surface/profile, automated proof, browser/auth/integration/provider/manual proof order, checklist path/required rows when applicable, and explicit exceptions. `Links & Consequences` names upstream/downstream consumers and revalidation. Documentation coherence names impacted artifacts or `None, because ...`. For critical domain/security/state invariants, require protected executable laws, proportional property/oracle checks, and explicit checked-vs-unchecked proof boundaries (`skills/references/executable-invariants-and-property-testing.md`); for latency, load, availability, or Dev-severity commitments, separate SLIs, stricter internal SLOs, and declared SLAs with breach remediation (`skills/references/sla-slo-sli-quality-gates.md`, never inventing contractual SLAs).
 
 ## Risk gates
 

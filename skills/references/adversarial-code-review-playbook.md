@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 010-sg-technical
 scope: adversarial-code-review-playbook
@@ -24,6 +24,8 @@ linked_systems:
   - skills/references/expert-mode-aliases.md
   - skills/references/entrypoint-routing.md
   - skills/references/implementation-excellence-preflight.md
+  - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/sla-slo-sli-quality-gates.md
   - skills/references/skill-invocation-registry.json
   - tools/code_antipattern_probe.py
   - tools/test_010_sg_technical_contract.py
@@ -79,11 +81,11 @@ Apply zero-tolerance scrutiny to newly introduced items surfaced on production o
 
 Actively try to break the diff across six concrete surfaces on the touched change and its direct callers/consumers:
 
-1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety.
+1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`).
 2. **Security, trust & data boundaries:** try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, path traversal/injection, secret or PII leaks in errors/logs, and malformed webhook/upload/API inputs.
 3. **Silent failures & type/contract lies:** try triggering swallowed exceptions, empty/default returns masking errors, chained or unparsed type casts hiding runtime shape mismatches, and broken schemas, APIs, or immutable domain codes across linked consumers.
-4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, and fixes lacking regression proof.
-5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths.
+4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
+5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths. Flag unverified tail-latency (`p95`/`p99`), error-rate, or saturation regressions lacking pinned multi-run median evidence (`skills/references/sla-slo-sli-quality-gates.md`).
 6. **Scope, cohesion & docs/governance drift:** check for absorbed unrelated dirty files, leftover debug/placeholder code, premature single-use abstractions, stale mapped docs (`code-docs-map.md`), or completion claims exceeding actual proof.
 
 ## Phase 3 — Findings Contract & `Adversarial Review Gate`

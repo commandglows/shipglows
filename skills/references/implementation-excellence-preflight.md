@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -25,6 +25,7 @@ linked_systems:
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/owasp-application-security-awareness.md
   - skills/references/interactive-state-transition-contract.md
+  - skills/references/executable-invariants-and-property-testing.md
   - tools/code_antipattern_probe.py
 depends_on:
   - artifact: skills/references/design-system-token-contract.md
@@ -110,6 +111,7 @@ Load the OWASP contract directly for internet-facing or privileged work. No pass
 - Keep configuration validated, least-privileged, reproducible, observable, and free of embedded secrets. Infrastructure changes retain rollback and environment-boundary proof.
 - Apply the clean-code contract to all authored code: intent, cohesion, controlled complexity, explicit side effects, behavior-focused tests, no dead/debug residue, and production-ready finish.
 - Keep changed code free of newly introduced stubs, silent fallbacks, unjustified type bypasses, quadratic accumulator copies, and cosmetic or whole-module-mocked tests.
+- Lock high-risk domain, state, ledger, or boundary invariants as protected executable laws (with property/oracle checks and an explicit checked-vs-unchecked proof boundary per `skills/references/executable-invariants-and-property-testing.md`); never weaken a law assertion to make implementation pass.
 
 ## Phase 2 — Reclassify During Implementation
 

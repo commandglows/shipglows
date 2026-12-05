@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-11-21"
+updated: "2026-12-05"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-baseline
@@ -55,7 +55,7 @@ Classify the validation surface. Missing required hosted/browser/manual proof bl
 
 ## Requirement Stickiness
 
-Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited assertions that pinned a requirement. For each critical or counter-intuitive requirement, a distinct agent that did not implement it writes, after implementation and unseen by the implementer, a property-level check of the requirement itself across inputs, not one example. Measure claimed memory, time or size externally. A failing check or dropped requirement is `partial` or `not verified`, never closure.
+Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited assertions that pinned a requirement. For each critical or counter-intuitive requirement, a distinct agent that did not implement it writes, after implementation and unseen by the implementer, a property-level check of the requirement itself across inputs, not one example. Measure claimed memory, time or size externally. Apply `skills/references/executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `skills/references/sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). A failing check or dropped requirement is `partial` or `not verified`, never closure.
 
 ## Decision And Structure
 

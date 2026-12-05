@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-11-21"
+updated: "2026-12-05"
 status: active
 source_skill: 100-sg-spec
 scope: zombies-edge-case-heuristic
@@ -53,4 +53,4 @@ Apply it when behavior includes collections, state transitions, validation, inte
 
 In a spec, bug contract, test plan or verification note, keep a compact `ZOMBIES coverage` record: name the meaningful cases and mark irrelevant categories `not applicable` with a reason. One scenario may prove several letters; coverage matters more than test count.
 
-Stop and repair the contract when a meaningful category exposes undefined behavior, an unsafe boundary, an unowned interface or an unproven exceptional path.
+Stop and repair the contract when a meaningful category exposes undefined behavior, an unsafe boundary, an unowned interface or an unproven exceptional path. For high-risk parsers, ledgers, state machines or concurrency, escalate via `skills/references/executable-invariants-and-property-testing.md`.

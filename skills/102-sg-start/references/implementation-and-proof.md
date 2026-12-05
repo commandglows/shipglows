@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 102-sg-start
 scope: 102-sg-start-implementation-proof
@@ -17,6 +17,8 @@ linked_systems:
   - skills/102-sg-start/SKILL.md
   - skills/references/code-antipattern-audit-playbook.md
   - skills/references/adversarial-code-review-playbook.md
+  - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/sla-slo-sli-quality-gates.md
   - tools/code_antipattern_probe.py
 depends_on: []
 supersedes: []
@@ -29,9 +31,9 @@ next_step: none
 
 Immediately before writing, apply the implementation-excellence classification and start receipt selected by `SKILL.md`, then load only its directly applicable shared contracts and the execution contract. Run any Atlas protection preflight against every intended path before mutation.
 
-Implement one bounded slice at a time. Preserve user changes, the promised outcome, dependency versions, security boundaries, observable success/failure, diagnostics, documentation coherence, and project conventions. Update durable progress only after actual completion. On scope growth, stop before the newly classified write, load its applicable contracts, and extend proof. Stop on conflicting contracts, new side effects, missing authority, or proof that cannot support the promised result.
+Implement one bounded slice at a time. Preserve user changes, the promised outcome, dependency versions, security boundaries, observable success/failure, diagnostics, documentation coherence, and project conventions. Keep protected law/invariant tests separated and intact (never weaken law assertions to pass); apply `skills/references/executable-invariants-and-property-testing.md` proportionally to critical parsers, ledgers, state machines, and concurrency (pinning any shrunk counterexample plus deterministic seed as a regression case and declaring checked vs unchecked proof boundaries). Update durable progress only after actual completion. On scope growth, stop before the newly classified write, load its applicable contracts, and extend proof. Stop on conflicting contracts, new side effects, missing authority, or proof that cannot support the promised result.
 
-At an explicit checkpoint, enforce the `Implementation Excellence Gate` against the actual diff and run focused checks matching the chosen proof path: user outcome, success and error behavior, touched tests/lint/types/syntax, linked consumers, documentation coherence, and applicable security/abuse, UI drift, runtime/Sentry, browser/auth, or checklist evidence. On substantive authored-code diffs, commits, or commit batches, also run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`) before marking the slice ready for verification, catching complexity/nesting regressions, stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, cosmetic/module-mocked tests, or logic/security gaps. Passing technical checks alone does not prove compliance with the preflight or hosted, auth, production, device, manual, security, or product behavior.
+At an explicit checkpoint, enforce the `Implementation Excellence Gate` against the actual diff and run focused checks matching the chosen proof path: user outcome, success and error behavior, touched tests/lint/types/syntax, linked consumers, documentation coherence, and applicable security/abuse, UI drift, runtime/Sentry, browser/auth, or checklist evidence. When performance, tail-latency, or reliability budgets apply, verify them per `skills/references/sla-slo-sli-quality-gates.md` against pinned baselines using the median of >=3 comparable runs. On substantive authored-code diffs, commits, or commit batches, also run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`) before marking the slice ready for verification, catching complexity/nesting regressions, stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, cosmetic/module-mocked tests, or logic/security gaps. Passing technical checks alone does not prove compliance with the preflight or hosted, auth, production, device, manual, security, or product behavior.
 
 For `local`, run suitable local proof. For preview-push or hosted-only behavior, finish bounded local checks then route through `005-sg-ship -> 405-sg-prod` before browser/manual proof. Hybrid mode keeps hosted/auth/serverless differences on that hosted path.
 

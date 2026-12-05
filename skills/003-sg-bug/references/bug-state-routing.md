@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-05"
 status: active
 source_skill: 003-sg-bug
 scope: bug-state-routing
@@ -15,6 +15,7 @@ security_impact: none
 docs_impact: no
 linked_systems:
   - skills/003-sg-bug/SKILL.md
+  - skills/references/sla-slo-sli-quality-gates.md
   - shipglows_data/workflow/bugs
 depends_on:
   - artifact: skills/references/master-workflow-lifecycle.md
@@ -56,7 +57,7 @@ If the index points to a missing bug file, treat it as `needs-info`; continue to
 | `duplicate` | Route to the canonical bug; never fork work. |
 | `wontfix` | Preserve the decision unless the product decision changes. |
 
-Critical and high severity block clean shipping until the activation contract's allowed state gate is satisfied. Medium and low severity may proceed only with explicit partial-risk wording.
+Critical and high severity block clean shipping until the activation contract's allowed state gate is satisfied. Medium and low severity may proceed only with explicit partial-risk wording. When the project declares Dev severity SLA triage/fix targets, surface SLA status and remediation urgency per `skills/references/sla-slo-sli-quality-gates.md` without inventing contractual deadlines.
 
 ## Selection Pressure Cases
 

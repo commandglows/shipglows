@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-05"
 status: draft
 source_skill: 001-sg-build
 scope: production-health-and-operations
@@ -15,6 +15,7 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/checklists/production-health-and-operations-checklist.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal production master"]
@@ -33,25 +34,26 @@ Tout site, application, API, worker ou intégration déployé et accessible par 
 
 ## Inputs
 
-Cible de déploiement, URL/endpoint, logs, métriques, alertes, dépendances, sauvegardes et contacts d’escalade.
+Cible de déploiement, URL/endpoint, logs, SLIs réels (disponibilité, latence `p95`/`p99`, taux d’erreur), SLOs internes et éventuels SLAs déclarés (y compris délais de réponse/correction par sévérité), alertes, dépendances, sauvegardes et contacts d’escalade.
 
 ## Execution Order
 
 1. Identifier la cible et le périmètre réellement déployé.
 2. Vérifier disponibilité, routes critiques et dépendances.
-3. Vérifier erreurs, logs, métriques et alertes.
-4. Vérifier sauvegarde, rollback et propriétaires.
-5. Documenter les écarts et planifier la prochaine revue.
+3. Mesurer les SLIs réels (disponibilité, `p95`/`p99`, taux d’erreur), logs et alertes ; comparer aux SLOs internes et SLAs déclarés (`skills/references/sla-slo-sli-quality-gates.md`).
+4. Vérifier sauvegarde, rollback, propriétaires et actions de remédiation en cas de budget d’erreur épuisé ou de dépassement SLA.
+5. Documenter les écarts (en distinguant `sla=undeclared` d’un dépassement) et planifier la prochaine revue.
 
 ## Decision Gates
 
 - La vérité de production doit être prouvée sur la cible réelle.
-- Une alerte sans propriétaire ou runbook est incomplète.
+- Une alerte ou un seuil SLO/SLA sans propriétaire, action de remédiation ou runbook est incomplet.
+- Un dépassement de SLA déclaré bloque la validation propre ou déclenche le rollback/correctif approuvé ; ne jamais inventer de SLA contractuel.
 - Une restauration non testée reste une hypothèse.
 
 ## Outputs
 
-Rapport de santé, preuves runtime, findings routés, état de récupération et prochaine revue.
+Rapport de santé, preuves runtime, comparaison SLI/SLO/SLA, findings et actions de remédiation routés, état de récupération et prochaine revue.
 
 ## Linked Checklists
 
@@ -59,4 +61,4 @@ Rapport de santé, preuves runtime, findings routés, état de récupération et
 
 ## Failure Modes
 
-Vérification uniquement en local, logs absents, alerte silencieuse, rollback théorique ou dépendance critique non déclarée.
+Vérification uniquement en local, logs absents, alerte silencieuse, SLI réduit à une moyenne sans `p95`/`p99`, SLA confondu avec SLO ou inventé sans source, rollback théorique ou dépendance critique non déclarée.

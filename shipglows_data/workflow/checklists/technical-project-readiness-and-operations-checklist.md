@@ -1,10 +1,10 @@
 ---
 artifact: checklist
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-05"
 status: draft
 source_skill: 001-sg-build
 scope: technical-project-readiness-and-operations
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/playbooks/technical-project-readiness-and-operations-playbook.md
+  - skills/references/executable-invariants-and-property-testing.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal technical master"]
@@ -49,6 +51,8 @@ Avant lancement, migration, changement d’architecture ou revue technique mensu
 
 - [ ] `technical-build` — Le build reproductible et les commandes de vérification sont connus.
 - [ ] `technical-tests` — Les tests pertinents passent ou leurs limites sont documentées.
+- [ ] `technical-executable-invariants` — Les invariants critiques (métier, sécurité, états, données) sont verrouillés par des lois exécutables ou tests de propriétés sans affaiblissement, avec frontière de preuve explicite.
+- [ ] `technical-service-level-gates` — Les seuils mesurables de qualité/performance (SLI/SLO/SLA) et leurs actions correctives sont déclarés ou marqués `not applicable` avec justification.
 - [ ] `technical-dependencies` — Dépendances, lockfile et alertes sont revus.
 - [ ] `technical-deploy` — Le chemin de déploiement et le rollback sont documentés.
 

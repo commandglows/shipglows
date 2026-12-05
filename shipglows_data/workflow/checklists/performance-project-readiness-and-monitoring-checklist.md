@@ -1,10 +1,10 @@
 ---
 artifact: checklist
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-05"
 status: draft
 source_skill: 001-sg-build
 scope: performance-project-readiness-and-monitoring
@@ -15,6 +15,7 @@ security_impact: none
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/playbooks/performance-project-readiness-and-monitoring-playbook.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal performance master"]
@@ -45,10 +46,13 @@ Avant lancement, après changement important, puis selon une revue hebdomadaire 
 - [ ] `performance-scope-surfaces` — Les surfaces et parcours prioritaires sont déclarés.
 - [ ] `performance-scope-conditions` — Les conditions de mesure sont reproductibles.
 - [ ] `performance-baseline` — Une baseline datée existe pour chaque parcours prioritaire.
+- [ ] `performance-pinned-median-baseline` — Chaque baseline est figée sur un profil matériel/réseau/mode explicite à partir de la médiane d'au moins 3 mesures comparables.
 
 ### Budgets et mesures
 
 - [ ] `performance-budgets` — Les budgets de chargement, poids, latence ou consommation sont définis.
+- [ ] `performance-sli-slo-sla` — Les SLIs, SLOs internes (plus stricts) et éventuels SLAs avec actions correctives sont distingués et déclarés (sans inventer d'engagement contractuel).
+- [ ] `performance-tail-latency-and-load` — Les seuils de latence de queue (`p95`/`p99`), taux d'erreur et charge maximale/saturation sont contrôlés comme quality gates (pas seulement la moyenne).
 - [ ] `performance-user-metrics` — Les métriques utilisateur pertinentes sont suivies.
 - [ ] `performance-runtime-metrics` — Les métriques runtime, erreurs et ressources sont suivies lorsque pertinent.
 - [ ] `performance-mobile` — Le scénario mobile ou appareil contraint est couvert.

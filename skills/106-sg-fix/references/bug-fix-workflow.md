@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: "shipglows"
 created: "2026-06-10"
-updated: "2026-12-04"
+updated: "2026-12-05"
 status: active
 source_skill: 106-sg-fix
 scope: "bug-fix-workflow"
@@ -17,6 +17,7 @@ linked_systems:
   - "skills/106-sg-fix/SKILL.md"
   - "skills/references/code-antipattern-audit-playbook.md"
   - "skills/references/adversarial-code-review-playbook.md"
+  - "skills/references/executable-invariants-and-property-testing.md"
   - "tools/code_antipattern_probe.py"
   - "shipglows_data/workflow/bugs/*.md"
   - "shipglows_data/workflow/BUGS.md"
@@ -110,6 +111,7 @@ When classified `direct`:
 - mark task in progress only when a clear tracker row exists
 - re-read trackers immediately before edits
 - run relevant checks and at least one user-story sanity check
+- for non-trivial logic, parser, state, ledger, or concurrency defects, apply `skills/references/executable-invariants-and-property-testing.md` proportionally: never weaken existing invariant/law assertions, and pin any shrunk counterexample plus deterministic seed as a permanent regression test
 - on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`) so the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, or cosmetic/module-mocked tests
 - append a Fix Attempts row
 - keep status `fix-attempted` until retest evidence exists

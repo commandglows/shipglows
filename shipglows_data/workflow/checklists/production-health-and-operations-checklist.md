@@ -1,10 +1,10 @@
 ---
 artifact: checklist
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-05"
 status: draft
 source_skill: 001-sg-build
 scope: production-health-and-operations
@@ -15,6 +15,7 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/playbooks/production-health-and-operations-playbook.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal production master"]
@@ -50,6 +51,7 @@ Après déploiement, après incident ou selon une revue quotidienne/hebdomadaire
 - [ ] `production-errors-logs` — Erreurs, logs utiles et absence d’exposition sensible sont contrôlés.
 - [ ] `production-metrics` — Les métriques de disponibilité, latence et ressources sont disponibles.
 - [ ] `production-alerts` — Les alertes critiques ont un seuil, un propriétaire et un canal.
+- [ ] `production-sli-slo-sla` — Les SLIs réels (disponibilité, latence `p95`/`p99`, taux d'erreur) sont comparés aux SLOs/SLAs déclarés avec déclencheur de remédiation ou rollback en cas de dépassement.
 
 ### Résilience
 
