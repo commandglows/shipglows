@@ -12,6 +12,18 @@ import json
 import asyncio
 from pathlib import Path
 from datetime import datetime, timezone
+import sys as _sys
+
+_PARENT_TOOLS = str(Path(__file__).resolve().parent.parent)
+if _PARENT_TOOLS not in _sys.path:
+    _sys.path.append(_PARENT_TOOLS)
+
+try:
+    from zone_memory import load_zone_memory, match_zone_memory, run_precommit_check
+except ImportError:  # pragma: no cover
+    load_zone_memory = None
+    match_zone_memory = None
+    run_precommit_check = None
 
 import mcp.types as types
 from mcp.server import Server
@@ -824,7 +836,40 @@ PROJECT_TOOLS = [
     types.Tool(name="list_components", description="List all components (Astro, Vue, React)", inputSchema={"type": "object", "properties": {}}),
     types.Tool(name="list_content", description="List Astro content collections", inputSchema={"type": "object", "properties": {}}),
     types.Tool(name="search_content", description="Search text across content/markdown files", inputSchema={"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
+    types.Tool(name="zone_memory_lookup", description="Look up active zone memory rules and blocking invariants matching relative repository paths.", inputSchema={"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}, "default": []}}}),
+    types.Tool(name="precommit_impact_check", description="Run deterministic blast-radius, blocking invariant, and code-docs-map pre-commit check.", inputSchema={"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}}}}),
 ]
+
+
+def tool_zone_memory_lookup(root: Path, paths: list) -> str:
+    if load_zone_memory is None or match_zone_memory is None:
+        return json.dumps({"error": "zone_memory helper unavailable"})
+    entries, diagnostics = load_zone_memory(root)
+    matched = match_zone_memory(entries, paths or [], include_superseded=False)
+    payload = {
+        "matches": [
+            {
+                "id": item["entry"].id,
+                "title": item["entry"].title,
+                "severity": item["entry"].severity,
+                "source_path": item["entry"].source_path,
+                "matched_patterns": item["matched_patterns"],
+                "decided": list(item["entry"].decided),
+                "ruled_out": list(item["entry"].ruled_out),
+                "watch_out": list(item["entry"].watch_out),
+            }
+            for item in matched
+        ],
+        "diagnostics": diagnostics,
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def tool_precommit_impact_check(root: Path, paths: list | None) -> str:
+    if run_precommit_check is None:
+        return json.dumps({"error": "zone_memory helper unavailable"})
+    report = run_precommit_check(root, changed_paths=paths if paths else None)
+    return json.dumps(report, indent=2, ensure_ascii=False)
 
 
 def main():
@@ -896,6 +941,12 @@ def main():
                 result = tool_list_content(root)
             elif name == "search_content":
                 result = tool_search_content(root, arguments["query"])
+            else:
+            elif name == "zone_memory_lookup":
+                result = tool_zone_memory_lookup(root, arguments.get("paths", []))
+            elif name == "precommit_impact_check":
+                raw_paths = arguments.get("paths")
+                result = tool_precommit_impact_check(root, raw_paths if isinstance(raw_paths, list) else None)
             else:
                 result = f"Unknown tool: {name}"
         except Exception as e:

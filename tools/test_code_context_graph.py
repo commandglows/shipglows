@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.code_context_graph import _index_lock, _read_graph, build_graph, find_stale_files, graph_status, query_graph, update_graph
+from tools.code_context_graph import _index_lock, _read_graph, build_graph, compute_blast_radius, find_stale_files, graph_status, query_graph, update_graph
 
 
 class CodeContextGraphTest(unittest.TestCase):
@@ -135,7 +135,7 @@ class TrashClient {
         updated, changes = update_graph({"schema_version": "1.0", "files": {}}, self.root)
 
         self.assertTrue(changes["rebuilt"])
-        self.assertEqual("2.0", updated["schema_version"])
+        self.assertEqual("2.1", updated["schema_version"])
 
     def test_worktree_identity_isolated_by_root(self) -> None:
         other_dir = tempfile.TemporaryDirectory()
@@ -178,6 +178,60 @@ class TrashClient {
             json.dumps(first, sort_keys=True),
             json.dumps(second, sort_keys=True),
         )
+
+
+    def test_typescript_astro_dart_package_and_blast_radius(self) -> None:
+        (self.root / "app" / "lib" / "core").mkdir(parents=True, exist_ok=True)
+        (self.root / "app" / "pubspec.yaml").write_text("name: sample_app\n", encoding="utf-8")
+        (self.root / "app" / "lib" / "core" / "tokens.dart").write_text(
+            "class AppTokens {}\n", encoding="utf-8"
+        )
+        (self.root / "app" / "lib" / "main.dart").write_text(
+            "import 'package:sample_app/core/tokens.dart';\nclass MainScreen {}\n",
+            encoding="utf-8",
+        )
+        (self.root / "runner" / "src").mkdir(parents=True, exist_ok=True)
+        (self.root / "runner" / "src" / "store.ts").write_text(
+            "export class MemoryStore {}\nexport function loadMemory() { return 'SELECT * FROM zone_rules'; }\n",
+            encoding="utf-8",
+        )
+        (self.root / "runner" / "src" / "routes.ts").write_text(
+            "import { MemoryStore } from './store.js';\n"
+            "export function registerRoutes(app: any) {\n"
+            "  app.get<{ Params: Record<string, string> }>('/v1/memory', () => new MemoryStore());\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        (self.root / "site" / "src" / "pages").mkdir(parents=True, exist_ok=True)
+        (self.root / "site" / "src" / "helper.ts").write_text(
+            "export const buildNav = () => fetch('/v1/memory');\n",
+            encoding="utf-8",
+        )
+        (self.root / "site" / "src" / "pages" / "index.astro").write_text(
+            "---\nimport { buildNav } from '../helper';\nconst nav = buildNav();\n---\n<div>{nav}</div>\n",
+            encoding="utf-8",
+        )
+
+        graph = build_graph(self.root)
+        node_ids = {node["id"] for node in graph["nodes"]}
+        edges = {(edge["source"], edge["target"], edge["kind"]) for edge in graph["edges"]}
+
+        self.assertIn("ts:runner/src/store.ts:MemoryStore", node_ids)
+        self.assertIn("ts:runner/src/store.ts:loadMemory", node_ids)
+        self.assertIn("route:GET:/v1/memory", node_ids)
+        self.assertIn("api-path:/v1/memory", node_ids)
+        self.assertIn(("file:runner/src/routes.ts", "file:runner/src/store.ts", "imports"), edges)
+        self.assertIn(("file:site/src/pages/index.astro", "file:site/src/helper.ts", "imports"), edges)
+        self.assertIn(("file:app/lib/main.dart", "file:app/lib/core/tokens.dart", "imports"), edges)
+
+        radius = compute_blast_radius(graph, ["runner/src/store.ts"])
+        self.assertEqual(["runner/src/routes.ts"], radius["direct_dependents"])
+        self.assertEqual(["/v1/memory"], radius["affected_routes"])
+        self.assertEqual(["zone_rules"], radius["affected_tables"])
+        self.assertFalse(radius["truncated"])
+
+        dart_radius = compute_blast_radius(graph, ["app/lib/core/tokens.dart"])
+        self.assertEqual(["app/lib/main.dart"], dart_radius["direct_dependents"])
 
 
 if __name__ == "__main__":

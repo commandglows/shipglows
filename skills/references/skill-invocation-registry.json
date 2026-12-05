@@ -866,6 +866,9 @@
           "executable-invariants-and-property-testing": [
             "skills/references/executable-invariants-and-property-testing.md"
           ],
+          "zone-memory-and-impact-gate": [
+            "skills/references/zone-memory-and-impact-gate.md"
+          ],
           "sla-slo-sli-quality-gates": [
             "skills/references/sla-slo-sli-quality-gates.md"
           ],
@@ -1023,6 +1026,9 @@
           ],
           "executable-invariants-and-property-testing": [
             "skills/references/executable-invariants-and-property-testing.md"
+          ],
+          "zone-memory-and-impact-gate": [
+            "skills/references/zone-memory-and-impact-gate.md"
           ],
           "sla-slo-sli-quality-gates": [
             "skills/references/sla-slo-sli-quality-gates.md"

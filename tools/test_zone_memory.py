@@ -1,0 +1,271 @@
+from __future__ import annotations
+
+import json
+import random
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.zone_memory import (
+    ZoneMemoryEntry,
+    ZoneMemoryError,
+    load_zone_memory,
+    match_code_docs_map,
+    match_zone_memory,
+    matches_glob,
+    parse_code_docs_map,
+    parse_zone_memory_markdown,
+    run_precommit_check,
+    serialize_zone_memory_entry,
+    write_zone_memory_entry,
+)
+
+
+class ZoneMemoryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        (self.root / "runner" / "src" / "auth").mkdir(parents=True, exist_ok=True)
+        (self.root / "runner" / "src" / "routes").mkdir(parents=True, exist_ok=True)
+        (self.root / "runner" / "src" / "auth" / "guard.ts").write_text(
+            "export function verifyAuth() { return true; }\n",
+            encoding="utf-8",
+        )
+        (self.root / "runner" / "src" / "routes" / "orders.ts").write_text(
+            "import { verifyAuth } from '../auth/guard.js';\n"
+            "export function registerOrders(app: any) {\n"
+            "  app.post('/v1/orders', () => verifyAuth());\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        (self.root / "shipglows_data" / "technical").mkdir(parents=True, exist_ok=True)
+        (self.root / "shipglows_data" / "technical" / "code-docs-map.md").write_text(
+            "# Code Docs Map\n\n"
+            "## Map\n\n"
+            "| Code area | Current role | Primary doc | Validation | Update trigger |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| `runner/src/auth/` | Auth guard | `shipglows_data/technical/auth.md` | `npm run typecheck` | Any auth change |\n"
+            "| `runner/src/` | Runner | `shipglows_data/technical/runner.md` | `npm test` | Any runner change |\n",
+            encoding="utf-8",
+        )
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def test_glob_matching_variants_and_normalization(self) -> None:
+        self.assertTrue(matches_glob("*", "any/file.ts"))
+        self.assertTrue(matches_glob("runner/src/**/*.ts", "runner\\src\\auth\\guard.ts"))
+        self.assertTrue(matches_glob("runner/src/**/*.ts", "runner/src/main.ts"))
+        self.assertTrue(matches_glob("runner/src/", "runner/src/auth/guard.ts"))
+        self.assertTrue(matches_glob("runner/src", "runner/src/auth/guard.ts"))
+        self.assertTrue(matches_glob("runner/src/auth/?.ts", "runner/src/auth/a.ts"))
+        self.assertFalse(matches_glob("runner/src/auth/?.ts", "runner/src/auth/guard.ts"))
+        self.assertFalse(matches_glob("app/lib/**", "runner/src/auth/guard.ts"))
+
+        with self.assertRaises(ZoneMemoryError):
+            matches_glob("../outside/**", "runner/src/auth/guard.ts")
+        with self.assertRaises(ZoneMemoryError):
+            matches_glob("/etc/passwd", "runner/src/auth/guard.ts")
+
+    def test_markdown_round_trip_property_seeded(self) -> None:
+        rng = random.Random(20261205)
+        severities = ("guidance", "blocking")
+        statuses = ("active", "superseded")
+        for idx in range(25):
+            slug = f"rule-{idx}-{rng.randint(100, 999)}"
+            entry = ZoneMemoryEntry(
+                id=slug,
+                title=f'Rule "num" {idx}: keep invariants clean',
+                severity=severities[idx % 2],
+                status=statuses[(idx // 2) % 2],
+                touches=("runner/src/**/*.ts", "app/lib/main.dart") if idx % 3 else ("*",),
+                author="Diane",
+                created="2026-12-05",
+                updated="2026-12-05",
+                decided=(f"Decision {idx} kept",),
+                ruled_out=(f"Option {idx} discarded",),
+                watch_out=(f"Watch edge {idx}",),
+                source_path=f"shipglows_data/memory/{slug}.md",
+                sha256="",
+                source_conversation=f"conv_{idx}" if idx % 2 == 0 else None,
+            )
+            rendered = serialize_zone_memory_entry(entry)
+            parsed = parse_zone_memory_markdown(rendered, source_path=entry.source_path)
+            self.assertEqual(entry.id, parsed.id)
+            self.assertEqual(entry.title, parsed.title)
+            self.assertEqual(entry.severity, parsed.severity)
+            self.assertEqual(entry.status, parsed.status)
+            self.assertEqual(entry.touches, parsed.touches)
+            self.assertEqual(entry.decided, parsed.decided)
+            self.assertEqual(entry.ruled_out, parsed.ruled_out)
+            self.assertEqual(entry.watch_out, parsed.watch_out)
+            self.assertEqual(entry.source_conversation, parsed.source_conversation)
+
+    def test_secret_rejection_and_containment_guards(self) -> None:
+        secret_entry = ZoneMemoryEntry(
+            id="bad-secret",
+            title="Contains token",
+            severity="guidance",
+            status="active",
+            touches=("*",),
+            author="Diane",
+            created="2026-12-05",
+            updated="2026-12-05",
+            decided=("Never commit sk_live_1234567890abcdefghij",),
+            ruled_out=(),
+            watch_out=(),
+            source_path="shipglows_data/memory/bad-secret.md",
+            sha256="",
+        )
+        with self.assertRaises(ZoneMemoryError) as ctx:
+            write_zone_memory_entry(self.root, secret_entry)
+        self.assertEqual("secretDetected", ctx.exception.code)
+
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        outside = Path(outside_dir.name) / "escape.md"
+        outside.write_text("# escaped", encoding="utf-8")
+        mem_dir = self.root / "shipglows_data" / "memory"
+        mem_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            (mem_dir / "escape.md").symlink_to(outside)
+        except OSError as error:
+            self.skipTest(f"symlink unavailable: {type(error).__name__}")
+        entries, diagnostics = load_zone_memory(self.root)
+        self.assertEqual([], entries)
+        self.assertTrue(any(d["code"] == "containmentViolation" for d in diagnostics))
+
+    def test_code_docs_map_matching(self) -> None:
+        rows = parse_code_docs_map(self.root)
+        self.assertEqual(2, len(rows))
+        matched = match_code_docs_map(rows, ["runner/src/auth/guard.ts"])
+        docs = [item["primary_docs"][0] for item in matched["docs_to_align"]]
+        self.assertIn("shipglows_data/technical/auth.md", docs)
+        self.assertFalse(matched["docs_to_align"][0]["already_touched"])
+
+        aligned = match_code_docs_map(rows, ["runner/src/auth/guard.ts", "shipglows_data/technical/auth.md"])
+        auth_row = next(item for item in aligned["docs_to_align"] if "shipglows_data/technical/auth.md" in item["primary_docs"])
+        self.assertTrue(auth_row["already_touched"])
+
+    def test_precommit_check_verdicts_override_and_mutated_blocking_file(self) -> None:
+        blocking = ZoneMemoryEntry(
+            id="auth-never-skip",
+            title="Always enforce auth guard",
+            severity="blocking",
+            status="active",
+            touches=("runner/src/auth/**",),
+            author="Diane",
+            created="2026-12-05",
+            updated="2026-12-05",
+            decided=("Require authenticationGuard on every protected route",),
+            ruled_out=("Local bypass flag",),
+            watch_out=("Check origin on mutations",),
+            source_path="shipglows_data/memory/auth-never-skip.md",
+            sha256="",
+        )
+        guidance = ZoneMemoryEntry(
+            id="orders-style",
+            title="Orders route convention",
+            severity="guidance",
+            status="active",
+            touches=("runner/src/routes/**",),
+            author="Diane",
+            created="2026-12-05",
+            updated="2026-12-05",
+            decided=("Use TypeBox response schemas",),
+            ruled_out=(),
+            watch_out=(),
+            source_path="shipglows_data/memory/orders-style.md",
+            sha256="",
+        )
+        write_zone_memory_entry(self.root, blocking)
+        write_zone_memory_entry(self.root, guidance)
+
+        # Unrelated file -> clear
+        clear_report = run_precommit_check(self.root, changed_paths=["README.md"])
+        self.assertEqual("clear", clear_report["verdict"])
+
+        # Routes edit without docs -> attention (guidance + docs_to_align)
+        attention_report = run_precommit_check(self.root, changed_paths=["runner/src/routes/orders.ts"])
+        self.assertEqual("attention", attention_report["verdict"])
+        self.assertEqual(["orders-style"], [m["id"] for m in attention_report["guidance_memories"]])
+
+        # Auth guard edit -> blocked (unacknowledged blocking invariant) + blast radius reaches orders.ts
+        blocked_report = run_precommit_check(self.root, changed_paths=["runner/src/auth/guard.ts"])
+        self.assertEqual("blocked", blocked_report["verdict"])
+        self.assertEqual(["auth-never-skip"], blocked_report["unacknowledged_blocking"])
+        self.assertEqual(["runner/src/routes/orders.ts"], blocked_report["blast_radius"]["direct_dependents"])
+
+        # With explicit override -> attention (not blocked)
+        overridden_report = run_precommit_check(
+            self.root,
+            changed_paths=["runner/src/auth/guard.ts"],
+            overrides={"auth-never-skip": "Rotating token verifier while keeping guard active"},
+        )
+        self.assertEqual("attention", overridden_report["verdict"])
+        self.assertEqual([], overridden_report["unacknowledged_blocking"])
+
+        # Initialize git repo to test mutated blocking file detection against HEAD
+        subprocess.run(["git", "-C", str(self.root), "init"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.root), "config", "user.email", "test@example.com"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.root), "config", "user.name", "Test"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-m", "init"], check=True, capture_output=True)
+
+        # Downgrade blocking invariant to guidance in working tree
+        downgraded = ZoneMemoryEntry(
+            id="auth-never-skip",
+            title="Always enforce auth guard",
+            severity="guidance",
+            status="active",
+            touches=("runner/src/auth/**",),
+            author="Diane",
+            created="2026-12-05",
+            updated="2026-12-05",
+            decided=("Weakened locally",),
+            ruled_out=(),
+            watch_out=(),
+            source_path="shipglows_data/memory/auth-never-skip.md",
+            sha256="",
+        )
+        write_zone_memory_entry(self.root, downgraded, overwrite=True)
+        mutated_report = run_precommit_check(self.root)
+        self.assertEqual("blocked", mutated_report["verdict"])
+        self.assertEqual(["auth-never-skip"], [m["id"] for m in mutated_report["mutated_blocking_files"]])
+
+        # Verify CLI returns exit code 2 when blocked and 0 when overridden
+        repo_root = Path(__file__).resolve().parents[1]
+        blocked_cli = subprocess.run(
+            [sys.executable, "-m", "tools.zone_memory", "--project-root", str(self.root), "check", "--json"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(2, blocked_cli.returncode)
+        parsed_cli = json.loads(blocked_cli.stdout)
+        self.assertEqual("blocked", parsed_cli["verdict"])
+
+        ok_cli = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "tools.zone_memory",
+                "--project-root",
+                str(self.root),
+                "check",
+                "--override",
+                "auth-never-skip=Operator approved retirement",
+                "--json",
+            ],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, ok_cli.returncode)
+        self.assertEqual("attention", json.loads(ok_cli.stdout)["verdict"])
+
+
+if __name__ == "__main__":
+    unittest.main()

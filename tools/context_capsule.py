@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from tools.context_receipt import validate_read_receipt
+try:
+    from tools.zone_memory import ZoneMemoryError, matches_glob, normalize_rel_path
+except ImportError:
+    from zone_memory import ZoneMemoryError, matches_glob, normalize_rel_path
 
 
 SCHEMA_VERSION = "shipglows.context-capsule/v1"
@@ -108,12 +112,22 @@ def _withheld_paths(nodes: dict[str, Any], ranked: list[str], selected: list[str
     return withheld
 
 
-def _read_receipt(ranked: dict[str, Any], evidence: list[dict[str, Any]], gaps: list[dict[str, Any]]) -> dict[str, Any]:
+def _read_receipt(
+    ranked: dict[str, Any],
+    evidence: list[dict[str, Any]],
+    gaps: list[dict[str, Any]],
+    extra_served_pointers: Iterable[str] = (),
+) -> dict[str, Any]:
     served: list[dict[str, str]] = []
     seen: set[str] = set()
     for item in evidence:
         pointer = item.get("path")
         if not isinstance(pointer, str) or pointer in seen:
+            continue
+        seen.add(pointer)
+        served.append({"pointer": pointer, "state": "evidence_backed", "reason": "selected"})
+    for pointer in extra_served_pointers:
+        if not isinstance(pointer, str) or not pointer or pointer in seen:
             continue
         seen.add(pointer)
         served.append({"pointer": pointer, "state": "evidence_backed", "reason": "selected"})
@@ -129,8 +143,51 @@ def _read_receipt(ranked: dict[str, Any], evidence: list[dict[str, Any]], gaps: 
     return {"served": served, "withheld": withheld, "verdict": "context_partial"}
 
 
+def _match_zone_memories(
+    zone_memories: Iterable[Any], evidence_paths: list[str]
+) -> list[dict[str, Any]]:
+    normalized_paths = sorted({normalize_rel_path(p) for p in evidence_paths if isinstance(p, str) and normalize_rel_path(p)})
+    selected: list[dict[str, Any]] = []
+    for raw in zone_memories:
+        item = raw.to_dict() if hasattr(raw, "to_dict") else dict(raw)
+        if item.get("status", "active") != "active":
+            continue
+        touches = [str(t) for t in (item.get("touches") or []) if isinstance(t, str) and t.strip()]
+        hits: list[str] = []
+        for pattern in touches:
+            try:
+                if pattern.strip() == "*":
+                    hits.append("*")
+                elif any(matches_glob(pattern, target) for target in normalized_paths):
+                    hits.append(pattern)
+            except ZoneMemoryError:
+                continue
+        if not hits:
+            continue
+        selected.append(
+            {
+                "id": str(item.get("id", "")),
+                "title": str(item.get("title", "")),
+                "severity": str(item.get("severity", "guidance")),
+                "source_path": str(item.get("source_path") or f"shipglows_data/memory/{item.get('id', '')}.md"),
+                "matched_patterns": sorted(set(hits)),
+                "decided": list(item.get("decided") or [])[:5],
+                "ruled_out": list(item.get("ruled_out") or [])[:5],
+                "watch_out": list(item.get("watch_out") or [])[:5],
+            }
+        )
+    selected.sort(key=lambda entry: (0 if entry["severity"] == "blocking" else 1, entry["id"]))
+    return selected[:16]
+
+
 def build_capsule(
-    graph: dict[str, Any], *, task: str, accepted_outcome: str, explicit_seeds: Iterable[str] = (), max_items: int = 40
+    graph: dict[str, Any],
+    *,
+    task: str,
+    accepted_outcome: str,
+    explicit_seeds: Iterable[str] = (),
+    max_items: int = 40,
+    zone_memories: Iterable[Any] = (),
 ) -> dict[str, Any]:
     ranked = rank_context(graph, task, explicit_seeds, max_items=max_items)
     repository = graph.get("repository", {})
@@ -167,7 +224,15 @@ def build_capsule(
                 "fallback": "targeted_canonical_retrieval",
             }
         )
-    capsule = {
+    evidence_paths = [str(item["path"]) for item in evidence if item.get("path")]
+    matched_memories = _match_zone_memories(zone_memories, evidence_paths)
+    constraints = ["canonical_truth_outranks_derived_context", "context_never_authorizes_mutation"]
+    for memory in matched_memories:
+        if memory["severity"] == "blocking" and memory["id"]:
+            tag = f"blocking_invariant:{memory['id']}"
+            if tag not in constraints:
+                constraints.append(tag)
+    capsule: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "target": {
             "project": graph.get("project_root_name"),
@@ -178,13 +243,20 @@ def build_capsule(
         },
         "accepted_outcome": accepted_outcome,
         "qualified_truth": [],
-        "constraints": ["canonical_truth_outranks_derived_context", "context_never_authorizes_mutation"],
+        "constraints": constraints,
         "evidence": evidence,
         "gaps": gaps,
         "bounds": {"max_items": max_items, "candidate_count": ranked["candidate_count"], "truncated": ranked["truncated"]},
         "next_action": "revalidate decision-changing evidence against canonical sources",
-        "read_receipt": _read_receipt(ranked, evidence, gaps),
+        "read_receipt": _read_receipt(
+            ranked,
+            evidence,
+            gaps,
+            extra_served_pointers=[m["source_path"] for m in matched_memories],
+        ),
     }
+    if matched_memories:
+        capsule["zone_memory"] = matched_memories
     validate_read_receipt(capsule)
     return capsule
 

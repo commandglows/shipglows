@@ -22,9 +22,39 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-SUPPORTED_SUFFIXES = {".py", ".dart", ".sql", ".md"}
-SOURCE_SUFFIXES = SUPPORTED_SUFFIXES | {".astro", ".c", ".cpp", ".cs", ".go", ".html", ".java", ".js", ".jsx", ".json", ".kt", ".php", ".rb", ".rs", ".sh", ".swift", ".toml", ".ts", ".tsx", ".vue", ".yaml", ".yml"}
-SCHEMA_VERSION = "2.0"
+SUPPORTED_SUFFIXES = {
+    ".py",
+    ".dart",
+    ".sql",
+    ".md",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".astro",
+}
+SOURCE_SUFFIXES = SUPPORTED_SUFFIXES | {
+    ".c",
+    ".cpp",
+    ".cs",
+    ".go",
+    ".html",
+    ".java",
+    ".json",
+    ".kt",
+    ".php",
+    ".rb",
+    ".rs",
+    ".sh",
+    ".swift",
+    ".toml",
+    ".vue",
+    ".yaml",
+    ".yml",
+}
+SCHEMA_VERSION = "2.1"
 IGNORED_PARTS = {
     ".dart_tool",
     ".git",
@@ -40,13 +70,36 @@ SQL_TABLE_RE = re.compile(
     r"\b(?:FROM|JOIN|INTO|UPDATE|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+[`\"]?([A-Za-z_][\w]*)",
     re.IGNORECASE,
 )
-DART_IMPORT_RE = re.compile(r"^\s*import\s+['\"]([^'\"]+)['\"]", re.MULTILINE)
+DART_IMPORT_RE = re.compile(r"^\s*(?:import|export|part)\s+['\"]([^'\"]+)['\"]", re.MULTILINE)
 DART_CLASS_RE = re.compile(r"^\s*(?:abstract\s+|sealed\s+|final\s+)?class\s+(\w+)", re.MULTILINE)
 DART_FUNCTION_RE = re.compile(
     r"^\s*(?:Future<[^>]+>|Future|void|String|int|bool|double|dynamic|[A-Z]\w*(?:<[^>]+>)?)\s+(\w+)\s*\(",
     re.MULTILINE,
 )
-API_PATH_RE = re.compile(r"['\"](/api/[^'\"]+)['\"]")
+PUBSPEC_NAME_RE = re.compile(r"^\s*name\s*:\s*([A-Za-z0-9_]+)\s*(?:#.*)?$", re.MULTILINE)
+TS_JS_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
+TS_IMPORT_RE = re.compile(
+    r"""(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|"""
+    r"""require\s*\(\s*['"]([^'"]+)['"]\s*\)|"""
+    r"""import\s*\(\s*['"]([^'"]+)['"]\s*\)"""
+)
+TS_CLASS_RE = re.compile(r"^\s*(?:export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(\w+)", re.MULTILINE)
+TS_FUNCTION_RE = re.compile(
+    r"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+(\w+)\s*[<(]",
+    re.MULTILINE,
+)
+TS_ARROW_RE = re.compile(
+    r"^\s*export\s+(?:const|let)\s+(\w+)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_]\w*)\s*(?::[^=]+)?=>",
+    re.MULTILINE,
+)
+TS_TYPE_RE = re.compile(r"^\s*(?:export\s+)?(?:interface|type)\s+(\w+)\b", re.MULTILINE)
+TS_ROUTE_RE = re.compile(
+    r"""\.(get|post|put|patch|delete)\s*(?:<(?:[^<>]|<[^<>]*>)*>)?\s*\(\s*['"](/[^'"]*)['"]""",
+    re.IGNORECASE,
+)
+ASTRO_FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|\Z)")
+ASTRO_SCRIPT_RE = re.compile(r"<script(?:\s+[^>]*)?>([\s\S]*?)</script>", re.IGNORECASE)
+API_PATH_RE = re.compile(r"['\"]((?:/api|/v1)/[^'\"]+)['\"]")
 
 
 def _relative_files(root: Path) -> list[Path]:
@@ -167,6 +220,45 @@ def _python_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dic
     return nodes, edges
 
 
+def _nearest_dart_package(root: Path, start_dir: Path) -> tuple[str, Path] | None:
+    resolved_root = root.resolve()
+    current = start_dir.resolve()
+    while True:
+        pubspec = current / "pubspec.yaml"
+        if pubspec.is_file() and not pubspec.is_symlink():
+            try:
+                content = pubspec.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                return None
+            match = PUBSPEC_NAME_RE.search(content)
+            if match:
+                return match.group(1), current
+        if current == resolved_root:
+            break
+        parent = current.parent
+        if parent == current:
+            break
+        try:
+            parent.relative_to(resolved_root)
+        except ValueError:
+            break
+        current = parent
+    return None
+
+
+def _resolve_dart_import(root: Path, path: Path, imported: str) -> Path | None:
+    if imported.startswith("package:"):
+        dart_package = _nearest_dart_package(root, path.parent)
+        if dart_package is None:
+            return None
+        pkg_name, pkg_dir = dart_package
+        prefix = f"package:{pkg_name}/"
+        if not imported.startswith(prefix):
+            return None
+        return (pkg_dir / "lib" / imported[len(prefix) :]).resolve()
+    return (path.parent / imported).resolve()
+
+
 def _dart_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     relative = path.relative_to(root).as_posix()
     file_id = f"file:{relative}"
@@ -174,14 +266,14 @@ def _dart_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[
     edges: list[dict[str, str]] = []
     for match in DART_IMPORT_RE.finditer(text):
         imported = match.group(1)
-        if imported.startswith("package:") or "://" in imported:
+        if "://" in imported:
             continue
-        target = (path.parent / imported).resolve()
+        target = _resolve_dart_import(root, path, imported)
         try:
-            target_relative = target.relative_to(root.resolve()).as_posix()
+            target_relative = target.relative_to(root.resolve()).as_posix() if target is not None else ""
         except ValueError:
             continue
-        if target.is_file():
+        if target is not None and not target.is_symlink() and target.is_file():
             edges.append(_edge(file_id, f"file:{target_relative}", "imports"))
     for kind, pattern in (("class", DART_CLASS_RE), ("function", DART_FUNCTION_RE)):
         for match in pattern.finditer(text):
@@ -195,6 +287,126 @@ def _dart_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[
         api_id = f"api-path:{api_path}"
         nodes.append(_node(api_id, "api_path", api_path, relative))
         edges.append(_edge(file_id, api_id, "calls"))
+    return nodes, edges
+
+
+def _resolve_ts_relative_import(root: Path, base_dir: Path, specifier: str) -> str | None:
+    if not (specifier.startswith("./") or specifier.startswith("../") or specifier in {".", ".."}):
+        return None
+    resolved_root = root.resolve()
+    raw = base_dir / specifier
+    candidates: list[Path] = []
+    ext_map = {
+        ".js": (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx"),
+        ".jsx": (".tsx", ".ts", ".jsx", ".js"),
+        ".mjs": (".mts", ".ts", ".mjs"),
+        ".cjs": (".cts", ".ts", ".cjs"),
+    }
+    suffix = raw.suffix.lower()
+    if suffix in ext_map:
+        stem = raw.with_suffix("")
+        for replacement in ext_map[suffix]:
+            candidates.append(Path(f"{stem}{replacement}"))
+    candidates.append(raw)
+    if suffix == "":
+        for ext in (".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".astro"):
+            candidates.append(Path(f"{raw}{ext}"))
+        for idx in ("index.ts", "index.tsx", "index.js", "index.jsx"):
+            candidates.append(raw / idx)
+    for candidate in candidates:
+        if candidate.is_symlink():
+            continue
+        try:
+            resolved = candidate.resolve()
+            rel_path = resolved.relative_to(resolved_root).as_posix()
+        except (OSError, ValueError):
+            continue
+        if resolved.is_file():
+            return rel_path
+    return None
+
+
+def _ts_js_nodes_and_edges(
+    root: Path,
+    path: Path,
+    text: str,
+    *,
+    base_line_offset: int = 0,
+    language_override: str | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    relative = path.relative_to(root).as_posix()
+    file_id = f"file:{relative}"
+    language = language_override or ("typescript" if path.suffix.lower() in {".ts", ".tsx"} else "javascript")
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+    seen_symbols: set[str] = set()
+
+    for match in TS_IMPORT_RE.finditer(text):
+        specifier = match.group(1) or match.group(2) or match.group(3)
+        if not specifier:
+            continue
+        target_relative = _resolve_ts_relative_import(root, path.parent, specifier)
+        if target_relative and target_relative != relative:
+            edges.append(_edge(file_id, f"file:{target_relative}", "imports"))
+
+    for kind, pattern in (
+        ("class", TS_CLASS_RE),
+        ("function", TS_FUNCTION_RE),
+        ("function", TS_ARROW_RE),
+        ("type", TS_TYPE_RE),
+    ):
+        for match in pattern.finditer(text):
+            name = match.group(1)
+            symbol_id = f"ts:{relative}:{name}"
+            if symbol_id in seen_symbols:
+                continue
+            seen_symbols.add(symbol_id)
+            line = base_line_offset + text.count("\n", 0, match.start()) + 1
+            nodes.append(_node(symbol_id, kind, name, relative, line=line, language=language))
+            edges.append(_edge(file_id, symbol_id, "declares"))
+
+    route_paths: set[str] = set()
+    for match in TS_ROUTE_RE.finditer(text):
+        method = match.group(1).upper()
+        route_path = match.group(2)
+        route_paths.add(route_path)
+        route_id = f"route:{method}:{route_path}"
+        line = base_line_offset + text.count("\n", 0, match.start()) + 1
+        nodes.append(_node(route_id, "route", route_path, relative, method=method, line=line))
+        edges.append(_edge(file_id, route_id, "exposes"))
+
+    for match in API_PATH_RE.finditer(text):
+        raw_api = match.group(1)
+        if raw_api in route_paths:
+            continue
+        api_path = re.sub(r"\$\{[^}]+\}|\$\w+", "{param}", raw_api)
+        api_id = f"api-path:{api_path}"
+        nodes.append(_node(api_id, "api_path", api_path, relative))
+        edges.append(_edge(file_id, api_id, "calls"))
+
+    return nodes, edges
+
+
+def _astro_nodes_and_edges(root: Path, path: Path, text: str) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+    fm_match = ASTRO_FRONTMATTER_RE.match(text)
+    if fm_match:
+        block = fm_match.group(1)
+        offset = text.count("\n", 0, fm_match.start(1))
+        b_nodes, b_edges = _ts_js_nodes_and_edges(
+            root, path, block, base_line_offset=offset, language_override="astro"
+        )
+        nodes.extend(b_nodes)
+        edges.extend(b_edges)
+    for script_match in ASTRO_SCRIPT_RE.finditer(text):
+        block = script_match.group(1)
+        offset = text.count("\n", 0, script_match.start(1))
+        b_nodes, b_edges = _ts_js_nodes_and_edges(
+            root, path, block, base_line_offset=offset, language_override="astro"
+        )
+        nodes.extend(b_nodes)
+        edges.extend(b_edges)
     return nodes, edges
 
 
@@ -217,10 +429,15 @@ def _file_observation(root: Path, path: Path) -> dict[str, Any]:
     edges: list[dict[str, str]] = []
     parsed_nodes: list[dict[str, Any]] = []
     parsed_edges: list[dict[str, str]] = []
-    if path.suffix.lower() == ".py":
+    suffix = path.suffix.lower()
+    if suffix == ".py":
         parsed_nodes, parsed_edges = _python_nodes_and_edges(root, path, text)
-    elif path.suffix.lower() == ".dart":
+    elif suffix == ".dart":
         parsed_nodes, parsed_edges = _dart_nodes_and_edges(root, path, text)
+    elif suffix in TS_JS_SUFFIXES:
+        parsed_nodes, parsed_edges = _ts_js_nodes_and_edges(root, path, text)
+    elif suffix == ".astro":
+        parsed_nodes, parsed_edges = _astro_nodes_and_edges(root, path, text)
     table_nodes, table_edges = _table_nodes_and_edges(relative, text)
     nodes.extend(parsed_nodes)
     nodes.extend(table_nodes)
@@ -426,6 +643,83 @@ def query_graph(
     }
 
 
+def compute_blast_radius(
+    graph: dict[str, Any],
+    changed_paths: Iterable[str],
+    *,
+    max_depth: int = 2,
+    max_files: int = 50,
+) -> dict[str, Any]:
+    normalized_changed = sorted({path.replace("\\", "/").strip("/") for path in changed_paths if path.strip()})
+    changed_file_ids = {f"file:{path}" for path in normalized_changed}
+    reverse_file_edges: dict[str, set[str]] = defaultdict(set)
+    routes_by_file: dict[str, set[str]] = defaultdict(set)
+    tables_by_file: dict[str, set[str]] = defaultdict(set)
+    nodes_by_id = {node["id"]: node for node in graph.get("nodes", [])}
+
+    for edge in graph.get("edges", []):
+        source = edge.get("source", "")
+        target = edge.get("target", "")
+        kind = edge.get("kind", "")
+        if source.startswith("file:") and target.startswith("file:") and kind in {"imports", "calls", "depends_on"}:
+            reverse_file_edges[target].add(source)
+        elif source.startswith("file:") and target.startswith("route:") and kind in {"exposes", "handles"}:
+            routes_by_file[source].add(target)
+        elif source.startswith("file:") and target.startswith("table:") and kind == "accesses":
+            tables_by_file[source].add(target)
+
+    queue: deque[tuple[str, int]] = deque((file_id, 0) for file_id in sorted(changed_file_ids))
+    visited_depth: dict[str, int] = {file_id: 0 for file_id in changed_file_ids}
+    direct_dependents: list[str] = []
+    transitive_dependents: list[str] = []
+    truncated = False
+
+    while queue:
+        current_id, depth = queue.popleft()
+        if depth >= max_depth:
+            continue
+        for dependent_id in sorted(reverse_file_edges.get(current_id, ())):
+            if dependent_id in visited_depth:
+                continue
+            if len(direct_dependents) + len(transitive_dependents) >= max_files:
+                truncated = True
+                continue
+            next_depth = depth + 1
+            visited_depth[dependent_id] = next_depth
+            rel_path = dependent_id.removeprefix("file:")
+            if next_depth == 1:
+                direct_dependents.append(rel_path)
+            else:
+                transitive_dependents.append(rel_path)
+            queue.append((dependent_id, next_depth))
+
+    impacted_file_ids = set(visited_depth)
+    affected_routes = sorted(
+        {
+            nodes_by_id[route_id].get("name", route_id)
+            for file_id in impacted_file_ids
+            for route_id in routes_by_file.get(file_id, ())
+            if route_id in nodes_by_id
+        }
+    )
+    affected_tables = sorted(
+        {
+            nodes_by_id[table_id].get("name", table_id)
+            for file_id in impacted_file_ids
+            for table_id in tables_by_file.get(file_id, ())
+            if table_id in nodes_by_id
+        }
+    )
+    return {
+        "changed": normalized_changed,
+        "direct_dependents": sorted(direct_dependents),
+        "transitive_dependents": sorted(transitive_dependents),
+        "affected_routes": affected_routes,
+        "affected_tables": affected_tables,
+        "truncated": truncated,
+    }
+
+
 def _read_graph(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -490,6 +784,11 @@ def main() -> int:
     explain_parser.add_argument("--seed", action="append", required=True)
     explain_parser.add_argument("--max-depth", type=int, default=2)
     explain_parser.add_argument("--max-nodes", type=int, default=100)
+    blast_parser = subparsers.add_parser("blast-radius")
+    blast_parser.add_argument("--graph", type=Path, required=True)
+    blast_parser.add_argument("--path", action="append", required=True)
+    blast_parser.add_argument("--max-depth", type=int, default=2)
+    blast_parser.add_argument("--max-nodes", type=int, default=50)
     args = parser.parse_args()
 
     if args.command == "build":
@@ -514,6 +813,15 @@ def main() -> int:
     if args.command == "explain":
         result = query_graph(graph, args.seed, max_depth=args.max_depth, max_nodes=args.max_nodes)
         print(json.dumps({"seeds": result["seeds"], "missing_seeds": result["missing_seeds"], "selection_reasons": result["selection_reasons"], "truncated": result["truncated"]}, indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "blast-radius":
+        print(
+            json.dumps(
+                compute_blast_radius(graph, args.path, max_depth=args.max_depth, max_files=args.max_nodes),
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
         return 0
     if args.command == "query":
         print(

@@ -34,6 +34,8 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 
 ## [Unreleased]
 
+- Added scoped zone memory (`shipglows_data/memory/*.md`), `blocking` vs `guidance` invariants, deterministic TypeScript/JavaScript/Astro/Dart `package:` dependency & reverse blast-radius indexing (`tools/code_context_graph.py` schema `2.1`), `code-docs-map.md` pre-commit alignment & invariant checks (`tools/zone_memory.py`), capsule/MCP integration (`tools/context_capsule.py`, `tools/codebase-mcp/server.py`), and governance reference `skills/references/zone-memory-and-impact-gate.md`. Tests: `tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_context_capsule.py`.
+
 - Added two direct-leaf technical governance references — `skills/references/executable-invariants-and-property-testing.md` (inspired by Bend 2 executable `LAWS` and soundness boundaries, plus fast-check generative property-based testing, shrinking, deterministic seed replay, stateful commands, and async/race fuzzing) and `skills/references/sla-slo-sli-quality-gates.md` (Dev & QA/Perf SLI/SLO/SLA separation, severity-tiered Dev commitments, `p95`/`p99` tail-latency/load/error gates, and Bend 2-inspired pinned multi-run `n>=3` median baselines with tiered remediation) — wired into `100-sg-spec`, `101-sg-ready`, `102-sg-start`, `103-sg-verify`, `106-sg-fix`, `003-sg-bug`, `010-sg-technical` (`performance`), `405-sg-prod`, `templates/spec.md`, `adversarial-code-review-playbook.md`, `implementation-excellence-preflight.md`, `spec-driven-development-discipline.md`, `zombies-edge-case-heuristic.md`, `skill-invocation-registry.json`, and the transversal performance, production, and technical readiness playbooks/checklists. Contract test: `tools/test_invariants_pbt_and_sla_contract.py`.
 
 - Audits now triage every P1/P2 finding through the 4-outcome bug validation gate (`PASS`, `KILL`, `CHAIN-REQUIRED`, `DOWNGRADE`) before reporting it or writing it to `AUDIT_LOG.md` or `TASKS.md`: `400-sg-audit` and the `010-sg-technical` audit protocol load `skills/references/bug-validation-gate.md`. Test: `tools/test_bug_validation_gate_contract.py`.
@@ -478,6 +480,8 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 - README, workflow doctrine, help, and chantier tracking now present `001-sg-build` as the recommended end-user entrypoint while preserving atomic skills for expert control and recovery.
 
 ## [Unreleased]
+
+- Added scoped zone memory (`shipglows_data/memory/*.md`), `blocking` vs `guidance` invariants, deterministic TypeScript/JavaScript/Astro/Dart `package:` dependency & reverse blast-radius indexing (`tools/code_context_graph.py` schema `2.1`), `code-docs-map.md` pre-commit alignment & invariant checks (`tools/zone_memory.py`), capsule/MCP integration (`tools/context_capsule.py`, `tools/codebase-mcp/server.py`), and governance reference `skills/references/zone-memory-and-impact-gate.md`. Tests: `tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_context_capsule.py`.
 
 ### Added
 - Mode `309-sg-tasks sessions` et playbook reutilisable pour indexer les noms de conversations Codex avec les statuts exacts du tracker local, y compris les forks et reprises de contexte.

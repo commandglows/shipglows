@@ -84,14 +84,14 @@ class ContextCapsuleTests(unittest.TestCase):
         self.assertNotIn("content_assets", persisted)
 
     def test_unsupported_language_coverage_is_explicit(self) -> None:
-        (self.root / "extension.ts").write_text("export const secretBody = 'not indexed';\n", encoding="utf-8")
+        (self.root / "extension.rb").write_text("SECRET_BODY = 'not indexed'\n", encoding="utf-8")
         capsule = build_capsule(
             build_graph(self.root), task="extension", accepted_outcome="Find extension owner.", explicit_seeds=[]
         )
 
         gap = next(item for item in capsule["gaps"] if item["kind"] == "unsupported_languages")
-        self.assertEqual(["ts"], gap["languages"])
-        self.assertNotIn("secretBody", json.dumps(capsule))
+        self.assertEqual(["rb"], gap["languages"])
+        self.assertNotIn("SECRET_BODY", json.dumps(capsule))
         receipt = capsule["read_receipt"]
         self.assertEqual("context_partial", receipt["verdict"])
         self.assertTrue(all("value" not in item and "body" not in item for item in receipt["served"] + receipt["withheld"]))
@@ -103,15 +103,57 @@ class ContextCapsuleTests(unittest.TestCase):
         self.assertEqual("missing_receipt", missing.exception.code)
         leaked = dict(capsule)
         leaked["read_receipt"] = {
-            "served": [{"pointer": "extension.ts", "state": "evidence_backed", "reason": "selected", "body": "secretBody"}],
+            "served": [{"pointer": "extension.rb", "state": "evidence_backed", "reason": "selected", "body": "SECRET_BODY"}],
             "withheld": [],
             "verdict": "context_partial",
         }
         with self.assertRaises(ReceiptError) as body:
             validate_read_receipt(leaked)
         self.assertEqual("receipt_contains_body", body.exception.code)
-        fallback = next(item for item in capsule["evidence"] if item["path"] == "extension.ts")
+        fallback = next(item for item in capsule["evidence"] if item["path"] == "extension.rb")
         self.assertIn("targeted_filename_fallback", fallback["reasons"])
+
+    def test_zone_memory_blocking_invariants_and_typescript_indexing(self) -> None:
+        (self.root / "runner.ts").write_text("export function runApi() { return true; }\n", encoding="utf-8")
+        graph = build_graph(self.root)
+        memories = [
+            {
+                "id": "never-bypass-auth",
+                "title": "Never bypass auth",
+                "severity": "blocking",
+                "status": "active",
+                "touches": ["runner.ts", "*.py"],
+                "source_path": "shipglows_data/memory/never-bypass-auth.md",
+                "decided": ["Always run authenticationGuard"],
+                "ruled_out": ["Skipping checks in local mode"],
+                "watch_out": ["Ensure tenantId is bound"],
+            },
+            {
+                "id": "unrelated-ui",
+                "title": "Unrelated UI note",
+                "severity": "guidance",
+                "status": "active",
+                "touches": ["ui/**"],
+                "source_path": "shipglows_data/memory/unrelated-ui.md",
+                "decided": ["Use theme tokens"],
+                "ruled_out": [],
+                "watch_out": [],
+            },
+        ]
+        capsule = build_capsule(
+            graph,
+            task="Update runApi",
+            accepted_outcome="Keep auth intact",
+            explicit_seeds=["runner.ts"],
+            zone_memories=memories,
+        )
+        self.assertIn("blocking_invariant:never-bypass-auth", capsule["constraints"])
+        self.assertEqual(1, len(capsule["zone_memory"]))
+        self.assertEqual("never-bypass-auth", capsule["zone_memory"][0]["id"])
+        served_pointers = {item["pointer"] for item in capsule["read_receipt"]["served"]}
+        self.assertIn("shipglows_data/memory/never-bypass-auth.md", served_pointers)
+        self.assertNotIn("shipglows_data/memory/unrelated-ui.md", served_pointers)
+        validate_read_receipt(capsule)
 
 
 if __name__ == "__main__":
