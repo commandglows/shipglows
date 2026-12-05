@@ -75,7 +75,7 @@ Chaque route a été exécutée en réel le 2026-12-03 avant ajout. La route Sem
 
 ## agent-browser
 
-`npm i -g agent-browser && agent-browser install` (Chrome for Testing, ~200 Mo) ; sans lui, `shipglows-fetch` saute ce palier. `shipglows-browse` transmet tout à `agent-browser` avec : session `shipglows` jetable (ou `--session`), `AGENT_BROWSER_CONTENT_BOUNDARIES=1`, `AGENT_BROWSER_MAX_OUTPUT=50000`. `--profile`, `--auto-connect`, `--cdp` et `--state` (navigateur personnel) sont refusés sauf `SHIPGLOWS_BROWSE_ALLOW_PERSONAL=1`. Identifiants : coffre `agent-browser auth save|login`, jamais dans un prompt. Les extensions se testent avec `s extension-lab`.
+`npm i -g agent-browser` suffit en mode cloud Kernel (sans Chrome local), et `agent-browser install` (Chrome for Testing, ~200 Mo) complète le mode local ; sans lui, `shipglows-fetch` saute ce palier. `shipglows-browse` transmet tout à `agent-browser` avec : session `shipglows` jetable (ou `--session`), `AGENT_BROWSER_CONTENT_BOUNDARIES=1`, `AGENT_BROWSER_MAX_OUTPUT=50000`. `--profile`, `--auto-connect`, `--cdp`, `--state` (navigateur personnel) et `KERNEL_PROFILE_NAME` (profil cloud persistant) sont refusés sauf `SHIPGLOWS_BROWSE_ALLOW_PERSONAL=1`. En mode cloud Kernel (`-p kernel` / `--provider kernel` ou `SHIPGLOWS_BROWSE_PROVIDER=kernel|auto`), la clé `KERNEL_API_KEY` vient de Doppler `dotfiles/dev`, avec par défaut `KERNEL_HEADLESS=true`, `KERNEL_STEALTH=false` et `KERNEL_TIMEOUT_SECONDS=300` (session `shipglows-fetch` éphémère bornée sans profil persistant). Identifiants : coffre `agent-browser auth save|login`, jamais dans un prompt. Les extensions se testent avec `s extension-lab`.
 
 ## Nouvel ordinateur
 
@@ -90,6 +90,7 @@ Chaque route a été exécutée en réel le 2026-12-03 avant ajout. La route Sem
 - Stack injoignable : `shipglows-search`/`shipglows-fetch` la relancent en arrière-plan (Docker Desktop compris) et passent au fournisseur suivant pour la requête en cours. `SHIPGLOWS_SCRAPING_AUTOSTART=off` désactive ce redémarrage.
 - `SHIPGLOWS_FETCH_ALEXANDRIA=off` : désactive le palier Alexandria et ses indices ; `SHIPGLOWS_FETCH_ALEXANDRIA_HINTS=off` coupe seulement les indices ; `SHIPGLOWS_SEARCH_ALEXANDRIA=off` coupe les outils proposés par `shipglows-search` ; `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS` plafonne le prix d'un appel (5 par défaut, `0` = jamais).
 - `SHIPGLOWS_FETCH_HTTP=off` : désactive la lecture HTTP simple (tout passe par le navigateur).
+- `SHIPGLOWS_BROWSE_PROVIDER=local|kernel|auto` : choisit le moteur de `shipglows-browse` et du palier navigateur de `shipglows-fetch` (`auto` passe sur Kernel dès que `KERNEL_API_KEY` est présent sous Doppler `dotfiles/dev`, sinon Chrome local ; `--provider local` ou `-p local` force le mode local ; `KERNEL_TIMEOUT_SECONDS=300`, `KERNEL_HEADLESS=true`, `KERNEL_STEALTH=false` par défaut, `KERNEL_PROFILE_NAME` refusé sauf `SHIPGLOWS_BROWSE_ALLOW_PERSONAL=1`).
 - `SHIPGLOWS_YOUTUBE_SUBTITLES=off`, `SHIPGLOWS_YOUTUBE_TRANSCRIBE=auto|force|off`, `SHIPGLOWS_YOUTUBE_LANGS=fr,en` : pilotage YouTube sans cookies (`yt-dlp`, puis `ffmpeg` + Whisper Groq/OpenAI).
 - Un service arrêté ou une réponse vide passe au fournisseur suivant après une seule tentative. `--after-date` et `--location` sautent SearXNG.
 

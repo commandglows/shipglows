@@ -685,6 +685,7 @@ SHIPGLOWS_PRE_STATUS_PM2=""
 SHIPGLOWS_PRE_STATUS_VERCEL=""
 SHIPGLOWS_PRE_STATUS_CONVEX=""
 SHIPGLOWS_PRE_STATUS_CLERK=""
+SHIPGLOWS_PRE_STATUS_AGENT_BROWSER=""
 SHIPGLOWS_PRE_STATUS_SUPABASE=""
 SHIPGLOWS_PRE_STATUS_FLOX=""
 SHIPGLOWS_PRE_STATUS_GH=""
@@ -701,6 +702,7 @@ shipglows_capture_status() {
     managed_pnpm_cli_works vercel --version && SHIPGLOWS_PRE_STATUS_VERCEL="present" || true
     managed_pnpm_cli_works convex --version && SHIPGLOWS_PRE_STATUS_CONVEX="present" || true
     managed_pnpm_cli_works clerk --version && SHIPGLOWS_PRE_STATUS_CLERK="present" || true
+    managed_pnpm_cli_works agent-browser --version && SHIPGLOWS_PRE_STATUS_AGENT_BROWSER="present" || true
     command -v supabase >/dev/null 2>&1 && SHIPGLOWS_PRE_STATUS_SUPABASE="present" || true
     command -v flox >/dev/null 2>&1 && SHIPGLOWS_PRE_STATUS_FLOX="present" || true
     command -v gh >/dev/null 2>&1 && SHIPGLOWS_PRE_STATUS_GH="present" || true
@@ -883,6 +885,26 @@ else
     fi
 fi
 expose_pnpm_global_cli clerk || exit 1
+
+echo ""
+
+if managed_pnpm_cli_works agent-browser --version; then
+    success "agent-browser déjà installé: $("$(managed_pnpm_cli_path agent-browser)" --version 2>/dev/null | head -n1)"
+    expose_pnpm_global_cli agent-browser || warning "Impossible d'exposer agent-browser dans $SHIPGLOWS_SYSTEM_BIN_DIR"
+else
+    info "Installation d'agent-browser (sans téléchargement Chrome local ; prêt pour le mode cloud Kernel)..."
+    if install_managed_pnpm_cli agent-browser; then
+        hash -r 2>/dev/null
+        if managed_pnpm_cli_works agent-browser --version; then
+            success "agent-browser installé: $("$(managed_pnpm_cli_path agent-browser)" --version 2>/dev/null | head -n1)"
+            expose_pnpm_global_cli agent-browser || warning "Impossible d'exposer agent-browser dans $SHIPGLOWS_SYSTEM_BIN_DIR"
+        else
+            warning "agent-browser installé mais vérification --version impossible ; shipglows-browse reste optionnel"
+        fi
+    else
+        warning "Échec de l'installation d'agent-browser ; shipglows-browse reste optionnel"
+    fi
+fi
 
 echo ""
 
@@ -2325,9 +2347,9 @@ configure_command_wrappers() {
         fi
     fi
     if [ -x "$bin_dir/shipglows-browse" ]; then
-        echo -e "  ${GREEN}✅ Navigateur pilotable (agent-browser) disponible :${NC} /usr/local/bin/shipglows-browse"
+        echo -e "  ${GREEN}✅ Navigateur pilotable (agent-browser, local ou cloud Kernel) disponible :${NC} /usr/local/bin/shipglows-browse"
         if ! command -v agent-browser >/dev/null 2>&1; then
-            echo -e "  ${YELLOW}ℹ️  agent-browser absent : npm i -g agent-browser && agent-browser install (télécharge Chrome, ~200 Mo)${NC}"
+            echo -e "  ${YELLOW}ℹ️  agent-browser absent : npm i -g agent-browser (suffisant pour Kernel cloud avec SHIPGLOWS_BROWSE_PROVIDER=kernel et KERNEL_API_KEY via Doppler dotfiles/dev ; ajouter agent-browser install seulement pour Chrome local)${NC}"
         fi
     fi
     if [ -x "$bin_dir/shipglows-readwise" ]; then
@@ -2782,13 +2804,14 @@ echo -e "${BLUE}🗂️  Logs :${NC}"
 echo -e "  • Fichier: ${SHIPGLOWS_LOG_FILE}"
 
 generate_install_report() {
-    local status_node status_pm2 status_vercel status_convex status_clerk status_supabase status_flox status_gh status_python3 status_pyyaml status_caddy status_git status_jq status_fuser
+    local status_node status_pm2 status_vercel status_convex status_clerk status_agent_browser status_supabase status_flox status_gh status_python3 status_pyyaml status_caddy status_git status_jq status_fuser
     local report_claude_path report_codex_path report_opencode_path report_kilocode_path
     if command -v node >/dev/null 2>&1; then status_node="present"; else status_node=""; fi
     if managed_pnpm_cli_works pm2 --version; then status_pm2="present"; else status_pm2=""; fi
     if managed_pnpm_cli_works vercel --version; then status_vercel="present"; else status_vercel=""; fi
     if managed_pnpm_cli_works convex --version; then status_convex="present"; else status_convex=""; fi
     if managed_pnpm_cli_works clerk --version; then status_clerk="present"; else status_clerk=""; fi
+    if managed_pnpm_cli_works agent-browser --version; then status_agent_browser="present"; else status_agent_browser=""; fi
     if command -v supabase >/dev/null 2>&1; then status_supabase="present"; else status_supabase=""; fi
     if command -v flox >/dev/null 2>&1; then status_flox="present"; else status_flox=""; fi
     if command -v gh >/dev/null 2>&1; then status_gh="present"; else status_gh=""; fi
@@ -2830,6 +2853,7 @@ generate_install_report() {
 | Vercel CLI | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_VERCEL" "$status_vercel") | Détection binaire |
 | Convex CLI | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_CONVEX" "$status_convex") | Détection binaire |
 | Clerk CLI | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_CLERK" "$status_clerk") | Détection binaire |
+| agent-browser | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_AGENT_BROWSER" "$status_agent_browser") | Détection binaire (cloud Kernel prêt sans Chrome local) |
 | Supabase CLI | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_SUPABASE" "$status_supabase") | Détection binaire |
 | Flox | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_FLOX" "$status_flox") | Détection binaire |
 | GitHub CLI | $(shipglows_status "$SHIPGLOWS_PRE_STATUS_GH" "$status_gh") | Détection binaire |

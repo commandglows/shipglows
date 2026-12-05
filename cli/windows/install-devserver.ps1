@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$ShipglowsDir = (Join-Path (Join-Path $env:USERPROFILE '.shipglows') 'runtime'),
     [string]$Workspace = (Join-Path $env:USERPROFILE 'ShipGlows'),
@@ -448,7 +448,7 @@ function Install-SgWebResearchCommands {
     }
     Write-Host 'Web research commands installed: shipglows-search, shipglows-parallel, shipglows-fetch, shipglows-browse, shipglows-scraping, shipglows-alexandria' -ForegroundColor Green
     if (-not (Get-Command agent-browser -CommandType Application -ErrorAction SilentlyContinue)) {
-        Write-Host 'agent-browser not found: run `npm i -g agent-browser` then `agent-browser install` (downloads Chrome, ~200 MB) to enable shipglows-browse and the shipglows-fetch browser tier.' -ForegroundColor Yellow
+        Write-Host 'agent-browser not found: run `npm i -g agent-browser` (sufficient for Kernel cloud via SHIPGLOWS_BROWSE_PROVIDER=kernel and KERNEL_API_KEY; add `agent-browser install` (~200 MB) only for local Chrome) to enable shipglows-browse and the shipglows-fetch browser tier.' -ForegroundColor Yellow
     }
     if (-not (Get-Command yt-dlp -CommandType Application -ErrorAction SilentlyContinue)) {
         Write-Host 'yt-dlp not found: run `uv tool install "yt-dlp[default]"` to enable zero-cookie YouTube subtitles and audio transcription in shipglows-fetch.' -ForegroundColor Yellow

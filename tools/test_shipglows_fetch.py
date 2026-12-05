@@ -266,6 +266,63 @@ class AgentBrowserTierTests(unittest.TestCase):
         self.assertIn("Tarifs", markdown)
         self.assertNotIn("Ecrivez-nous", markdown)
 
+    def test_kernel_without_api_key_is_skipped_for_crawl4ai(self):
+        with patch.dict(os.environ, {"SHIPGLOWS_BROWSE_PROVIDER": "kernel", "KERNEL_API_KEY": ""}), \
+                patch.object(fetch, "agent_browser_run") as run:
+            def opener(request, timeout):
+                return FakeResponse(crawl_result("https://app.example/", "# Crawl4AI"))
+
+            out = io.StringIO()
+            with patch.object(fetch.shutil, "which", return_value="agent-browser.exe"), \
+                    redirect_stdout(out), redirect_stderr(io.StringIO()):
+                status = fetch.main(["https://app.example/"], opener=opener)
+        run.assert_not_called()
+        page = json.loads(out.getvalue())["pages"][0]
+        self.assertEqual((status, page["provider"]), (0, "crawl4ai"))
+        self.assertEqual(attempt(page, "agent-browser")["status"], "skipped")
+        self.assertIn("KERNEL_API_KEY", attempt(page, "agent-browser")["reason"])
+
+    def test_agent_browser_env_sets_kernel_defaults_and_strips_profile(self):
+        with patch.dict(
+            os.environ,
+            {
+                "SHIPGLOWS_BROWSE_PROVIDER": "kernel",
+                "KERNEL_API_KEY": "k-secret",
+                "KERNEL_PROFILE_NAME": "personal-profile",
+                "KERNEL_PROFILE_SAVE_CHANGES": "true",
+            },
+            clear=False,
+        ):
+            os.environ.pop("KERNEL_TIMEOUT_SECONDS", None)
+            env = fetch.agent_browser_env(45.0)
+            self.assertEqual(env["AGENT_BROWSER_PROVIDER"], "kernel")
+            self.assertEqual(env["KERNEL_TIMEOUT_SECONDS"], "75")
+            self.assertNotIn("KERNEL_PROFILE_NAME", env)
+            self.assertNotIn("KERNEL_PROFILE_SAVE_CHANGES", env)
+
+            env_short = fetch.agent_browser_env(10.0)
+            self.assertEqual(env_short["KERNEL_TIMEOUT_SECONDS"], "60")
+
+        with patch.dict(
+            os.environ,
+            {
+                "SHIPGLOWS_BROWSE_PROVIDER": "kernel",
+                "KERNEL_API_KEY": "k-secret",
+                "KERNEL_TIMEOUT_SECONDS": "180",
+            },
+            clear=False,
+        ):
+            self.assertEqual(fetch.agent_browser_env(45.0)["KERNEL_TIMEOUT_SECONDS"], "180")
+
+    def test_agent_browser_run_redacts_kernel_key_from_errors(self):
+        fake_completed = type("Completed", (), {"stdout": b"not json", "stderr": b"bad key k-super-secret", "returncode": 1})()
+        with patch.dict(os.environ, {"SHIPGLOWS_BROWSE_PROVIDER": "kernel", "KERNEL_API_KEY": "k-super-secret"}), \
+                patch.object(fetch.subprocess, "run", return_value=fake_completed):
+            with self.assertRaises(fetch.ProviderError) as ctx:
+                fetch.agent_browser_run("agent-browser", "sess", ["open", "https://app.example/"], 15.0)
+        self.assertNotIn("k-super-secret", str(ctx.exception))
+        self.assertIn("[REDACTED]", str(ctx.exception))
+
 
 class HtmlConversionTests(unittest.TestCase):
     def test_short_static_page_is_not_a_shell(self):

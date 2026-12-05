@@ -43,6 +43,7 @@ from shipglows_http import (  # noqa: E402
     send_json,
 )
 import shipglows_alexandria as alexandria  # noqa: E402
+import shipglows_browse as browse  # noqa: E402
 from shipglows_parallel import ParallelError, normalize_public_url, request_extract  # noqa: E402
 from shipglows_scraping import CRAWL4AI_URL, autostart_in_background, crawl4ai_token  # noqa: E402
 from shipglows_youtube import (  # noqa: E402
@@ -238,11 +239,25 @@ def fetch_http_all(urls: list[str], args: argparse.Namespace, opener=None) -> di
         return dict(zip(urls, pool.map(attempt, urls)))
 
 
+def agent_browser_env(timeout: float) -> dict[str, str]:
+    """Build a throwaway agent-browser environment (Kernel cloud support, no persistent cloud profile)."""
+    env = browse.build_environment(os.environ)
+    env.pop(browse.KERNEL_PROFILE_ENV, None)
+    env.pop(browse.KERNEL_PROFILE_SAVE_ENV, None)
+    if (
+        browse.resolve_provider([], os.environ) == browse.KERNEL_PROVIDER
+        and not os.environ.get(browse.KERNEL_TIMEOUT_ENV, "").strip()
+    ):
+        env[browse.KERNEL_TIMEOUT_ENV] = str(max(int(timeout) + 30, 60))
+    return env
+
+
 def agent_browser_run(binary: str, session: str, argv: list[str], timeout: float) -> dict:
     """Run one agent-browser command in an isolated session; return its `data` or raise ProviderError."""
+    secret = os.environ.get(browse.KERNEL_API_KEY_ENV, "")
     try:
         done = subprocess.run([binary, "--session", session, *argv, "--json"], capture_output=True, timeout=timeout,
-                              check=False, stdin=subprocess.DEVNULL)
+                              check=False, stdin=subprocess.DEVNULL, env=agent_browser_env(timeout))
     except subprocess.TimeoutExpired:
         raise ProviderError(f"agent-browser timed out after {timeout:g}s") from None
     except OSError as error:
@@ -251,12 +266,12 @@ def agent_browser_run(binary: str, session: str, argv: list[str], timeout: float
         payload = json.loads(done.stdout.decode("utf-8", "replace"))
     except ValueError:
         detail = done.stderr.decode("utf-8", "replace").strip()[:200] or f"exit {done.returncode}"
-        raise ProviderError(f"agent-browser returned no JSON: {safe_message(detail, '')}") from None
+        raise ProviderError(f"agent-browser returned no JSON: {safe_message(detail, secret)}") from None
     if not isinstance(payload, dict) or payload.get("success") is not True:
         error = payload.get("error") if isinstance(payload, dict) else None
         message = error.get("message") if isinstance(error, dict) else error
-        raise ProviderError(f"agent-browser failed: {safe_message(str(message or 'unknown error')[:200], '')}")
-    return payload.get("data") if isinstance(payload.get("data"), dict) else {}
+        raise ProviderError(f"agent-browser failed: {safe_message(str(message or 'unknown error')[:200], secret)}")
+    return payload.get("data") if isinstance(payload, dict) and isinstance(payload.get("data"), dict) else {}
 
 
 def fetch_agent_browser(url: str, args: argparse.Namespace, binary: str) -> dict:
@@ -284,6 +299,9 @@ def agent_browser_batch(urls: list[str], args: argparse.Namespace) -> dict:
     binary = shutil.which(BROWSER_BINARY)
     if not binary:
         return dict.fromkeys(urls, ProviderSkipped("agent-browser is not installed; run `npm i -g agent-browser && agent-browser install`"))
+    provider = browse.resolve_provider([], os.environ)
+    if provider == browse.KERNEL_PROVIDER and not os.environ.get(browse.KERNEL_API_KEY_ENV, "").strip():
+        return dict.fromkeys(urls, ProviderSkipped("KERNEL_API_KEY is missing for agent-browser provider 'kernel'"))
 
     def attempt(url):
         try:
