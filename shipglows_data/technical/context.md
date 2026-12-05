@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.17.0"
+artifact_version: "0.18.0"
 project: "shipglows"
 created: "2026-04-25"
 updated: "2026-12-05"
@@ -67,6 +67,8 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `shipglows_data/memory/`: memoire technique durable par zone fonctionnelle ou module.
 - `tools/shipglows_app_verify.py`: generation, validation, synchro Atlas v2.0 en lecture seule et garde anti-triche (`audit-diff`) des harnais executables `shipglows_data/workflow/verification/<surface>.md`.
 - `tools/chantier_decision_log.py`: journal TSV append-only 8 colonnes pour chantiers longs (`skip: <reason>`, disjoncteur apres 2 echecs sur une meme hypothese).
+- `tools/council_synthesis.py` et `skills/references/multi-model-council-and-arena.md`: planification par role/famille de modeles et synthese lecture seule pour revues croisees (`shipglows review --cross-model`) et arenes de conception (`sg-planning explore` arene).
+- `tools/editorial_slop_probe.py`, `skills/references/editorial-anti-slop-contract.md` et `skills/references/post-chantier-zone-reflection.md`: sonde prose FR/EN anti-slop (`scan`/`diff`) et reflexion post-chantier lecture seule vers `shipglows_data/memory/` (`zone_memory.py reflect-candidates`).
 - `shipglows_data/workflow/playbooks/spec-driven-workflow.md`: doctrine de workflow.
 - `shipglows_data/technical/metadata-migration-guide.md`: doctrine de migration metadata.
 - `shipglows_data/editorial/content-map.md`: carte des surfaces de contenu, pages piliers, cocons semantiques et destinations de repurposing.
@@ -260,6 +262,7 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - Garde-fous de revue, bugs et qualite : `shipglows review` (revue adversariale avec registre transparent `Dismissed / Écarté`), `skills/references/adversarial-code-review-playbook.md`, `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, `skills/references/sla-slo-sli-quality-gates.md`.
 - Inspection UI/web : `skills/references/hoverify-mcp.md` (Hoverify MCP) et `tools/shipglows_browse.py` (mode navigateur cloud Kernel inclus).
 - Harnais & chantiers longs : `skills/references/app-verification-harness.md` (aucune suppression/affaiblissement d'assertion sans spec) et `skills/references/long-chantier-execution-fidelity.md` (challenge de premisse apres 2 echecs consecutifs + skips explicites).
+- Multi-modeles, editorial & capitalisation : `multi-model-council-and-arena.md` (<= 1 tour contradictoire, repli mono-modele honnete, lecture seule), `editorial-anti-slop-contract.md` (suppression du remplissage sans perte de nuance), et `post-chantier-zone-reflection.md` (aucun bruit si rien de durable ; `blocking` sur accord explicite).
 
 ## Where To Edit What
 

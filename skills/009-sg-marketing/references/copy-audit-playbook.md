@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-07-16"
+updated: "2026-12-05"
 status: active
 source_skill: 009-sg-marketing
 scope: copy-audit
@@ -17,6 +17,8 @@ linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - skills/references/content-quality-rubric.md
   - skills/references/task-registry-routing.md
+  - skills/references/editorial-anti-slop-contract.md
+  - tools/editorial_slop_probe.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.2.0"
@@ -53,7 +55,7 @@ For a page/file, read the target, shared layout/CTA copy, translations where pre
 4. CTA specificity, next-step truth, hierarchy, mobile visibility, and nearby objection handling;
 5. microcopy for form, error, success, empty, loading, permission, payment, and retry states;
 6. tone, voice, register, terminology, grammar, French typography, and placeholder defects;
-7. AI-voice, trust, answer-engine, and conversion-copy smells only when they materially reduce credibility or discoverability.
+7. AI-voice, trust, answer-engine, and conversion-copy smells only when they materially reduce credibility or discoverability, using `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) for deterministic FR/EN filler checks.
 
 For a project/global scope, inventory voice and messaging hierarchy, scan representative pages and funnel states, identify repeated contradictions, and produce a bounded cross-project synthesis only after explicitly selecting projects. Do not silently turn an audit into a rewrite.
 

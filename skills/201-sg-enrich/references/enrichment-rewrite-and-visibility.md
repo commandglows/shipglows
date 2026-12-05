@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-05"
 status: active
 source_skill: 201-sg-enrich
 scope: enrichment-rewrite-and-visibility
@@ -13,7 +13,7 @@ confidence: high
 risk_level: medium
 security_impact: none
 docs_impact: yes
-linked_systems: [skills/201-sg-enrich/SKILL.md]
+linked_systems: [skills/201-sg-enrich/SKILL.md, skills/references/editorial-anti-slop-contract.md, tools/editorial_slop_probe.py]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the enrichment workflow during Wave 16."]
@@ -29,4 +29,4 @@ Add quick answers, takeaways, code, diagrams, screenshots, comparisons, FAQs, in
 
 For AI visibility, keep atomic semantic sections, answer-first lead sentences, self-contained factual passages, named entities, and claim-source proximity. Add JSON-LD only when visible content and project implementation satisfy the selected schema. Never fabricate author credentials, first-person experience, review status, ratings, methodology, screenshots, or before/after results.
 
-Preserve the application frontmatter schema and update established modified-date fields for substantive edits. Keep language and French accents exact. Changelogs and visible “last updated” labels are conditional on the project's convention, not universal requirements.
+Preserve the application frontmatter schema and update established modified-date fields for substantive edits. Keep language and French accents exact. Screen rewritten FR/EN prose against `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py diff`) while keeping honest limitations intact. Changelogs and visible “last updated” labels are conditional on the project's convention, not universal requirements.

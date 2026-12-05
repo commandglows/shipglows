@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: "ShipGlows"
 created: "2026-12-04"
 updated: "2026-12-05"
@@ -51,6 +51,8 @@ Détail sorti de `AGENT.md` lors de la compaction du 2026-12-04. `AGENT.md` gard
 - Pour inspecter ou patcher proprement une doc ou resoudre une reference sans surcharger le contexte, utiliser `python tools/doc_patch.py inspect|apply` (`shipglows doc`) et `python tools/resource_resolver.py` (`shipglows resource`).
 - Si la tache touche les harnais executables par surface d'application (`shipglows_data/workflow/verification/<surface>.md`) ou l'anti-triche verification/Atlas, lire `skills/references/app-verification-harness.md` (`python tools/shipglows_app_verify.py scaffold|validate|sync-check|audit-diff`).
 - Si la tache touche la fidelite d'execution sur chantier long ou boucle `708-sg-blitz`/`709-sg-auto` (skips explicites, disjoncteur apres 2 echecs sur une meme hypothese, journal TSV), lire `skills/references/long-chantier-execution-fidelity.md` (`python tools/chantier_decision_log.py init|append|validate|summary`).
+- Si la tache touche une revue croisee multi-modeles (`--cross-model`), une arene de conception lecture seule (*« arène »*, *« council »*) ou l'affectation de modeles par role, lire `skills/references/multi-model-council-and-arena.md` (`python tools/council_synthesis.py plan|synthesize`) et `skills/704-sg-model/references/model-routing.md`.
+- Si la tache touche l'anti-slop editorial FR/EN ou la capitalisation post-chantier vers `shipglows_data/memory/`, lire `skills/references/editorial-anti-slop-contract.md` (`python tools/editorial_slop_probe.py scan|diff`) et `skills/references/post-chantier-zone-reflection.md` (`python -m tools.zone_memory reflect-candidates`).
 
 ## Context Docs
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-21"
+updated: "2026-12-05"
 status: active
 source_skill: 007-sg-content
 scope: content-governance-and-quality
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/007-sg-content/SKILL.md
+  - skills/references/editorial-anti-slop-contract.md
+  - tools/editorial_slop_probe.py
 depends_on: []
 supersedes: []
 evidence:
@@ -29,7 +31,7 @@ For public content, inspect the project content map and declared surface, page i
 
 Align title, slug, H1, intro, H2/H3, CTA, and internal links around one honest promise. Improve the real reader job, funnel role, adjacency, and discoverability without outgrowing product truth. Strong unused title variants may become truthful subheads. ShipGlows-led workflows should not be reframed as operator homework; distinguish what the requester supplied from what the skills transform.
 
-Resolve routine structure, cross-links, wording, and promise mismatch autonomously. Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
+Resolve routine structure, cross-links, wording, and promise mismatch autonomously, applying `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to eliminate generic AI hype across FR/EN public prose. Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
 
 ## Mandatory Article Locale Parity
 

@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-30"
 updated: "2026-12-05"
@@ -20,6 +20,7 @@ linked_systems:
   - tools/test_zone_memory.py
   - skills/references/context-quality-contract.md
   - skills/references/zone-memory-and-impact-gate.md
+  - skills/references/post-chantier-zone-reflection.md
   - tools/code_antipattern_probe.py
   - tools/test_code_antipattern_probe.py
   - skills/references/code-antipattern-audit-playbook.md
@@ -118,7 +119,10 @@ and `shipglows_data/technical/code-docs-map.md`:
 ```powershell
 python -m tools.zone_memory --project-root C:\path\to\project list --path runner/src/auth/guard.ts --json
 python -m tools.zone_memory --project-root C:\path\to\project check --json
+python -m tools.zone_memory --project-root C:\path\to\project reflect-candidates --json
 ```
+
+`reflect-candidates` performs read-only post-chantier discovery (grouping touched files, detecting active memory overlaps, and extracting `premise_challenged` / repeated failure signals from decision logs; zero noise when nothing durable emerged, while `blocking` promotion still requires explicit operator confirmation per `skills/references/post-chantier-zone-reflection.md`).
 
 `check` returns `verdict=blocked` (exit code 2) on unacknowledged `blocking`
 invariants or mutated blocking files unless explicitly human-overridden via

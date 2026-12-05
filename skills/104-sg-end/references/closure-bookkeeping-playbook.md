@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.12.0"
+artifact_version: "1.13.0"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-05"
@@ -17,6 +17,7 @@ linked_systems:
   - skills/104-sg-end/SKILL.md
   - skills/references/zone-memory-and-impact-gate.md
   - tools/zone_memory.py
+  - skills/references/post-chantier-zone-reflection.md
 depends_on: []
 supersedes: []
 evidence:
@@ -92,6 +93,11 @@ If proof or ship is not complete, never set `closed`.
 - Separately classify editorial/product opportunity as `candidate`, `no evidenced opportunity`, or `not assessed` from current evidence only.
 - Alignment `not impacted` never means no opportunity; `not impacted` plus `candidate` is valid.
 - A credible candidate is non-blocking and may be surfaced in `🧭 SUITE`, but never authorizes content, product work, publication, or a roadmap write.
+
+## Step 3c: post-chantier zone-memory reflection
+
+- Skip completely in `summary-only`.
+- When closing a substantive chantier that surfaced a reusable lesson, `premise_challenged` break, or cross-file guardrail, run read-only `python -m tools.zone_memory reflect-candidates --project-root <dir>` (`skills/references/post-chantier-zone-reflection.md`). If no durable lesson emerged, report `Zone Memory Reflection: no new durable lesson` and create nothing; agents may add/update `guidance` entries after checking `existing_overlaps[]`, while `blocking` invariants always require explicit operator confirmation.
 
 ## Step 4: tracker/changelog updates
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-05"
 status: active
 source_skill: 200-sg-redact
 scope: redaction-drafting-and-optimization
@@ -13,7 +13,7 @@ confidence: high
 risk_level: medium
 security_impact: none
 docs_impact: yes
-linked_systems: [skills/200-sg-redact/SKILL.md]
+linked_systems: [skills/200-sg-redact/SKILL.md, skills/references/editorial-anti-slop-contract.md, tools/editorial_slop_probe.py]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the redaction workflow during Wave 16."]
@@ -27,6 +27,6 @@ Write an original article in the project's language and voice. Open with the rea
 
 Use the existing content directory, extension, frontmatter schema, taxonomy, author naming, and date conventions. Generate a readable slug and metadata only where the schema accepts them. Never add a placeholder image or unsupported field that breaks the collection.
 
-Support material claims with nearby links. Use concrete examples and executable code only when verified. Quote sparingly, synthesize sources, avoid keyword stuffing, fake urgency, generic filler, unsupported superlatives, and copied structures. Add internal links only to real relevant pages. CTAs must be a natural extension of reader value and must not introduce an undeclared offer or claim.
+Support material claims with nearby links. Use concrete examples and executable code only when verified. Quote sparingly, synthesize sources, avoid keyword stuffing, fake urgency, generic filler, unsupported superlatives, and copied structures, and screen FR/EN prose with `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`). Add internal links only to real relevant pages. CTAs must be a natural extension of reader value and must not introduce an undeclared offer or claim.
 
 Optimize title, description, heading hierarchy, answer-first passages, semantic sections, accessibility, and scannability without distorting the article. Add FAQ, HowTo, Article, or other structured data only when the page content and project implementation genuinely satisfy that schema. Do not invent ratings, credentials, reviews, or author experience for E-E-A-T signals.

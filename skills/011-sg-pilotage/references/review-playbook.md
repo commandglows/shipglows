@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.2"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-08-04"
+updated: "2026-12-05"
 status: active
 source_skill: 011-sg-pilotage
 scope: pilotage-review-mode
@@ -19,6 +19,8 @@ linked_systems:
   - shipglows_data/workflow/TASKS.md
   - CHANGELOG.md
   - skills/references/question-contract.md
+  - skills/references/post-chantier-zone-reflection.md
+  - tools/zone_memory.py
 depends_on:
   - artifact: skills/references/product-decision-chain.md
     artifact_version: "1.1.0"
@@ -61,7 +63,7 @@ A commit, merge, build, changelog entry, or deployment is activity evidence and 
 
 If the available evidence leaves product completion, documentation coherence, or security/risk framing materially ambiguous, load the question contract and ask one targeted operator-owned decision before concluding. Otherwise preserve the uncertainty explicitly and route the missing proof; never turn ambiguity into closure language.
 
-When capturing product lessons, decision changes, rework, failed proof, or coherence drift, load `$SHIPGLOWS_ROOT/skills/references/product-decision-chain.md`. Record only evidence-backed lessons with causal status, applicability boundary, keep/change/retire decision, and a future proof hook.
+When capturing product lessons, decision changes, rework, failed proof, or coherence drift, load `$SHIPGLOWS_ROOT/skills/references/product-decision-chain.md`. Record only evidence-backed lessons with causal status, applicability boundary, keep/change/retire decision, and a future proof hook. For recurring technical module lessons, also run read-only `python -m tools.zone_memory reflect-candidates` (`skills/references/post-chantier-zone-reflection.md`) to propose `guidance` updates without auto-promoting `blocking` invariants.
 
 ## Review Artifact
 

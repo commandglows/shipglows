@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-05-26"
-updated: "2026-08-24"
+updated: "2026-12-05"
 status: active
 source_skill: 102-sg-start
 scope: content-quality-rubric
@@ -21,6 +21,8 @@ linked_systems:
   - skills/406-sg-seo/SKILL.md
   - skills/103-sg-verify/SKILL.md
   - skills/references/functional-excellence-contract.md
+  - skills/references/editorial-anti-slop-contract.md
+  - tools/editorial_slop_probe.py
   - shipglows_data/business/business.md
   - shipglows_data/business/product.md
   - shipglows_data/branding/branding.md
@@ -77,6 +79,8 @@ source fidelity, provenance, nuance, accessibility, and next action needed for
 an honest and understandable result. A concise piece that overstates, hides a
 boundary, or leaves the reader unable to act fails functional excellence even
 when its rubric score would otherwise be high.
+
+Screen bilingual (FR & EN) editorial drafts and rewrites with `skills/references/editorial-anti-slop-contract.md` and `tools/editorial_slop_probe.py` (`scan` or `diff`) to strip empty AI openers, buzzword clichés, antithesis tics, and unsubstantiated claims while keeping honest caveats and verifiable facts intact.
 
 ## Authorized Evaluators
 

@@ -17,6 +17,7 @@ from tools.zone_memory import (
     matches_glob,
     parse_code_docs_map,
     parse_zone_memory_markdown,
+    reflect_candidates,
     run_precommit_check,
     serialize_zone_memory_entry,
     write_zone_memory_entry,
@@ -322,6 +323,87 @@ class ZoneMemoryTests(unittest.TestCase):
         vue_report = run_precommit_check(self.root, changed_paths=["ext/src/utils/state.ts"])
         self.assertEqual("attention", vue_report["verdict"])
         self.assertEqual(["ext/src/App.vue"], vue_report["blast_radius"]["direct_dependents"])
+
+    def test_reflect_candidates_extracts_lessons_overlaps_and_stays_read_only(self) -> None:
+        existing = ZoneMemoryEntry(
+            id="auth-single-guard",
+            title="Keep auth verification in guard.ts",
+            severity="guidance",
+            status="active",
+            touches=("runner/src/auth/**",),
+            author="Diane",
+            created="2026-12-05",
+            updated="2026-12-05",
+            decided=("Centralize verifyAuth",),
+            ruled_out=("Inline JWT checks",),
+            watch_out=(),
+            source_path="shipglows_data/memory/auth-single-guard.md",
+            sha256="",
+        )
+        write_zone_memory_entry(self.root, existing)
+        before_files = sorted(p.name for p in (self.root / "shipglows_data" / "memory").glob("*.md"))
+
+        log_dir = self.root / "shipglows_data" / "workflow" / "history"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_file = log_dir / "auth-fix.decisions.tsv"
+        log_file.write_text(
+            "ts_utc\tphase\tstep_id\taction\tstatus\thypothesis_or_premise\tdecision_or_skip_reason\tevidence_ref\n"
+            "2026-12-05T10:00:00Z\tfix\tS1\tInspect token\tfailed\tBad secret env\tStill fails\tlog-1\n"
+            "2026-12-05T10:01:00Z\tfix\tS1\tRetry env\tfailed\tBad secret env\tStill fails\tlog-2\n"
+            "2026-12-05T10:02:00Z\tfix\tS1\tChallenge header\tpremise_challenged\tBad secret env\tRoute parser stripped Bearer prefix before guard.ts\ttrace-3\n",
+            encoding="utf-8",
+        )
+
+        # Empty paths and no lessons yields zero-noise no_new_durable_lesson.
+        empty_res = reflect_candidates(self.root, paths=[])
+        self.assertTrue(empty_res["no_new_durable_lesson"])
+        self.assertEqual([], empty_res["candidates"])
+
+        res = reflect_candidates(
+            self.root,
+            paths=["runner/src/auth/guard.ts"],
+            decision_log="shipglows_data/workflow/history/auth-fix.decisions.tsv",
+        )
+        self.assertTrue(res["read_only"])
+        self.assertFalse(res["no_new_durable_lesson"])
+        self.assertEqual(1, len(res["candidates"]))
+        cand = res["candidates"][0]
+        self.assertEqual("guidance", cand["suggested_severity"])
+        self.assertTrue(cand["requires_human_confirmation_for_blocking"])
+        self.assertEqual(["auth-single-guard"], [o["id"] for o in cand["existing_overlaps"]])
+        self.assertEqual("premise_challenged", cand["lesson_signals"][0]["kind"])
+
+        # CLI smoke check + confirm read-only (no files written into shipglows_data/memory/).
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve().parents[1] / "tools" / "zone_memory.py"),
+                "--project-root",
+                str(self.root),
+                "reflect-candidates",
+                "--path",
+                "runner/src/auth/guard.ts",
+                "--json",
+            ],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(0, proc.returncode, proc.stderr)
+        after_files = sorted(p.name for p in (self.root / "shipglows_data" / "memory").glob("*.md"))
+        self.assertEqual(before_files, after_files)
+
+        # Traversal and secrets in decision logs must be rejected.
+        with self.assertRaises(ZoneMemoryError):
+            reflect_candidates(self.root, paths=["../outside.ts"])
+        bad_log = log_dir / "leak.decisions.tsv"
+        bad_log.write_text(
+            "ts_utc\tphase\tstep_id\taction\tstatus\thypothesis_or_premise\tdecision_or_skip_reason\tevidence_ref\n"
+            f"2026-12-05T10:00:00Z\tfix\tS1\tTest\tfailed\tsk_live_{'a'*16}\tErr\trun\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(ZoneMemoryError):
+            reflect_candidates(self.root, decision_log="shipglows_data/workflow/history/leak.decisions.tsv")
 
     def test_lifecycle_wiring_of_zone_memory_and_impact_gate(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]

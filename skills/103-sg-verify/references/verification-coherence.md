@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-05"
@@ -17,6 +17,8 @@ linked_systems:
   - skills/103-sg-verify/SKILL.md
   - skills/references/app-verification-harness.md
   - tools/shipglows_app_verify.py
+  - skills/references/editorial-anti-slop-contract.md
+  - tools/editorial_slop_probe.py
 depends_on: []
 supersedes: []
 evidence:
@@ -43,7 +45,7 @@ Rerun Atlas protection against actual changed paths. Unapproved `block` fails; u
 
 ## Editorial Score
 
-When required, validate score schema, signature, input refs, applied rules, status, evidence, confidence, and expiry. Reject stale/mismatched or recoverable non-final states. Only `ready`, `needs revision`, `blocked`, and `publishable with caveats` are final; any blocking criterion prevents ship-readiness.
+When required, validate score schema, signature, input refs, applied rules, status, evidence, confidence, and expiry. Reject stale/mismatched or recoverable non-final states. Only `ready`, `needs revision`, `blocked`, and `publishable with caveats` are final; any blocking criterion prevents ship-readiness. For touched editorial/copy surfaces, screen added prose via `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py diff`).
 
 ## Dependencies And Risk
 

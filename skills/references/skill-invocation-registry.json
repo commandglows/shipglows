@@ -1045,6 +1045,12 @@
           "long-chantier-execution-fidelity": [
             "skills/references/long-chantier-execution-fidelity.md"
           ],
+          "editorial-anti-slop": [
+            "skills/references/editorial-anti-slop-contract.md"
+          ],
+          "post-chantier-zone-reflection": [
+            "skills/references/post-chantier-zone-reflection.md"
+          ],
           "hosted-proof": [
             "skills/references/preview-proof-routing.md"
           ],

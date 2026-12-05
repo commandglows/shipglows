@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.11.0"
+artifact_version: "2.12.0"
 project: ShipGlows
 created: "2026-05-04"
 updated: "2026-12-05"
@@ -208,7 +208,11 @@ Use `shipglows review` (`shipglows revue`, `sg-engineering review`, or a natural
 *« revue adversariale »* request) for read-only adversarial review on uncommitted edits,
 the latest commit, or an explicit commit range (`HEAD~N..HEAD`), combining the
 anti-pattern/low-evidence diff probe with a 6-surface flaw hunt and a transparent
-`Dismissed / Écarté` ledger for rejected hypotheses.
+`Dismissed / Écarté` ledger for rejected hypotheses. Add `--cross-model` (*« revue croisée »*)
+for optional multi-model challenging or use `sg-planning explore` arena (*« arène »* / *« council »*)
+for read-only parallel architecture/product option comparison (<=1 cross-critique round,
+preserved `Dissenting Views`). Content drafts/copy audits can screen FR/EN prose filler
+via `tools/editorial_slop_probe.py`.
 
 For non-interactive CLI control-plane helpers when inspecting or patching docs without
 loading full files, use `shipglows resource` (bounded reference/playbook discovery) and

@@ -792,6 +792,175 @@ def _parse_override_flags(values: Iterable[str]) -> dict[str, str]:
     return overrides
 
 
+def _read_contained_decision_log(root: Path, raw_path: str) -> tuple[str, list[dict[str, str]]]:
+    """Read and validate a contained 8-column TSV decision log strictly inside `root`."""
+    cleaned = raw_path.strip().replace("\\", "/")
+    if not cleaned:
+        raise ZoneMemoryError("invalidPath", "Decision log path must not be empty.")
+    if cleaned.startswith("/") or re.match(r"^[A-Za-z]:", cleaned):
+        raise ZoneMemoryError("containmentViolation", f"Absolute decision log path rejected: {raw_path!r}")
+    parts = [part for part in cleaned.split("/") if part not in ("", ".")]
+    if not parts or any(part == ".." for part in parts):
+        raise ZoneMemoryError("containmentViolation", f"Traversal in decision log path rejected: {raw_path!r}")
+    rel = "/".join(parts)
+    root_resolved = root.resolve()
+    current = root
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            raise ZoneMemoryError("containmentViolation", f"Symlink in decision log path rejected: {rel}")
+    try:
+        current.resolve().relative_to(root_resolved)
+    except ValueError as exc:
+        raise ZoneMemoryError("containmentViolation", f"Decision log path escapes root: {raw_path!r}") from exc
+    if not current.is_file():
+        raise ZoneMemoryError("missingFile", f"Decision log file not found: {rel}")
+    if current.stat().st_size > 2 * 1024 * 1024:
+        raise ZoneMemoryError("fileTooLarge", f"Decision log exceeds 2 MiB: {rel}")
+    raw_text = current.read_text(encoding="utf-8")
+    assert_secret_safe_text(raw_text, context=rel)
+    lines = [ln for ln in raw_text.replace("\r\n", "\n").splitlines() if ln.strip()]
+    expected_cols = (
+        "ts_utc",
+        "phase",
+        "step_id",
+        "action",
+        "status",
+        "hypothesis_or_premise",
+        "decision_or_skip_reason",
+        "evidence_ref",
+    )
+    if not lines or tuple(lines[0].split("\t")) != expected_cols:
+        raise ZoneMemoryError("malformedDecisionLog", f"Invalid 8-column TSV header in {rel}.")
+    rows: list[dict[str, str]] = []
+    for idx, line in enumerate(lines[1:], start=2):
+        cells = line.split("\t")
+        if len(cells) != len(expected_cols):
+            raise ZoneMemoryError("malformedDecisionLog", f"{rel}:{idx}: expected {len(expected_cols)} columns.")
+        rows.append(dict(zip(expected_cols, cells)))
+    return rel, rows
+
+
+def _extract_lesson_signals(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    signals: list[dict[str, str]] = []
+    fail_counts: dict[tuple[str, str], dict[str, str]] = {}
+    for row in rows:
+        status = row["status"].strip()
+        step_id = row["step_id"].strip()
+        hyp = row["hypothesis_or_premise"].strip()
+        reason = row["decision_or_skip_reason"].strip()
+        evid = row["evidence_ref"].strip()
+        if status == "premise_challenged":
+            signals.append(
+                {
+                    "kind": "premise_challenged",
+                    "step_id": step_id,
+                    "draft_ruled_out": f"{hyp} — {reason}" if hyp else reason,
+                    "draft_watch_out": reason,
+                    "evidence_ref": evid,
+                }
+            )
+            fail_counts.pop((step_id.lower(), hyp.lower()), None)
+        elif status == "done":
+            fail_counts.pop((step_id.lower(), hyp.lower()), None)
+        elif status == "failed" and hyp:
+            key = (step_id.lower(), hyp.lower())
+            rec = fail_counts.setdefault(
+                key,
+                {"count": 0, "step_id": step_id, "hyp": hyp, "reason": reason, "evid": evid},  # type: ignore[dict-item]
+            )
+            rec["count"] = int(rec["count"]) + 1  # type: ignore[arg-type]
+            rec["reason"] = reason
+            rec["evid"] = evid
+    for rec in fail_counts.values():
+        if int(rec["count"]) >= 2:  # type: ignore[arg-type]
+            signals.append(
+                {
+                    "kind": "repeated_failure",
+                    "step_id": str(rec["step_id"]),
+                    "draft_ruled_out": str(rec["hyp"]),
+                    "draft_watch_out": f"Failed {rec['count']}x on {rec['step_id']}: {rec['reason']}",
+                    "evidence_ref": str(rec["evid"]),
+                }
+            )
+    return signals
+
+
+def reflect_candidates(
+    root: Path,
+    *,
+    paths: Iterable[str] | None = None,
+    decision_log: str | None = None,
+) -> dict[str, Any]:
+    """Extract read-only zone-memory update candidates without mutating `shipglows_data/memory/`."""
+    raw_paths = list(paths) if paths is not None else _git_status_paths(root)
+    normalized_paths: list[str] = []
+    for raw_p in raw_paths:
+        # Reject traversal or absolute paths explicitly while ignoring non-memory empty items.
+        cleaned = validate_touch_pattern(raw_p)
+        if not cleaned.startswith(f"{MEMORY_DIR_REL}/"):
+            normalized_paths.append(cleaned)
+    normalized_paths = sorted(set(normalized_paths))
+
+    lesson_signals: list[dict[str, str]] = []
+    if decision_log:
+        _, tsv_rows = _read_contained_decision_log(root, decision_log)
+        lesson_signals = _extract_lesson_signals(tsv_rows)
+
+    entries, diagnostics = load_zone_memory(root)
+    grouped: dict[str, list[str]] = {}
+    for rel_path in normalized_paths:
+        parent = Path(rel_path).parent.as_posix()
+        zone = "." if parent in ("", ".") else parent
+        grouped.setdefault(zone, []).append(rel_path)
+
+    candidates: list[dict[str, Any]] = []
+    for zone, zone_files in sorted(grouped.items()):
+        touch_glob = "*" if zone == "." else f"{zone}/**"
+        overlaps = match_zone_memory(entries, zone_files)
+        candidates.append(
+            {
+                "zone": zone,
+                "suggested_touches": [touch_glob],
+                "suggested_severity": "guidance",
+                "requires_human_confirmation_for_blocking": True,
+                "existing_overlaps": [
+                    {
+                        "id": item["entry"].id,
+                        "title": item["entry"].title,
+                        "severity": item["entry"].severity,
+                        "touches": list(item["entry"].touches),
+                    }
+                    for item in overlaps
+                ],
+                "touched_files": zone_files,
+                "lesson_signals": lesson_signals,
+            }
+        )
+
+    if not candidates and lesson_signals:
+        candidates.append(
+            {
+                "zone": ".",
+                "suggested_touches": ["*"],
+                "suggested_severity": "guidance",
+                "requires_human_confirmation_for_blocking": True,
+                "existing_overlaps": [],
+                "touched_files": [],
+                "lesson_signals": lesson_signals,
+            }
+        )
+
+    return {
+        "schema_version": "shipglows.zone-reflection/v1",
+        "read_only": True,
+        "no_new_durable_lesson": len(candidates) == 0,
+        "candidates": candidates,
+        "lesson_signals": lesson_signals,
+        "diagnostics": diagnostics,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", "--root", dest="project_root", type=Path, default=Path("."))
@@ -818,6 +987,11 @@ def main() -> int:
     check_parser.add_argument("--override", action="append", default=[])
     check_parser.add_argument("--graph", type=Path)
     check_parser.add_argument("--json", action="store_true")
+
+    reflect_parser = subparsers.add_parser("reflect-candidates")
+    reflect_parser.add_argument("--path", action="append", default=[])
+    reflect_parser.add_argument("--decision-log", default="")
+    reflect_parser.add_argument("--json", action="store_true")
 
     args = parser.parse_args()
     if args.command == "list":
@@ -853,6 +1027,23 @@ def main() -> int:
         )
         written = write_zone_memory_entry(args.project_root, entry, overwrite=args.overwrite)
         print(json.dumps({"status": "ok", "path": written.as_posix()}, indent=2))
+        return 0
+
+    if args.command == "reflect-candidates":
+        report = reflect_candidates(
+            args.project_root,
+            paths=args.path or None,
+            decision_log=args.decision_log or None,
+        )
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            if report["no_new_durable_lesson"]:
+                print("Zone Memory Reflection: no new durable lesson")
+            else:
+                print(f"Zone Memory Reflection Candidates ({len(report['candidates'])}):")
+                for cand in report["candidates"]:
+                    print(f"  - zone={cand['zone']} touches={cand['suggested_touches']} severity={cand['suggested_severity']}")
         return 0
 
     overrides = _parse_override_flags(args.override)

@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.53.0"
+artifact_version: "2.54.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-05"
@@ -475,6 +475,9 @@ The canonical behavior contract for profile resolution, precedence, fallback, an
 | `skills/references/{adversarial-code-review-playbook,bug-validation-gate,owasp-stack-vulnerability-class-checklist,executable-invariants-and-property-testing,sla-slo-sli-quality-gates,hoverify-mcp}.md` | Direct standalone gates for `shipglows review` (`Dismissed / Écarté` ledger), bug qualification, stack OWASP, property testing, SLA/SLO verification, and optional local Hoverify MCP evidence | Keep direct non-chaining leaves selectable at owner gates without inflating `SKILL.md` entrypoints |
 | `tools/shipglows_app_verify.py`, `skills/references/app-verification-harness.md` | Atlas-linked per-surface executable verification harnesses (`shipglows_data/workflow/verification/<surface>.md`) and anti-cheat `audit-diff` gate | Never delete or weaken assertions without an authorized spec change; Atlas stays read-only |
 | `tools/chantier_decision_log.py`, `skills/references/long-chantier-execution-fidelity.md` | Verbatim playbook checklist (`skip: <reason>`), 2-failure premise circuit breaker, and 8-column append-only TSV log (`shipglows_data/workflow/history/` or `.shipglows-blitz/decisions/`) | Keep bounded micro-edits exempt and preserve `#nolocal` under `708-sg-blitz` |
+| `tools/council_synthesis.py`, `skills/references/multi-model-council-and-arena.md` | Council-lite multi-model cross-review (`--cross-model`), read-only decision arena (`sg-planning explore` arena), and role-based provider pairing | Strict read-only before arbitration, max 1 cross-critique round, non-dismissable security/invariant defects, and honest `cross_model_status` |
+| `tools/editorial_slop_probe.py`, `skills/references/editorial-anti-slop-contract.md` | Bilingual (FR/EN) prose anti-slop probe (`scan` / `diff`) paired with editorial quality gates | Strip AI filler without removing factual caveats or provenance; honor explicit inline allowlists |
+| `skills/references/post-chantier-zone-reflection.md`, `tools/zone_memory.py` (`reflect-candidates`) | Lightweight post-chantier reflection feeding `shipglows_data/memory/` | Skip when nothing durable emerged; agents only write `guidance` without explicit human confirmation for `blocking` |
 | `tools/skill_code_index_lint.py` | Numeric skill-code index validator | Run after changing `skills/references/skill-code-index.md` or the skill set |
 | `shipglows_data/workflow/playbooks/spec-driven-workflow.md` | Global workflow doctrine | Sequential shared file |
 | `templates/*.md` | Durable artifact templates | Keep linter-compatible |
@@ -729,6 +732,8 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
 - Standalone quality gates (`bug-validation-gate.md`, `owasp-stack-vulnerability-class-checklist.md`, `executable-invariants-and-property-testing.md`, `sla-slo-sli-quality-gates.md`) and optional local `hoverify-mcp.md` inspection remain direct non-chaining leaves loaded only at their declared owner gates.
 - Per-app verification harnesses (`shipglows_data/workflow/verification/<surface>.md`) stay read-only synced to Atlas v2.0 via `tools/shipglows_app_verify.py`; removing or weakening assertions without `--allow-spec-change <spec>` blocks `audit-diff`.
 - Multi-step chantiers and `708-sg-blitz`/`709-sg-auto` loops follow `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`): explicit `skip: <reason>`, mandatory `premise_challenged` break after 2 consecutive same-hypothesis failures, micro-edits exempt, and zero workload execution under `#nolocal`.
+- Cross-model adversarial review (`--cross-model`) and read-only design arenas (`multi-model-council-and-arena.md`, `tools/council_synthesis.py`) pair distinct provider families when exposed, cap cross-critique/rebuttal at `<= 1` round, report honest fallback status (`cross_provider`, `same_provider_distinct_tier`, or `single_provider_fallback`), preserve `Dissenting Views`, and leave daily coding mono-model.
+- Bilingual editorial anti-slop (`editorial-anti-slop-contract.md`, `tools/editorial_slop_probe.py`) complements `content-quality-rubric.md`, while post-chantier reflection (`post-chantier-zone-reflection.md`, `zone_memory.py reflect-candidates`) remains zero-noise when no durable lesson emerged and requires human confirmation for `blocking` invariants.
 
 ## Failure Modes
 

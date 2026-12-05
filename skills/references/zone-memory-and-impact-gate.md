@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-05"
 updated: "2026-12-05"
@@ -77,6 +77,7 @@ Run `python -m tools.zone_memory check --project-root <root>` (or the `precommit
 - **Context & pre-write:** `301-sg-context`, `implementation-excellence-preflight.md` (Phase 1), and `102-sg-start` query matching zone memories before mutating code so `blocking` invariants and `Ruled Out` lessons shape the slice upfront.
 - **Checkpoints, fixes & review:** `implementation-excellence-preflight.md` (Phase 3), `102-sg-start`, `106-sg-fix`, and `adversarial-code-review-playbook.md` run `tools/zone_memory.py check` to catch unacknowledged blocking invariants and verify surfaced dependents/routes.
 - **Verification, closure & shipping:** `103-sg-verify`, `001-sg-build`, `104-sg-end` (`docs_to_align`), `005-sg-ship`, and `git-milestone-delivery-contract.md` enforce `verdict!=blocked` (unless explicitly human-overridden via `--override id=reason`) before verified closure, milestone commits, or pushes.
+- **Post-chantier reflection:** `104-sg-end` (outside `summary-only`) and `011-sg-pilotage review` run read-only `python -m tools.zone_memory reflect-candidates` to surface non-overlapping `guidance` candidates (keeping `blocking` creation operator-confirmed).
 
 ## Reporting
 
