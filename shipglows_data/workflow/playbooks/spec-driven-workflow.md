@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.31.0"
+artifact_version: "0.32.0"
 project: ShipGlows
 created: "2026-04-22"
-updated: "2026-11-26"
+updated: "2026-12-05"
 status: draft
 source_skill: 300-sg-docs
 scope: spec-driven-workflow
@@ -82,7 +82,7 @@ evidence:
   - "Updated on 2026-08-15 to standardize successful closure reports as a four-block visual card with one-line proof and documentation evidence."
   - "Updated on 2026-08-15 to add the matching post-approval start card, adopt the open-book documentation icon, and hide technical file links in user reports."
   - "Updated on 2026-08-15 to recognize standalone `v` as an approval shortcut only for the immediately preceding pending approval message."
-next_review: "unknown"
+next_review: "2027-06-05"
 next_step: "/300-sg-docs audit shipglows_data/workflow/playbooks/spec-driven-workflow.md"
 ---
 
@@ -932,6 +932,7 @@ Expected outcome:
 - identified unknowns
 - decision to either stop, keep exploring, or move to `100-sg-spec`
 - optional durable `exploration_report` when exploration is substantial or when the user explicitly requests a trace
+- optional read-only Council-Lite design arena (`tools/council_synthesis.py`, max 1 critique round) when stress-testing architectural options across model families
 
 ### 2. `100-sg-spec`
 
@@ -1029,6 +1030,9 @@ Once `102-sg-start` begins execution, the implementation should follow the spec 
 - same acceptance criteria
 - same constraints and invariants
 - same linked systems and consequence checks
+- Atlas-linked verification harness execution and `audit-diff` integrity (`tools/shipglows_app_verify.py`, `shipglows_data/workflow/verification/<surface>.md`)
+- long-chantier execution fidelity: `skip: <reason>` accounting, 2-failure premise challenge, and 8-column TSV decision logs (`tools/chantier_decision_log.py`)
+- pre-commit zone-memory impact and `blocking`-invariant gate (`tools/zone_memory.py`)
 
 If the implementation reveals a small missing delta, the loop does not automatically restart from scratch.
 If it reveals a new side effect outside the contract, that is a reroute signal, not an invitation to improvise.
@@ -1043,6 +1047,8 @@ It verifies in this order:
 3. linked systems and downstream consequences
 4. code quality, dependencies, and risks
 5. workflow next step
+
+Cross-cutting verify gates include harness anti-cheat checks (`tools/shipglows_app_verify.py audit-diff`), adversarial or Council-Lite cross-model review with a transparent `Dismissed / Écarté` ledger (`tools/council_synthesis.py`), and bilingual FR/EN editorial anti-slop scanning (`tools/editorial_slop_probe.py`).
 
 It classifies the primary cause into one of these buckets:
 - `specified but not implemented`
@@ -1101,6 +1107,7 @@ It should:
 - merge the spec's capability delta into the living capability spec with `tools/spec_delta_merge.py`, or keep closure `partial` when the merge is refused
 - move the spec to `implemented` or `closed`
 - prepare the next priorities cleanly
+- run zero-noise post-chantier zone-memory reflection (`tools/zone_memory.py reflect-candidates`), keeping human confirmation mandatory before promoting any rule to `blocking`
 
 ## Decision Rules
 

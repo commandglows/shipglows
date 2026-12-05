@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.34.0"
+artifact_version: "0.35.0"
 project: "ShipGlows"
 created: "2026-04-25"
 updated: "2026-12-05"
@@ -1467,7 +1467,7 @@ shipglows/
 - `cli/shipglows-parallel.sh` — installed launcher for the Parallel Web Search CLI
 - `shipglows readwise` / `shipglows-readwise` — official Readwise/Reader commands with ShipGlows browser OAuth on a dynamic loopback port; [setup, commands and verification limits](shipglows_data/technical/readwise-cli.md)
 - `install-shipglows.sh` — remote/bootstrap install helper
-- `install-shipglows.ps1` — native Windows bootstrap helper
+- `install-shipglows.ps1` — native Windows bootstrap helper (plus `cli/windows/` DevServer managing declared plain Node servers via `.shipglows.node.json` `server` recipes)
 - `shipglows-site/` — Astro public website deployed to `https://shipglows.com`
 - `shipglows_data/technical/operator-guides/` — public or semi-public Markdown references such as the skill launch cheatsheet
 - `tui/` — optional read-only terminal dashboard for ShipGlows operators
@@ -1475,7 +1475,8 @@ shipglows/
 - `local/` — local machine tunnel scripts and setup docs
 - `tools/codebase-mcp/` — optional MCP server (21 local tools including zone memory and pre-commit impact checks) for token-efficient codebase work
 - `shipglows doc` / `shipglows resource` — CLI helpers (`tools/doc_patch.py`, `tools/resource_resolver.py`) for precondition-checked section/frontmatter edits and progressive reference discovery
-- `tools/code_context_graph.py`, `tools/zone_memory.py`, `tools/code_antipattern_probe.py` — local AST/import graph (`schema 2.2`), zone-scoped memory & impact gate, and CRAP/anti-pattern probes supporting `shipglows review`
+- `tools/code_context_graph.py`, `tools/zone_memory.py`, `tools/code_antipattern_probe.py` — local AST/import graph (`schema 2.2`), zone-scoped memory & impact gate (including `reflect-candidates`), and CRAP/anti-pattern probes supporting `shipglows review`
+- `tools/shipglows_app_verify.py`, `tools/chantier_decision_log.py`, `tools/council_synthesis.py`, `tools/editorial_slop_probe.py` — Atlas-linked app verification harnesses (`audit-diff` anti-cheat), long-chantier 8-column TSV decision logs, Council-Lite multi-model synthesis, and FR/EN editorial anti-slop scanning
 - `templates/` — ShipGlows artifact templates
 - `shipglows_data/workflow/research/` — research notes and evaluations
 
@@ -1491,8 +1492,10 @@ The current Codex plugin alpha is outside the repository at `/home/claude/plugin
 - user-mode Caddy proxy lifecycle tied to PM2 apps
 - public HTTPS publishing through Caddy and DuckDNS
 - local tunnel workflows
-- spec-driven AI-assisted development workflows (including read-only adversarial `shipglows review` with transparent `Dismissed / Écarté` ledger)
-- local AST/import context graph (`schema 2.2`), zone memory recall (`shipglows_data/memory/`), and progressive doc/reference resolution
+- spec-driven AI-assisted development workflows (including read-only adversarial `shipglows review` with transparent `Dismissed / Écarté` ledger and Council-Lite cross-model review / 1-round read-only arena)
+- Atlas-linked per-surface executable verification harnesses (`audit-diff` anti-cheat), long-chantier execution fidelity (`skip: <reason>`, 2-failure premise challenge, TSV logs), and FR/EN editorial anti-slop scanning
+- local AST/import context graph (`schema 2.2`), zone memory recall (`shipglows_data/memory/`) with zero-noise post-chantier reflection (`reflect-candidates`), and progressive doc/reference resolution
+- Windows DevServer declared plain Node server lifecycle via `.shipglows.node.json` `server` recipes (`PORT` precedence and HTTP `readiness` healthchecks)
 - lightweight Codex plugin distribution with optional sparse source bootstrap
 - public Astro site for onboarding, docs, FAQ, pricing hypothesis, and skill discovery
 

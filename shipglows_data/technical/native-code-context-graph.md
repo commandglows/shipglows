@@ -35,7 +35,7 @@ evidence:
   - "The ContentGlows trash pilot indexed 983 files and resolved exact content-assets, video-timelines and status-API seeds without truncation."
   - "2026-12-02: added sibling zero-dependency probe tools/code_antipattern_probe.py consuming code_context_graph.py coupling read-only without changing graph SCHEMA_VERSION or SUPPORTED_SUFFIXES; extended with low-evidence signals (unsafe_type_bypasses, module_mocking, quadratic_accumulators) and wired system-wide across technical, build, fix, check, verify, audit, and maintain flows."
   - "2026-12-05: bumped code_context_graph.py to schema 2.2 adding Rust (.rs, mod/use/struct/enum/trait/fn and #[tauri::command] IPC routes) and Vue (.vue, <script> blocks and @/ alias resolution), plus tools/zone_memory.py pre-commit impact and blocking-invariant checks wired across the development lifecycle."
-next_review: "2026-09-30"
+next_review: "2027-06-05"
 next_step: Measure the ContentGlows trash pilot and add only evidenced relationship types.
 ---
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.11.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: reviewed
 source_skill: manual
 scope: guidelines
@@ -33,7 +33,7 @@ evidence:
   - "Operator decision 2026-08-21: Git persistence preflight is silent when healthy and runs only at existing mutating-start, resume, sensitive-operation, and closure boundaries."
 depends_on: []
 supersedes: []
-next_review: "2026-05-26"
+next_review: "2027-06-05"
 next_step: "/sg-docs audit shipglows_data/technical/guidelines.md"
 ---
 
@@ -66,6 +66,9 @@ This file defines stable engineering and documentation rules for working inside 
 - For UI projects, declare the design-system authority before changing visual implementation.
 - Follow the ShipGlows language doctrine: English for internal contracts, the user's active language for user-facing interaction.
 - Keep ShipGlows governance artifacts under project-local `shipglows_data/`; root legacy governance files are migration sources only.
+- Enforce zone memory `blocking` checks (`tools/zone_memory.py`), keep post-chantier reflection (`reflect-candidates`) zero-noise, and require explicit human confirmation before promoting any memory entry to `blocking`.
+- Protect Atlas-linked verification harnesses with `audit-diff` (never weaken or delete assertions to pass), and enforce 2-failure premise challenges plus `skip: <reason>` TSV logging during long chantiers.
+- Keep Council-Lite cross-model review and the design arena strictly read-only (`<= 1` critique round, non-dismissable security/invariant findings).
 
 ## Preferred Patterns
 
@@ -86,6 +89,7 @@ This file defines stable engineering and documentation rules for working inside 
 - Shipping code changes while mapped technical docs are known stale or missing.
 - Changing application UI without a declared design-system authority for tokens, theme, component variants, layout, motion, and mobile constants.
 - Introducing silent fallbacks, unjustified type bypasses, quadratic accumulator copies in loops/reducers, cosmetic or whole-module-mocked tests, or unmeasured complexity regressions (`skills/references/code-antipattern-audit-playbook.md` / read-only `tools/code_antipattern_probe.py`).
+- Weakening verification assertions to force green runs, repeating failing fix loops past 2 consecutive failures without challenging premises, emitting noisy unconfirmed `blocking` zone-memory proposals, or shipping generic AI-slop prose (`tools/editorial_slop_probe.py`).
 
 ## Validation Expectations
 
@@ -93,6 +97,7 @@ This file defines stable engineering and documentation rules for working inside 
 - User-facing success and error behavior should be observable or explicitly justified.
 - Docs that affect product understanding must be checked when behavior changes.
 - Mapped code changes require a `Documentation Update Plan` or an explicit no-impact justification.
+- FR/EN editorial and marketing prose should pass `tools/editorial_slop_probe.py` alongside `content-quality-rubric.md`, preserving functional polish without trading technical precision for generic phrasing.
 
 ## Change Routing
 

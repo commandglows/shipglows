@@ -1,10 +1,10 @@
 ---
 artifact: architecture_context
 metadata_schema_version: "1.0"
-artifact_version: "1.20.0"
+artifact_version: "1.21.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-11-02"
+updated: "2026-12-05"
 status: reviewed
 source_skill: manual
 scope: architecture
@@ -71,7 +71,7 @@ depends_on:
     artifact_version: "1.0.0"
     required_status: "reviewed"
 supersedes: []
-next_review: "2026-05-26"
+next_review: "2027-06-05"
 next_step: "/sg-docs audit shipglows_data/technical/architecture.md"
 ---
 
@@ -141,10 +141,11 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
 - `cli/lib.sh`: main orchestration library and the largest functional hotspot.
 - `cli/config.sh`: configuration source and validation layer.
 - `local/`: local access and tunnel management.
-- `cli/windows/`: native PowerShell DevServer, registry/process lifecycle, launcher, developer-tool setup, and collision-safe command wrappers.
+- `cli/windows/`: native PowerShell DevServer (including declared plain Node servers via `.shipglows.node.json` `server` blocks), registry/process lifecycle, launcher, developer-tool setup, and collision-safe command wrappers.
 - `skills/`: task-specific workflows and governance behavior.
 - `templates/`: normalized artifact structures.
 - `tools/shipglows_metadata_lint.py`: executable metadata contract validator.
+- `tools/` governance & quality harnesses: context graph and zone memory (`code_context_graph.py`, `zone_memory.py`), Atlas-linked verification and `audit-diff` (`shipglows_app_verify.py`), long-chantier decision logs (`chantier_decision_log.py`), Council-Lite synthesis (`council_synthesis.py`), and FR/EN editorial anti-slop probing (`editorial_slop_probe.py`).
 - `tests/`: executable regression suites grouped by owning subsystem (`cli`, `governance`, `runtime`, `skills`, and `workflow`).
 
 ## Data And Control Flows
@@ -161,6 +162,7 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
 - The Linux environment registry records `environment_root` and `launch_path`; PM2 uses the latter as its working directory while Flox activates from the former.
 - Secrets and connection state are stored separately from the main workflow docs.
 - Decision state is carried in versioned Markdown artifacts, not in operational trackers.
+- Per-zone architectural memory is stored under `shipglows_data/memory/*.md`, per-surface executable verification harnesses live under `shipglows_data/workflow/verification/<surface>.md`, and long-chantier decision logs use 8-column TSV records.
 
 ## External Dependencies
 
@@ -177,6 +179,8 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
 - Workflow docs are treated as contracts; trackers are not.
 - Provider identifiers, tags, locations, folders, authentication, and mutation semantics stop at the source adapter boundary.
 - Raw source bodies remain outside public repositories, and source-provider mutations require explicit bounded authority.
+- Zone memory `blocking` invariants halt conflicting pre-commit changes unless explicitly justified, while post-chantier reflection stays zero-noise and requires human confirmation before promoting a rule to `blocking`.
+- Verification harnesses are protected by `audit-diff` against assertion weakening or removal, long chantiers challenge broken premises after 2 consecutive failures (with explicit `skip: <reason>` accounting), and Council-Lite stays read-only with at most 1 critique round.
 
 ## Documentation Architecture
 

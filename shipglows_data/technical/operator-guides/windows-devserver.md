@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.39.1"
+artifact_version: "1.40.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-11-18"
+updated: "2026-12-05"
 status: reviewed
 source_skill: 300-sg-docs
 scope: windows-devserver-operator-guide
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-05 (commit ef4a1879), le DevServer Windows gère les serveurs Node simples (Express, Fastify…) déclarés via un bloc `server` dans `.shipglows.node.json` (`script` + `readiness` HTTP, priorité du `PORT` attribué et couverture `tests/windows/devserver-node-server.ps1`)."
   - "Le 2026-11-07 sur claiire, `s start -FlutterDevice android` a échoué une fois (« Flutter could not enumerate Android devices ») alors que l'émulateur tournait, puis a réussi sans autre changement. La cause reste inconnue, car le message confondait dépassement de temps et code de sortie. `flutter devices --machine` a pris 17 s puis 8,7 s sur le poste chargé, contre 0,1 s pour `adb devices` ; le choix de l'appareil passe depuis par adb, et l'échec de Flutter dit ce qui s'est passé."
   - "Le 2026-11-06, un `s restart` de claiire/app a échoué après l'arrêt de la session (« Registry lock stayed busy for 15 s ») : un `s status` d'une autre session tenait le verrou depuis 34 s, pendant un `s update` qui chargeait le poste. L'app est restée arrêtée. La cause de cette tenue longue n'a pas été établie (0,5 à 4 s mesurées ensuite) ; le démarrage attend désormais 120 s."
   - "Le 2026-11-06 sur claiire/app (web-server, port 3013), `s restart` capturé dépassait 420 s sans fuite de pipe : fin du processus et EOF du pipe coïncident à moins de 0,2 s sur 9 lancements. Un restart dure de 188 à 421 s selon la charge du poste, dont 112 à 248 s de compilation Flutter, et la commande rend la main 1,4 à 7,6 s après app.started. La réconciliation lançait un scan des processus par session Flutter terminée : le correctif ramène `s status` de 25-38 s à 12-16 s, sans gain mesuré sur la durée totale d'un restart. Une sonde HTTP toutes les 0,5 s sur le port empêche le frontend_server de démarrer tant qu'elle dure (échec à 600 s) ; il repart dès son arrêt, et une requête isolée ne gêne pas."
@@ -57,7 +58,7 @@ evidence:
   - "The 2026-08-23 stale-session repair lets the DevServer resolve a complete non-reparse ShipGlows-managed Flutter SDK even when its parent process predates the persistent PATH update."
   - "The 2026-08-24 Windows toolbox contract installs provider CLIs machine-wide while activating MCPs only in registered projects from project evidence, with generated agent files excluded locally from Git."
   - "The 2026-08-24 CommunityGlows retest made npm argv, failed-start diagnostics, durable registration ports and inferred Tauri environment status deterministic."
-next_review: "2026-09-11"
+next_review: "2027-06-05"
 next_step: "/103-sg-verify Windows operator guide"
 ---
 

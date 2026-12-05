@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.51.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-04"
+updated: "2026-12-05"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -109,7 +109,7 @@ evidence:
   - "Native Windows project discovery now uses one cached linear catalogue shared by every dashboard and picker, while the registry remains authoritative for live state."
   - "CommunityGlows regression 2026-08-24: Windows infers Node, pnpm, Cargo and Tauri from native manifests, reports Linux-only Flox explicitly, and returns semantic non-ready exit codes."
   - "GSC CLI ownership and navigation now point to the canonical implementation and its focused usage/security guide."
-next_review: "2026-10-30"
+next_review: "2027-06-05"
 next_step: "/sg-docs technical audit runtime-cli"
 ---
 
