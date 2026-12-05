@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: draft
 source_skill: 001-sg-build
 scope: maintenance-freshness-and-dependency-operations
@@ -15,6 +15,7 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/checklists/maintenance-freshness-and-dependency-operations-checklist.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
@@ -39,7 +40,7 @@ Dépendances, alertes, changements récents, incidents, délais de réponse/corr
 ## Execution Order
 
 1. Ouvrir la revue selon la cadence et le cycle.
-2. Contrôler dépendances, sécurité, production, dérives SLO/SLA (sans inventer de SLA contractuel), contenu et documentation applicables.
+2. Contrôler dépendances, sécurité, production, dérives SLO/SLA (sans inventer de SLA contractuel), hygiène périodique du code mort et élagage signal/bruit de la suite de tests (`skills/references/code-and-test-tidy-playbook.md`), contenu et documentation applicables.
 3. Classer les écarts et créer uniquement les follow-ups nécessaires.
 4. Vérifier les corrections et archiver les preuves.
 5. Créer le prochain cycle sans modifier l’historique.

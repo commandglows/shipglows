@@ -15,8 +15,10 @@ correction proposal. Multi-project scope is not supported by this alias.
 
 The `tidy` mode (aliases `shipglows tidy`, `shipglows ménage`) cleans the current
 project in one pass: old specs and workflow docs, leftover branches, worktrees
-and pull requests, Git storage, and orphan skill docs inside ShipGlows itself.
-It returns one approval list and deletes rather than archives.
+and pull requests, Git storage, orphan skill docs inside ShipGlows itself, and
+confirmed dead code or low-signal/slow/flaky/type-redundant tests (`tidy code`,
+`tidy tests`, `tidy docs`, `tidy git` for focused runs). It returns one
+consolidated approval list and deletes rather than archives.
 
 ## Scope Gate
 

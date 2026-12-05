@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.3.0"
+artifact_version: "0.4.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: draft
 source_skill: 001-sg-build
 scope: technical-project-readiness-and-operations
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/checklists/technical-project-readiness-and-operations-checklist.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/executable-invariants-and-property-testing.md
   - skills/references/sla-slo-sli-quality-gates.md
   - tools/code_antipattern_probe.py
@@ -42,7 +43,7 @@ Architecture, environnements, dépôt, dépendances, surfaces, déploiement, obs
 ## Execution Order
 
 1. Déclarer architecture, surfaces et environnements.
-2. Vérifier build, tests, invariants exécutables / tests de propriétés proportionnels sur la logique critique (`skills/references/executable-invariants-and-property-testing.md`), dépendances, configuration et l’`Anti-Pattern & Risk Gate` (`skills/references/code-antipattern-audit-playbook.md` / `tools/code_antipattern_probe.py`).
+2. Vérifier build, tests, invariants exécutables / tests de propriétés proportionnels sur la logique critique (`skills/references/executable-invariants-and-property-testing.md`), hygiène code mort et signal/bruit des tests (`skills/references/code-and-test-tidy-playbook.md`, en évitant les timers réels fragiles et assertions redondantes avec le typage statique interne), dépendances, configuration et l’`Anti-Pattern & Risk Gate` (`skills/references/code-antipattern-audit-playbook.md` / `tools/code_antipattern_probe.py`).
 3. Vérifier déploiement, routes critiques, intégrations et quality gates SLI/SLO/SLA applicables (`skills/references/sla-slo-sli-quality-gates.md`).
 4. Vérifier documentation, observabilité, frontières de preuve (vérifié vs non vérifié) et récupération.
 5. Router les écarts puis planifier le cycle suivant.

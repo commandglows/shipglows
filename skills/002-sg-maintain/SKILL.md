@@ -51,7 +51,7 @@ Parse `$ARGUMENTS` after preflight:
 
 - empty -> full maintenance lifecycle for the current project; `quick` -> read-only triage only.
 - `hygiene` -> comprehensive hygiene audit for the current project; return one grouped correction proposal, allow only standing-authority Git/GitHub convergence, and authorize no application, content, dependency, configuration, or deployment mutation.
-- `tidy` -> current-project cleanup across workflow docs, Git resting state, Git storage, and (ShipGlows core only) orphan skill docs: four read-only inventories, one consolidated approval packet, then owner-routed deletion and convergence. Follow the Tidy Lane of `maintenance-playbooks.md`.
+- `tidy` -> current-project cleanup across workflow docs, Git resting state, Git storage, (ShipGlows core only) orphan skill docs, and confirmed dead code or low-signal/slow/flaky/type-redundant test suites via `$SHIPGLOWS_ROOT/skills/references/code-and-test-tidy-playbook.md` (optional focused scopes: `tidy [code|tests|docs|git]`): read-only inventories and taxonomy-first scout triage, one consolidated approval packet, then owner-routed deletion and convergence. Follow the Tidy Lane of `maintenance-playbooks.md`.
 - `full` -> broad maintenance lifecycle; `security` -> security maintenance through bug, dependency, code-audit, remediation, verification, and ship gates.
 - `deps`, `docs`, or `audits` -> the matching owner lane, then remediation lifecycle when findings cross the implementation threshold.
 - `global` -> read-only workspace dashboard; ask for a project before modifying more than one project.

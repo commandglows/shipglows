@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: "shipglows"
 created: "2026-06-10"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 106-sg-fix
 scope: "bug-fix-workflow"
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - "skills/106-sg-fix/SKILL.md"
   - "skills/references/code-antipattern-audit-playbook.md"
+  - "skills/references/code-and-test-tidy-playbook.md"
   - "skills/references/adversarial-code-review-playbook.md"
   - "skills/references/executable-invariants-and-property-testing.md"
   - "skills/references/zone-memory-and-impact-gate.md"
@@ -116,7 +117,7 @@ When classified `direct`:
 - re-read trackers immediately before edits
 - run relevant checks and at least one user-story sanity check
 - for non-trivial logic, parser, state, ledger, or concurrency defects, apply `skills/references/executable-invariants-and-property-testing.md` proportionally: never weaken existing invariant/law assertions, and pin any shrunk counterexample plus deterministic seed as a permanent regression test
-- on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` and `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), stopping on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`), checking impacted dependents/routes, and verifying the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, or cosmetic/module-mocked tests
+- on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` and `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), stopping on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`), checking impacted dependents/routes, and verifying the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, cosmetic/module-mocked tests, wall-clock `flaky_timer_tests`, or internal `type_redundant_tests`
 - append a Fix Attempts row
 - if two consecutive attempts fail under the same root-cause hypothesis, trigger the `premise_challenged` circuit breaker per `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`) and challenge the premise before attempt 3
 - keep status `fix-attempted` until retest evidence exists

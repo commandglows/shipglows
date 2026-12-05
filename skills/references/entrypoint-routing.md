@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.15.0"
+artifact_version: "1.16.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -31,6 +31,7 @@ linked_systems:
   - skills/references/skill-execution-fidelity.md
   - skills/references/execution-posture-tags.md
   - skills/references/adversarial-code-review-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/multi-model-council-and-arena.md
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
   - README.md
@@ -60,6 +61,7 @@ evidence:
   - "Operator decision 2026-08-14: exact local routine reversible mutations may use fast validation without loading strategic-choice overhead."
   - "Operator decision 2026-08-20: execution posture is expressed by transversal #local, #nolocal, and #ci tags rather than métier modes."
   - "Operator decision 2026-12-02: route natural-language adversarial code/commit/batch review requests to sg-engineering review (010-sg-technical audit + adversarial-code-review-playbook.md)."
+  - "Operator request 2026-12-06: route natural-language code/test-suite cleanup and test pruning requests to sg-maintenance tidy [code|tests] (002-sg-maintain tidy + code-and-test-tidy-playbook.md)."
 next_review: "2026-08-17"
 next_step: "Review at next_review"
 ---
@@ -200,6 +202,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Audience content, editorial expression, content site strategy, public documentation, or publication lifecycle | `007-sg-content` |
 | Internal documentation, governed business truth, workflow contract, or agent documentation | `300-sg-docs` |
 | Recurring upkeep, dependency posture, docs drift, checks, audits, migrations, project hygiene, security maintenance | `002-sg-maintain` |
+| Code & test-suite cleanup or pruning (« ménage code », « nettoyer le code mort », « élaguer / purger les tests lents ou inutiles ») | public `sg-maintenance tidy [code|tests]`; internal `002-sg-maintain tidy` with conditional `skills/references/code-and-test-tidy-playbook.md` |
 | Observed defect, `BUG-ID`, retest, bug closure, bug fix state, bug ship risk | `003-sg-bug` |
 | Release confidence, preview/prod deployment, deployed truth, runtime logs, production health, post-deploy proof | `004-sg-deploy` |
 | Deploy-target recommendation for an app project | `004-sg-deploy` using `skills/references/deploy-target-matrix.md` as the canonical advisory source |

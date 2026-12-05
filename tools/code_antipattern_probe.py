@@ -149,6 +149,19 @@ TS_REDUCE_RE = re.compile(
 )
 DART_FOLD_RE = re.compile(r"\.fold\s*(?:<[^()]*>)?\s*\(")
 PY_BARE_TYPE_IGNORE_RE = re.compile(r"#\s*type:\s*ignore(?:\s*$|(?=\s)(?!\s*\[))")
+PY_SLEEP_MOCK_RE = re.compile(r"(?:patch|monkeypatch)[^\n]*sleep|freezegun|time_machine")
+PY_FILE_TIME_MOCK_RE = re.compile(r"\b(?:freezegun|time_machine)\b")
+TS_FAKE_TIMERS_RE = re.compile(r"\b(?:useFakeTimers|fakeTimers)\b")
+TS_REAL_TIMER_RE = re.compile(
+    r"\bnew\s+Promise\s*\([^)]*\bsetTimeout\s*\(|\bsetTimeout\s*\([^,]+,\s*(?:[1-9]\d*|[A-Za-z_$]\w*)\s*\)|\bsetInterval\s*\(|\b(?:await\s+)?(?:sleep|delay)\s*\(\s*[1-9]\d*"
+)
+DART_FAKE_ASYNC_RE = re.compile(r"\bfakeAsync\s*\(")
+DART_REAL_TIMER_RE = re.compile(
+    r"\bFuture\s*\.\s*delayed\s*\((?!\s*(?:const\s+)?Duration\s*\.\s*zero\b)|\bsleep\s*\("
+)
+RUST_PAUSED_TIME_RE = re.compile(r"\bstart_paused\s*=\s*true\b|\btime::pause\s*\(\s*\)")
+RUST_REAL_TIMER_RE = re.compile(r"\b(?:std::thread::sleep|thread::sleep|tokio::time::sleep)\s*\(")
+PS_REAL_TIMER_RE = re.compile(r"\bStart-Sleep\b", re.IGNORECASE)
 
 
 @dataclass
@@ -205,6 +218,8 @@ class FileAnalysis:
     unsafe_type_bypasses: list[dict[str, Any]] = field(default_factory=list)
     module_mocking: list[dict[str, Any]] = field(default_factory=list)
     quadratic_accumulators: list[dict[str, Any]] = field(default_factory=list)
+    flaky_timer_tests: list[dict[str, Any]] = field(default_factory=list)
+    type_redundant_tests: list[dict[str, Any]] = field(default_factory=list)
 
 
 def is_test_path(relative: str) -> bool:
@@ -708,6 +723,105 @@ def _py_inspect_test_fn(relative: str, symbol: str, fn: ast.FunctionDef | ast.As
     }
 
 
+def _py_is_zero_literal(node: ast.AST | None) -> bool:
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+        and node.value == 0
+    )
+
+
+def _py_inspect_test_flaky_timer(
+    relative: str,
+    symbol: str,
+    fn: ast.FunctionDef | ast.AsyncFunctionDef,
+    *,
+    sleep_mocked: bool,
+) -> dict[str, Any] | None:
+    """Detect real wall-clock sleep calls inside unmocked Python tests."""
+    if sleep_mocked:
+        return None
+    for node in ast.walk(fn):
+        if not isinstance(node, ast.Call):
+            continue
+        chain = _py_call_chain(node)
+        is_blocking_sleep = chain == "time.sleep" or chain.endswith(".time.sleep")
+        is_async_sleep = chain in {"asyncio.sleep", "trio.sleep", "anyio.sleep"}
+        if not (is_blocking_sleep or is_async_sleep):
+            continue
+        if is_async_sleep and node.args and _py_is_zero_literal(node.args[0]):
+            continue
+        return {
+            "path": relative,
+            "symbol": symbol,
+            "start_line": fn.lineno,
+            "end_line": fn.end_lineno or fn.lineno,
+            "kind": "wall_clock_sleep_test",
+            "signal": "flaky_timer_tests",
+            "action": "stabilize-or-prune-test",
+        }
+    return None
+
+
+def _py_is_type_only_assert_expr(test: ast.AST) -> bool:
+    if isinstance(test, ast.Call) and _py_call_name(test) == "isinstance":
+        return True
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and len(test.comparators) == 1:
+        if isinstance(test.ops[0], (ast.Is, ast.Eq)) and isinstance(test.left, ast.Call):
+            return _py_call_name(test.left) == "type"
+    return False
+
+
+def _py_inspect_test_type_redundant(
+    relative: str,
+    symbol: str,
+    fn: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> dict[str, Any] | None:
+    """Detect Python tests whose assertions only check runtime types via isinstance/type."""
+    total_assertions = 0
+    type_only_assertions = 0
+    tautological = 0
+    mock_assertions = 0
+
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Assert):
+            if _py_is_tautological_assert(node):
+                tautological += 1
+            else:
+                total_assertions += 1
+                if _py_is_type_only_assert_expr(node.test):
+                    type_only_assertions += 1
+        elif isinstance(node, ast.Call):
+            name = _py_call_name(node)
+            chain = _py_call_chain(node)
+            if name in PY_MOCK_ASSERT_METHODS:
+                mock_assertions += 1
+                total_assertions += 1
+            elif name.startswith("assert") or chain.endswith(
+                ("pytest.raises", "pytest.warns", "assertRaises", "assertRaisesRegex")
+            ):
+                if _py_is_tautological_call(node):
+                    tautological += 1
+                else:
+                    total_assertions += 1
+                    if name == "assertIsInstance":
+                        type_only_assertions += 1
+
+    if total_assertions > 0 and mock_assertions == 0 and tautological == 0 and type_only_assertions == total_assertions:
+        return {
+            "path": relative,
+            "symbol": symbol,
+            "start_line": fn.lineno,
+            "end_line": fn.end_lineno or fn.lineno,
+            "kind": "type_only_assertion",
+            "signal": "type_redundant_tests",
+            "action": "prune-or-strengthen-test",
+            "advisory": True,
+        }
+    return None
+
+
 def _py_is_passthrough_fn(fn: ast.FunctionDef | ast.AsyncFunctionDef, cc: int) -> bool:
     if cc != 1 or fn.decorator_list or fn.name in {"main", "cli"}:
         return False
@@ -843,6 +957,9 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
     unsafe_type_bypasses: list[dict[str, Any]] = []
     module_mocking: list[dict[str, Any]] = []
     quadratic_accumulators: list[dict[str, Any]] = []
+    flaky_timer_tests: list[dict[str, Any]] = []
+    type_redundant_tests: list[dict[str, Any]] = []
+    file_time_mocked = is_test and bool(PY_FILE_TIME_MOCK_RE.search(text))
 
     def visit_block(stmts: list[ast.stmt], prefix: str, *, in_protocol: bool = False, in_class: bool = False) -> None:
         for node in stmts:
@@ -902,6 +1019,17 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                     issue = _py_inspect_test_fn(relative, symbol, node)
                     if issue is not None:
                         cosmetic_tests.append(issue)
+                    fn_first_line = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+                    fn_block_text = "\n".join(line_texts[max(0, fn_first_line - 1) : end_line])
+                    fn_sleep_mocked = file_time_mocked or bool(PY_SLEEP_MOCK_RE.search(fn_block_text))
+                    flaky_issue = _py_inspect_test_flaky_timer(
+                        relative, symbol, node, sleep_mocked=fn_sleep_mocked
+                    )
+                    if flaky_issue is not None:
+                        flaky_timer_tests.append(flaky_issue)
+                    type_issue = _py_inspect_test_type_redundant(relative, symbol, node)
+                    if type_issue is not None:
+                        type_redundant_tests.append(type_issue)
                     if _py_has_stacked_patch_decorators(node):
                         module_mocking.append(
                             {
@@ -979,6 +1107,8 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
         unsafe_type_bypasses=unsafe_type_bypasses,
         module_mocking=module_mocking,
         quadratic_accumulators=quadratic_accumulators,
+        flaky_timer_tests=flaky_timer_tests,
+        type_redundant_tests=type_redundant_tests,
     )
 
 
@@ -1494,8 +1624,8 @@ CATCH_EMPTY_OR_CONST_RE = re.compile(
     re.IGNORECASE,
 )
 BRACE_TEST_BLOCK_RE = re.compile(
-    r"(?:#\[(?:tokio::)?test\]\s*(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*\([^)]*\)\s*\{|"
-    r"\b(?:it|test|testWidgets)\s*\(\s*['\"`][^'\"]*['\"`]\s*,\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_]\w*)\s*(?:=>)?\s*\{|"
+    r"(?:#\[(?:tokio::)?test(?:\([^)]*\))?\]\s*(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*\([^)]*\)\s*\{|"
+    r"\b(?:it|test|testWidgets)\s*\(\s*['\"`][^'\"]*['\"`]\s*,\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_]\w*)(?:\s*async)?\s*(?:=>)?\s*\{|"
     r"\bIt\s+['\"][^'\"]*['\"]\s*\{)",
 )
 REAL_ASSERT_RE = re.compile(
@@ -1512,6 +1642,14 @@ MOCK_CALL_RE = re.compile(
     r"\b(?:vi\.fn|jest\.fn|vi\.spyOn|jest\.spyOn|when|Mock\w*|toHaveBeenCalled\w*|verify|Should\s+-Invoke)\b",
 )
 MOCK_ASSERT_RE = re.compile(r"\b(?:toHaveBeenCalled\w*|verify|Should\s+-Invoke)\b")
+TS_TYPE_ONLY_EXPECT_RE = re.compile(
+    r"\bexpect\s*\(\s*typeof\b(?:[^()]+|\([^()]*\))*\)\s*\.\s*to(?:Be|Equal|StrictEqual)\s*\(|"
+    r"\bexpect\s*\((?:[^()]+|\([^()]*\))*\)\s*\.\s*toBeTypeOf\s*\(|"
+    r"\bexpect\s*\((?:[^()]+|\([^()]*\))*\)\s*\.\s*toBeDefined\s*\(\s*\)"
+)
+DART_TYPE_ONLY_EXPECT_RE = re.compile(
+    r"\bexpect\s*\([^,]+,\s*(?:isA\s*<[^>]+>\s*\(\s*\)|isNotNull)\s*\)"
+)
 
 
 def _detect_brace_unsafe_type_bypasses(
@@ -1703,6 +1841,9 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
     unsafe_type_bypasses: list[dict[str, Any]] = []
     module_mocking: list[dict[str, Any]] = []
     quadratic_accumulators: list[dict[str, Any]] = []
+    flaky_timer_tests: list[dict[str, Any]] = []
+    type_redundant_tests: list[dict[str, Any]] = []
+    file_time_mocked = is_test and bool(PY_FILE_TIME_MOCK_RE.search(text))
 
     for idx, span in enumerate(spans):
         children = [
@@ -1766,8 +1907,22 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
     silent_fallbacks: list[dict[str, Any]] = []
     cosmetic_tests: list[dict[str, Any]] = []
     abstractions: list[dict[str, Any]] = []
+    flaky_timer_tests: list[dict[str, Any]] = []
+    type_redundant_tests: list[dict[str, Any]] = []
 
     if is_test:
+        file_uses_fake_timers = (
+            (stack == "typescript" and bool(TS_FAKE_TIMERS_RE.search(code)))
+            or (stack == "dart" and bool(DART_FAKE_ASYNC_RE.search(code)))
+            or (stack == "rust" and bool(RUST_PAUSED_TIME_RE.search(code)))
+        )
+        timer_re_by_stack = {
+            "typescript": TS_REAL_TIMER_RE,
+            "dart": DART_REAL_TIMER_RE,
+            "rust": RUST_REAL_TIMER_RE,
+            "powershell": PS_REAL_TIMER_RE,
+        }
+        timer_re = timer_re_by_stack.get(stack)
         for m in BRACE_TEST_BLOCK_RE.finditer(code):
             open_idx = code.find("{", m.start())
             if open_idx == -1:
@@ -1776,6 +1931,8 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
             s_line = _line_at(line_offsets, m.start())
             e_line = _line_at(line_offsets, close_idx)
             block_raw = text[open_idx : close_idx + 1]
+            block_code = code[open_idx : close_idx + 1]
+            sym = m.group(1) or f"test@{s_line}"
             taut = len(TAUTOLOGICAL_ASSERT_RE.findall(block_raw))
             real_a = len(REAL_ASSERT_RE.findall(block_raw))
             m_calls = len(MOCK_CALL_RE.findall(block_raw))
@@ -1789,7 +1946,6 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
             elif m_calls >= 3 and non_mock_a == 0:
                 kind = "over_mocked_test"
             if kind is not None:
-                sym = m.group(1) or f"test@{s_line}"
                 cosmetic_tests.append(
                     {
                         "path": relative,
@@ -1798,6 +1954,37 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
                         "end_line": e_line,
                         "kind": kind,
                         "action": "strengthen-test",
+                    }
+                )
+            elif real_a > 0 and m_asserts == 0:
+                type_only = 0
+                if is_ts_typed:
+                    type_only = len(TS_TYPE_ONLY_EXPECT_RE.findall(block_code))
+                elif stack == "dart":
+                    type_only = len(DART_TYPE_ONLY_EXPECT_RE.findall(block_code))
+                if type_only > 0 and type_only == real_a:
+                    type_redundant_tests.append(
+                        {
+                            "path": relative,
+                            "symbol": sym,
+                            "start_line": s_line,
+                            "end_line": e_line,
+                            "kind": "type_only_assertion",
+                            "signal": "type_redundant_tests",
+                            "action": "prune-or-strengthen-test",
+                            "advisory": True,
+                        }
+                    )
+            if not file_uses_fake_timers and timer_re is not None and timer_re.search(block_code):
+                flaky_timer_tests.append(
+                    {
+                        "path": relative,
+                        "symbol": sym,
+                        "start_line": s_line,
+                        "end_line": e_line,
+                        "kind": "wall_clock_sleep_test",
+                        "signal": "flaky_timer_tests",
+                        "action": "stabilize-or-prune-test",
                     }
                 )
         if stack == "typescript" and "mock" in code:
@@ -1864,6 +2051,8 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
         unsafe_type_bypasses=unsafe_type_bypasses,
         module_mocking=module_mocking,
         quadratic_accumulators=quadratic_accumulators,
+        flaky_timer_tests=flaky_timer_tests,
+        type_redundant_tests=type_redundant_tests,
     )
 
 
@@ -2293,6 +2482,14 @@ def run_scan(
         (item for a in analyses for item in a.quadratic_accumulators),
         key=lambda item: (item["path"], item["start_line"], item["symbol"]),
     )
+    flaky_timer_tests = sorted(
+        (item for a in analyses for item in a.flaky_timer_tests),
+        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+    )
+    type_redundant_tests = sorted(
+        (item for a in analyses for item in a.type_redundant_tests),
+        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+    )
 
     stacks_seen = sorted({a.stack for a in analyses})
     return {
@@ -2316,6 +2513,8 @@ def run_scan(
             "unsafe_type_bypasses": len(unsafe_type_bypasses),
             "module_mocking": len(module_mocking),
             "quadratic_accumulators": len(quadratic_accumulators),
+            "flaky_timer_tests": len(flaky_timer_tests),
+            "type_redundant_tests": len(type_redundant_tests),
         },
         "top_functions": [fn.to_dict() for fn in worst_functions[:top]],
         "hotspots": hotspots,
@@ -2327,6 +2526,8 @@ def run_scan(
             "unsafe_type_bypasses": unsafe_type_bypasses[:top],
             "module_mocking": module_mocking[:top],
             "quadratic_accumulators": quadratic_accumulators[:top],
+            "flaky_timer_tests": flaky_timer_tests[:top],
+            "type_redundant_tests": type_redundant_tests[:top],
         },
     }
 
@@ -2527,6 +2728,18 @@ def run_diff(
                     base_analysis.module_mocking if base_analysis is not None else [],
                 )
             )
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.flaky_timer_tests,
+                    base_analysis.flaky_timer_tests if base_analysis is not None else [],
+                )
+            )
+            guardrail_regressions.extend(
+                _new_guardrail_items(
+                    cur_analysis.type_redundant_tests,
+                    base_analysis.type_redundant_tests if base_analysis is not None else [],
+                )
+            )
 
     regressions.sort(key=lambda r: (r["path"], r["start_line"], r["symbol"], r["signal"]))
     guardrail_regressions.sort(key=lambda r: (r["path"], r["start_line"], r["symbol"], r["signal"]))
@@ -2585,7 +2798,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
     )
     if mode == "scan":
         lines.append(
-            "- Files: {files} | Prod functions: {fns} | Duplicate groups: {dups} | Cosmetic tests: {ct} | Silent fallbacks: {sf} | Premature abstractions (advisory): {pa} | Unsafe type bypasses: {utb} | Module mocking: {mm} | Quadratic accumulators: {qa}".format(
+            "- Files: {files} | Prod functions: {fns} | Duplicate groups: {dups} | Cosmetic tests: {ct} | Silent fallbacks: {sf} | Premature abstractions (advisory): {pa} | Unsafe type bypasses: {utb} | Module mocking: {mm} | Quadratic accumulators: {qa} | Flaky timer tests: {ft} | Type-redundant tests (advisory): {tr}".format(
                 files=summary["files_scanned"],
                 fns=summary["production_functions"],
                 dups=summary["duplicate_groups"],
@@ -2595,6 +2808,8 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 utb=summary["unsafe_type_bypasses"],
                 mm=summary["module_mocking"],
                 qa=summary["quadratic_accumulators"],
+                ft=summary["flaky_timer_tests"],
+                tr=summary["type_redundant_tests"],
             )
         )
         if payload["hotspots"]:

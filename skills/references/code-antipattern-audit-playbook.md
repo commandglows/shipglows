@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-02"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: code-antipattern-audit-playbook
@@ -30,6 +30,7 @@ linked_systems:
   - skills/400-sg-audit/references/audit-scope-and-routing.md
   - skills/400-sg-audit/references/audit-consolidation-and-proof.md
   - skills/references/clean-code-quality-contract.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/implementation-excellence-preflight.md
   - skills/references/skill-invocation-registry.json
   - tools/code_antipattern_probe.py
@@ -46,6 +47,7 @@ evidence:
   - "Inspired by https://github.com/minikin/cargo-crap (cargo-crap and crapts): CRAP metric, unweighted structural signal vector, regression/delta gating, and 3-question duplicate triage."
   - "Operator approval 2026-12-02: extend anti-pattern audits with Git churn x complexity hotspots, AI false-guardrail checks (cosmetic tests, silent fallbacks, premature abstractions), and the zero-dependency local probe tools/code_antipattern_probe.py."
   - "Operator selection 2026-12-02 (Option 1 + system-wide wiring): selectively inspired by https://github.com/dmmulroy/anti-slop, add unsafe_type_bypasses, module_mocking, and quadratic_accumulators while excluding stylistic/Effect-framework dogma and external plugin installs, and wire across development, fix, check, verify, audit, and maintenance workflows."
+  - "Operator request 2026-12-06: add flaky_timer_tests and type_redundant_tests signals to support preventive test hygiene and code/test-suite tidy (skills/references/code-and-test-tidy-playbook.md)."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -124,6 +126,8 @@ Combine per-file Git commit frequency (`--since "90 days ago"`) with unweighted 
 - `unsafe_type_bypasses`: chained assertions (`as X as Y`), widen-then-assert, and unjustified non-const type assertions / `typing.cast` / bare `# type: ignore` lacking a `SAFETY:`/`INVARIANT:`/`intentional` rationale (excluding `as const` and `import`/`export` aliases) (`-> justify-or-parse`).
 - `module_mocking`: whole-module mocking in tests (`vi.mock`, `vi.doMock`, `jest.mock`, `jest.doMock`, `jest.unstable_mockModule`, `mock.module`, Python `sys.modules` patching, or `>= 3` stacked `@patch` decorators) instead of real dependency seams (`-> use-dependency-seam`).
 - `quadratic_accumulators`: O(n²) accumulator copies inside reducers or loops (TS/JS `.reduce`/`.reduceRight` spreads/`Object.assign({}, acc)`/`concat`/`slice`, Dart `.fold` spreads, Python loop dict/list copy reassignment) (`-> mutate-local-accumulator`).
+- `flaky_timer_tests`: tests relying on unmocked wall-clock delays (`time.sleep`, `asyncio.sleep(>0)`, `setTimeout(>0)`, `Future.delayed`, `std::thread::sleep`, `Start-Sleep`) rather than fake clocks (`useFakeTimers`, `fakeAsync`, `start_paused = true`) or injected seams (`-> stabilize-or-prune-test`).
+- `type_redundant_tests`: tests asserting only runtime types (`typeof`, `toBeTypeOf`, `toBeDefined`, `isinstance`, `assertIsInstance`, `isA<T>`) on already statically typed internal values with no behavioral assertion, excluding untrusted boundary parsers (`advisory`, `-> prune-or-strengthen-test`). See `skills/references/code-and-test-tidy-playbook.md` for full test-suite pruning.
 
 ## Local Zero-Dependency Probe (`tools/code_antipattern_probe.py`)
 
@@ -155,7 +159,7 @@ Every reported finding must include:
 - **Target & exact span:** symbol name and `file:line-line` range.
 - **Signal & delta:** signal name, measured value, and `old -> new` delta when a baseline or diff exists.
 - **Concrete impact:** maintenance, breakage, crash, or divergence risk (never bare aesthetic preference).
-- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
+- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
 
 Read-only boundary: findings never grant fix authority; mutation requires explicit fix scope or an active lifecycle contract.
 

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.16.3"
+artifact_version: "0.16.4"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: draft
 source_skill: 300-sg-docs
 scope: documentation
@@ -33,6 +33,8 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 # ShipGlows Changelog
 
 ## [Unreleased]
+
+- Extended `shipglows tidy` (`002-sg-maintain tidy`) with Lane 5 **Code & Test Suite Tidy** (`skills/references/code-and-test-tidy-playbook.md`, focused `tidy code` / `tidy tests` scopes): confirmed dead/obsolete code cleanup (`dead-code-obsolescence-audit.md`) and 7-category test-suite signal-to-noise pruning using taxonomy-first parallel fast read-only scouts, a Hard Protection List (executable laws, security/tenant/billing guards, `BUG-ID`/pinned-seed regressions, untrusted-boundary contracts, Atlas verification harnesses), 4-outcome triage (`keep`/`merge`/`stabilize`/`delete`), one consolidated approval packet, per-lane reversible commits, and measured before/after counts/duration; added `flaky_timer_tests` and `type_redundant_tests` (advisory) detection to `tools/code_antipattern_probe.py` (`scan`/`diff`) and preventive rules across `clean-code-quality-contract.md`, `implementation-excellence-preflight.md`, `adversarial-code-review-playbook.md`, and `010-sg-technical` audit (`tools/test_code_and_test_tidy_contract.py`, `tools/test_code_antipattern_probe.py`).
 
 - Added Council-Lite multi-model cross-review (`shipglows review --cross-model`), read-only decision arena (`sg-planning explore` arena), role-based model pairing with honest fallback reporting (`skills/references/multi-model-council-and-arena.md`, `tools/council_synthesis.py`, `skills/704-sg-model/references/model-routing.md`, `skills/references/master-delegation-semantics.md`), bilingual FR/EN editorial anti-slop prose scanning (`skills/references/editorial-anti-slop-contract.md`, `tools/editorial_slop_probe.py`), and lightweight post-chantier zone-memory reflection (`skills/references/post-chantier-zone-reflection.md`, `tools/zone_memory.py reflect-candidates`) (`tools/test_council_synthesis.py`, `tools/test_editorial_slop_probe.py`, `tools/test_zone_memory.py`).
 

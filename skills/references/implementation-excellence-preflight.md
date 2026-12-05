@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -22,6 +22,7 @@ linked_systems:
   - skills/references/design-system-token-contract.md
   - skills/references/clean-code-quality-contract.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/owasp-application-security-awareness.md
   - skills/references/interactive-state-transition-contract.md
@@ -48,6 +49,7 @@ evidence:
   - "Recovery verification 2026-08-23: focused frontend-gate tests and repository-governance checks passed on the current main baseline."
   - "Operator decision 2026-09-03: stateful and temporal UI requires semantic state separation plus transition-based proof."
   - "Operator selection 2026-12-02: enforce read-only diff regression, AI false-guardrail, and low-evidence anti-pattern checks via tools/code_antipattern_probe.py on substantive authored-code diffs."
+  - "Operator request 2026-12-06: enforce preventive test hygiene against wall-clock flaky_timer_tests, framework trivia, and type_redundant_tests on statically typed internals."
 next_review: "2026-11-21"
 next_step: "Apply the preflight before the next substantive authored-code chantier."
 ---
@@ -112,7 +114,7 @@ Load the OWASP contract directly for internet-facing or privileged work. No pass
 - Inspect existing abstractions before adding one. Reuse canonical knowledge, follow DRY/AHA and the Rule of Three, and avoid both copy-paste drift and speculative generalization.
 - Keep configuration validated, least-privileged, reproducible, observable, and free of embedded secrets. Infrastructure changes retain rollback and environment-boundary proof.
 - Apply the clean-code contract to all authored code: intent, cohesion, controlled complexity, explicit side effects, behavior-focused tests, no dead/debug residue, and production-ready finish.
-- Keep changed code free of newly introduced stubs, silent fallbacks, unjustified type bypasses, quadratic accumulator copies, and cosmetic or whole-module-mocked tests.
+- Keep changed code free of newly introduced stubs, silent fallbacks, unjustified type bypasses, quadratic accumulator copies, cosmetic or whole-module-mocked tests, wall-clock `flaky_timer_tests`, framework trivia, and `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`).
 - Lock high-risk domain, state, ledger, or boundary invariants as protected executable laws (with property/oracle checks and an explicit checked-vs-unchecked proof boundary per `skills/references/executable-invariants-and-property-testing.md`); never weaken a law assertion to make implementation pass.
 
 ## Phase 2 — Reclassify During Implementation

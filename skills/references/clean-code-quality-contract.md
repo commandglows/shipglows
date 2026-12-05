@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-12-02"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: clean-code-quality-contract
@@ -19,6 +19,7 @@ linked_systems:
   - skills/103-sg-verify/SKILL.md
   - skills/106-sg-fix/SKILL.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/decision-quality-contract.md
   - skills/references/zombies-edge-case-heuristic.md
   - skills/references/owasp-application-security-awareness.md
@@ -41,6 +42,7 @@ evidence:
   - "Operator decision 2026-08-08: generated code uses immutable short domain identifiers for stable vocabularies while technical instances retain UUID/ULID or equivalent identities."
   - "Operator directive 2026-08-13: authored code must reach production-ready finish without placeholders, debug residue, generated clutter, or hidden draft debt."
   - "Operator selection 2026-12-02: align Observable Gates and Proof Record with AI false-guardrail and low-evidence anti-pattern checks (tools/code_antipattern_probe.py)."
+  - "Operator request 2026-12-06: extend Behavior-focused tests to reject wall-clock timer/sleep flakiness, framework/runtime trivia, and type-redundant assertions on statically typed internals (skills/references/code-and-test-tidy-playbook.md)."
 next_review: "2027-02-07"
 next_step: "/103-sg-verify clean-code-quality-contract"
 ---
@@ -60,7 +62,7 @@ Use this contract for authored or materially modified code. Treat Clean Code as 
 - **Explicit errors and side effects:** validate at trust boundaries, preserve actionable context, make failure/recovery behavior visible, and never silently swallow errors. Keep I/O, mutation, time, randomness, and external calls identifiable and isolate them from pure decisions when that improves reasoning or testing. Reject silent fallbacks and unjustified type-safety bypasses (chained or unparsed casts without a boundary check or explicit SAFETY/INVARIANT rationale).
 - **Useful comments and documentation:** explain why, constraints, invariants, non-obvious trade-offs, or external contracts. Do not narrate obvious code or keep commented-out implementations; follow the project’s public API documentation convention.
 - **No unjustified dead code:** do not add unused branches, helpers, dependencies, flags, exports, or compatibility paths. Remove dead code in the owned change surface when proof is sufficient; do not expand scope into speculative cleanup.
-- **Behavior-focused tests:** prove public behavior, boundaries, errors, and regressions without coupling tests unnecessarily to private implementation structure. Apply the shared ZOMBIES heuristic when the behavior is non-trivial. Reject cosmetic tests (assertionless, tautological, or over-mocked) and whole-module mocking where a dependency seam works.
+- **Behavior-focused tests:** prove public behavior, boundaries, errors, and regressions without coupling tests unnecessarily to private implementation structure. Apply the shared ZOMBIES heuristic when the behavior is non-trivial. Reject cosmetic tests (assertionless, tautological, or over-mocked), whole-module mocking where a dependency seam works, wall-clock timer/sleep flakiness (prefer fake clocks or injected seams), framework/runtime trivia, and type-redundant assertions on already statically typed internal values (`skills/references/code-and-test-tidy-playbook.md`).
 - **Production-Ready Finish:** remove unresolved implementation/content placeholders, commented-out alternatives, debug scaffolding, generated clutter, accidental duplication, and misleading temporary names from the owned surface. Consolidate duplicated knowledge at its canonical boundary when the abstraction is evidenced. Any intentional temporary path must be a deliberately accepted follow-up with an owner, bounded risk, removal criterion, and proof path; it is never silently called complete.
 
 ## Domain Identifier Gate

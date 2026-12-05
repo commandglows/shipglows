@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-05"
-updated: "2026-12-02"
+updated: "2026-12-06"
 status: active
 source_skill: 000-shipglows
 scope: codex-expert-mode-aliases
@@ -18,6 +18,7 @@ linked_systems:
   - skills/302-sg-help/SKILL.md
   - skills/302-sg-help/references/help-modes-expert-catalog.md
   - skills/references/adversarial-code-review-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
 depends_on:
   - artifact: skills/references/skill-invocation-preflight.md
@@ -26,6 +27,7 @@ depends_on:
 supersedes: []
 evidence:
   - "Operator decisions 2026-08-05, 2026-08-16, and 2026-12-02: Codex-only aliases bind capture/tmux, git, hygiene, tidy, verify, and review/revue to owner-bound engines without changing shell CLI."
+  - "Operator request 2026-12-06: extend shipglows tidy (ménage) to include confirmed dead code and low-signal/slow/flaky test-suite cleanup plus focused tidy code, tidy tests, tidy docs, and tidy git scopes."
 next_review: "2026-09-05"
 next_step: "/103-sg-verify expert mode aliases"
 ---
@@ -60,7 +62,7 @@ Form: `shipglows <alias> <instruction>`, resolved before natural-language/numeri
 
 `shipglows hygiene` is current-project-only, read-only grouped audit; `shipglows hygiene git` runs only safe `shipglows git clean` (never native `git clean` or multi-project scope).
 
-`shipglows tidy` (`ménage`) cleans current-project docs, Git resting state, and ShipGlows orphan docs after one approval packet (delete, no archive).
+`shipglows tidy` (`ménage`) cleans current-project docs, Git resting state, Git storage, ShipGlows orphan docs, and code & test suites (`skills/references/code-and-test-tidy-playbook.md`) after one consolidated approval packet (delete, no archive); use `tidy code`, `tidy tests`, `tidy docs`, or `tidy git` for a single focused lane.
 
 `shipglows review` (`revue`) runs read-only adversarial commit/diff review via `skills/references/adversarial-code-review-playbook.md` and `tools/code_antipattern_probe.py diff` (distinct from `sg-planning review`).
 

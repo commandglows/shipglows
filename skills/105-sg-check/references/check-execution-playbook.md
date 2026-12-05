@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-02"
+updated: "2026-12-06"
 status: active
 source_skill: 105-sg-check
 scope: check-execution
@@ -45,7 +45,7 @@ Prefer the project's documented commands over generic defaults. Missing commands
 
 ## Advisory anti-pattern diff probe
 
-On substantive authored-code diffs, optionally run read-only `tools/code_antipattern_probe.py diff --base <ref>` alongside project checks to surface newly introduced structural regressions, stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, or cosmetic/module-mocked tests (`skills/references/code-antipattern-audit-playbook.md`). Treat its output as supporting evidence only—never as a substitute for behavioral proof or `010-sg-technical audit`.
+On substantive authored-code diffs, optionally run read-only `tools/code_antipattern_probe.py diff --base <ref>` alongside project checks to surface newly introduced structural regressions, stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, cosmetic/module-mocked tests, wall-clock `flaky_timer_tests`, or internal `type_redundant_tests` (`skills/references/code-antipattern-audit-playbook.md`). Treat its output as supporting evidence only—never as a substitute for behavioral proof or `010-sg-technical audit`.
 
 ## ShipGlows runtime visibility
 

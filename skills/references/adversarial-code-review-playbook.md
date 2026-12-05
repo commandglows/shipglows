@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: adversarial-code-review-playbook
@@ -24,6 +24,7 @@ linked_systems:
   - skills/references/expert-mode-aliases.md
   - skills/references/entrypoint-routing.md
   - skills/references/implementation-excellence-preflight.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/executable-invariants-and-property-testing.md
   - skills/references/sla-slo-sli-quality-gates.md
   - skills/references/zone-memory-and-impact-gate.md
@@ -36,14 +37,15 @@ linked_systems:
   - tools/test_010_sg_technical_contract.py
 depends_on:
   - artifact: skills/references/code-antipattern-audit-playbook.md
-    artifact_version: "1.2.0"
+    artifact_version: "1.3.0"
     required_status: active
   - artifact: skills/references/clean-code-quality-contract.md
-    artifact_version: "1.3.0"
+    artifact_version: "1.4.0"
     required_status: active
 supersedes: []
 evidence:
   - "Operator selection 2026-12-02 (Option 1): add a dedicated read-only adversarial commit/batch review entrypoint (shipglows review / revue and sg-engineering review), natural-language routing, and end-of-batch dev gate integrating tools/code_antipattern_probe.py and low-evidence anti-pattern checks without creating a redundant top-level skill or adding baseline token cost."
+  - "Operator request 2026-12-06: flag newly introduced flaky_timer_tests and type_redundant_tests in Phase 1-3 adversarial reviews (skills/references/code-and-test-tidy-playbook.md)."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -82,7 +84,7 @@ Apply zero-tolerance scrutiny to newly introduced items surfaced on production o
 - Unacknowledged `blocking` zone invariants or mutated blocking memory files (`P0 Blocker` unless explicitly human-overridden via `--override id=reason`)
 - Structural regressions (`nesting`, `bumps`, `bool_ops`, `lines`, `cc`) without simplification payoff
 - Leftover `stubs`, unguarded `panics`/escape hatches, and `silent_fallbacks`
-- Low-evidence signals (`unsafe_type_bypasses`, `quadratic_accumulators`, `cosmetic_tests`, `module_mocking`)
+- Low-evidence signals (`unsafe_type_bypasses`, `quadratic_accumulators`, `cosmetic_tests`, `module_mocking`, `flaky_timer_tests`, `type_redundant_tests`)
 
 ## Phase 2 — Six-Surface Adversarial Attack Matrix
 
@@ -91,7 +93,7 @@ Actively try to break the diff across six concrete surfaces on the touched chang
 1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`).
 2. **Security, trust & data boundaries:** try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, path traversal/injection, secret or PII leaks in errors/logs, and malformed webhook/upload/API inputs.
 3. **Silent failures & type/contract lies:** try triggering swallowed exceptions, empty/default returns masking errors, chained or unparsed type casts hiding runtime shape mismatches, and broken schemas, APIs, or immutable domain codes across linked consumers.
-4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
+4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, wall-clock sleep/timer flakiness (`flaky_timer_tests`), framework/runtime trivia, `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`), and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
 5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths. Flag unverified tail-latency (`p95`/`p99`), error-rate, or saturation regressions lacking pinned multi-run median evidence (`skills/references/sla-slo-sli-quality-gates.md`).
 6. **Scope, cohesion & docs/governance drift:** check for absorbed unrelated dirty files, leftover debug/placeholder code, premature single-use abstractions, stale mapped docs (`code-docs-map.md`), or completion claims exceeding actual proof.
 
@@ -102,7 +104,7 @@ Exclude pure style or subjective nitpicks. Every finding requires concrete break
 - **Severity:** `P0 Blocker` (crash, security/tenant breach, data loss, silent corruption, broken invariant) | `P1 High` (likely edge-case bug, silent fallback, unjustified type bypass, O(n²) hotspot, cosmetic/unproven test, scope/doc lie) | `P2 Medium` (bounded maintainability or structural regression worth addressing).
 - **Target & exact span:** `symbol` and `file:line-line`.
 - **Failure mechanism:** exact input, state, or execution sequence that breaks the code.
-- **One deterministic action:** e.g., `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, `mutate-local-accumulator`, or exact owner route.
+- **One deterministic action:** e.g., `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, `mutate-local-accumulator`, or exact owner route.
 
 ### Transparent `Dismissed / Considered & Rejected` (`Écarté (et pourquoi)`) Ledger
 

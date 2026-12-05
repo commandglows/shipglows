@@ -860,6 +860,9 @@
           "code-antipattern-audit": [
             "skills/references/code-antipattern-audit-playbook.md"
           ],
+          "code-and-test-tidy": [
+            "skills/references/code-and-test-tidy-playbook.md"
+          ],
           "adversarial-code-review": [
             "skills/references/adversarial-code-review-playbook.md"
           ],
@@ -1023,6 +1026,9 @@
           ],
           "code-antipattern-audit": [
             "skills/references/code-antipattern-audit-playbook.md"
+          ],
+          "code-and-test-tidy": [
+            "skills/references/code-and-test-tidy-playbook.md"
           ],
           "adversarial-code-review": [
             "skills/references/adversarial-code-review-playbook.md"

@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.54.0"
+artifact_version: "2.55.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -54,6 +54,7 @@ linked_systems:
   - skills/references/sentry-observability.md
   - skills/references/design-inspiration-library.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/zone-memory-and-impact-gate.md
   - tools/code_antipattern_probe.py
@@ -78,6 +79,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "2026-12-06: extended shipglows tidy (002-sg-maintain tidy) with Lane 5 Code & Test Suite Tidy (skills/references/code-and-test-tidy-playbook.md, focused tidy code and tidy tests scopes, parallel fast read-only scouts, hard invariant/security/regression protections, and measured before/after proof) plus flaky_timer_tests and type_redundant_tests signals in tools/code_antipattern_probe.py and preventive dev/review guardrails."
   - "2026-12-05: wired zone-memory/reverse blast-radius gate (skills/references/zone-memory-and-impact-gate.md, tools/zone_memory.py check) across pre-write, checkpoint, bug-fix, adversarial review, verification, closure, shipping, and milestone delivery playbooks; added visible Dismissed/Écarté ledger to adversarial review; aligned Astro and Flutter playbooks with risk-proportionate autonomous checks."
   - "2026-12-02: 010-sg-technical audit now conditionally loads skills/references/code-antipattern-audit-playbook.md backed by the zero-dependency probe tools/code_antipattern_probe.py (CRAP/untested-complexity proxy, six unweighted structural signals with delta gating, 3-question triaged duplicate clusters, Git churn x complexity hotspots, and AI false-guardrail checks) under an Anti-Pattern & Risk Gate."
   - "2026-09-01: product and experience questions are proactive partnership, purely technical questions and validation requests are exceptional, and a question answer never expands mutation authority."

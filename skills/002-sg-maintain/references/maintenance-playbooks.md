@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 002-sg-maintain
 scope: maintenance-playbooks
@@ -21,6 +21,7 @@ linked_systems:
   - skills/references/next-outcome-selection.md
   - skills/references/vercel-cost-conscious-operations.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/code-and-test-tidy-playbook.md
   - skills/references/sla-slo-sli-quality-gates.md
   - tools/code_antipattern_probe.py
 depends_on:
@@ -37,6 +38,7 @@ evidence:
   - "2026-08-12: extracted 002-sg-maintain lane detail so its activation contract stays below the progressive-disclosure risk threshold."
   - "2026-08-16: operator approved a current-project-only, proposal-first hygiene audit."
   - "2026-08-21: operator required audit freshness to become the deterministic fallback after active conversation and tracker work are exhausted."
+  - "2026-12-06: added Lane 5 (Code & Test Suite Tidy) to shipglows tidy with focused tidy code and tidy tests scopes, parallel fast read-only scouts, protected guards, and measured before/after reporting."
 next_review: "2026-11-12"
 next_step: "/103-sg-verify maintenance-playbooks"
 ---
@@ -60,7 +62,7 @@ triage and not the mutating `full` lifecycle. Inspect the current project only:
 - dependencies and supply-chain posture
 - security and trust-boundary gaps
 - documentation and governance drift, plus the read-only workflow tidy inventory (`tools/project_docs_tidy_audit.py`) as a proposal when its `--check` or the `workflow-tidy` cadence says due
-- checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails, and low-evidence anti-patterns as a proposal routed to `010-sg-technical audit`
+- checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`, `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`), and slow/flaky or type-redundant test bloat (`flaky_timer_tests`, `type_redundant_tests`) as a proposal routed to `010-sg-technical audit` or `tidy code` / `tidy tests`
 - service-level drift and declared Dev/Perf SLA/SLO health (`skills/references/sla-slo-sli-quality-gates.md`): overdue P0/P1 fixes, sustained SLO error-budget burn, or missing pinned median baselines routed as proposals to `003-sg-bug`, `010-sg-technical performance`, or `405-sg-prod`
 - stale generated, cache, build, or task residue only when ownership and disposability can be classified without deleting it
 
@@ -81,13 +83,13 @@ unique or ambiguous state, and records a terminal disposition.
 
 ## Tidy Lane
 
-`tidy` (aliases `shipglows tidy`, `ménage`) brings the current project back to a light, at-rest state. It is the operator-facing entrypoint for cleanup that closure, next-outcome selection, and maintenance otherwise trigger by project activity.
+`tidy` (aliases `shipglows tidy`, `ménage`) brings the current project back to a light, at-rest state. It is the operator-facing entrypoint for cleanup that closure, next-outcome selection, and maintenance otherwise trigger by project activity. Optional focused scopes narrow execution without changing safety gates: `tidy code` (Code & Test Suite Tidy Tracks A + B), `tidy tests` (Track B test-suite pruning only), `tidy docs`, and `tidy git`.
 
-1. **Inventory, read-only, together:** `tools/project_docs_tidy_audit.py .` (workflow docs and specs), `tools/git_resting_state.py . --integration <canonical integration branch>` (worktrees, branches, pull requests, upstream drift), `tools/git_storage_check.py .` (worktree prune, gc), and, only when the project is ShipGlows itself, `tools/orphan_reference_audit.py`.
-2. **Triage** each lane with its owner rules: `300-sg-docs` TIDY MODE for workflow docs, the Resting State of `git-temporary-artifact-lifecycle.md` for Git artifacts, the storage check's prescribed commands, and the value triage of `dead-code-obsolescence-audit.md` for orphan skill docs.
-3. **One approval packet** for the whole run, grouped by lane: what converges automatically under standing Git authority, and what needs approval (deletions, merges of work this run does not own, `dormant` decisions). Never split it into several questions.
-4. **Apply** through the owners in this order: Git convergence and storage upkeep, then documentation merges, then deletions in one commit per lane whose message lists every deleted path. Untracked files are never deleted.
-5. **Report** before/after sizes, what converged, what was deleted (with the recovery commit), what remains and why, and end with `Git: at rest on <branch>` or the remaining proposal.
+1. **Inventory, read-only, together:** `tools/project_docs_tidy_audit.py .` (workflow docs and specs), `tools/git_resting_state.py . --integration <canonical integration branch>` (worktrees, branches, pull requests, upstream drift), `tools/git_storage_check.py .` (worktree prune, gc), when the project is ShipGlows itself `tools/orphan_reference_audit.py`, and **Lane 5 — Code & Test Suite Tidy** (`skills/references/code-and-test-tidy-playbook.md` + `tools/code_antipattern_probe.py scan` + `skills/references/dead-code-obsolescence-audit.md`) covering confirmed dead/obsolete code (Track A) and taxonomy-first test-suite signal-to-noise pruning across the 7 low-signal categories (Track B, using parallel fast read-only scouts when suite size repays fan-out and capturing baseline file/test counts and measured suite duration or `not_measured` under `#nolocal`).
+2. **Triage** each lane with its owner rules: `300-sg-docs` TIDY MODE for workflow docs, the Resting State of `git-temporary-artifact-lifecycle.md` for Git artifacts, the storage check's prescribed commands, the value triage of `dead-code-obsolescence-audit.md` (`reconnect -> merge -> retain -> delete`) for orphan skill docs and confirmed dead/obsolete code, and the 4-outcome test triage (`keep` / `merge` / `stabilize` / `delete`) honoring the Hard Protection List (executable laws, security/tenant/billing guards, `BUG-ID`/pinned-seed regressions, untrusted-boundary contracts, Atlas verification harnesses) with zero arbitrary deletion quotas.
+3. **One approval packet** for the whole run, grouped by lane: what converges automatically under standing Git authority, and what needs approval (deletions, merges of work this run does not own, `dormant` decisions, plus Track A/B code and test-suite `merge` / `stabilize` / `delete` proposals and a compact `Dismissed / Retained` ledger of kept protected/high-signal items). Never split it into several questions.
+4. **Apply** through the owners in this order: Git convergence and storage upkeep, then documentation merges, then `reconnect`/`merge`/`stabilize` edits before deletions in one reversible commit per lane whose message lists every deleted path/symbol (code cleanup commit separate from test-suite pruning commit). Untracked files are never deleted.
+5. **Report** before/after sizes, test count and measured suite duration delta (or `not_measured`), probe signal deltas, protected-guards intact confirmation, what converged, what was stabilized/merged/deleted (with the recovery commits), what remains and why, and end with `Git: at rest on <branch>` or the remaining proposal.
 
 Tidy never archives, rewrites history, force-pushes, or uses expiring-now Git commands.
 

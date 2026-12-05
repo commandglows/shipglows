@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.12.0"
+artifact_version: "2.13.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: skill-launch-cheatsheet
@@ -21,6 +21,7 @@ linked_systems:
   - skills/references/question-contract.md
   - skills/references/operator-partnership-contract.md
   - skills/references/execution-posture-tags.md
+  - skills/references/code-and-test-tidy-playbook.md
   - shipglows_data/technical/skill-runtime-and-lifecycle.md
 depends_on: []
 supersedes:
@@ -35,6 +36,7 @@ evidence:
   - "Operator decision 2026-08-20: distinguish native shipglows skills channel commands from agent workflow invocations."
   - "Operator decision 2026-08-24: expose sg-private memory as the fourteenth public métier while its operator data remains private."
   - "Operator decision 2026-12-02: add shipglows review / revue and sg-engineering review for read-only adversarial commit/batch review plus natural-language routing."
+  - "Operator request 2026-12-06: extend shipglows tidy (ménage) with Lane 5 code and test-suite pruning plus focused shipglows tidy code and shipglows tidy tests."
 next_step: "/103-sg-verify public skill catalogue"
 ---
 
@@ -195,7 +197,11 @@ internal corpus that lets projects and agents operate safely.
 
 Use `shipglows tidy` (or `shipglows ménage`) to clean the current project in one
 pass: old specs and workflow docs, leftover branches, worktrees and pull requests,
-and Git storage. You approve one list; deletions stay recoverable through Git.
+Git storage, orphan skill docs (ShipGlows core), and confirmed dead/obsolete code
+or low-signal/slow/flaky/type-redundant tests (`shipglows tidy code` and
+`shipglows tidy tests` for focused code or test-suite pruning, backed by
+`skills/references/code-and-test-tidy-playbook.md`). You approve one grouped list;
+deletions stay recoverable through Git.
 
 Use `shipglows hygiene` for a comprehensive, non-mutating audit of the current
 project and one grouped correction proposal. Multi-project hygiene is deferred.

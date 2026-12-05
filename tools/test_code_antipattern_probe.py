@@ -873,6 +873,292 @@ it("adds", () => {
         self.assertIn("Head: `HEAD`", proc.stdout)
         self.assertNotIn("unrelated.py", proc.stdout)
 
+    def test_flaky_timer_and_type_redundant_test_signals_across_stacks(self) -> None:
+        (self.root / "test_timers.py").write_text(
+            """import asyncio
+import time
+import unittest
+from unittest.mock import patch
+
+SECRET_TIMER_TOKEN = "SECRET_TIMER_DO_NOT_LEAK"
+
+def test_blocking_sleep():
+    time.sleep(0.05)
+    assert 1 + 1 == 2
+
+async def test_async_sleep():
+    await asyncio.sleep(0.1)
+    assert True is not False
+
+async def test_async_yield_zero():
+    await asyncio.sleep(0)
+    assert 2 + 2 == 4
+
+@patch("time.sleep")
+def test_patched_sleep(mock_sleep):
+    time.sleep(5)
+    assert mock_sleep is not None
+
+def test_comment_and_string_ignored():
+    msg = "time.sleep(99) asyncio.sleep(99)"
+    # time.sleep(10)
+    assert len(msg) > 0
+
+def test_type_only_isinstance():
+    val = "hello"
+    assert isinstance(val, str)
+
+def test_type_only_type_is():
+    val = 42
+    assert type(val) is int
+
+class TypeTestCase(unittest.TestCase):
+    def test_assert_isinstance_only(self):
+        self.assertIsInstance("abc", str)
+
+def test_behavior_and_type_kept():
+    val = "hello"
+    assert isinstance(val, str)
+    assert val.upper() == "HELLO"
+
+def test_not_none_allowed():
+    val = object()
+    assert val is not None
+""",
+            encoding="utf-8",
+        )
+        (self.root / "timers_and_types.test.ts").write_text(
+            """const SECRET_TS = "SECRET_TS_DO_NOT_LEAK";
+
+it("uses raw setTimeout", async () => {
+  await setTimeout(() => {}, 100);
+  expect(1).toBe(1);
+});
+
+it("uses promise setTimeout", async () => {
+  await new Promise((r) => setTimeout(r, 50));
+  expect(2).toBe(2);
+});
+
+it("uses sleep helper", async () => {
+  await sleep(50);
+  expect(3).toBe(3);
+});
+
+it("allows zero setTimeout", () => {
+  setTimeout(() => {}, 0);
+  // setTimeout(() => {}, 500)
+  const note = "sleep(999) expect(typeof x).toBe('string')";
+  expect(note.length).toBeGreaterThan(0);
+});
+
+it("type only typeof", () => {
+  const x = "ok";
+  expect(typeof x).toBe("string");
+});
+
+it("type only toBeTypeOf", () => {
+  const x = 1;
+  expect(x).toBeTypeOf("number");
+});
+
+it("type only toBeDefined", () => {
+  const x = { ok: true };
+  expect(x).toBeDefined();
+});
+
+it("behavior plus type ok", () => {
+  const x = "ok";
+  expect(typeof x).toBe("string");
+  expect(x).toBe("ok");
+});
+""",
+            encoding="utf-8",
+        )
+        (self.root / "fake_timers.test.ts").write_text(
+            """vi.useFakeTimers();
+
+it("advances fake timers safely", () => {
+  setTimeout(() => {}, 100);
+  expect(1 + 1).toBe(2);
+});
+""",
+            encoding="utf-8",
+        )
+        (self.root / "plain.test.js").write_text(
+            """it("untyped js runtime typeof allowed", () => {
+  const x = "ok";
+  expect(typeof x).toBe("string");
+});
+""",
+            encoding="utf-8",
+        )
+        (self.root / "widget_test.dart").write_text(
+            """void main() {
+  test('real delayed timer', () async {
+    await Future.delayed(Duration(milliseconds: 50));
+    expect(1, 1);
+  });
+
+  test('zero duration allowed', () async {
+    await Future.delayed(Duration.zero);
+    expect(1, 1);
+  });
+
+  test('type only isA', () {
+    final s = 'ok';
+    expect(s, isA<String>());
+  });
+
+  test('behavior plus isA allowed', () {
+    final s = 'ok';
+    expect(s, isA<String>());
+    expect(s, 'ok');
+  });
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "fake_async_test.dart").write_text(
+            """void main() {
+  test('fakeAsync allowed', () {
+    fakeAsync((async) {
+      Future.delayed(Duration(milliseconds: 50));
+      expect(1, 1);
+    });
+  });
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "sleep_test.rs").write_text(
+            """#[test]
+fn real_rust_sleep() {
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(2 + 2, 4);
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "paused_test.rs").write_text(
+            """#[tokio::test(start_paused = true)]
+async fn paused_tokio_sleep() {
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    assert_eq!(2 + 2, 4);
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "suite.tests.ps1").write_text(
+            """It "sleeps on wall clock" {
+    Start-Sleep -Milliseconds 50
+    $true | Should -BeTrue
+}
+""",
+            encoding="utf-8",
+        )
+
+        scan = run_scan(self.root, top=50)
+        summary = scan["summary"]
+        guard = scan["ai_guardrails"]
+
+        ft = {(x["path"], x["symbol"]): x for x in guard["flaky_timer_tests"]}
+        self.assertIn(("test_timers.py", "test_blocking_sleep"), ft)
+        self.assertIn(("test_timers.py", "test_async_sleep"), ft)
+        self.assertNotIn(("test_timers.py", "test_async_yield_zero"), ft)
+        self.assertNotIn(("test_timers.py", "test_patched_sleep"), ft)
+        self.assertNotIn(("test_timers.py", "test_comment_and_string_ignored"), ft)
+
+        ts_ft = [x for x in guard["flaky_timer_tests"] if x["path"] == "timers_and_types.test.ts"]
+        self.assertEqual(3, len(ts_ft), ts_ft)
+        self.assertFalse(any(x["path"] == "fake_timers.test.ts" for x in guard["flaky_timer_tests"]))
+
+        dart_ft = [x for x in guard["flaky_timer_tests"] if x["path"] == "widget_test.dart"]
+        self.assertEqual(1, len(dart_ft), dart_ft)
+        self.assertFalse(any(x["path"] == "fake_async_test.dart" for x in guard["flaky_timer_tests"]))
+
+        self.assertIn(("sleep_test.rs", "real_rust_sleep"), ft)
+        self.assertFalse(any(x["path"] == "paused_test.rs" for x in guard["flaky_timer_tests"]))
+        self.assertEqual(1, sum(1 for x in guard["flaky_timer_tests"] if x["path"] == "suite.tests.ps1"))
+        self.assertTrue(all(x["action"] == "stabilize-or-prune-test" for x in guard["flaky_timer_tests"]))
+        self.assertEqual(len(guard["flaky_timer_tests"]), summary["flaky_timer_tests"])
+
+        tr = {(x["path"], x["symbol"]): x for x in guard["type_redundant_tests"]}
+        self.assertIn(("test_timers.py", "test_type_only_isinstance"), tr)
+        self.assertIn(("test_timers.py", "test_type_only_type_is"), tr)
+        self.assertIn(("test_timers.py", "TypeTestCase::test_assert_isinstance_only"), tr)
+        self.assertNotIn(("test_timers.py", "test_behavior_and_type_kept"), tr)
+        self.assertNotIn(("test_timers.py", "test_not_none_allowed"), tr)
+
+        ts_tr = [x for x in guard["type_redundant_tests"] if x["path"] == "timers_and_types.test.ts"]
+        self.assertEqual(3, len(ts_tr), ts_tr)
+        self.assertFalse(any(x["path"] == "plain.test.js" for x in guard["type_redundant_tests"]))
+
+        dart_tr = [x for x in guard["type_redundant_tests"] if x["path"] == "widget_test.dart"]
+        self.assertEqual(1, len(dart_tr), dart_tr)
+        self.assertTrue(all(x["action"] == "prune-or-strengthen-test" and x.get("advisory") is True for x in guard["type_redundant_tests"]))
+        self.assertEqual(len(guard["type_redundant_tests"]), summary["type_redundant_tests"])
+
+        probe_script = Path(__file__).resolve().parent / "code_antipattern_probe.py"
+        md = subprocess.run(
+            [sys.executable, str(probe_script), "--project-root", str(self.root), "scan", "--format", "markdown"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("Flaky timer tests:", md.stdout)
+        self.assertIn("Type-redundant tests (advisory):", md.stdout)
+        self.assertNotIn("SECRET_TIMER_DO_NOT_LEAK", md.stdout)
+        self.assertNotIn("SECRET_TS_DO_NOT_LEAK", md.stdout)
+
+    def test_diff_catches_new_flaky_timer_and_type_redundant_tests(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "sample.test.ts").write_text(
+            'it("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n',
+            encoding="utf-8",
+        )
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "clean base")
+
+        (self.root / "sample.test.ts").write_text(
+            """it("sleeps", async () => {
+  await setTimeout(() => {}, 100);
+  expect(1 + 1).toBe(2);
+});
+
+it("checks type only", () => {
+  const res = "ok";
+  expect(res).toBeTypeOf("string");
+});
+""",
+            encoding="utf-8",
+        )
+
+        diff = run_diff(self.root, base="HEAD")
+        actions = {item["action"] for item in diff["guardrail_regressions"]}
+        signals = {item["signal"] for item in diff["guardrail_regressions"]}
+        self.assertIn("stabilize-or-prune-test", actions)
+        self.assertIn("prune-or-strengthen-test", actions)
+        self.assertIn("wall_clock_sleep_test", signals)
+        self.assertIn("type_only_assertion", signals)
+
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve().parent / "code_antipattern_probe.py"),
+                "--project-root",
+                str(self.root),
+                "diff",
+                "--base",
+                "HEAD",
+                "--fail-regression",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(1, proc.returncode)
+
 
 if __name__ == "__main__":
     unittest.main()
