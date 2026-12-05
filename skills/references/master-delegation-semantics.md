@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.19.0"
+artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-09-05"
+updated: "2026-12-05"
 status: active
 source_skill: 001-sg-build
 scope: master-delegation-semantics
@@ -26,6 +26,8 @@ linked_systems:
   - skills/708-sg-blitz/SKILL.md
   - tools/test_master_delegation_contract.py
   - skills/references/decision-quality-contract.md
+  - skills/references/multi-model-council-and-arena.md
+  - tools/council_synthesis.py
   - skills/references/spec-driven-development-discipline.md
   - docs/technical/skill-runtime-and-lifecycle.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
@@ -139,6 +141,8 @@ Each delegated mission must include:
 - stop conditions
 
 Claim a subagent model override only when the runtime accepted it. If overrides are unavailable, keep the model as recommended-only and report degradation only when it affects risk, cost, or evidence.
+
+For optional cross-model adversarial review or read-only design arenas (`skills/references/multi-model-council-and-arena.md`), parallel fan-out is strictly read-only across distinct provider families when exposed (capped at 2–3 arena roles and at most 1 cross-critique/rebuttal round), declares the actual `cross_model_status`, grants zero write authority before operator arbitration, and leaves routine daily work mono-model.
 
 ## Short Confirmations
 

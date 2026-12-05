@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-05"
 status: active
 source_skill: 700-sg-explore
 scope: exploration-posture-and-techniques
@@ -15,6 +15,8 @@ security_impact: none
 docs_impact: yes
 linked_systems:
   - skills/700-sg-explore/SKILL.md
+  - skills/references/multi-model-council-and-arena.md
+  - tools/council_synthesis.py
 depends_on: []
 supersedes: []
 evidence:
@@ -43,6 +45,13 @@ Use this playbook for bounded non-implementation exploration.
   - evidence gap.
 - Separate speculative ideas from constraints backed by evidence.
 - Keep visual models optional; use only when they improve decision clarity.
+
+## Optional Read-Only Arena (Council-Lite)
+
+For high-stakes architectural, product, UX, or positioning forks requested as an arena (*« arène »*, *« council »*, *« comparer avec plusieurs modèles »*), consult `skills/references/multi-model-council-and-arena.md` and `tools/council_synthesis.py`:
+
+- Generate 2–3 independent read-only role proposals (`architect`, `critic`, optional `appsec`/UX) without cross-anchoring, then allow at most **one** targeted cross-critique round if options materially diverge.
+- Preserve every unresolved disagreement in `Dissenting Views` and keep files untouched until the operator chooses a direction.
 
 ## Non-negotiables
 

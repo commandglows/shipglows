@@ -863,6 +863,9 @@
           "adversarial-code-review": [
             "skills/references/adversarial-code-review-playbook.md"
           ],
+          "multi-model-council-and-arena": [
+            "skills/references/multi-model-council-and-arena.md"
+          ],
           "executable-invariants-and-property-testing": [
             "skills/references/executable-invariants-and-property-testing.md"
           ],
@@ -1023,6 +1026,9 @@
           ],
           "adversarial-code-review": [
             "skills/references/adversarial-code-review-playbook.md"
+          ],
+          "multi-model-council-and-arena": [
+            "skills/references/multi-model-council-and-arena.md"
           ],
           "executable-invariants-and-property-testing": [
             "skills/references/executable-invariants-and-property-testing.md"

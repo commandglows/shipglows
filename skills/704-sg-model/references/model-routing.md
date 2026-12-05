@@ -1,6 +1,6 @@
 # ShipGlows Model Routing
 
-Model IDs last aligned on 2026-11-21: OpenAI tiers from the official latest-model/migration guide snapshot of 2026-10-08 plus the operator's current subagent rule; Claude IDs and the paid relay from the operator's current runtime configuration.
+Model IDs and role/cross-model rules last aligned on 2026-12-05: OpenAI tiers from the official latest-model/migration guide snapshot of 2026-10-08 plus the operator's current subagent rule; Claude IDs and the paid relay from the operator's current runtime configuration.
 
 This reference must stay short and is the only detailed model catalogue in ShipGlows. If a question depends on "latest", exact availability, default model, pricing, or a recent change, revalidate against official provider docs and the runtime model list before answering.
 
@@ -147,3 +147,10 @@ Treat a routing update as a measured migration, not a global default flip:
 5. Promote a new default only after it wins on the quality contract and acceptable operational cost; otherwise retain or roll back the baseline.
 
 `none` is a latency baseline only when the runtime supports it. Use `high`, `xhigh`, or `max` only after evidence that the added reasoning improves the result enough to justify it.
+
+## Cross-Model & Role Assignment
+
+Routine coding, triage, and bounded fixes stay **mono-model** by default. Only on explicit `--cross-model` / *« revue croisée »*, high-risk path reviews, or read-only design arenas (`skills/references/multi-model-council-and-arena.md`, `tools/council_synthesis.py`):
+
+- **Role defaults:** `reader`/`triage` -> cheapest quality-equivalent tier (`haiku`/Luna); `executor` -> balanced coding profile (`sonnet`/`codex`); `challenger` or `arena` -> strongest distinct-family model (`opus`, Sol, Gemini Pro, `grok` relay) paired with a different family from the author (`anthropic` <-> `openai` <-> `google` <-> `xai`) when exposed by the runtime capability catalog.
+- **Honest fallback:** if only one family is exposed, report `same_provider_distinct_tier` or `single_provider_fallback`; never fabricate cross-provider coverage or install external council tools.

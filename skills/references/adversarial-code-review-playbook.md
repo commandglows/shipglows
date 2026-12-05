@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-05"
@@ -28,6 +28,8 @@ linked_systems:
   - skills/references/sla-slo-sli-quality-gates.md
   - skills/references/zone-memory-and-impact-gate.md
   - skills/references/bug-validation-gate.md
+  - skills/references/multi-model-council-and-arena.md
+  - tools/council_synthesis.py
   - skills/references/skill-invocation-registry.json
   - tools/code_antipattern_probe.py
   - tools/zone_memory.py
@@ -118,6 +120,14 @@ Adversarial Review Gate: <scope (commits/base)> · <probe diff summary> · impac
 ```
 
 Never report `pass` when the diff is unreadable, probe or impact execution failed, or proof boundaries (auth, hosted, browser, device, production) remain untested; a clean review of a diff still never substitutes for live runtime proof.
+
+## Optional Cross-Model Escalation
+
+When invoked with `shipglows review --cross-model` (*« revue croisée »*) or when escalating high-risk diffs (auth/sessions, billing, migrations, secrets, critical architecture), consult `skills/references/multi-model-council-and-arena.md` and `tools/council_synthesis.py`:
+
+- Inspect the runtime capability catalog first and select a challenger from a **distinct provider family** when exposed; otherwise report `same_provider_distinct_tier` or `single_provider_fallback` honestly.
+- Keep cross-model review strictly read-only over the exact resolved diff, probe output, and zone-memory check; allow at most **one** targeted factual rebuttal on disputed `P0`/`P1` findings (`--max-rounds 1`).
+- Merge findings with `tools/council_synthesis.py synthesize`, keeping all investigated non-promoted leads in `Dismissed / Écarté` and preserving unresolved `Dissenting Views` visibly.
 
 ## End-Of-Batch Dev Gate Rules
 
