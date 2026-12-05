@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-05-01"
+updated: "2026-12-05"
 status: reviewed
 source_skill: sg-start
 scope: codebase-mcp
@@ -15,11 +15,15 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - tools/codebase-mcp/
+  - tools/zone_memory.py
+  - tools/code_context_graph.py
+  - shipglows_data/memory/
 depends_on: []
 supersedes: []
 evidence:
   - "tools/codebase-mcp/README.md, TIPS.md, and server.py inventory."
-next_review: "2026-06-01"
+  - "21 MCP tools including zone_memory_lookup and precommit_impact_check backed by tools/zone_memory.py and tools/code_context_graph.py schema 2.2."
+next_review: "2027-06-05"
 next_step: "/sg-docs technical audit codebase-mcp"
 ---
 
@@ -27,13 +31,13 @@ next_step: "/sg-docs technical audit codebase-mcp"
 
 ## Purpose
 
-This doc covers the local Codebase MCP server under `tools/codebase-mcp/`. The server helps Claude Code retrieve project context, read excerpts, track decisions, and reduce repeated file reads.
+This doc covers the local Codebase MCP server under `tools/codebase-mcp/`. The server exposes 21 local tools (including `zone_memory_lookup` and `precommit_impact_check` backed by `tools/zone_memory.py`, `tools/code_context_graph.py` schema `2.2`, and `shipglows_data/memory/*.md`) to help agents retrieve project context, read excerpts, track decisions, check pre-commit impact, and reduce repeated file reads.
 
 ## Owned Files
 
 | Path | Role | Edit notes |
 | --- | --- | --- |
-| `tools/codebase-mcp/server.py` | MCP server implementation | Preserve repo-local file boundaries and read budgets |
+| `tools/codebase-mcp/server.py` | MCP server implementation (21 tools) | Preserve repo-local file boundaries and read budgets |
 | `tools/codebase-mcp/README.md` | Install and tool reference | Update when tools or setup change |
 | `tools/codebase-mcp/TIPS.md` | Usage guidance | Update when workflow guidance changes |
 
@@ -41,7 +45,8 @@ This doc covers the local Codebase MCP server under `tools/codebase-mcp/`. The s
 
 - MCP config command: `python3 tools/codebase-mcp/server.py /absolute/path/to/project`.
 - Core loop: `context_continue`, `context_retrieve`, `context_read`, edit registration, session wrap.
-- Retrieval helpers: symbol listing, token counting, usage logging, decision storage.
+- Retrieval & structure helpers: symbol listing, token counting, usage logging, decision storage, page/component/content lookup.
+- Zone memory & impact gate: `zone_memory_lookup` (`shipglows_data/memory/*.md` recall) and `precommit_impact_check` (read-only AST/graph schema `2.2` impact check).
 
 ## Invariants
 

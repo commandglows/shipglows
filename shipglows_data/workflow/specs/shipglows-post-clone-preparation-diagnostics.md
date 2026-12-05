@@ -1,10 +1,26 @@
 ---
-title: ShipGlows post-clone preparation diagnostics
+artifact: specification
+metadata_schema_version: "1.0"
+artifact_version: "1.0.1"
+project: ShipGlows
+created: "2026-08-29"
+updated: "2026-08-29"
 status: active
-version: 1.0.1
-updated: 2026-08-29
-owner: development
-depends_on: shipglows-reproducible-environment-control-plane
+source_skill: 100-sg-spec
+scope: post-clone-preparation-diagnostics
+owner: Diane
+confidence: high
+risk_level: medium
+security_impact: yes
+docs_impact: yes
+linked_systems:
+  - cli/environment/
+  - cli/windows/
+depends_on: []
+supersedes: []
+evidence:
+  - "Post-clone read-only diagnostics and digest-gated manifest creation contract (shipglows env prepare / prepare-apply)."
+next_step: "Maintain with shipglows env prepare"
 ---
 
 # ShipGlows post-clone preparation diagnostics

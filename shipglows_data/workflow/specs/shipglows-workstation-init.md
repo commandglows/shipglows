@@ -5,7 +5,7 @@ artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-29"
 updated: "2026-10-30"
-status: implemented
+status: active
 source_skill: 900-shipglows-core
 scope: workstation-init-skill
 owner: Diane

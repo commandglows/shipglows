@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.1.2"
+artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-05-24"
 updated: "2026-10-21"

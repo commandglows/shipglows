@@ -16,6 +16,7 @@ confidence: high
 risk_level: medium
 security_impact: none
 docs_impact: yes
+user_story: "As an operator, I want completed clean daily work to commit and push by default with proportional checks so business value ships fast without ceremony."
 linked_systems:
   - skills/references/master-workflow-lifecycle-core.md
   - skills/references/master-workflow-lifecycle.md

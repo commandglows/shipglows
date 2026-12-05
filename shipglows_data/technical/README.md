@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.19.0"
+artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-10-07"
+updated: "2026-12-05"
 status: reviewed
 source_skill: sg-start
 scope: technical-docs-index
@@ -43,7 +43,8 @@ evidence:
   - "Google Search Console CLI guide aligned with the implemented source, operator commands, and current authorization/privacy limits."
   - "SerpApi Google SERP CLI guide added for the isolated one-query API client, environment-only key use, and distinction from GSC evidence."
   - "Hetzner project usage note reduced to public-safe logical runtime and managed-workspace roles; operational inventory now lives in the private operator repository."
-next_review: "2026-10-30"
+  - "2026-12-05 Index completed for all 14 remaining shipglows_data/technical/*.md subsystem docs, AST graph schema 2.2 / zone memory, and 21 codebase-mcp tools."
+next_review: "2027-06-05"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -95,7 +96,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `language-agnostic-benchmark-harness.md` | Uniform command benchmark suites, JSONL sample and summary records, schema versioning, and cross-language aggregation |
 | `agent-clarity-pass-playbook.md` | Future agent-clarity hardening passes across overlapping skills, batching rules, and first-screen boundary method |
 | `artifact-metadata-and-linter.md` | `templates/`, `tools/shipglows_metadata_lint.py`, frontmatter contracts |
-| `codebase-mcp.md` | `tools/codebase-mcp/` |
+| `codebase-mcp.md` | `tools/codebase-mcp/` (21 local MCP tools including `zone_memory_lookup` and `precommit_impact_check` backed by schema `2.2`) |
 | `public-site-and-content-runtime.md` | `site/`, `shipglows_data/editorial/content-map.md`, public/private doc boundaries |
 | `installer-and-user-scope.md` | `install.sh`, root/user setup, aliases, skill links, MCP config |
 | `latest-build-artifact-access.md` | Latest successful local/CI Windows packages and Android APKs, private cache/state, command access, GitHub artifact synchronization, and platform limits |
@@ -106,6 +107,20 @@ It does not share canonical ownership with random root notes. When a root techni
 | `design-system-authority.md` | Project UI design-system authority: canonical token/theme source, component bridge, layout/motion authority, forbidden bypasses, and validation |
 | `blacksmith.md` | Blacksmith CI runners, APK build observability, logs, SSH debugging, monitors, metrics, cache, Testboxes |
 | `firebase-firestore-oidc-ci-playbook.md` | Firebase/Firestore CI setup with GitHub OIDC/WIF, step-by-step wiring and troubleshooting matrix |
+| `native-code-context-graph.md` | `tools/code_context_graph.py` (schema `2.2`), `tools/context_capsule.py`, `tools/zone_memory.py` (`shipglows_data/memory/`), and `tools/code_antipattern_probe.py` (CRAP, structural signals, anti-patterns) |
+| `bootstrap-matrix.md` | Host/OS bootstrap matrix across `install-shipglows.sh`, `install-shipglows.ps1`, and local installers |
+| `context-function-tree.md` | Function index for core procedural shell scripts (`cli/shipglows.sh`, `cli/lib.sh`, `local/*.sh`) |
+| `extension-lifecycle-lab.md` | `tools/extension_lab.mjs`, `tools/test_extension_lab.mjs`, Chromium extension lifecycle diagnostics and proof |
+| `flutter-configured-launch.md` | `cli/windows/ShipGlows.FlutterConfiguration.ps1`, launch recipes, auth boundaries, and multi-target session reuse |
+| `metadata-migration-guide.md` | Frontmatter normalization and migration playbook for legacy project docs |
+| `project-lifecycle-read-model.md` | Read-model specification for cross-project lifecycle visibility across CLI, TUI, and SaaS surfaces |
+| `project-review-intake.md` | Private project review intake reference (inactive local implementation marker preserved) |
+| `python-runtime-provisioning.md` | Shared Python runtime provisioning across Windows DevServer, WSL, and Linux hosts |
+| `sops-secrets.md` | SOPS + age encrypted development secrets pilot (`cli/windows/ShipGlows.SecretRun.ps1`) |
+| `async-feedback-visibility-adoption-checklist.md` | Cross-project adoption checklist for background job progress, retries, and user-visible feedback states |
+| `conditional-skill-routing-linux-environment.md` | Offline native Linux subject, WSL/bwrap isolation, and evaluator harness for conditional skill routing |
+| `progressive-loading-pilot-baseline.md` | Wave-by-wave token/character baselines for progressive `SKILL.md` and reference loading |
+| `progressive-loading-common-paths-baseline.md` | Baseline checkpoints for common natural-language entrypoint loading paths |
 | `external-platforms/README.md` | Global provider/source corpus, Freshness Gate source policy, project-local platform usage template |
 | `external-platforms/vercel.md` | Vercel deployment, environment, CLI, logs, preview/production, and hosted proof assumptions |
 | `external-platforms/firecrawl.md` | Firecrawl API, SDK, MCP, scraping, parsing, release, retention, and web-data freshness assumptions |

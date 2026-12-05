@@ -27,7 +27,7 @@ Then restart Claude Code. The server starts automatically.
 
 ## How it works
 
-The server exposes **22 MCP tools** in 3 groups. Claude calls them based on rules injected into each project's `CLAUDE.md`. The core loop:
+The server exposes **21 MCP tools** in 3 groups. Claude calls them based on rules injected into each project's `CLAUDE.md`. The core loop:
 
 ```
 Every turn:
@@ -218,6 +218,14 @@ List Astro content collections with file counts. Essential for large content sit
 
 #### `search_content(query)`
 Search for text across `.md`, `.mdx`, `.astro` content files. Returns file path + line number + matching line preview.
+
+### Group 3 (cont.): Zone Memory & Impact Gate (2)
+
+#### `zone_memory_lookup`
+Read relevant project memory entries (`shipglows_data/memory/*.md`) and context/impact hints for candidate files or zones before editing.
+
+#### `precommit_impact_check`
+Run the read-only deterministic AST/graph (`tools/zone_memory.py` + `code_context_graph.py` schema `2.2`) and zone-memory pre-commit impact check across staged or changed files.
 
 ---
 

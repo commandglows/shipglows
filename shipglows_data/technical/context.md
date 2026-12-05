@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.15.0"
+artifact_version: "0.16.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -16,7 +16,7 @@ docs_impact: "yes"
 linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/config.sh", "cli/install.sh", "cli/windows/", "install-shipglows.ps1", "local/local.sh", "skills/", "skills/900-shipglows-core/", "skills/references/app-blueprints.md", "skills/app-blueprints/", "shipglows_data/workflow/playbooks/spec-driven-workflow.md", "shipglows_data/technical/context-function-tree.md", "shipglows_data/editorial/content-map.md", "shipglows_data/technical/", "shipglows_data/business/project-competitors-and-inspirations.md", "shipglows_data/business/affiliate-programs.md"]
 depends_on: []
 supersedes: []
-evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification."]
+evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification.", "2026-12-05 Alignment with codebase-mcp v21 tools, zone memory, graph schema 2.2, doc/resource tools, compaction auditors, adversarial review ledger, and quality/browser guardrails."]
 next_step: "/sg-docs update shipglows_data/technical/context.md"
 ---
 
@@ -61,6 +61,10 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `templates/`: templates d'artefacts versionnes.
 - `tools/shipglows_metadata_lint.py`: linter des frontmatters ShipGlows.
 - `tools/code_antipattern_probe.py`: sonde locale stdlib sans dependance externe (CRAP, signaux structurels, duplicatas, hotspots churn × complexite, faux garde-fous IA et signaux faible preuve `scan`/`diff`), adossee a `skills/references/code-antipattern-audit-playbook.md`.
+- `tools/code_context_graph.py` et `tools/zone_memory.py`: graphe de contexte AST multi-langages (schema `2.2`) et porte d'impact + memoire par zone (`shipglows_data/memory/`), exposes aussi dans `tools/codebase-mcp/` (21 outils MCP).
+- `tools/doc_patch.py`, `tools/markdown_sections.py`, `tools/resource_resolver.py`: lecture/patch atomique par section (`shipglows doc inspect|apply`) et decouverte progressive de references (`shipglows resource`).
+- `tools/skill_budget_audit.py`, `tools/skill_activation_budget.py`, `tools/skill_invocation_check.py`, `tools/resource_dependency_graph.py`, `tools/reference_anchor_lint.py`, `tools/orphan_reference_audit.py`: auditeurs de compaction, graphe d'activation, ancres et references orphelines.
+- `shipglows_data/memory/`: memoire technique durable par zone fonctionnelle ou module.
 - `shipglows_data/workflow/playbooks/spec-driven-workflow.md`: doctrine de workflow.
 - `shipglows_data/technical/metadata-migration-guide.md`: doctrine de migration metadata.
 - `shipglows_data/editorial/content-map.md`: carte des surfaces de contenu, pages piliers, cocons semantiques et destinations de repurposing.
@@ -251,6 +255,8 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - `skills/300-sg-docs/SKILL.md`: logique de migration metadata et audit documentaire.
 - `skills/references/entrypoint-routing.md`: routeur canonique, y compris les implications d'execution des focus tags.
 - `shipglows_data/technical/code-docs-map.md`: fichier partage qui mappe code, docs primaires, validations et triggers de mise a jour.
+- Garde-fous de revue, bugs et qualite : `shipglows review` (revue adversariale avec registre transparent `Dismissed / Écarté`), `skills/references/adversarial-code-review-playbook.md`, `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, `skills/references/sla-slo-sli-quality-gates.md`.
+- Inspection UI/web : `skills/references/hoverify-mcp.md` (Hoverify MCP) et `tools/shipglows_browse.py` (mode navigateur cloud Kernel inclus).
 
 ## Where To Edit What
 

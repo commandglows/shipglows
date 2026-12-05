@@ -13,6 +13,17 @@ confidence: high
 risk_level: medium
 security_impact: no
 docs_impact: yes
+linked_systems:
+  - cli/python-runtime.sh
+  - cli/shipglows.sh
+  - cli/install.sh
+  - local/install.sh
+depends_on: []
+supersedes: []
+evidence:
+  - "cli/python-runtime.sh guard and cli/shipglows.sh callers."
+next_review: "2027-06-05"
+next_step: "/sg-docs technical audit python-runtime-provisioning"
 ---
 
 # Python runtime provisioning

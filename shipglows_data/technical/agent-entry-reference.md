@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: "ShipGlows"
 created: "2026-12-04"
-updated: "2026-12-04"
+updated: "2026-12-05"
 status: active
 source_skill: manual
 scope: "agent-entry-reference"
@@ -44,6 +44,11 @@ Détail sorti de `AGENT.md` lors de la compaction du 2026-12-04. `AGENT.md` gard
 - Si la tache touche concurrents, alternatives, inspirations, references marche, differenciation ou anti-patterns par projet, lire `shipglows_data/business/project-competitors-and-inspirations.md`, puis `shipglows_data/business/gtm.md`.
 - Si la tache touche affiliation, referral, sponsorship, partner programs, liens remuneres ou disclosure commerciale, lire `shipglows_data/business/affiliate-programs.md`, puis `shipglows_data/business/gtm.md`.
 - Si la tache touche architecture ou conventions techniques, lire `shipglows_data/technical/architecture.md`, `shipglows_data/technical/guidelines.md`, puis `shipglows_data/technical/context.md`.
+- Si la tache touche memoire par zone, graphe AST (`2.2`) ou verification d'impact pre-commit, lire `skills/references/zone-memory-and-impact-gate.md`, `shipglows_data/technical/native-code-context-graph.md`, et `shipglows_data/technical/codebase-mcp.md` (`zone_memory_lookup`, `precommit_impact_check`, `shipglows_data/memory/`).
+- Si la tache touche une revue adversariale (`shipglows review`) ou l'analyse anti-patterns, lire `skills/references/adversarial-code-review-playbook.md` et `skills/references/code-antipattern-audit-playbook.md`.
+- Si la tache touche qualification de bug, securite OWASP, invariants/property testing ou seuils SLA/SLO, lire selon le besoin `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, et `skills/references/sla-slo-sli-quality-gates.md`.
+- Si la tache touche inspection DOM/CSS live via Hoverify MCP ou navigateur gere, lire `skills/references/hoverify-mcp.md`, `local/scraping/README.md`, ou `skills/references/web-research-fallback.md`.
+- Pour inspecter ou patcher proprement une doc ou resoudre une reference sans surcharger le contexte, utiliser `python tools/doc_patch.py inspect|apply` (`shipglows doc`) et `python tools/resource_resolver.py` (`shipglows resource`).
 
 ## Context Docs
 
@@ -74,5 +79,5 @@ External web research keeps its dedicated environment: use
 tries local SearXNG, then DeepSeek, then Firecrawl, then Parallel and lists matching Firecrawl Alexandria
 structured sources (`alexandria_tools`; query them with `shipglows-alexandria find|run|papers|gov`), and `shipglows-fetch <url>` to read
 a page, RSS/Atom feed, or YouTube video (Alexandria records first for routed URLs — registries, papers, trials, law, Reddit/X/LinkedIn posts — then plain HTTP, zero-cookie `yt-dlp` subtitles + optional Groq/OpenAI Whisper transcription, then agent-browser, then the local Crawl4AI browser for JavaScript pages);
-`shipglows-scraping up` starts the free local stack; on exit 3 use the agent's native web search
+`shipglows-scraping up` starts the free local stack; for interactive browser proof or Kernel cloud browser sessions use `shipglows-browse` (`tools/shipglows_browse.py`), and for live DOM/CSS inspection on localhost use Hoverify MCP (`skills/references/hoverify-mcp.md`); on exit 3 use the agent's native web search
 (`skills/references/web-research-fallback.md`).

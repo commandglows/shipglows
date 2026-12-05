@@ -5,7 +5,7 @@ artifact_version: "0.1.0"
 project: ShipGlows
 created: "2026-09-15"
 updated: "2026-09-15"
-status: proposed
+status: draft
 source_skill: sg-planning
 scope: cross-platform-cli
 owner: Diane

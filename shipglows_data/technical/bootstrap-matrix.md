@@ -13,6 +13,17 @@ confidence: medium
 risk_level: medium
 security_impact: no
 docs_impact: yes
+linked_systems:
+  - install-shipglows.sh
+  - install-shipglows.ps1
+  - cli/install.sh
+  - local/install.sh
+depends_on: []
+supersedes: []
+evidence:
+  - "install-shipglows.sh platform/mode dispatch and python-runtime-provisioning.md."
+next_review: "2027-06-05"
+next_step: "/sg-docs technical audit bootstrap-matrix"
 ---
 
 # Bootstrap matrix by environment

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.33.0"
+artifact_version: "0.34.0"
 project: "ShipGlows"
 created: "2026-04-25"
-updated: "2026-10-30"
+updated: "2026-12-05"
 status: draft
 source_skill: 300-sg-docs
 scope: readme
@@ -81,6 +81,7 @@ evidence:
   - "Operator decision 2026-08-20: document #local, #nolocal, and #ci as composable agent execution tags distinct from workflow modes."
   - "Operator decision 2026-08-20: normal installers offer the official Codex plugin, while source contributors use shipglows skills link for live clone-backed skills without a release loop."
   - "Operator decision 2026-08-22: ShipGlows is a business framework shared by humans and AI agents; identity and impact are ambitions, partnership is behavior, and technical execution remains a core strength."
+  - "2026-12-05 Aligned repository layout (`memory/`, `marketing/`), CLI/tool summary (`doc`, `resource`, `review`), AST graph `2.2`, zone memory, and 21 codebase-mcp tools."
 next_step: "Test whether the business-framework category is understood without implying a code library, AI-only tool, or human service"
 ---
 
@@ -1333,7 +1334,7 @@ Operational tracking files are intentionally excluded from the mandatory artifac
 
 Location rule:
 - Project roots should keep only `README.md`, `AGENT.md`, `AGENTS.md` as a symlink to `AGENT.md`, optional `CLAUDE.md`, the visible ShipGlows-managed `ENVIRONMENT.md`, and project/tool-native docs that are not ShipGlows governance artifacts.
-- Canonical ShipGlows artifacts are stored under project-local `shipglows_data/` in `technical/`, `business/`, `editorial/`, `workflow/`, and `archives/`.
+- Canonical ShipGlows artifacts are stored under project-local `shipglows_data/` in `technical/`, `business/`, `editorial/`, `workflow/`, `memory/`, `marketing/`, and `archives/`.
 - Legacy references to `${SHIPGLOWS_DATA_DIR:-$HOME/shipglows_data}` should be treated as
   historical/read-only when encountered; it is no longer the active cross-project
   project-truth control plane.
@@ -1439,6 +1440,8 @@ shipglows/
 ├── shipglows_data/
 │   ├── business/
 │   ├── editorial/
+│   ├── marketing/
+│   ├── memory/
 │   ├── workflow/
 │   └── technical/
 ├── skills/
@@ -1470,7 +1473,9 @@ shipglows/
 - `tui/` — optional read-only terminal dashboard for ShipGlows operators
 - `skills/` — ShipGlows skill library
 - `local/` — local machine tunnel scripts and setup docs
-- `tools/codebase-mcp/` — optional MCP server for token-efficient codebase work
+- `tools/codebase-mcp/` — optional MCP server (21 local tools including zone memory and pre-commit impact checks) for token-efficient codebase work
+- `shipglows doc` / `shipglows resource` — CLI helpers (`tools/doc_patch.py`, `tools/resource_resolver.py`) for precondition-checked section/frontmatter edits and progressive reference discovery
+- `tools/code_context_graph.py`, `tools/zone_memory.py`, `tools/code_antipattern_probe.py` — local AST/import graph (`schema 2.2`), zone-scoped memory & impact gate, and CRAP/anti-pattern probes supporting `shipglows review`
 - `templates/` — ShipGlows artifact templates
 - `shipglows_data/workflow/research/` — research notes and evaluations
 
@@ -1486,7 +1491,8 @@ The current Codex plugin alpha is outside the repository at `/home/claude/plugin
 - user-mode Caddy proxy lifecycle tied to PM2 apps
 - public HTTPS publishing through Caddy and DuckDNS
 - local tunnel workflows
-- spec-driven AI-assisted development workflows
+- spec-driven AI-assisted development workflows (including read-only adversarial `shipglows review` with transparent `Dismissed / Écarté` ledger)
+- local AST/import context graph (`schema 2.2`), zone memory recall (`shipglows_data/memory/`), and progressive doc/reference resolution
 - lightweight Codex plugin distribution with optional sparse source bootstrap
 - public Astro site for onboarding, docs, FAQ, pricing hypothesis, and skill discovery
 

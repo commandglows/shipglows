@@ -145,7 +145,7 @@ Both external repositories had identical Git status before and after the run.
 
 `tools/code_antipattern_probe.py` is a read-only sibling stdlib tool that consumes
 `code_context_graph.py` (`--with-graph` or `--graph`) for import `fan_in`/`fan_out`
-coupling without altering the graph schema (`2.0`) or `SUPPORTED_SUFFIXES`:
+coupling without altering the graph schema (`2.2`) or `SUPPORTED_SUFFIXES`:
 
 ```powershell
 python tools/code_antipattern_probe.py --project-root C:\path\to\project scan --with-graph --format markdown

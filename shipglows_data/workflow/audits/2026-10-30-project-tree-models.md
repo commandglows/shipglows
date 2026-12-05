@@ -14,6 +14,7 @@ risk_level: medium
 security_impact: none
 docs_impact: yes
 domains: ["cli", "devserver", "runner", "skills", "project-layout"]
+issue_counts: "7 tool-assumption gaps across 19 surveyed repositories (see What the tools assume and Real trees by technology)"
 linked_systems:
   - cli/windows/shipglows.ps1
   - cli/windows/ShipGlows.DevServer.psm1

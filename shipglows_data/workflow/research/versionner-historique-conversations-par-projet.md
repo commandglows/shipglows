@@ -1,7 +1,7 @@
 ---
 artifact: research
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-07-26"
 updated: "2026-07-26"

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.10.0"
+artifact_version: "2.11.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: skill-launch-cheatsheet
@@ -161,12 +161,12 @@ composable with every command unless that mode declares a conflict.
 
 | Public command | Modes |
 | --- | --- |
-| `shipglows` | default routing, `context`, `blitz`, `auto` |
+| `shipglows` | default routing, `context`, `review`, `blitz`, `auto` |
 | `sg-development` | `default`, `feature`, `app`, `refactor` |
 | `sg-design` | `identity`, `interface`, `system`, `playground`, `audit`, `animation`, `redesign`, `migration`, `library`, `assets` |
 | `sg-experience` | `audit`, `flow`, `onboarding`, `recovery` |
 | `sg-bug` | `default`, `reproduce`, `fix`, `retest`, `close` |
-| `sg-engineering` | `audit`, `architecture`, `deps`, `performance`, `migrate`, `github`, `sync`, `access`, `parity` |
+| `sg-engineering` | `audit`, `review`, `architecture`, `deps`, `performance`, `migrate`, `github`, `sync`, `access`, `parity` |
 | `sg-maintenance` | `quick`, `tidy`, `full`, `security`, `deps`, `docs`, `audits`, `global`, `no-ship` |
 | `sg-release` | `default`, `preview`, `prod`, `verify` |
 | `sg-content` | `plan`, `capture`, `repurpose`, `draft`, `enrich`, `audit`, `editorial`, `publish`, `emailing` |
@@ -207,7 +207,12 @@ is the exact safe alias of `shipglows git clean`, never native `git clean`.
 Use `shipglows review` (`shipglows revue`, `sg-engineering review`, or a natural-language
 *« revue adversariale »* request) for read-only adversarial review on uncommitted edits,
 the latest commit, or an explicit commit range (`HEAD~N..HEAD`), combining the
-anti-pattern/low-evidence diff probe with a 6-surface flaw hunt.
+anti-pattern/low-evidence diff probe with a 6-surface flaw hunt and a transparent
+`Dismissed / Écarté` ledger for rejected hypotheses.
+
+For non-interactive CLI control-plane helpers when inspecting or patching docs without
+loading full files, use `shipglows resource` (bounded reference/playbook discovery) and
+`shipglows doc inspect|apply` (precondition-checked frontmatter and section edits).
 
 Animation uses `sg-design animation <audit|design|implement|tune> [scope]`.
 GSAP is optional and must pass project-fit, accessibility, reduced-motion,
