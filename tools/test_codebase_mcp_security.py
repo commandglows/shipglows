@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Security and containment tests for tools/codebase-mcp/server.py."""
+
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+
+def _load_server_module():
+    server_path = Path(__file__).resolve().parent / "codebase-mcp" / "server.py"
+
+    # Provide lightweight stubs when the optional `mcp` package is absent.
+    if "mcp" not in sys.modules:
+        try:
+            import mcp.types  # noqa: F401
+        except ImportError:
+            mcp_mod = types.ModuleType("mcp")
+            mcp_types = types.ModuleType("mcp.types")
+            mcp_server = types.ModuleType("mcp.server")
+            mcp_stdio = types.ModuleType("mcp.server.stdio")
+
+            class _Tool:
+                def __init__(self, **kwargs):
+                    self.kwargs = kwargs
+
+            class _TextContent:
+                def __init__(self, **kwargs):
+                    self.kwargs = kwargs
+
+            class _Server:
+                def __init__(self, name):
+                    self.name = name
+
+                def list_tools(self):
+                    return lambda fn: fn
+
+                def call_tool(self):
+                    return lambda fn: fn
+
+            def _stdio_server():
+                raise RuntimeError("stdio_server stub")
+
+            mcp_types.Tool = _Tool
+            mcp_types.TextContent = _TextContent
+            mcp_server.Server = _Server
+            mcp_stdio.stdio_server = _stdio_server
+            mcp_mod.types = mcp_types
+            mcp_mod.server = mcp_server
+
+            sys.modules["mcp"] = mcp_mod
+            sys.modules["mcp.types"] = mcp_types
+            sys.modules["mcp.server"] = mcp_server
+            sys.modules["mcp.server.stdio"] = mcp_stdio
+
+    spec = importlib.util.spec_from_file_location("codebase_mcp_server", server_path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(module)
+    return module
+
+
+srv = _load_server_module()
+
+
+class CodebaseMcpSecurityTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self.root = self.base / "project"
+        self.root.mkdir()
+        self.outside = self.base / "outside.txt"
+        self.outside.write_text("TOP_SECRET_OUTSIDE", encoding="utf-8")
+
+        (self.root / "README.md").write_text("# Demo project\n", encoding="utf-8")
+        (self.root / "src").mkdir()
+        (self.root / "src" / "app.py").write_text(
+            "import os\n\ndef hello_world():\n    return 'hi'\n",
+            encoding="utf-8",
+        )
+        (self.root / "src" / "app.ts").write_text(
+            "import { x } from './helper';\nexport function greetUser() { return x; }\n",
+            encoding="utf-8",
+        )
+
+        # Sensitive files that must never be exposed
+        (self.root / ".env").write_text("SECRET_KEY=topsecret\n", encoding="utf-8")
+        (self.root / ".env.local").write_text("LOCAL_SECRET=123\n", encoding="utf-8")
+        (self.root / ".env.production").write_text("PROD_SECRET=456\n", encoding="utf-8")
+        (self.root / "tls.pem").write_text("PRIVATE CERT", encoding="utf-8")
+        (self.root / "certs").mkdir()
+        (self.root / "certs" / "server.key").write_text("PRIVATE KEY", encoding="utf-8")
+        (self.root / "certs" / "bundle.p12").write_text("PKCS12", encoding="utf-8")
+        (self.root / "certs" / "store.jks").write_text("JKS", encoding="utf-8")
+        (self.root / "google-credentials.json").write_text("{}", encoding="utf-8")
+        (self.root / "src" / "aws_credentials.txt").write_text("secret", encoding="utf-8")
+        (self.root / ".git").mkdir()
+        (self.root / ".git" / "config").write_text("[remote \"origin\"]\n", encoding="utf-8")
+        (self.root / "secrets").mkdir()
+        (self.root / "secrets" / "api.txt").write_text("api=secret", encoding="utf-8")
+        (self.root / "secrets" / "dev.sops.env").write_text("ENC[AES256_GCM,...]", encoding="utf-8")
+        (self.root / "config").mkdir()
+        (self.root / "config" / "prod.sops.yaml").write_text("sops: {}", encoding="utf-8")
+        (self.root / "config" / "app.decrypted.env").write_text("PLAIN=1", encoding="utf-8")
+        (self.root / "age").mkdir()
+        (self.root / "age" / "keys.txt").write_text("AGE-SECRET-KEY-1...", encoding="utf-8")
+        (self.root / "id_ed25519").write_text("OPENSSH PRIVATE KEY", encoding="utf-8")
+
+        self.session = srv.SessionState(self.root)
+        self.sym_index = srv.SymbolIndex(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_resolve_contained_path_allows_valid_relative_files(self):
+        resolved = srv._resolve_contained_path(self.root, "src/app.py")
+        self.assertEqual(resolved, (self.root / "src" / "app.py").resolve())
+
+        resolved_dot = srv._resolve_contained_path(self.root, "./src\\app.py")
+        self.assertEqual(resolved_dot, (self.root / "src" / "app.py").resolve())
+
+    def test_resolve_contained_path_rejects_invalid_and_absolute_paths(self):
+        bad_paths = [
+            "",
+            "   ",
+            "src/app.py\x00.txt",
+            ".",
+            "./",
+            "/etc/passwd",
+            "\\Windows\\System32\\drivers\\etc\\hosts",
+            "C:\\Windows\\win.ini",
+            "C:relative.txt",
+            "\\\\server\\share\\secret.txt",
+            "//server/share/secret.txt",
+            "../outside.txt",
+            "src/../../outside.txt",
+        ]
+        for candidate in bad_paths:
+            with self.subTest(path=candidate):
+                with self.assertRaises(ValueError):
+                    srv._resolve_contained_path(self.root, candidate)
+
+    def test_resolve_contained_path_rejects_sensitive_files(self):
+        sensitive_paths = [
+            ".env",
+            ".env.local",
+            ".env.production",
+            "tls.pem",
+            "certs/server.key",
+            "certs/bundle.p12",
+            "certs/store.jks",
+            "google-credentials.json",
+            "src/aws_credentials.txt",
+            ".git/config",
+            "secrets/api.txt",
+            "secrets/dev.sops.env",
+            "config/prod.sops.yaml",
+            "config/app.decrypted.env",
+            "age/keys.txt",
+            "id_ed25519",
+            "secrets/../README.md",
+        ]
+        for candidate in sensitive_paths:
+            with self.subTest(path=candidate):
+                with self.assertRaises(ValueError):
+                    srv._resolve_contained_path(self.root, candidate)
+
+    def test_symlinks_escaping_root_or_pointing_to_sensitive_are_blocked(self):
+        escape_link = self.root / "src" / "escape.py"
+        env_link = self.root / "src" / "innocent.txt"
+        try:
+            os.symlink(self.outside, escape_link)
+            os.symlink(self.root / ".env", env_link)
+        except OSError as exc:
+            self.skipTest(f"OS does not permit symlinks without elevation: {exc}")
+
+        for blocked in ("src/escape.py", "src/innocent.txt"):
+            with self.subTest(path=blocked):
+                with self.assertRaises(ValueError):
+                    srv._resolve_contained_path(self.root, blocked)
+                self.assertEqual(self.sym_index.get_symbols(blocked), {})
+                self.assertTrue(
+                    srv.tool_context_read(self.root, self.session, self.sym_index, blocked, "", 4000).startswith("Access denied:")
+                )
+                self.assertTrue(srv.tool_get_imports(self.root, blocked).startswith("Access denied:"))
+
+    def test_symbol_index_enforces_containment(self):
+        syms = self.sym_index.get_symbols("./src\\app.py")
+        self.assertIn("hello_world", syms)
+        self.assertIn("src/app.py", self.sym_index._cache)
+
+        self.assertEqual(self.sym_index.get_symbols("../outside.txt"), {})
+        self.assertEqual(self.sym_index.get_symbols(".env"), {})
+        self.assertTrue(self.sym_index.list_symbols("../outside.txt").startswith("Access denied:"))
+        self.assertTrue(self.sym_index.list_symbols(".env").startswith("Access denied:"))
+
+    def test_get_imports_blocks_denied_paths_without_walk_fallback(self):
+        res_valid = srv.tool_get_imports(self.root, "src/app.ts")
+        self.assertIn("./helper", res_valid)
+
+        # Even though app.ts exists inside root, traversal must fail closed and never fall back to walk_files.
+        for bad in ("../app.ts", "/app.ts", ".env", "secrets/app.ts"):
+            with self.subTest(path=bad):
+                res = srv.tool_get_imports(self.root, bad)
+                self.assertTrue(res.startswith("Access denied:"), res)
+
+    def test_context_read_containment_symbol_and_normalized_cache(self):
+        out1 = srv.tool_context_read(self.root, self.session, self.sym_index, "./src\\app.py", "hello_world", 4000)
+        self.assertIn("def hello_world", out1)
+        self.assertIn("[full] src/app.py", out1)
+
+        graph = self.session.load_action_graph()
+        self.assertIn("src/app.py", graph["files"])
+
+        # Cross-turn cache hit uses normalized POSIX key regardless of ./ or backslash variants
+        fresh_session = srv.SessionState(self.root)
+        out2 = srv.tool_context_read(self.root, fresh_session, self.sym_index, "src/app.py", "hello_world", 4000)
+        self.assertTrue(out2.startswith("[Cached]\nsrc/app.py:"), out2)
+
+        # Symbol read works on contained paths and refuses sensitive/traversal paths
+        sym_out = srv.tool_context_read(self.root, fresh_session, self.sym_index, "src/app.py::hello_world", "", 4000)
+        self.assertIn("def hello_world", sym_out)
+
+        # Poisoned cache entries for sensitive or escaping paths must never bypass containment
+        graph["files"][".env"] = {
+            "query_terms": ["secret"],
+            "cached_content": "SECRET_KEY=leaked",
+            "cached_chars": 17,
+            "last_action": "read",
+            "last_ts": 1,
+        }
+        graph["files"]["../outside.txt"] = {
+            "query_terms": ["secret"],
+            "cached_content": "TOP_SECRET_OUTSIDE",
+            "cached_chars": 18,
+            "last_action": "read",
+            "last_ts": 1,
+        }
+        self.session.save_action_graph(graph)
+
+        for blocked in (".env", "../outside.txt", ".env::SECRET_KEY", "secrets/api.txt"):
+            with self.subTest(path=blocked):
+                res = srv.tool_context_read(self.root, fresh_session, self.sym_index, blocked, "secret", 4000)
+                self.assertTrue(res.startswith("Access denied:"), res)
+                self.assertNotIn("leaked", res)
+                self.assertNotIn("TOP_SECRET_OUTSIDE", res)
+
+        # Invalidation normalizes ./ and backslash paths
+        inv = srv.tool_context_invalidate(fresh_session, ["./src\\app.py"])
+        self.assertIn("src/app.py", inv)
+
+    def test_walk_files_excludes_sensitive_files(self):
+        walked = {srv.rel(p, self.root) for p in srv.walk_files(self.root)}
+        self.assertIn("src/app.py", walked)
+        self.assertIn("README.md", walked)
+        for forbidden in (
+            ".env",
+            ".env.local",
+            "tls.pem",
+            "certs/server.key",
+            "google-credentials.json",
+            "src/aws_credentials.txt",
+            ".git/config",
+            "secrets/api.txt",
+            "config/prod.sops.yaml",
+            "age/keys.txt",
+        ):
+            self.assertNotIn(forbidden, walked)
+
+
+if __name__ == "__main__":
+    unittest.main()

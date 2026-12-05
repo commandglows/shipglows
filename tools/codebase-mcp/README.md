@@ -264,6 +264,14 @@ Update `MODEL_COSTS` in `server.py` if Anthropic changes pricing.
 
 ---
 
+## Security boundaries
+
+- File reads and symbol/import lookups stay contained inside the configured project root; absolute, drive-qualified, UNC, traversal (`..`), and symlink escapes are rejected fail-closed.
+- Sensitive paths (`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.jks`, `*credentials*`, `.git/config`, `secrets/*`, and SOPS/age key or plaintext files) are denied from reads, symbol listings, import lookups, and file-index walks.
+- Session read caches normalize relative POSIX paths and still re-verify containment on every `context_read`.
+
+---
+
 ## Related
 
 - `TIPS.md` — prompting rules and token-saving habits

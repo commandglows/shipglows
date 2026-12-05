@@ -31,3 +31,12 @@ site/.playwright-mcp/
 # Conditional skill routing local runtime copies and recovery bundles
 /.csr-*/
 tools/fixtures/conditional_skill_routing/preparation-revisions/**/*.tar.gz
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks

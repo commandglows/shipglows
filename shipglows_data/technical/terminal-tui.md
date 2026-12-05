@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.1.2"
+artifact_version: "0.1.3"
 project: ShipGlows
 created: "2026-05-17"
-updated: "2026-05-23"
+updated: "2026-12-05"
 status: draft
 source_skill: sg-build
 scope: terminal-tui
@@ -56,7 +56,7 @@ not a replacement for skills or the Flutter app.
 - OpenTUI dependency is isolated in `tui/package.json`.
 - If Bun/OpenTUI is missing, startup fails with clear guidance to `tui/README.md`.
 - `install.sh` calls `tui/scripts/install-shipglows-tui.sh` during per-user setup so the main ShipGlows install also provisions the TUI.
-- `tui/scripts/install-shipglows-tui.sh` bootstraps Bun when missing, installs TUI dependencies, and creates `tui`, `shipglows-tui`, `sg-tui`, plus legacy aliases `sftui`, `sg-tui`, and `shipglows-tui` in `~/.local/bin`.
+- `tui/scripts/install-shipglows-tui.sh` bootstraps pinned Bun `1.3.14` from official GitHub Releases with fail-closed SHA-256 verification when missing, installs TUI dependencies, and creates `tui`, `shipglows-tui`, and `sg-tui` in `~/.local/bin`.
 
 ## V1 read-only contract
 
@@ -138,6 +138,7 @@ This preserves migration compatibility while making canonical one-line entries t
 ## Validation
 
 ```bash
+bash tests/install/tui-installer-contract.sh
 cd /home/claude/shipglows/tui
 bun run typecheck
 bun test

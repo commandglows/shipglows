@@ -7936,6 +7936,357 @@ project_runtime_settings_load() {
 }
 
 # -----------------------------------------------------------------------------
+# parse_ecosystem_config_static - Safely extract PORT and Doppler usage from
+# ecosystem.config.cjs without executing JavaScript via require()/eval().
+# Output: "<port>|<true|false>"
+# -----------------------------------------------------------------------------
+parse_ecosystem_config_static() {
+    local pm2_config="$1"
+    if [ ! -f "$pm2_config" ] || ! command -v node >/dev/null 2>&1; then
+        printf '|false\n'
+        return 0
+    fi
+
+    node -e '
+const fs = require("fs");
+const filePath = process.argv[1];
+const fail = () => { process.stdout.write("|false\n"); process.exit(0); };
+try {
+  const st = fs.statSync(filePath);
+  if (!st.isFile() || st.size > 262144) fail();
+  let src = fs.readFileSync(filePath, "utf8");
+  if (src.charCodeAt(0) === 0xFEFF) src = src.slice(1);
+  let i = 0;
+  const n = src.length;
+  const skipWsComments = () => {
+    while (i < n) {
+      const ch = src[i];
+      if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+        i++;
+      } else if (ch === "/" && src[i + 1] === "/") {
+        i += 2;
+        while (i < n && src[i] !== "\n") i++;
+      } else if (ch === "/" && src[i + 1] === "*") {
+        const end = src.indexOf("*/", i + 2);
+        if (end === -1) throw new Error("unterminated comment");
+        i = end + 2;
+      } else {
+        break;
+      }
+    }
+  };
+  const readString = (quote) => {
+    i++;
+    let out = "";
+    while (i < n) {
+      const ch = src[i++];
+      if (ch === quote) return out;
+      if (ch === "\n" || ch === "\r") throw new Error("raw newline in string");
+      if (ch === "\\") {
+        if (i >= n) throw new Error("eof in escape");
+        const esc = src[i++];
+        if (esc === "n") out += "\n";
+        else if (esc === "r") out += "\r";
+        else if (esc === "t") out += "\t";
+        else if (esc === "b") out += "\b";
+        else if (esc === "f") out += "\f";
+        else if (esc === "v") out += "\v";
+        else if (esc === "0") out += "\0";
+        else if (esc === "\r") { if (src[i] === "\n") i++; }
+        else if (esc === "\n") {}
+        else if (esc === "x") {
+          const hex = src.slice(i, i + 2);
+          if (!/^[0-9a-fA-F]{2}$/.test(hex)) throw new Error("bad hex");
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 2;
+        } else if (esc === "u") {
+          if (src[i] === "{") {
+            const close = src.indexOf("}", i + 1);
+            if (close === -1) throw new Error("bad unicode");
+            const hex = src.slice(i + 1, close);
+            if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) throw new Error("bad unicode");
+            out += String.fromCodePoint(parseInt(hex, 16));
+            i = close + 1;
+          } else {
+            const hex = src.slice(i, i + 4);
+            if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Error("bad unicode");
+            out += String.fromCharCode(parseInt(hex, 16));
+            i += 4;
+          }
+        } else {
+          out += esc;
+        }
+      } else {
+        out += ch;
+      }
+    }
+    throw new Error("unterminated string");
+  };
+  const readIdent = () => {
+    const start = i;
+    if (!/[A-Za-z_$]/.test(src[i] || "")) return null;
+    i++;
+    while (i < n && /[A-Za-z0-9_$]/.test(src[i])) i++;
+    return src.slice(start, i);
+  };
+  const parseValue = () => {
+    skipWsComments();
+    if (i >= n) throw new Error("eof");
+    const ch = src[i];
+    if (ch === "{") return parseObject();
+    if (ch === "[") return parseArray();
+    if (ch === "\"" || ch === "\x27") return readString(ch);
+    if (ch === "-" || (ch >= "0" && ch <= "9")) {
+      const m = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(src.slice(i));
+      if (!m) throw new Error("bad number");
+      i += m[0].length;
+      return Number(m[0]);
+    }
+    const id = readIdent();
+    if (id === "true") return true;
+    if (id === "false") return false;
+    if (id === "null") return null;
+    throw new Error("unexpected token");
+  };
+  const parseArray = () => {
+    i++;
+    const arr = [];
+    while (true) {
+      skipWsComments();
+      if (src[i] === "]") { i++; return arr; }
+      arr.push(parseValue());
+      skipWsComments();
+      if (src[i] === ",") { i++; continue; }
+      if (src[i] === "]") { i++; return arr; }
+      throw new Error("expected , or ]");
+    }
+  };
+  const parseObject = () => {
+    i++;
+    const obj = Object.create(null);
+    while (true) {
+      skipWsComments();
+      if (src[i] === "}") { i++; return obj; }
+      let key;
+      if (src[i] === "\"" || src[i] === "\x27") key = readString(src[i]);
+      else {
+        key = readIdent();
+        if (key === null) throw new Error("expected key");
+      }
+      skipWsComments();
+      if (src[i] !== ":") throw new Error("expected :");
+      i++;
+      const val = parseValue();
+      if (key !== "__proto__") obj[key] = val;
+      skipWsComments();
+      if (src[i] === ",") { i++; continue; }
+      if (src[i] === "}") { i++; return obj; }
+      throw new Error("expected , or }");
+    }
+  };
+
+  skipWsComments();
+  if (src.startsWith("module", i)) {
+    const saved = i;
+    if (readIdent() === "module") {
+      skipWsComments();
+      if (src[i] !== ".") throw new Error("expected .");
+      i++;
+      skipWsComments();
+      if (readIdent() !== "exports") throw new Error("expected exports");
+      skipWsComments();
+      if (src[i] !== "=") throw new Error("expected =");
+      i++;
+    } else {
+      i = saved;
+    }
+  }
+  const cfg = parseValue();
+  skipWsComments();
+  if (src[i] === ";") { i++; skipWsComments(); }
+  if (i !== n) throw new Error("trailing tokens");
+
+  const app = cfg && Array.isArray(cfg.apps) ? cfg.apps[0] : null;
+  if (!app || typeof app !== "object") fail();
+  let port = "";
+  const rawPort = app.env && typeof app.env === "object" ? app.env.PORT : undefined;
+  if (rawPort !== undefined && rawPort !== null) {
+    const pStr = String(rawPort);
+    if (/^[1-9][0-9]{0,4}$/.test(pStr)) {
+      const pNum = Number(pStr);
+      if (pNum >= 1 && pNum <= 65535) port = pStr;
+    }
+  }
+  const hasDoppler = Array.isArray(app.args)
+    && app.args.filter((a) => typeof a === "string").join(" ").includes("doppler run");
+  process.stdout.write(`${port}|${hasDoppler ? "true" : "false"}\n`);
+} catch (e) {
+  fail();
+}
+' -- "$pm2_config" 2>/dev/null
+}
+
+# -----------------------------------------------------------------------------
+# write_ecosystem_config - Generate ecosystem.config.cjs via JSON serialization
+# -----------------------------------------------------------------------------
+write_ecosystem_config() {
+    local pm2_config="$1"
+    local env_name="$2"
+    local project_dir="$3"
+    local pm2_launch_cmd="$4"
+    local is_expo="$5"
+    local port="$6"
+    local is_astro_project="$7"
+
+    if command -v node >/dev/null 2>&1; then
+        printf '%s\0' "$env_name" "$project_dir" "$pm2_launch_cmd" "$is_expo" "$port" "$is_astro_project" | node -e '
+const fs = require("fs");
+const outPath = process.argv[1];
+const fields = fs.readFileSync(0, "utf8").split("\0");
+if (fields.length < 6) process.exit(1);
+const [name, cwd, launchCmd, isExpo, portRaw, isAstro] = fields;
+const app = {
+  name,
+  cwd,
+  script: "bash",
+  args: ["-lc", launchCmd],
+};
+if (isExpo === "true") {
+  app.autorestart = false;
+  app.watch = false;
+} else {
+  const port = Number(portRaw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    process.exit(1);
+  }
+  app.env = { PORT: port };
+  if (isAstro === "true") {
+    app.env.ASTRO_DEV_BACKGROUND = "0";
+  }
+  app.autorestart = true;
+  app.max_restarts = 3;
+  app.min_uptime = "10s";
+  app.restart_delay = 2000;
+  app.watch = false;
+}
+const content =
+  "module.exports = " +
+  JSON.stringify({ apps: [app] }, null, 2)
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029") +
+  ";\n";
+const tmpPath = `${outPath}.tmp.${process.pid}`;
+try {
+  fs.writeFileSync(tmpPath, content, "utf8");
+  fs.renameSync(tmpPath, outPath);
+} catch (err) {
+  try { fs.unlinkSync(tmpPath); } catch (_) {}
+  process.exit(1);
+}
+' -- "$pm2_config"
+    elif command -v python3 >/dev/null 2>&1; then
+        printf '%s\0' "$env_name" "$project_dir" "$pm2_launch_cmd" "$is_expo" "$port" "$is_astro_project" | python3 -c '
+import json, os, sys
+out_path = sys.argv[1]
+fields = sys.stdin.read().split("\0")
+if len(fields) < 6:
+    sys.exit(1)
+name, cwd, launch_cmd, is_expo, port_raw, is_astro = fields[:6]
+app = {"name": name, "cwd": cwd, "script": "bash", "args": ["-lc", launch_cmd]}
+if is_expo == "true":
+    app["autorestart"] = False
+    app["watch"] = False
+else:
+    port = int(port_raw)
+    if port < 1 or port > 65535:
+        sys.exit(1)
+    env = {"PORT": port}
+    if is_astro == "true":
+        env["ASTRO_DEV_BACKGROUND"] = "0"
+    app["env"] = env
+    app["autorestart"] = True
+    app["max_restarts"] = 3
+    app["min_uptime"] = "10s"
+    app["restart_delay"] = 2000
+    app["watch"] = False
+content = "module.exports = " + json.dumps({"apps": [app]}, indent=2) + ";\n"
+tmp_path = f"{out_path}.tmp.{os.getpid()}"
+try:
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    os.replace(tmp_path, out_path)
+except Exception:
+    try:
+        os.unlink(tmp_path)
+    except OSError:
+        pass
+    sys.exit(1)
+' "$pm2_config"
+    else
+        return 1
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# pm2_app_restart_count - Query restart_time for a PM2 app without interpolation
+# -----------------------------------------------------------------------------
+pm2_app_restart_count() {
+    local target_name="${1:-}"
+    [ -n "$target_name" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    pm2 jlist 2>/dev/null | python3 -c '
+import json, sys
+target = sys.argv[1]
+try:
+    apps = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+if not isinstance(apps, list):
+    sys.exit(0)
+for app in apps:
+    if isinstance(app, dict) and app.get("name") == target:
+        print(app.get("pm2_env", {}).get("restart_time", 0))
+' "$target_name" 2>/dev/null
+}
+
+# -----------------------------------------------------------------------------
+# _mcp_settings_merge_entry - Merge one MCP entry into .claude/settings.json
+# -----------------------------------------------------------------------------
+_mcp_settings_merge_entry() {
+    local settings_file="$1"
+    local server_name="$2"
+    local disable_server="$3"
+    local mode="$4"
+    shift 4
+    local tmp_file
+    tmp_file=$(mktemp) || return 1
+    if python3 -c '
+import json, sys
+settings_path, server_name, disable_server, mode = sys.argv[1:5]
+rest = sys.argv[5:]
+with open(settings_path, "r", encoding="utf-8") as f:
+    cfg = json.load(f)
+if mode == "command":
+    entry = {"command": rest[0], "args": rest[1:]}
+elif mode == "url":
+    entry = {"url": rest[0]}
+else:
+    sys.exit(1)
+cfg.setdefault("mcpServers", {})[server_name] = entry
+if disable_server == "1":
+    disabled = cfg.setdefault("disabledMcpServers", [])
+    if server_name not in disabled:
+        disabled.append(server_name)
+print(json.dumps(cfg, indent=2))
+' "$settings_file" "$server_name" "$disable_server" "$mode" "$@" > "$tmp_file"; then
+        mv "$tmp_file" "$settings_file"
+    else
+        rm -f "$tmp_file"
+        return 1
+    fi
+}
+
+# -----------------------------------------------------------------------------
 # env_start - Start a development environment with PM2 + Flox
 #
 # Description:
@@ -8069,7 +8420,7 @@ env_start() {
                 || [ -f "$project_dir/requirements-dev.txt" ] && req_file="requirements-dev.txt" \
                 || [ -f "$project_dir/requirements.txt" ] && req_file="requirements.txt"
                 if [ -n "$req_file" ]; then
-                    flox activate --dir "$environment_root" -- bash -lc "cd '$project_dir' && source venv/bin/activate && pip install -r '$req_file' 2>&1 | tail -3" 2>/dev/null || true
+                    flox activate --dir "$environment_root" -- bash -lc 'cd -- "$1" && source venv/bin/activate && pip install -r "$2" 2>&1 | tail -3' _ "$project_dir" "$req_file" 2>/dev/null || true
                 fi
                 echo -e "${GREEN}✅ Venv Python créé et dépendances installées${NC}"
             else
@@ -8166,25 +8517,14 @@ env_start() {
         error "SHIPGLOWS_ENV_PORT doit être un port entre 1024 et 65535"
         return 1
     fi
-    # Check for existing port and doppler in ecosystem.config.cjs - PROPER PARSING
+    # Check for existing port and doppler in ecosystem.config.cjs - static non-executing parse
     if [ -f "$pm2_config" ]; then
-        # Use Node.js to properly parse the config file
-        local config_data=$(node -e "
-            try {
-                const cfg = require('$pm2_config');
-                const app = cfg.apps[0];
-                const port = app.env && app.env.PORT ? app.env.PORT : '';
-                const hasDoppler = app.args && Array.isArray(app.args) && app.args.join(' ').includes('doppler run');
-                console.log(JSON.stringify({ port: port, hasDoppler: hasDoppler }));
-            } catch (e) {
-                console.log(JSON.stringify({ port: '', hasDoppler: false }));
-            }
-        " 2>/dev/null)
-
+        local config_data="" parsed_port="" parsed_has_doppler="false"
+        config_data="$(parse_ecosystem_config_static "$pm2_config" 2>/dev/null || true)"
         if [ -n "$config_data" ]; then
-            port=$(echo "$config_data" | python3 -c "import sys, json; d = json.load(sys.stdin); print(d.get('port', ''))" 2>/dev/null)
-            local has_doppler=$(echo "$config_data" | python3 -c "import sys, json; d = json.load(sys.stdin); print('true' if d.get('hasDoppler') else 'false')" 2>/dev/null)
-            if [ "$has_doppler" = "true" ]; then
+            IFS='|' read -r parsed_port parsed_has_doppler <<< "$config_data"
+            port="$parsed_port"
+            if [ "$parsed_has_doppler" = "true" ]; then
                 doppler_prefix="doppler run -- "
                 doppler_enabled=true
             fi
@@ -8299,51 +8639,8 @@ env_start() {
         # literal filename (for example, './venv/bin/python main.py').
         pm2_launch_cmd="$runtime_cmd"
     fi
-    local pm2_launch_js
-    pm2_launch_js=$(printf "%s" "$pm2_launch_cmd" | sed 's/"/\\"/g')
-
-    local generated_env_block="      PORT: $port"
-    if [ "$is_astro_project" = "true" ]; then
-        generated_env_block="$generated_env_block,
-      ASTRO_DEV_BACKGROUND: \"0\""
-    fi
-
-    # Create persistent ecosystem file (Expo has no PORT)
-    if [ "$is_expo" = "true" ]; then
-        cat > "$pm2_config" <<EOF
-module.exports = {
-  apps: [{
-    name: "$env_name",
-    cwd: "$project_dir",
-    script: "bash",
-    args: ["-lc", "$pm2_launch_js"],
-    autorestart: false,
-    watch: false
-  }]
-};
-EOF
-    else
-        cat > "$pm2_config" <<EOF
-module.exports = {
-  apps: [{
-    name: "$env_name",
-    cwd: "$project_dir",
-    script: "bash",
-    args: ["-lc", "$pm2_launch_js"],
-    env: {
-$generated_env_block
-    },
-    autorestart: true,
-    max_restarts: 3,
-    min_uptime: "10s",
-    restart_delay: 2000,
-    watch: false
-  }]
-};
-EOF
-    fi
-
-    if [ ! -f "$pm2_config" ]; then
+    # Create persistent ecosystem file via JSON serialization (Expo has no PORT)
+    if ! write_ecosystem_config "$pm2_config" "$env_name" "$project_dir" "$pm2_launch_cmd" "$is_expo" "$port" "$is_astro_project" || [ ! -f "$pm2_config" ]; then
         error "Impossible de créer $pm2_config"
         return 1
     fi
@@ -8353,16 +8650,7 @@ EOF
     # Check existing process for excessive restarts before deleting it
     local old_name="$env_name"
     local old_restarts
-    old_restarts=$(pm2 jlist 2>/dev/null | python3 -c "
-import json, sys
-try:
-    apps = json.load(sys.stdin)
-except:
-    sys.exit(0)
-for app in apps:
-    if app.get('name') == '$old_name':
-        print(app.get('pm2_env', {}).get('restart_time', 0))
-" 2>/dev/null)
+    old_restarts=$(pm2_app_restart_count "$old_name")
     if [ -n "$old_restarts" ] && [ "$old_restarts" -gt 10 ]; then
         echo -e "${RED}⚠️  ATTENTION: $env_name avait déjà $old_restarts redémarrages avant ton action. Consulte les logs: pm2 logs $env_name${NC}"
     fi
@@ -8414,16 +8702,7 @@ for app in apps:
 
     # Quick post-start check: verify process didn't crash immediately
     local new_restarts
-    new_restarts=$(pm2 jlist 2>/dev/null | python3 -c "
-import json, sys
-try:
-    apps = json.load(sys.stdin)
-except:
-    sys.exit(0)
-for app in apps:
-    if app.get('name') == '$env_name':
-        print(app.get('pm2_env', {}).get('restart_time', 0))
-" 2>/dev/null)
+    new_restarts=$(pm2_app_restart_count "$env_name")
     if [ -n "$new_restarts" ] && [ "$new_restarts" -gt 0 ]; then
         echo -e "${RED}⚠️  $env_name a déjà redémarré $new_restarts fois après démarrage. Consulte: pm2 logs $env_name${NC}"
     fi
@@ -10033,16 +10312,7 @@ env_restart() {
         fi
 
         local restarted_restarts=""
-        restarted_restarts=$(pm2 jlist 2>/dev/null | python3 -c "
-import json, sys
-try:
-    apps = json.load(sys.stdin)
-except:
-    sys.exit(0)
-for app in apps:
-    if app.get('name') == '$env_name':
-        print(app.get('pm2_env', {}).get('restart_time', 0))
-" 2>/dev/null)
+        restarted_restarts=$(pm2_app_restart_count "$env_name")
         if [ -n "$restarted_restarts" ] && [ "$restarted_restarts" -gt 0 ]; then
             echo -e "${YELLOW}⚠️  $env_name a redémarré $restarted_restarts fois après le restart demandé — l'app est en crash loop${NC}"
             echo -e "${BLUE}📋 Logs récents:${NC}"
@@ -10300,100 +10570,40 @@ MCP_EOF
             log INFO "Configured project MCPs for $project_name"
         elif ! grep -q "codebase-mcp" "$settings_file"; then
             # settings.json exists but no codebase entry — merge it
-            local tmp_file
-            tmp_file=$(mktemp)
-            python3 -c "
-import json, sys
-with open('$settings_file') as f:
-    cfg = json.load(f)
-cfg.setdefault('mcpServers', {})['codebase'] = {
-    'command': 'python3',
-    'args': ['$mcp_server', '$project_dir']
-}
-disabled = cfg.setdefault('disabledMcpServers', [])
-if 'codebase' not in disabled:
-    disabled.append('codebase')
-print(json.dumps(cfg, indent=2))
-" > "$tmp_file" && mv "$tmp_file" "$settings_file"
-            changed=1
-            log INFO "Merged codebase-mcp into existing settings.json for $project_name"
+            if _mcp_settings_merge_entry "$settings_file" "codebase" "1" "command" "python3" "$mcp_server" "$project_dir"; then
+                changed=1
+                log INFO "Merged codebase-mcp into existing settings.json for $project_name"
+            fi
         fi
         if ! grep -q '"context7"' "$settings_file"; then
-            local tmp_file
-            tmp_file=$(mktemp)
-            python3 -c "
-import json, sys
-with open('$settings_file') as f:
-    cfg = json.load(f)
-cfg.setdefault('mcpServers', {})['context7'] = {
-    'command': 'npx',
-    'args': ['-y', '@upstash/context7-mcp@latest']
-}
-print(json.dumps(cfg, indent=2))
-" > "$tmp_file" && mv "$tmp_file" "$settings_file"
-            changed=1
-            log INFO "Merged Context7 MCP into existing settings.json for $project_name"
+            if _mcp_settings_merge_entry "$settings_file" "context7" "0" "command" "npx" "-y" "@upstash/context7-mcp@latest"; then
+                changed=1
+                log INFO "Merged Context7 MCP into existing settings.json for $project_name"
+            fi
         fi
         if [ "$enable_clerk_mcp" -eq 1 ] && ! grep -q '"clerk"' "$settings_file"; then
-            local tmp_file
-            tmp_file=$(mktemp)
-            python3 -c "
-import json, sys
-with open('$settings_file') as f:
-    cfg = json.load(f)
-cfg.setdefault('mcpServers', {})['clerk'] = {
-    'url': 'https://mcp.clerk.com/mcp'
-}
-print(json.dumps(cfg, indent=2))
-" > "$tmp_file" && mv "$tmp_file" "$settings_file"
-            changed=1
-            log INFO "Merged Clerk MCP into existing settings.json for $project_name"
+            if _mcp_settings_merge_entry "$settings_file" "clerk" "0" "url" "https://mcp.clerk.com/mcp"; then
+                changed=1
+                log INFO "Merged Clerk MCP into existing settings.json for $project_name"
+            fi
         fi
         if [ "$enable_vercel_mcp" -eq 1 ] && ! grep -q '"vercel"' "$settings_file"; then
-            local tmp_file
-            tmp_file=$(mktemp)
-            python3 -c "
-import json, sys
-with open('$settings_file') as f:
-    cfg = json.load(f)
-cfg.setdefault('mcpServers', {})['vercel'] = {
-    'url': 'https://mcp.vercel.com'
-}
-print(json.dumps(cfg, indent=2))
-" > "$tmp_file" && mv "$tmp_file" "$settings_file"
-            changed=1
-            log INFO "Merged Vercel MCP into existing settings.json for $project_name"
+            if _mcp_settings_merge_entry "$settings_file" "vercel" "0" "url" "https://mcp.vercel.com"; then
+                changed=1
+                log INFO "Merged Vercel MCP into existing settings.json for $project_name"
+            fi
         fi
         if [ "$enable_convex_mcp" -eq 1 ] && ! grep -q '"convex"' "$settings_file"; then
-            local tmp_file
-            tmp_file=$(mktemp)
-            python3 -c "
-import json, sys
-with open('$settings_file') as f:
-    cfg = json.load(f)
-cfg.setdefault('mcpServers', {})['convex'] = {
-    'command': 'npx',
-    'args': ['-y', 'convex@latest', 'mcp', 'start']
-}
-print(json.dumps(cfg, indent=2))
-" > "$tmp_file" && mv "$tmp_file" "$settings_file"
-            changed=1
-            log INFO "Merged Convex MCP into existing settings.json for $project_name"
+            if _mcp_settings_merge_entry "$settings_file" "convex" "0" "command" "npx" "-y" "convex@latest" "mcp" "start"; then
+                changed=1
+                log INFO "Merged Convex MCP into existing settings.json for $project_name"
+            fi
         fi
         if [ "$enable_supabase_mcp" -eq 1 ] && ! grep -q '"supabase"' "$settings_file"; then
-            local tmp_file
-            tmp_file=$(mktemp)
-            python3 -c "
-import json, sys
-with open('$settings_file') as f:
-    cfg = json.load(f)
-cfg.setdefault('mcpServers', {})['supabase'] = {
-    'url': 'https://mcp.supabase.com/mcp'
-}
-print(json.dumps(cfg, indent=2))
-" > "$tmp_file" && mv "$tmp_file" "$settings_file"
-            changed=1
-            log INFO "Merged Supabase MCP into existing settings.json for $project_name"
+            if _mcp_settings_merge_entry "$settings_file" "supabase" "0" "url" "https://mcp.supabase.com/mcp"; then
+                changed=1
+                log INFO "Merged Supabase MCP into existing settings.json for $project_name"
+            fi
         fi
     fi
 

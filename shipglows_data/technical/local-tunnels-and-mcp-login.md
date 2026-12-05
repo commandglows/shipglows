@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-10-20"
+updated: "2026-12-05"
 status: reviewed
 source_skill: sg-start
 scope: local-tunnels-and-mcp-login
@@ -37,6 +37,7 @@ evidence:
   - "Native Windows PowerShell bootstrap and one-port OpenSSH tunnel proved on a Shadow PC on 2026-08-01."
   - "Password-to-key promotion now writes a managed OpenSSH identity include so direct SSH and Mosh use the verified key."
   - "Fail-closed public preview checklist kept from the abandoned FRP preview tunnel POC (2026-10-20)."
+  - "Strict HTTPS OAuth URL validation and powershell.exe env-var browser handoff replacing cmd.exe /c (2026-12-05)."
 next_review: "2026-06-01"
 next_step: "Define the native Windows urls-menu parity contract before implementation."
 ---
@@ -197,6 +198,7 @@ shipglows-turso-ssh
   blocking on hidden prompts. Password SSH opens a local OpenSSH master session
   first, then all commands and background tunnels reuse it through a protected
   control socket for eight hours; the password is never saved by ShipGlows.
+- OAuth URLs passed to local browser openers must pass strict `https://` character, authority, and DNS-host validation (`validate_oauth_url`, with optional `SHIPGLOWS_OAUTH_ALLOWED_HOSTS`) before display or launch; on Windows/WSL, URLs hand off via `SHIPGLOWS_OAUTH_URL` (`WSLENV`) to `powershell.exe -NoProfile -Command 'Start-Process -- $env:SHIPGLOWS_OAUTH_URL'` and never through `cmd.exe /c`.
 - The startup session scan is operator feedback only; set `SHIPGLOWS_NO_ANIMATION=1` to disable the animated TTY loader.
 - Local menu screens should use the shared local header treatment:
   `ShipGlows DevServer` in yellow, padded boxed header, then the screen title.
@@ -254,6 +256,7 @@ refuse to expose rather than degrade:
 ```bash
 bash -n local/local.sh local/dev-tunnel.sh local/mcp-login.sh local/clerk-login.sh local/blacksmith-login.sh local/turso-login.sh local/turso-ssh.sh local/remote-helpers.sh local/install.sh
 bash tests/local/ssh-key-promotion.sh
+bash tests/local/oauth-browser-security.sh
 bash tests/local/install-termux.sh
 rg -n "validate_connection_target|validate_identity_file|check_local_port_free|parse_mcp_oauth_port_from_text|parse_clerk_oauth_port_from_text|shipglows-clerk-login|shipglows-turso-login|shipglows-turso-ssh" local/
 ```

@@ -10,7 +10,7 @@ import os
 import re
 import json
 import asyncio
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from datetime import datetime, timezone
 import sys as _sys
 
@@ -57,6 +57,10 @@ STOP_WORDS = {
     "make", "show", "this", "that", "it", "is", "are", "was", "be", "do", "how",
 }
 
+SENSITIVE_EXTS = {".pem", ".key", ".p12", ".jks", ".pfx", ".age"}
+SENSITIVE_DIRS = {".git", "secrets", ".secrets", ".ssh"}
+SENSITIVE_KEY_NAMES = {"age.key", "age-keys.txt", "sops.key", "id_rsa", "id_ed25519", "id_ecdsa"}
+
 # Token budget
 TURN_READ_BUDGET = 18000
 HARD_MAX_READ_CHARS = 4000
@@ -80,22 +84,105 @@ def detect_framework(root: Path) -> str:
     return "generic"
 
 
+def _is_sensitive_path(rel_posix: str) -> bool:
+    """Return True if a relative POSIX path targets secrets, keys, or VCS metadata."""
+    parts = [p.lower() for p in rel_posix.split("/") if p not in ("", ".")]
+    if not parts:
+        return True
+    if any(part in SENSITIVE_DIRS for part in parts):
+        return True
+    if any("credentials" in part for part in parts):
+        return True
+    name = parts[-1]
+    if name == ".env" or name.startswith(".env."):
+        return True
+    if any(name.endswith(ext) for ext in SENSITIVE_EXTS):
+        return True
+    if (
+        ".sops." in name
+        or name.endswith(".sops")
+        or ".decrypted." in name
+        or name.endswith(".decrypted")
+        or name in SENSITIVE_KEY_NAMES
+        or (name == "keys.txt" and ("age" in parts[:-1] or "sops" in parts[:-1]))
+    ):
+        return True
+    return False
+
+
+def _resolve_contained_path(root: Path, file_path: str) -> Path:
+    """Resolve a relative project path strictly inside root, denying sensitive files."""
+    if not isinstance(file_path, str):
+        raise ValueError("File path must be a string.")
+    raw = file_path.strip()
+    if not raw or "\x00" in file_path:
+        raise ValueError("Empty path or NUL byte is not allowed.")
+    if (
+        raw.startswith(("/", "\\"))
+        or Path(raw).is_absolute()
+        or PurePosixPath(raw).is_absolute()
+        or PureWindowsPath(raw).is_absolute()
+        or bool(PureWindowsPath(raw).drive)
+    ):
+        raise ValueError(f"Absolute or drive-qualified path is not allowed: {file_path}")
+
+    normalized = raw.replace("\\", "/")
+    rel_candidate = PurePosixPath(normalized)
+    root_resolved = root.resolve()
+    candidate = root_resolved / rel_candidate
+    resolved = candidate.resolve(strict=False)
+
+    if not resolved.is_relative_to(root_resolved) or resolved == root_resolved:
+        raise ValueError(f"Path escapes project root: {file_path}")
+
+    rel_resolved_posix = resolved.relative_to(root_resolved).as_posix()
+    if _is_sensitive_path(rel_resolved_posix) or _is_sensitive_path(rel_candidate.as_posix()):
+        raise ValueError(f"Access to sensitive file is denied: {file_path}")
+
+    return resolved
+
+
+def _normalize_rel_key(root: Path, file_path: str) -> str:
+    """Normalize a project-relative path key consistently across callers and caches."""
+    try:
+        p = _resolve_contained_path(root, file_path)
+        return p.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return PurePosixPath(str(file_path).replace("\\", "/")).as_posix()
+
+
 def walk_files(root: Path, exts: set = None) -> list:
+    root_resolved = root.resolve()
+    skip_dirs = IGNORE_DIRS | SENSITIVE_DIRS
     results = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in IGNORE_DIRS]
+    for dirpath, dirnames, filenames in os.walk(root_resolved):
+        dirnames[:] = [
+            d for d in dirnames
+            if d not in skip_dirs and not (Path(dirpath) / d).is_symlink()
+        ]
         for f in filenames:
             p = Path(dirpath) / f
-            if exts is None or p.suffix in exts:
-                results.append(p)
+            if exts is not None and p.suffix not in exts:
+                continue
+            resolved = p.resolve(strict=False)
+            if not resolved.is_relative_to(root_resolved):
+                continue
+            rel_raw = p.relative_to(root_resolved).as_posix()
+            rel_res = resolved.relative_to(root_resolved).as_posix()
+            if _is_sensitive_path(rel_raw) or _is_sensitive_path(rel_res):
+                continue
+            results.append(p)
     return results
 
 
 def rel(path: Path, root: Path) -> str:
     try:
-        return str(path.relative_to(root))
+        return path.relative_to(root).as_posix()
     except ValueError:
-        return str(path)
+        try:
+            return path.resolve(strict=False).relative_to(root.resolve()).as_posix()
+        except ValueError:
+            return path.as_posix()
 
 
 def query_terms(query: str) -> list:
@@ -306,27 +393,36 @@ class SymbolIndex:
         self._cache = {}  # rel_path -> {name: (start, end)}
 
     def get_symbols(self, file_path: str) -> dict:
-        if file_path in self._cache:
-            return self._cache[file_path]
-        p = self.root / file_path
-        if not p.exists():
+        try:
+            p = _resolve_contained_path(self.root, file_path)
+        except ValueError:
+            return {}
+        norm_rel = p.relative_to(self.root.resolve()).as_posix()
+        if norm_rel in self._cache:
+            return self._cache[norm_rel]
+        if not p.is_file():
             return {}
         try:
             content = p.read_text(encoding="utf-8", errors="ignore")
             syms = extract_symbols(content, p.suffix)
-            self._cache[file_path] = syms
+            self._cache[norm_rel] = syms
             return syms
         except Exception:
             return {}
 
     def list_symbols(self, file_path: str) -> str:
-        syms = self.get_symbols(file_path)
+        try:
+            p = _resolve_contained_path(self.root, file_path)
+        except ValueError as e:
+            return f"Access denied: {e}"
+        norm_rel = p.relative_to(self.root.resolve()).as_posix()
+        syms = self.get_symbols(norm_rel)
         if not syms:
-            return f"No symbols found in {file_path}"
-        lines = [f"Symbols in {file_path}:"]
+            return f"No symbols found in {norm_rel}"
+        lines = [f"Symbols in {norm_rel}:"]
         for name, (start, end) in sorted(syms.items(), key=lambda x: x[1][0]):
             lines.append(f"  L{start+1}-{end+1}  {name}")
-        lines.append(f"\nUse context_read with '{file_path}::{name}' to read just that symbol.")
+        lines.append(f"\nUse context_read with '{norm_rel}::{name}' to read just that symbol.")
         return "\n".join(lines)
 
     def read_symbol(self, file_path: str, symbol: str, content_lines: list) -> tuple:
@@ -560,18 +656,25 @@ def tool_find_usages(root: Path, component: str) -> str:
 
 
 def tool_get_imports(root: Path, file_path: str) -> str:
-    p = root / file_path
-    if not p.exists():
-        matches = [f for f in walk_files(root, TEXT_EXTS) if file_path in str(f)]
+    try:
+        p = _resolve_contained_path(root, file_path)
+    except ValueError as e:
+        return f"Access denied: {e}"
+    if not p.is_file():
+        needle = PurePosixPath(file_path.replace("\\", "/")).as_posix()
+        matches = [f for f in walk_files(root, TEXT_EXTS) if needle in rel(f, root)]
         if not matches:
             return f"File not found: {file_path}"
-        p = matches[0]
+        try:
+            p = _resolve_contained_path(root, rel(matches[0], root))
+        except ValueError as e:
+            return f"Access denied: {e}"
     try:
-        content = p.read_text(errors="ignore")
+        content = p.read_text(encoding="utf-8", errors="ignore")
     except Exception as e:
         return f"Error reading file: {e}"
     imports = sorted({m.group(1) or m.group(2) or m.group(3) for m in IMPORT_RE.finditer(content) if m.group(1) or m.group(2) or m.group(3)})
-    return f"Imports in {rel(p, root)}:\n" + "\n".join(f"  {i}" for i in imports) if imports else f"No imports found in {file_path}"
+    return f"Imports in {rel(p, root)}:\n" + "\n".join(f"  {i}" for i in imports) if imports else f"No imports found in {rel(p, root)}"
 
 
 def tool_list_pages(root: Path, framework: str) -> str:
@@ -711,6 +814,20 @@ def tool_context_read(root: Path, session: SessionState, sym_index: SymbolIndex,
     max_chars = min(max_chars or HARD_MAX_READ_CHARS, HARD_MAX_READ_CHARS)
     terms = query_terms(query)
 
+    # ② SYMBOL NOTATION: file::symbol
+    symbol = None
+    file_path = file_ref
+    if "::" in file_ref:
+        file_path, symbol = file_ref.split("::", 1)
+
+    try:
+        p = _resolve_contained_path(root, file_path)
+    except ValueError as e:
+        return f"Access denied: {e}"
+
+    norm_rel = p.relative_to(root.resolve()).as_posix()
+    norm_ref = f"{norm_rel}::{symbol}" if symbol else norm_rel
+
     # Budget
     remaining = TURN_READ_BUDGET - session.turn_used_chars
     if remaining <= 0:
@@ -718,43 +835,36 @@ def tool_context_read(root: Path, session: SessionState, sym_index: SymbolIndex,
     granted = min(max_chars, remaining)
 
     # Dedup
-    dedupe_key = f"{file_ref}|{query}"
+    dedupe_key = f"{norm_ref}|{query}"
     if dedupe_key in session.turn_seen_reads:
         return f"[Already read this turn — preview]\n{session.turn_seen_reads[dedupe_key][:400]}"
-
-    # ② SYMBOL NOTATION: file::symbol
-    symbol = None
-    file_path = file_ref
-    if "::" in file_ref:
-        file_path, symbol = file_ref.split("::", 1)
 
     # Cross-turn cache (only for full files, not symbol reads)
     if not symbol:
         g = session.load_action_graph()
-        meta = g.get("files", {}).get(file_path, {})
+        meta = g.get("files", {}).get(norm_rel, {})
         if meta and meta.get("cached_content") and set(meta.get("query_terms", [])) & set(terms):
             cached = meta["cached_content"][:granted]
-            session.record_action("read_cache_hit", {"file": file_path, "query": query})
-            return f"[Cached]\n{file_path}:\n{cached}\n\n({meta.get('cached_chars',0):,} chars total)"
+            session.record_action("read_cache_hit", {"file": norm_rel, "query": query})
+            return f"[Cached]\n{norm_rel}:\n{cached}\n\n({meta.get('cached_chars',0):,} chars total)"
 
     # Read file
-    p = root / file_path
-    if not p.exists():
-        return f"File not found: {file_path}"
+    if not p.is_file():
+        return f"File not found: {norm_rel}"
     try:
         text = p.read_text(encoding="utf-8", errors="ignore")
     except Exception as e:
-        return f"Error reading {file_path}: {e}"
+        return f"Error reading {norm_rel}: {e}"
 
     content_lines = text.splitlines()
 
     # Symbol extraction
     if symbol:
-        excerpt, line_start, line_end = sym_index.read_symbol(file_path, symbol, content_lines)
+        excerpt, line_start, line_end = sym_index.read_symbol(norm_rel, symbol, content_lines)
         if excerpt is None:
             # Symbol not found — list available symbols
-            available = sym_index.list_symbols(file_path)
-            return f"Symbol '{symbol}' not found in {file_path}.\n\n{available}"
+            available = sym_index.list_symbols(norm_rel)
+            return f"Symbol '{symbol}' not found in {norm_rel}.\n\n{available}"
         text = excerpt
         mode = f"symbol:{symbol} (L{line_start}-{line_end})"
     elif len(text) > granted:
@@ -766,11 +876,11 @@ def tool_context_read(root: Path, session: SessionState, sym_index: SymbolIndex,
     session.turn_used_chars += len(text)
     session.turn_seen_reads[dedupe_key] = text[:200]
     if not symbol:
-        session.record_file_read(file_path, terms, text)
-    session.record_action("read", {"file": file_ref, "query": query, "mode": mode})
+        session.record_file_read(norm_rel, terms, text)
+    session.record_action("read", {"file": norm_ref, "query": query, "mode": mode})
 
     budget_left = TURN_READ_BUDGET - session.turn_used_chars
-    return f"[{mode}] {file_ref} ({len(text):,} chars | budget left: {budget_left:,})\n\n{text}"
+    return f"[{mode}] {norm_ref} ({len(text):,} chars | budget left: {budget_left:,})\n\n{text}"
 
 
 def tool_list_symbols(sym_index: SymbolIndex, file_path: str) -> str:
@@ -778,12 +888,13 @@ def tool_list_symbols(sym_index: SymbolIndex, file_path: str) -> str:
 
 
 def tool_context_register_edit(session: SessionState, files: list, summary: str) -> str:
-    for f in files:
+    norm_files = [_normalize_rel_key(session.root, f) for f in files]
+    for f in norm_files:
         session.record_file_edit(f)
     if summary:
-        session.record_decision(summary, files)
-    session.record_action("edit", {"files": files, "summary": summary})
-    return f"Registered edit: {', '.join(files)}\nDecision: {summary}\nCache invalidated."
+        session.record_decision(summary, norm_files)
+    session.record_action("edit", {"files": norm_files, "summary": summary})
+    return f"Registered edit: {', '.join(norm_files)}\nDecision: {summary}\nCache invalidated."
 
 
 def tool_context_decide(session: SessionState, decision: str, files: list) -> str:
@@ -793,7 +904,8 @@ def tool_context_decide(session: SessionState, decision: str, files: list) -> st
 
 def tool_context_invalidate(session: SessionState, files: list) -> str:
     g = session.load_action_graph()
-    cleared = [f for f in files if f in g.get("files", {})]
+    norm_files = [_normalize_rel_key(session.root, f) for f in files]
+    cleared = [f for f in norm_files if f in g.get("files", {})]
     for f in cleared:
         g["files"].pop(f)
         session.file_cache.pop(f, None)
@@ -941,7 +1053,6 @@ def main():
                 result = tool_list_content(root)
             elif name == "search_content":
                 result = tool_search_content(root, arguments["query"])
-            else:
             elif name == "zone_memory_lookup":
                 result = tool_zone_memory_lookup(root, arguments.get("paths", []))
             elif name == "precommit_impact_check":

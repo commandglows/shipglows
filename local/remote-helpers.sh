@@ -711,6 +711,83 @@ remote_turso_command() {
 }
 
 # -----------------------------------------------------------------------------
+# validate_oauth_url — Strictly validate an HTTPS OAuth URL before display/open
+#
+# Arguments:
+#   $1 — Candidate URL
+# -----------------------------------------------------------------------------
+validate_oauth_url() {
+    local url="${1:-}"
+    [ -n "$url" ] || return 1
+
+    # Reject whitespace, control chars, quotes, backticks, backslashes, angle brackets
+    if ! (
+        export LC_ALL=C
+        case "$url" in
+            *[[:space:]]*|*[[:cntrl:]]*|*\"*|*\'*|*\`*|*\\*|*\<*|*\>*)
+                exit 1
+                ;;
+        esac
+        url_re='^https://[]A-Za-z0-9._~:/?#[@!$&()*+,;=%-]+$'
+        [[ "$url" =~ $url_re ]]
+    ); then
+        return 1
+    fi
+
+    local without_scheme authority host port
+    without_scheme="${url#https://}"
+    authority="${without_scheme%%[/?#]*}"
+    [ -n "$authority" ] || return 1
+
+    # Reject userinfo (@) in authority to prevent host spoofing
+    case "$authority" in
+        *@*) return 1 ;;
+    esac
+
+    if [[ "$authority" == *:* ]]; then
+        host="${authority%%:*}"
+        port="${authority#*:}"
+        [[ "$port" =~ ^[0-9]{1,5}$ ]] || return 1
+        [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || return 1
+    else
+        host="$authority"
+    fi
+
+    if ! (
+        export LC_ALL=C
+        host_re='^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$'
+        [[ "$host" =~ $host_re ]]
+    ); then
+        return 1
+    fi
+
+    local allowed_hosts="${SHIPGLOWS_OAUTH_ALLOWED_HOSTS:-}"
+    if [ -n "$allowed_hosts" ]; then
+        local host_lc entry entry_lc matched=0
+        local -a allow_list=()
+        host_lc="$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')"
+        IFS=',' read -r -a allow_list <<< "$allowed_hosts"
+        for entry in "${allow_list[@]}"; do
+            entry_lc="$(printf '%s' "$entry" | tr '[:upper:]' '[:lower:]' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
+            [ -n "$entry_lc" ] || continue
+            if [[ "$entry_lc" == \*.* ]]; then
+                local suffix="${entry_lc#\*}"
+                if [[ "$host_lc" == *"$suffix" ]] && [ "$host_lc" != "${suffix#.}" ]; then
+                    matched=1
+                    break
+                fi
+            elif [ "$host_lc" = "$entry_lc" ]; then
+                matched=1
+                break
+            fi
+        done
+        [ "$matched" -eq 1 ] || return 1
+    fi
+
+    return 0
+}
+
+# -----------------------------------------------------------------------------
 # open_browser_or_print — Open URL in local browser or print it
 #
 # Arguments:
@@ -720,6 +797,12 @@ remote_turso_command() {
 open_browser_or_print() {
     local oauth_url="$1"
     local label="${2:-OAuth}"
+
+    if ! validate_oauth_url "$oauth_url"; then
+        echo -e "${RED}✗ URL ${label} invalide ou non HTTPS — ouverture automatique refusée.${NC}" >&2
+        return 1
+    fi
+
     echo -e "${BLUE}🌐 URL ${label}:${NC}"
     echo "$oauth_url"
     echo ""
@@ -733,9 +816,13 @@ open_browser_or_print() {
     elif command -v wslview >/dev/null 2>&1; then
         wslview "$oauth_url" >/dev/null 2>&1 || true
         echo -e "${GREEN}✓ Navigateur ouvert via wslview${NC}"
-    elif command -v cmd.exe >/dev/null 2>&1; then
-        cmd.exe /c start "" "$oauth_url" >/dev/null 2>&1 || true
-        echo -e "${GREEN}✓ Navigateur ouvert via cmd.exe${NC}"
+    elif command -v powershell.exe >/dev/null 2>&1; then
+        SHIPGLOWS_OAUTH_URL="$oauth_url" WSLENV="${WSLENV:+$WSLENV:}SHIPGLOWS_OAUTH_URL" \
+            powershell.exe -NoProfile -Command 'Start-Process -- $env:SHIPGLOWS_OAUTH_URL' >/dev/null 2>&1 || true
+        echo -e "${GREEN}✓ Navigateur ouvert via powershell.exe${NC}"
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 -m webbrowser "$oauth_url" >/dev/null 2>&1 || true
+        echo -e "${GREEN}✓ Navigateur ouvert via python3${NC}"
     else
         echo -e "${YELLOW}⚠ Aucun opener auto détecté.${NC}"
         echo -e "${YELLOW}  Ouvre l'URL ci-dessus manuellement dans ton navigateur local.${NC}"

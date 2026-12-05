@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.51.0"
+artifact_version: "1.52.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-05"
@@ -109,6 +109,7 @@ evidence:
   - "Native Windows project discovery now uses one cached linear catalogue shared by every dashboard and picker, while the registry remains authoritative for live state."
   - "CommunityGlows regression 2026-08-24: Windows infers Node, pnpm, Cargo and Tauri from native manifests, reports Linux-only Flox explicitly, and returns semantic non-ready exit codes."
   - "GSC CLI ownership and navigation now point to the canonical implementation and its focused usage/security guide."
+  - "2026-12-05: hardened cli/lib.sh PM2 ecosystem inspection (static non-executing parser), JSON-serialized generation, and argv/stdin parameter passing across Python/Node/Bash helpers."
 next_review: "2027-06-05"
 next_step: "/sg-docs technical audit runtime-cli"
 ---
@@ -1136,7 +1137,7 @@ package binaries.
   instead of returning like completed actions.
 - Subcommand screen headers should use `ui_screen_header` rather than
   hand-counted rules or direct `ui_box_header` calls.
-- Generated ecosystem/runtime config is not the hand-edited source of truth.
+- Generated ecosystem/runtime config is not the hand-edited source of truth; `cli/lib.sh` reads `ecosystem.config.cjs` through a static non-executing literal parser (`parse_ecosystem_config_static`, never `require()`), writes it via JSON serialization (`write_ecosystem_config`), and passes dynamic paths/names to Python/Node/Bash helpers via `argv`/stdin rather than string interpolation.
 - PM2 identities for generic monorepo surfaces are derived as
   `<parent-project>_<role>` for `app`, `site`, `lab`, and `worker`; already
   specific directory names remain unchanged. Every lifecycle operation must
@@ -1232,6 +1233,7 @@ locale et limites du mode readonly](readwise-cli.md). Ce projet utilise le choix
 
 ```bash
 bash -n cli/shipglows.sh cli/lib.sh cli/config.sh
+bash tests/cli/ecosystem-security.sh
 tests/cli/environment-remove.sh
 tests/runtime/flox-provisioning.sh
 rg -n "invalidate_pm2_cache" cli/lib.sh

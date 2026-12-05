@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-05"
@@ -23,6 +23,7 @@ supersedes: []
 evidence:
   - "tools/codebase-mcp/README.md, TIPS.md, and server.py inventory."
   - "21 MCP tools including zone_memory_lookup and precommit_impact_check backed by tools/zone_memory.py and tools/code_context_graph.py schema 2.2."
+  - "Path containment helper (_resolve_contained_path), sensitive-file deny list, normalized cache keys, and tools/test_codebase_mcp_security.py regression suite."
 next_review: "2027-06-05"
 next_step: "/sg-docs technical audit codebase-mcp"
 ---
@@ -51,7 +52,8 @@ This doc covers the local Codebase MCP server under `tools/codebase-mcp/`. The s
 ## Invariants
 
 - The server is local, not cloud-hosted.
-- Project paths should stay scoped to the configured project root.
+- Project paths should stay scoped to the configured project root; `_resolve_contained_path` rejects empty/NUL, absolute, drive-qualified, UNC, traversal, and symlink-escaping paths, and denies sensitive files/directories (`.env*`, `*.pem`/`*.key`/`*.p12`/`*.jks`, `*credentials*`, `.git/config`, `secrets/*`, and SOPS/age plaintext/keys).
+- `context_read`, `SymbolIndex`, `context_register_edit`, and `context_invalidate` normalize project-relative POSIX cache keys so alternate path spellings share invalidation and cannot bypass containment through cached entries.
 - File reads are excerpted and budgeted.
 - Cache invalidation follows edits through `context_register_edit`.
 - Generated memory should avoid secrets and private logs.
@@ -73,6 +75,7 @@ This doc covers the local Codebase MCP server under `tools/codebase-mcp/`. The s
 
 ```bash
 python3 -m py_compile tools/codebase-mcp/server.py
+python3 -m unittest tools.test_codebase_mcp_security
 rg -n "context_continue|context_retrieve|context_read|context_register_edit|session_wrap" tools/codebase-mcp
 ```
 

@@ -198,9 +198,16 @@ wait_local_tunnel_ready() {
 }
 
 extract_auth_url() {
-    local auth_url
-    auth_url="$(sed -nE 's/.*(https:\/\/[^[:space:]"]+).*/\1/p' "$LOGIN_OUTPUT_FILE" | tail -1)"
+    local line auth_url
+    line="$(tr -d '\r' < "$LOGIN_OUTPUT_FILE" | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | grep -E 'https://[^[:space:]]+' | tail -1 || true)"
+    [ -n "$line" ] || return 1
+    if [[ "$line" =~ (^|[[:space:]])\"(https://[^[:space:]\"]+)\"([[:space:]]|$) ]]; then
+        auth_url="${BASH_REMATCH[2]}"
+    else
+        auth_url="$(printf '%s\n' "$line" | sed -nE 's/.*(https:\/\/[^[:space:]]+).*/\1/p' | tail -1)"
+    fi
     [ -n "$auth_url" ] || return 1
+    validate_oauth_url "$auth_url" || return 1
     printf '%s\n' "$auth_url"
 }
 
@@ -231,20 +238,28 @@ open_browser_or_print() {
     local auth_url="$1"
     local opened=0
 
+    if ! validate_oauth_url "$auth_url"; then
+        echo -e "${RED}✗ URL Turso invalide ou non HTTPS — ouverture automatique refusée.${NC}" >&2
+        return 1
+    fi
+
     echo -e "${BLUE}🌐 URL Turso:${NC}"
     echo "$auth_url"
     echo ""
 
     if command -v open >/dev/null 2>&1; then
-        open "$auth_url" >/dev/null 2>&1 && opened=1
+        if open "$auth_url" >/dev/null 2>&1; then opened=1; fi
     elif command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$auth_url" >/dev/null 2>&1 && opened=1
+        if xdg-open "$auth_url" >/dev/null 2>&1; then opened=1; fi
     elif command -v wslview >/dev/null 2>&1; then
-        wslview "$auth_url" >/dev/null 2>&1 && opened=1
-    elif command -v cmd.exe >/dev/null 2>&1; then
-        cmd.exe /c start "" "$auth_url" >/dev/null 2>&1 && opened=1
+        if wslview "$auth_url" >/dev/null 2>&1; then opened=1; fi
+    elif command -v powershell.exe >/dev/null 2>&1; then
+        if SHIPGLOWS_OAUTH_URL="$auth_url" WSLENV="${WSLENV:+$WSLENV:}SHIPGLOWS_OAUTH_URL" \
+            powershell.exe -NoProfile -Command 'Start-Process -- $env:SHIPGLOWS_OAUTH_URL' >/dev/null 2>&1; then
+            opened=1
+        fi
     elif command -v python3 >/dev/null 2>&1; then
-        python3 -m webbrowser "$auth_url" >/dev/null 2>&1 && opened=1
+        if python3 -m webbrowser "$auth_url" >/dev/null 2>&1; then opened=1; fi
     fi
 
     if [ "$opened" -eq 1 ]; then
