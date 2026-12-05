@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-09-07"
+updated: "2026-12-05"
 status: active
 source_skill: 108-sg-browser
 scope: browser-proof-playbook
@@ -15,6 +15,7 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/108-sg-browser/SKILL.md
+  - skills/references/app-verification-harness.md
 depends_on: []
 supersedes: []
 evidence:
@@ -50,7 +51,7 @@ Before interaction, build one bounded coverage inventory from:
 
 Map each requirement, control, mode, state change, and report claim to a functional check, the exact state and viewport where its visual check matters, and the evidence to collect. Convert subjective but central promises into observable checks. Add at least two safe exploratory or off-happy-path scenarios for an interactive implementation; if the bounded surface genuinely has fewer than two meaningful variants, record the evidence-based exception instead of inventing tests.
 
-Update the inventory when exploration reveals a new visible state or claim. Do not sign off an item that has no matching check or an intentional exclusion with a material reason.
+Update the inventory when exploration reveals a new visible state or claim. When `shipglows_data/workflow/verification/<surface>.md` exists for the target surface, ingest its routes and `VER-*` assertions into the QA inventory per `skills/references/app-verification-harness.md` without deleting or weakening assertions. Do not sign off an item that has no matching check or an intentional exclusion with a material reason.
 
 ### Persistent Iteration
 

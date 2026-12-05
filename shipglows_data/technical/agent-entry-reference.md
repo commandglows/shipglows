@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: "ShipGlows"
 created: "2026-12-04"
 updated: "2026-12-05"
@@ -49,6 +49,8 @@ Détail sorti de `AGENT.md` lors de la compaction du 2026-12-04. `AGENT.md` gard
 - Si la tache touche qualification de bug, securite OWASP, invariants/property testing ou seuils SLA/SLO, lire selon le besoin `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, et `skills/references/sla-slo-sli-quality-gates.md`.
 - Si la tache touche inspection DOM/CSS live via Hoverify MCP ou navigateur gere, lire `skills/references/hoverify-mcp.md`, `local/scraping/README.md`, ou `skills/references/web-research-fallback.md`.
 - Pour inspecter ou patcher proprement une doc ou resoudre une reference sans surcharger le contexte, utiliser `python tools/doc_patch.py inspect|apply` (`shipglows doc`) et `python tools/resource_resolver.py` (`shipglows resource`).
+- Si la tache touche les harnais executables par surface d'application (`shipglows_data/workflow/verification/<surface>.md`) ou l'anti-triche verification/Atlas, lire `skills/references/app-verification-harness.md` (`python tools/shipglows_app_verify.py scaffold|validate|sync-check|audit-diff`).
+- Si la tache touche la fidelite d'execution sur chantier long ou boucle `708-sg-blitz`/`709-sg-auto` (skips explicites, disjoncteur apres 2 echecs sur une meme hypothese, journal TSV), lire `skills/references/long-chantier-execution-fidelity.md` (`python tools/chantier_decision_log.py init|append|validate|summary`).
 
 ## Context Docs
 

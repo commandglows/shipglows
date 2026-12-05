@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-05"
@@ -16,6 +16,8 @@ docs_impact: no
 linked_systems:
   - skills/003-sg-bug/SKILL.md
   - skills/references/sla-slo-sli-quality-gates.md
+  - skills/references/long-chantier-execution-fidelity.md
+  - tools/chantier_decision_log.py
   - shipglows_data/workflow/bugs
 depends_on:
   - artifact: skills/references/master-workflow-lifecycle.md
@@ -63,5 +65,5 @@ Critical and high severity block clean shipping until the activation contract's 
 
 - Empty invocation with several bugs: choose only the highest-priority safe one; do not silently create a multi-bug execution batch.
 - Multiple explicit BUG-IDs: ask which one to handle first unless the request is an explicitly read-only dashboard.
-- Repeated fix attempts without root-cause evidence: route to deeper diagnosis, not another speculative patch.
+- Repeated fix attempts without root-cause evidence: route to deeper diagnosis, not another speculative patch; apply `$SHIPGLOWS_ROOT/skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`) to log `premise_challenged` after two consecutive failed attempts sharing the same hypothesis.
 - Dominant work is maintenance, a feature, or a bounded release: leave this lifecycle and route to the matching master.

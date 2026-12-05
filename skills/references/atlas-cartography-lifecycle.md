@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.1"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-02"
-updated: "2026-08-09"
+updated: "2026-12-05"
 status: active
 source_skill: 305-sg-init
 scope: atlas-cartography-lifecycle
@@ -20,6 +20,8 @@ linked_systems:
   - skills/102-sg-start/SKILL.md
   - skills/011-sg-pilotage/references/tasks-playbook.md
   - skills/references/atlas-protection-preflight.md
+  - skills/references/app-verification-harness.md
+  - tools/shipglows_app_verify.py
   - shipglows_data/business/business.md
   - shipglows_data/business/product.md
 depends_on:
@@ -85,6 +87,7 @@ Start broad and split only after a real independent decision emerges. Retire obs
 4. Present the named surfaces in the browser overlay; the operator accepts, merges, splits, or rejects the proposed boundaries.
 5. Import explicit operator annotations; Gold/Diamond follow the protected-baseline flow, never a bootstrap shortcut.
 6. On later product work, update the same registry when the map changes, then use the protection preflight before writes and at verification/ship gates.
+7. Maintain executable per-surface verification harnesses under `shipglows_data/workflow/verification/<surface>.md` synced read-only from `approved-surfaces.json` via `tools/shipglows_app_verify.py` (`skills/references/app-verification-harness.md`), never treating Atlas drafts as proof.
 
 ## Pressure Scenarios
 

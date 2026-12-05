@@ -115,6 +115,9 @@ observable, record `Fast: unknown/not applied` internally and continue.
 - Every applied slice remains `implemented — unverified` and retains deferred
   proof. Never claim `fixed`, `verified`, `secure`, `compliant`, `closed`, or
   `shipped`.
+- Record skipped steps (`skip: <reason>`) and 2-failure premise challenges via
+  `$SHIPGLOWS_ROOT/skills/references/long-chantier-execution-fidelity.md`
+  (`.shipglows-blitz/decisions/<run-id>.tsv`, static local coordination only under `#nolocal`).
 
 ## Stop conditions
 

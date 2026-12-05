@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-10-21"
-updated: "2026-10-21"
+updated: "2026-12-05"
 status: active
 source_skill: 709-sg-auto
 scope: autonomous-business-improvement
@@ -17,6 +17,8 @@ linked_systems:
   - skills/709-sg-auto/SKILL.md
   - skills/708-sg-blitz/references/blitz-session-coordination.md
   - skills/references/mutation-auto-authority.md
+  - skills/references/long-chantier-execution-fidelity.md
+  - tools/chantier_decision_log.py
 depends_on: []
 supersedes: []
 evidence:
@@ -83,7 +85,8 @@ higher-value candidate.
 For each selected candidate:
 
 1. Bind one owner and one durable work item (create it in the owner's tracker
-   when the run originated the idea).
+   when the run originated the idea) and log steps/skips/2-failure premise challenges
+   via `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py --mode auto --run-id <run-id>`, `.shipglows-blitz/decisions/<run-id>.tsv`).
 2. Reserve the candidate and its smallest owned paths through the shared
    claim helper before any mutation. Skip fresh overlapping claims.
 3. Load the owner contract and implement the largest coherent slice it allows.

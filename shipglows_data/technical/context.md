@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.16.0"
+artifact_version: "0.17.0"
 project: "shipglows"
 created: "2026-04-25"
 updated: "2026-12-05"
@@ -65,6 +65,8 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `tools/doc_patch.py`, `tools/markdown_sections.py`, `tools/resource_resolver.py`: lecture/patch atomique par section (`shipglows doc inspect|apply`) et decouverte progressive de references (`shipglows resource`).
 - `tools/skill_budget_audit.py`, `tools/skill_activation_budget.py`, `tools/skill_invocation_check.py`, `tools/resource_dependency_graph.py`, `tools/reference_anchor_lint.py`, `tools/orphan_reference_audit.py`: auditeurs de compaction, graphe d'activation, ancres et references orphelines.
 - `shipglows_data/memory/`: memoire technique durable par zone fonctionnelle ou module.
+- `tools/shipglows_app_verify.py`: generation, validation, synchro Atlas v2.0 en lecture seule et garde anti-triche (`audit-diff`) des harnais executables `shipglows_data/workflow/verification/<surface>.md`.
+- `tools/chantier_decision_log.py`: journal TSV append-only 8 colonnes pour chantiers longs (`skip: <reason>`, disjoncteur apres 2 echecs sur une meme hypothese).
 - `shipglows_data/workflow/playbooks/spec-driven-workflow.md`: doctrine de workflow.
 - `shipglows_data/technical/metadata-migration-guide.md`: doctrine de migration metadata.
 - `shipglows_data/editorial/content-map.md`: carte des surfaces de contenu, pages piliers, cocons semantiques et destinations de repurposing.
@@ -257,6 +259,7 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - `shipglows_data/technical/code-docs-map.md`: fichier partage qui mappe code, docs primaires, validations et triggers de mise a jour.
 - Garde-fous de revue, bugs et qualite : `shipglows review` (revue adversariale avec registre transparent `Dismissed / Écarté`), `skills/references/adversarial-code-review-playbook.md`, `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, `skills/references/sla-slo-sli-quality-gates.md`.
 - Inspection UI/web : `skills/references/hoverify-mcp.md` (Hoverify MCP) et `tools/shipglows_browse.py` (mode navigateur cloud Kernel inclus).
+- Harnais & chantiers longs : `skills/references/app-verification-harness.md` (aucune suppression/affaiblissement d'assertion sans spec) et `skills/references/long-chantier-execution-fidelity.md` (challenge de premisse apres 2 echecs consecutifs + skips explicites).
 
 ## Where To Edit What
 

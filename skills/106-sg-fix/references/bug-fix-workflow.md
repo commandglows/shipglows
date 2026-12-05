@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: "shipglows"
 created: "2026-06-10"
 updated: "2026-12-05"
@@ -21,6 +21,8 @@ linked_systems:
   - "skills/references/zone-memory-and-impact-gate.md"
   - "tools/code_antipattern_probe.py"
   - "tools/zone_memory.py"
+  - "skills/references/long-chantier-execution-fidelity.md"
+  - "tools/chantier_decision_log.py"
   - "shipglows_data/workflow/bugs/*.md"
   - "shipglows_data/workflow/BUGS.md"
 depends_on:
@@ -116,6 +118,7 @@ When classified `direct`:
 - for non-trivial logic, parser, state, ledger, or concurrency defects, apply `skills/references/executable-invariants-and-property-testing.md` proportionally: never weaken existing invariant/law assertions, and pin any shrunk counterexample plus deterministic seed as a permanent regression test
 - on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` and `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), stopping on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`), checking impacted dependents/routes, and verifying the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, or cosmetic/module-mocked tests
 - append a Fix Attempts row
+- if two consecutive attempts fail under the same root-cause hypothesis, trigger the `premise_challenged` circuit breaker per `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`) and challenge the premise before attempt 3
 - keep status `fix-attempted` until retest evidence exists
 - allow `fixed-pending-verify` only after passing retest
 - refuse `closed` without retest evidence

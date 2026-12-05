@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: "ShipGlows"
 created: "2026-05-25"
-updated: "2026-09-01"
+updated: "2026-12-05"
 status: active
 source_skill: 009-sg-skill-build
 scope: skill-execution-fidelity
@@ -19,6 +19,8 @@ linked_systems:
   - "skills/references/spec-driven-development-discipline.md"
   - "skills/900-shipglows-core/SKILL.md"
   - "tools/audit_shipglows_skills.py"
+  - "skills/references/long-chantier-execution-fidelity.md"
+  - "tools/chantier_decision_log.py"
 depends_on:
   - artifact: "skills/references/skill-instruction-layering.md"
     artifact_version: "1.0.0"
@@ -91,7 +93,7 @@ Automatically activate a domain or lifecycle skill only when the outcome, action
 
 An explicitly named skill still activates. Inside that skill, choose its smallest safe mode and avoid expanding a clear bounded request into a full lifecycle unless the work materially expands or needs operator-owned direction.
 
-Direct execution still requires proportional proof. Run the smallest relevant check, such as a focused search, unit test, typecheck, or surface build; do not substitute process narration for the edit.
+Direct execution still requires proportional proof. Run the smallest relevant check, such as a focused search, unit test, typecheck, or surface build; do not substitute process narration for the edit. For multi-step chantiers, defect loops, or autonomous `708-sg-blitz`/`709-sg-auto` runs outside this bounded micro-edit exemption, apply `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`).
 
 ## Required Activation Signals
 

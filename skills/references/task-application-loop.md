@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: "ShipGlows"
 created: "2026-06-27"
-updated: "2026-08-15"
+updated: "2026-12-05"
 status: active
 source_skill: 102-sg-start
 scope: task-application-loop
@@ -19,6 +19,8 @@ linked_systems:
   - "skills/900-shipglows-core/SKILL.md"
   - "skills/103-sg-verify/SKILL.md"
   - "skills/references/documentation-reflection-gate.md"
+  - "skills/references/long-chantier-execution-fidelity.md"
+  - "tools/chantier_decision_log.py"
 depends_on:
   - artifact: "skills/references/spec-driven-development-discipline.md"
     artifact_version: "1.5.0"
@@ -55,6 +57,7 @@ Before editing:
 During implementation:
 
 - work one task or repair slice at a time
+- for multi-step chantiers or defect retry loops, track steps, explicit `skip: <reason>`, and the 2-failure premise challenge per `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`)
 - preserve the user story outcome over task checkbox completion
 - keep each edit bounded to the active slice unless integration requires a shared edit
 - update durable progress immediately after a slice is actually complete, not before

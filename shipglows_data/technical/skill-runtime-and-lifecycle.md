@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.52.0"
+artifact_version: "2.53.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-05"
@@ -473,6 +473,8 @@ The canonical behavior contract for profile resolution, precedence, fallback, an
 | `tools/{skill_budget_audit,skill_activation_budget,skill_invocation_check,reference_anchor_lint,orphan_reference_audit}.py` | Compaction, activation budget, invocation graph, anchor integrity, and orphan-reference auditors | Run after any `SKILL.md`, shared reference, or registry edit to preserve entry-surface budgets and non-chaining leaves |
 | `tools/{code_context_graph,context_capsule,zone_memory}.py`, `skills/references/zone-memory-and-impact-gate.md`, `shipglows_data/memory/` | Local AST/import graph (`schema 2.2`), explainable task capsules, zone-scoped technical memory, and pre-commit reverse blast-radius gate | Derived aids remain non-authoritative relative to Git/code/specs; secrets are stripped automatically |
 | `skills/references/{adversarial-code-review-playbook,bug-validation-gate,owasp-stack-vulnerability-class-checklist,executable-invariants-and-property-testing,sla-slo-sli-quality-gates,hoverify-mcp}.md` | Direct standalone gates for `shipglows review` (`Dismissed / Écarté` ledger), bug qualification, stack OWASP, property testing, SLA/SLO verification, and optional local Hoverify MCP evidence | Keep direct non-chaining leaves selectable at owner gates without inflating `SKILL.md` entrypoints |
+| `tools/shipglows_app_verify.py`, `skills/references/app-verification-harness.md` | Atlas-linked per-surface executable verification harnesses (`shipglows_data/workflow/verification/<surface>.md`) and anti-cheat `audit-diff` gate | Never delete or weaken assertions without an authorized spec change; Atlas stays read-only |
+| `tools/chantier_decision_log.py`, `skills/references/long-chantier-execution-fidelity.md` | Verbatim playbook checklist (`skip: <reason>`), 2-failure premise circuit breaker, and 8-column append-only TSV log (`shipglows_data/workflow/history/` or `.shipglows-blitz/decisions/`) | Keep bounded micro-edits exempt and preserve `#nolocal` under `708-sg-blitz` |
 | `tools/skill_code_index_lint.py` | Numeric skill-code index validator | Run after changing `skills/references/skill-code-index.md` or the skill set |
 | `shipglows_data/workflow/playbooks/spec-driven-workflow.md` | Global workflow doctrine | Sequential shared file |
 | `templates/*.md` | Durable artifact templates | Keep linter-compatible |
@@ -725,6 +727,8 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
 - `shipglows review` (`000-shipglows` / `sg-engineering` review) combines `tools/code_antipattern_probe.py`, `tools/zone_memory.py` impact checks, a 6-surface flaw hunt, and an explicit `Dismissed / Écarté` ledger for rejected hypotheses without silently dropping investigated leads.
 - `tools/code_context_graph.py` (`schema 2.2`: Python, Dart, TS/JS, Astro, Vue, Rust/Tauri) and `tools/zone_memory.py` supply `shipglows_data/memory/*.md` zone recall and deterministic pre-commit impact gates alongside MCP tools `zone_memory_lookup` and `precommit_impact_check` without overwriting Git/spec authority.
 - Standalone quality gates (`bug-validation-gate.md`, `owasp-stack-vulnerability-class-checklist.md`, `executable-invariants-and-property-testing.md`, `sla-slo-sli-quality-gates.md`) and optional local `hoverify-mcp.md` inspection remain direct non-chaining leaves loaded only at their declared owner gates.
+- Per-app verification harnesses (`shipglows_data/workflow/verification/<surface>.md`) stay read-only synced to Atlas v2.0 via `tools/shipglows_app_verify.py`; removing or weakening assertions without `--allow-spec-change <spec>` blocks `audit-diff`.
+- Multi-step chantiers and `708-sg-blitz`/`709-sg-auto` loops follow `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`): explicit `skip: <reason>`, mandatory `premise_challenged` break after 2 consecutive same-hypothesis failures, micro-edits exempt, and zero workload execution under `#nolocal`.
 
 ## Failure Modes
 

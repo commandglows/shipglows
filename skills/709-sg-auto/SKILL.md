@@ -99,6 +99,9 @@ dispatching agents and the selected owner's contract before editing its surface.
   isolation or coverage; keep cohesive work main-only.
 - Choose the lowest reasoning effort that preserves quality; raise it only for
   real ambiguity, architecture, security or error cost.
+- Track multi-step loops, explicit `skip: <reason>` omissions, and 2-failure
+  premise challenges via `$SHIPGLOWS_ROOT/skills/references/long-chantier-execution-fidelity.md`
+  (`.shipglows-blitz/decisions/<run-id>.tsv`).
 
 ## Stop conditions
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-20"
-updated: "2026-08-20"
+updated: "2026-12-05"
 status: active
 source_skill: 708-sg-blitz
 scope: autonomous-credit-window
@@ -17,6 +17,8 @@ linked_systems:
   - skills/708-sg-blitz/SKILL.md
   - skills/708-sg-blitz/references/blitz-session-coordination.md
   - skills/references/no-local-execution-policy.md
+  - skills/references/long-chantier-execution-fidelity.md
+  - tools/chantier_decision_log.py
 depends_on: []
 supersedes: []
 evidence:
@@ -100,7 +102,8 @@ For each selected candidate:
    claims. Without a Git root and a successful claim, continue only read-only
    analysis or select another candidate.
 3. Record owned and forbidden files, assumptions, and deferred proof before
-   editing.
+   editing, logging steps, explicit `skip: <reason>`, and any 2-failure premise
+   challenges via `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py --mode blitz --run-id <run-id>`, `.shipglows-blitz/decisions/<run-id>.tsv` as static local bookkeeping only — preserving `#nolocal` with zero builds, tests, lint, or Git commits).
 4. Choose topology. Subagents are authorized and recommended when independent
    useful missions improve time, isolation, or coverage. Parallel writes
    require ready non-overlapping Execution Batches; otherwise keep writes

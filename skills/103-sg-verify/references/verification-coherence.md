@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-09-01"
+updated: "2026-12-05"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-coherence
@@ -15,6 +15,8 @@ security_impact: none
 docs_impact: yes
 linked_systems:
   - skills/103-sg-verify/SKILL.md
+  - skills/references/app-verification-harness.md
+  - tools/shipglows_app_verify.py
 depends_on: []
 supersedes: []
 evidence:
@@ -37,7 +39,7 @@ For changed `skills/*/SKILL.md`, verify `Trace category` and `Process role`; cha
 
 ## Atlas And Product Decisions
 
-Rerun Atlas protection against actual changed paths. Unapproved `block` fails; unresolved `review` prevents a clean protection claim. Compare actual artifacts and proof with accepted upstream need, journey, capability, critical moment, invariants, and cross-contract links. Material conflicts or orphan nodes fail coherence.
+Rerun Atlas protection against actual changed paths. Unapproved `block` fails; unresolved `review` prevents a clean protection claim. Compare actual artifacts and proof with accepted upstream need, journey, capability, critical moment, invariants, and cross-contract links. Material conflicts or orphan nodes fail coherence. When `shipglows_data/workflow/verification/*.md` or `approved-surfaces.json` applies, evaluate the direct `app-verification-harness` gate (`skills/references/app-verification-harness.md`) with `tools/shipglows_app_verify.py validate|sync-check|audit-diff` and reject undocumented assertion deletions or weakenings.
 
 ## Editorial Score
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-08-13"
+updated: "2026-12-05"
 status: active
 source_skill: 102-sg-start
 scope: 102-sg-start-execution-contract
@@ -16,6 +16,8 @@ docs_impact: yes
 linked_systems:
   - skills/102-sg-start/SKILL.md
   - skills/references/context-quality-contract.md
+  - skills/references/app-verification-harness.md
+  - skills/references/long-chantier-execution-fidelity.md
 depends_on:
   - artifact: skills/references/context-quality-contract.md
     artifact_version: "1.0.0"
@@ -45,3 +47,5 @@ When those decisions depend on authority, freshness, memory, conflict, compactio
 Record auto-verify eligibility and the exact expected report value. External or user-dependent proof must be `auto-verify: skipped` with owner, scenario, and target/environment.
 
 Read only target entry points, tests, and linked consumers capable of changing correctness. If implementation tasks could pass while the user promise fails, stop and repair the contract rather than coding the proxy.
+
+When working on an app surface with `shipglows_data/workflow/verification/*.md` or Atlas `approved-surfaces.json`, use `skills/references/app-verification-harness.md`. For multi-step spec execution, follow `skills/references/long-chantier-execution-fidelity.md` (verbatim checklist + explicit `skip: <reason>`, 2-failure premise challenge, and `tools/chantier_decision_log.py`).

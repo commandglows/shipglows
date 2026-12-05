@@ -1033,6 +1033,12 @@
           "sla-slo-sli-quality-gates": [
             "skills/references/sla-slo-sli-quality-gates.md"
           ],
+          "app-verification-harness": [
+            "skills/references/app-verification-harness.md"
+          ],
+          "long-chantier-execution-fidelity": [
+            "skills/references/long-chantier-execution-fidelity.md"
+          ],
           "hosted-proof": [
             "skills/references/preview-proof-routing.md"
           ],
@@ -1346,6 +1352,9 @@
           ],
           "report": [
             "skills/references/reporting-contract.md"
+          ],
+          "long-chantier-execution-fidelity": [
+            "skills/references/long-chantier-execution-fidelity.md"
           ]
         }
       },
@@ -1371,6 +1380,9 @@
           ],
           "report": [
             "skills/references/reporting-contract.md"
+          ],
+          "long-chantier-execution-fidelity": [
+            "skills/references/long-chantier-execution-fidelity.md"
           ]
         }
       },
