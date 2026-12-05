@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-05"
 updated: "2026-12-05"
@@ -14,23 +14,33 @@ risk_level: high
 security_impact: none
 docs_impact: yes
 linked_systems:
+  - skills/002-sg-maintain/references/maintenance-playbooks.md
   - skills/003-sg-bug/references/bug-state-routing.md
+  - skills/004-sg-deploy/references/release-confidence-workflow.md
+  - skills/004-sg-deploy/references/release-rollback-recovery.md
   - skills/010-sg-technical/references/performance-audit-playbook.md
+  - skills/010-sg-technical/references/technical-audit-protocol.md
   - skills/100-sg-spec/SKILL.md
   - skills/100-sg-spec/references/spec-contract-authoring.md
   - skills/101-sg-ready/references/readiness-risk-review.md
   - skills/102-sg-start/references/implementation-and-proof.md
   - skills/103-sg-verify/references/verification-baseline.md
   - skills/103-sg-verify/references/verification-excellence.md
+  - skills/400-sg-audit/references/audit-consolidation-and-proof.md
   - skills/405-sg-prod/references/prod-health-and-proof.md
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/spec-driven-development-discipline.md
+  - shipglows_data/workflow/playbooks/maintenance-freshness-and-dependency-operations-playbook.md
+  - shipglows_data/workflow/checklists/maintenance-freshness-and-dependency-operations-checklist.md
   - shipglows_data/workflow/playbooks/performance-project-readiness-and-monitoring-playbook.md
   - shipglows_data/workflow/checklists/performance-project-readiness-and-monitoring-checklist.md
   - shipglows_data/workflow/playbooks/production-health-and-operations-playbook.md
   - shipglows_data/workflow/checklists/production-health-and-operations-checklist.md
   - shipglows_data/workflow/playbooks/technical-project-readiness-and-operations-playbook.md
   - shipglows_data/workflow/checklists/technical-project-readiness-and-operations-checklist.md
+  - templates/bug_record.md
+  - templates/spec.md
+  - templates/verification_report.md
   - tools/test_invariants_pbt_and_sla_contract.py
 depends_on: []
 supersedes: []

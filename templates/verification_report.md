@@ -36,6 +36,8 @@ next_step: "/sg-end [scope]"
 | Dependencies | [N added, vulnerabilities] |
 | Risks | [N SEC / N PERF / N DATA] |
 | Technique | [OK / failing checks / not run] |
+| Invariant & Property Gate | [pass / partial / fail / not applicable — pinned laws, seed, checked vs unchecked boundary] |
+| Service-Level Quality Gate | [pass / warn / breach / not applicable — SLIs, SLO/SLA, pinned median n>=3, remediation] |
 
 ## User Story Closure
 
@@ -52,6 +54,7 @@ next_step: "/sg-end [scope]"
 ## Evidence Limits
 
 - [What was not verified and how that affects confidence.]
+- Proof boundary (checked vs unchecked): [what laws/tests proved vs runtime/auth/UI/external layers outside the checked harness.]
 
 ## Metadata Gaps
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 400-sg-audit
 scope: audit-consolidation-proof
@@ -13,7 +13,7 @@ confidence: high
 risk_level: high
 security_impact: yes
 docs_impact: yes
-linked_systems: [skills/400-sg-audit/SKILL.md, skills/references/code-antipattern-audit-playbook.md]
+linked_systems: [skills/400-sg-audit/SKILL.md, skills/references/code-antipattern-audit-playbook.md, skills/references/executable-invariants-and-property-testing.md, skills/references/sla-slo-sli-quality-gates.md]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from audit-master-workflow.md during Wave 16 compaction."]
@@ -29,4 +29,4 @@ Every material finding includes evidence, affected systems, consequence, severit
 
 Never expose secrets, tokens, cookies, credentials, private payloads, production PII, or unredacted sensitive logs. Internet-facing or privileged surfaces apply the shared OWASP awareness gate and route technical findings with the relevant Top 10:2025 categories.
 
-The report accounts for every selected cell and states totals without double counting. Preserve any `Anti-Pattern & Risk Gate`, Git churn × complexity hotspots, AI false-guardrail findings, and low-evidence anti-patterns (`unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`) surfaced by `010-sg-technical` without double counting. Use findings-first user mode by default; detailed mode may include the project × domain matrix, evidence ledger, assumptions, confidence limits, and handoff notes. Do not award a tidy grade when evidence is partial.
+The report accounts for every selected cell and states totals without double counting. Preserve any `Anti-Pattern & Risk Gate`, Git churn × complexity hotspots, AI false-guardrail findings, and low-evidence anti-patterns (`unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`) surfaced by `010-sg-technical` without double counting. Use findings-first user mode by default; detailed mode may include the project × domain matrix, evidence ledger, assumptions, confidence limits, and handoff notes. Do not award a tidy grade when evidence is partial. Likewise preserve any `Invariant & Property Gate` (missing/weakened protected laws, unpinned property seeds, proof-boundary overclaims per `skills/references/executable-invariants-and-property-testing.md`) and `Service-Level Quality Gate` (tail-latency `p95`/`p99`, saturation, error-rate, or declared SLA breaches per `skills/references/sla-slo-sli-quality-gates.md`) surfaced across audited domains without double counting.

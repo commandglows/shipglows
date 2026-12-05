@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-05"
 updated: "2026-12-05"
@@ -14,6 +14,7 @@ risk_level: high
 security_impact: yes
 docs_impact: yes
 linked_systems:
+  - skills/010-sg-technical/references/technical-audit-protocol.md
   - skills/100-sg-spec/SKILL.md
   - skills/100-sg-spec/references/spec-contract-authoring.md
   - skills/101-sg-ready/references/readiness-risk-review.md
@@ -21,11 +22,15 @@ linked_systems:
   - skills/103-sg-verify/references/verification-baseline.md
   - skills/103-sg-verify/references/verification-excellence.md
   - skills/106-sg-fix/references/bug-fix-workflow.md
+  - skills/400-sg-audit/references/audit-consolidation-and-proof.md
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/implementation-excellence-preflight.md
   - skills/references/spec-driven-development-discipline.md
   - skills/references/zombies-edge-case-heuristic.md
   - shipglows_data/workflow/playbooks/technical-project-readiness-and-operations-playbook.md
+  - templates/bug_record.md
+  - templates/spec.md
+  - templates/verification_report.md
   - tools/test_invariants_pbt_and_sla_contract.py
 depends_on: []
 supersedes: []

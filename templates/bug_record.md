@@ -41,6 +41,7 @@ next_step: "/sg-fix BUG-YYYY-MM-DD-NNN"
 - Current status: `open`
 - Validation gate: PASS | DOWNGRADE (from [severity]) | CHAIN-REQUIRED (needs [signal]) | KILL
 - Severity: `medium`
+- Dev SLA target: [declared severity response/fix window, or `undeclared`]
 - Owner: [owner or unassigned]
 - Next command: `/sg-fix BUG-YYYY-MM-DD-NNN`
 
@@ -52,6 +53,7 @@ next_step: "/sg-fix BUG-YYYY-MM-DD-NNN"
   1. [step 1]
   2. [step 2]
   3. [step 3]
+- Property/generative replay (if applicable): [deterministic seed, replay path, shrunk minimal counterexample, and pinned regression test — or `None, because ...`]
 
 ## Expected Behavior
 

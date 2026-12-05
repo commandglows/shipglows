@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-05"
 status: draft
 source_skill: 001-sg-build
 scope: maintenance-freshness-and-dependency-operations
@@ -15,6 +15,7 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/checklists/maintenance-freshness-and-dependency-operations-checklist.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal maintenance master"]
@@ -33,12 +34,12 @@ Tout projet actif, avec une cadence hebdomadaire, mensuelle, trimestrielle ou d�
 
 ## Inputs
 
-Dépendances, alertes, changements récents, incidents, documentation, sauvegardes, contrôles de sécurité et propriétaires.
+Dépendances, alertes, changements récents, incidents, délais de réponse/correction par sévérité (si SLA Dev déclaré) et dérives SLO/budget d’erreur (`skills/references/sla-slo-sli-quality-gates.md`), documentation, sauvegardes, contrôles de sécurité et propriétaires.
 
 ## Execution Order
 
 1. Ouvrir la revue selon la cadence et le cycle.
-2. Contrôler dépendances, sécurité, production, contenu et documentation applicables.
+2. Contrôler dépendances, sécurité, production, dérives SLO/SLA (sans inventer de SLA contractuel), contenu et documentation applicables.
 3. Classer les écarts et créer uniquement les follow-ups nécessaires.
 4. Vérifier les corrections et archiver les preuves.
 5. Créer le prochain cycle sans modifier l’historique.
@@ -48,10 +49,11 @@ Dépendances, alertes, changements récents, incidents, documentation, sauvegard
 - Une routine récurrente reste active après sa complétion.
 - Un changement de cadence ne réécrit pas les cycles historiques.
 - Les suivis techniques, éditoriaux et incidents restent dans leurs trackers respectifs.
+- Toute dérive récurrente de SLO ou dépassement de délai Dev/Perf déclaré déclenche une action de remédiation routée, sans inventer d’engagement contractuel absent du projet.
 
 ## Outputs
 
-Instance clôturée, preuves, tâches/follow-ups routés, exceptions et prochaine occurrence.
+Instance clôturée, preuves, revue SLO/SLA (si applicable), tâches/follow-ups routés, exceptions et prochaine occurrence.
 
 ## Linked Checklists
 
@@ -59,4 +61,4 @@ Instance clôturée, preuves, tâches/follow-ups routés, exceptions et prochain
 
 ## Failure Modes
 
-Checklist réinitialisée, dépendance ignorée, documentation périmée, tâche dupliquée ou routine clôturée définitivement après un seul passage.
+Checklist réinitialisée, dépendance ignorée, dérive SLO ou retard P0/P1 silencieusement reconduit d’un cycle à l’autre, documentation périmée, tâche dupliquée ou routine clôturée définitivement après un seul passage.

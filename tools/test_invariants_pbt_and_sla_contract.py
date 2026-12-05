@@ -81,6 +81,7 @@ class InvariantsPbtAndSlaContractTests(unittest.TestCase):
 
     def test_invariants_reference_is_wired_into_specs_dev_review_and_playbooks(self) -> None:
         consumers = (
+            "skills/010-sg-technical/references/technical-audit-protocol.md",
             "skills/100-sg-spec/SKILL.md",
             "skills/100-sg-spec/references/spec-contract-authoring.md",
             "skills/101-sg-ready/references/readiness-risk-review.md",
@@ -88,6 +89,7 @@ class InvariantsPbtAndSlaContractTests(unittest.TestCase):
             "skills/103-sg-verify/references/verification-baseline.md",
             "skills/103-sg-verify/references/verification-excellence.md",
             "skills/106-sg-fix/references/bug-fix-workflow.md",
+            "skills/400-sg-audit/references/audit-consolidation-and-proof.md",
             "skills/references/adversarial-code-review-playbook.md",
             "skills/references/implementation-excellence-preflight.md",
             "skills/references/spec-driven-development-discipline.md",
@@ -101,17 +103,24 @@ class InvariantsPbtAndSlaContractTests(unittest.TestCase):
 
     def test_sla_reference_is_wired_into_bug_perf_prod_verify_and_playbooks(self) -> None:
         consumers = (
+            "skills/002-sg-maintain/references/maintenance-playbooks.md",
             "skills/003-sg-bug/references/bug-state-routing.md",
+            "skills/004-sg-deploy/references/release-confidence-workflow.md",
+            "skills/004-sg-deploy/references/release-rollback-recovery.md",
             "skills/010-sg-technical/references/performance-audit-playbook.md",
+            "skills/010-sg-technical/references/technical-audit-protocol.md",
             "skills/100-sg-spec/SKILL.md",
             "skills/100-sg-spec/references/spec-contract-authoring.md",
             "skills/101-sg-ready/references/readiness-risk-review.md",
             "skills/102-sg-start/references/implementation-and-proof.md",
             "skills/103-sg-verify/references/verification-baseline.md",
             "skills/103-sg-verify/references/verification-excellence.md",
+            "skills/400-sg-audit/references/audit-consolidation-and-proof.md",
             "skills/405-sg-prod/references/prod-health-and-proof.md",
             "skills/references/adversarial-code-review-playbook.md",
             "skills/references/spec-driven-development-discipline.md",
+            "shipglows_data/workflow/playbooks/maintenance-freshness-and-dependency-operations-playbook.md",
+            "shipglows_data/workflow/checklists/maintenance-freshness-and-dependency-operations-checklist.md",
             "shipglows_data/workflow/playbooks/performance-project-readiness-and-monitoring-playbook.md",
             "shipglows_data/workflow/checklists/performance-project-readiness-and-monitoring-checklist.md",
             "shipglows_data/workflow/playbooks/production-health-and-operations-playbook.md",
@@ -151,6 +160,12 @@ class InvariantsPbtAndSlaContractTests(unittest.TestCase):
         ):
             self.assertIn(f"`{item}`", tech_cl)
 
+        maint_cl = (
+            ROOT / "shipglows_data/workflow/checklists/maintenance-freshness-and-dependency-operations-checklist.md"
+        ).read_text(encoding="utf-8")
+        for item in ("maintenance-performance", "maintenance-sli-slo-sla"):
+            self.assertIn(f"`{item}`", maint_cl)
+
         spec_tmpl = (ROOT / "templates" / "spec.md").read_text(encoding="utf-8")
         for marker in (
             "Protected executable law & proof boundary:",
@@ -158,6 +173,21 @@ class InvariantsPbtAndSlaContractTests(unittest.TestCase):
             "Property / Invariant:",
         ):
             self.assertIn(marker, spec_tmpl)
+
+        bug_tmpl = (ROOT / "templates" / "bug_record.md").read_text(encoding="utf-8")
+        for marker in (
+            "Dev SLA target:",
+            "Property/generative replay (if applicable):",
+        ):
+            self.assertIn(marker, bug_tmpl)
+
+        verify_tmpl = (ROOT / "templates" / "verification_report.md").read_text(encoding="utf-8")
+        for marker in (
+            "| Invariant & Property Gate |",
+            "| Service-Level Quality Gate |",
+            "Proof boundary (checked vs unchecked):",
+        ):
+            self.assertIn(marker, verify_tmpl)
 
     def test_activation_registry_registers_conditional_gates_and_preserves_budgets(self) -> None:
         profiles = self.registry["activation_profiles"]["skills"]

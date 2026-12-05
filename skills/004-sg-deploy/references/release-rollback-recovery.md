@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-10-20"
+updated: "2026-12-05"
 status: active
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-release-rollback-recovery
@@ -19,6 +19,7 @@ linked_systems:
   - skills/405-sg-prod/references/prod-verdict-and-routing.md
   - skills/005-sg-ship/SKILL.md
   - skills/references/deploy-target-matrix.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on:
   - artifact: "skills/references/deploy-target-matrix.md"
     artifact_version: "1.1.0"
@@ -38,7 +39,7 @@ Guide recovery after a release that broke a deployed surface. This pack restores
 
 ## Entry
 
-Load only when `405-sg-prod` reports `failed` or `partial` on a surface that was healthy before this release, or when the operator asks for `rollback`. Never enter it automatically from a red check before ship.
+Load only when `405-sg-prod` reports `failed` or `partial` on a surface that was healthy before this release, or when the operator asks for `rollback`. Never enter it automatically from a red check before ship. A verified breach of a declared production SLA (availability, `p95`/`p99` tail latency, or error-rate threshold per `skills/references/sla-slo-sli-quality-gates.md`) on a previously healthy surface also qualifies for this pack; never fabricate an undeclared SLA to force a rollback, and still require explicit operator approval before any recovery mutation.
 
 ## Steps
 

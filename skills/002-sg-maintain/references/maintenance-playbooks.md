@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-02"
+updated: "2026-12-05"
 status: active
 source_skill: 002-sg-maintain
 scope: maintenance-playbooks
@@ -21,6 +21,7 @@ linked_systems:
   - skills/references/next-outcome-selection.md
   - skills/references/vercel-cost-conscious-operations.md
   - skills/references/code-antipattern-audit-playbook.md
+  - skills/references/sla-slo-sli-quality-gates.md
   - tools/code_antipattern_probe.py
 depends_on:
   - artifact: skills/references/master-workflow-lifecycle.md
@@ -48,7 +49,7 @@ Before triage, inspect only evidence relevant to the selected lanes: current pro
 
 ## Quick Triage
 
-`quick` is read-only. Inspect bugs, tasks, audit freshness, docs, dependencies, check coverage, and development-mode state; return the three highest-value maintenance actions with their owner routes. Classify documentation findings as bootstrap gap, migration debt, drift, or non-compliance. Rank event-triggered and overdue audits through the shared matrix without inventing severity. Do not launch audits, edits, installs, commits, or ships.
+`quick` is read-only. Inspect bugs, tasks, audit freshness, docs, dependencies, check coverage, and development-mode state; return the three highest-value maintenance actions with their owner routes. Classify documentation findings as bootstrap gap, migration debt, drift, or non-compliance. Rank event-triggered and overdue audits through the shared matrix without inventing severity. Do not launch audits, edits, installs, commits, or ships. When the project declares Dev severity SLA triage/fix windows or internal SLO budgets (`skills/references/sla-slo-sli-quality-gates.md`), surface overdue P0/P1 items and repeated SLO drift in the top maintenance actions without inventing contractual SLAs.
 
 ## Current-Project Hygiene
 
@@ -60,6 +61,7 @@ triage and not the mutating `full` lifecycle. Inspect the current project only:
 - security and trust-boundary gaps
 - documentation and governance drift, plus the read-only workflow tidy inventory (`tools/project_docs_tidy_audit.py`) as a proposal when its `--check` or the `workflow-tidy` cadence says due
 - checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails, and low-evidence anti-patterns as a proposal routed to `010-sg-technical audit`
+- service-level drift and declared Dev/Perf SLA/SLO health (`skills/references/sla-slo-sli-quality-gates.md`): overdue P0/P1 fixes, sustained SLO error-budget burn, or missing pinned median baselines routed as proposals to `003-sg-bug`, `010-sg-technical performance`, or `405-sg-prod`
 - stale generated, cache, build, or task residue only when ownership and disposability can be classified without deleting it
 
 Deduplicate findings by evidence identity, rank them by risk and leverage, name

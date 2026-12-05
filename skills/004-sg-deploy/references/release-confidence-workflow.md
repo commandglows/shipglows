@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.1"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-10-19"
+updated: "2026-12-05"
 status: active
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-release-confidence-workflow
@@ -20,6 +20,7 @@ linked_systems:
   - skills/405-sg-prod/SKILL.md
   - skills/103-sg-verify/SKILL.md
   - skills/304-sg-changelog/SKILL.md
+  - skills/references/sla-slo-sli-quality-gates.md
 depends_on:
   - artifact: "skills/references/skill-instruction-layering.md"
     artifact_version: "1.0.0"
@@ -63,6 +64,7 @@ Stop before shipping when:
 - high or critical linked bugs are still open and not explicitly accepted as release risk
 - the project mode requires hosted validation but the deployment target is unknown
 - the requested action would mutate production data without explicit approval
+- a declared release or service-level SLA gate is breached without explicit operator risk acceptance (`skills/references/sla-slo-sli-quality-gates.md`)
 
 ## Phase 2 - Pre-Ship Checks
 
@@ -122,6 +124,8 @@ If `405-sg-prod` finds a failed build, runtime error, pending deployment timeout
 - `/105-sg-check fix` for local build/check failures
 - `/106-sg-fix [deploy/runtime issue]` for narrow defects
 - `/100-sg-spec [release incident]` for risky or cross-system incidents
+
+When `405-sg-prod` surfaces an SLO warning or declared SLA breach (`p95`/`p99` tail latency, error rate, availability per `skills/references/sla-slo-sli-quality-gates.md`), route an SLO warning as a prioritized technical task and treat a declared SLA breach on a previously healthy surface as a release blocker eligible for operator-approved rollback.
 
 ## Phase 5 - Verify
 
