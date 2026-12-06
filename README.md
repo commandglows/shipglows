@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.35.0"
+artifact_version: "0.36.0"
 project: "ShipGlows"
 created: "2026-04-25"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: draft
 source_skill: 300-sg-docs
 scope: readme
@@ -1475,6 +1475,7 @@ shipglows/
 - `local/` — local machine tunnel scripts and setup docs
 - `tools/codebase-mcp/` — optional MCP server (21 local tools including zone memory and pre-commit impact checks) for token-efficient codebase work
 - `shipglows doc` / `shipglows resource` — CLI helpers (`tools/doc_patch.py`, `tools/resource_resolver.py`) for precondition-checked section/frontmatter edits and progressive reference discovery
+- `shipglows schema` / `shipglows workflow` / `shipglows run` / `shipglows mcp` — stdlib-only agent CLI contract layer (`cli/contract/`) providing opt-in 7-key JSON envelopes (`--envelope` / `-Envelope`), registered error/sysexit semantics, dual-audience hints, schema exports (`native`/`openai-tools`/`anthropic-tools`/`mcp-tools`), thin subprocess MCP stdio bridge, SQLite WAL resumable workflows with OS locks and stop-latch, and fixture-first agent evals (`tools/cli_agent_evals.py`)
 - `tools/code_context_graph.py`, `tools/zone_memory.py`, `tools/code_antipattern_probe.py` — local AST/import graph (`schema 2.2`), zone-scoped memory & impact gate (including `reflect-candidates`), and CRAP/anti-pattern probes supporting `shipglows review`
 - `tools/shipglows_app_verify.py`, `tools/chantier_decision_log.py`, `tools/council_synthesis.py`, `tools/editorial_slop_probe.py` — Atlas-linked app verification harnesses (`audit-diff` anti-cheat), long-chantier 8-column TSV decision logs, Council-Lite multi-model synthesis, and FR/EN editorial anti-slop scanning
 - `templates/` — ShipGlows artifact templates

@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.52.0"
+artifact_version: "1.53.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -110,6 +110,7 @@ evidence:
   - "CommunityGlows regression 2026-08-24: Windows infers Node, pnpm, Cargo and Tauri from native manifests, reports Linux-only Flox explicitly, and returns semantic non-ready exit codes."
   - "GSC CLI ownership and navigation now point to the canonical implementation and its focused usage/security guide."
   - "2026-12-05: hardened cli/lib.sh PM2 ecosystem inspection (static non-executing parser), JSON-serialized generation, and argv/stdin parameter passing across Python/Node/Bash helpers."
+  - "2026-12-06: added unified agent CLI contract layer (`cli/contract/`), opt-in `--envelope` / `-Envelope` and `--exit-codes sysexits`, dual-audience hints, self-describing `schema` / `run` / thin `mcp` adapter, SQLite WAL resumable `workflow` engine with OS locks and operator stop-latch, Windows DevServer stderr purity under `-Json`/`-Envelope`, and `tools/cli_agent_evals.py`."
 next_review: "2027-06-05"
 next_step: "/sg-docs technical audit runtime-cli"
 ---
@@ -1263,3 +1264,14 @@ Run a focused runtime smoke for the touched behavior when practical, for example
 Update this doc when runtime entrypoints, lifecycle flows, PM2/Flox/Caddy/DuckDNS behavior, validations, or security constraints change.
 
 PowerShell resolves `shipglows.ps1` before `shipglows.cmd`. The focused script now routes runtime update and tool commands through the secure PowerShell bootstrap when called outside the managed host. Bare `shipglows update status` and `shipglows update runtime` therefore do not require a `.cmd` suffix; linked skills keep their separate native route.
+
+## Unified Agent CLI Contract (`cli/contract/`)
+
+`shipglows schema`, `shipglows workflow`, `shipglows run`, and `shipglows mcp` (plus `s schema`, `s workflow`, `s run`, `s mcp` on Windows) provide a stdlib-only agent-first layer over ShipGlows core CLIs while keeping default human output and `shipglows.cli-capabilities.v1` unchanged:
+
+- **Opt-in 7-key envelope**: Python core CLIs (`--envelope`, `--exit-codes default|sysexits`) and Windows DevServer (`-Envelope`, `-ExitCodes default|sysexits`) emit `{ok, schema_version, command, data, pagination, error, hints}` on `stdout`, keeping diagnostics strictly on `stderr` (including when `-Json` is active on Windows DevServer).
+- **Authoritative error & hint contract**: `cli/contract/error_codes.py` maps errors to `recoverable`, `replay_safe`, `outcome_unknown`, and semantic sysexits; `hints` separates `next_actions` from human-only `operator_actions`.
+- **Schema & thin MCP bridge**: `shipglows schema --format native|openai-tools|anthropic-tools|mcp-tools` derives from `cli/contract/schema_catalog.py` (sharing `static_read_only` with `cli/contract/mcp_server.py`, which runs every tool as an isolated subprocess).
+- **Resumable workflows**: `cli/contract/workflow.py` checkpoints steps in user-private SQLite WAL with OS-level advisory `run_id` locks, step/retry/time budgets, human-handoff `waiting_input` pauses, and an operator stop-latch (`--confirm-resume`).
+
+Full contract details: [Unified Agent CLI Contract](cli-agent-contract.md).

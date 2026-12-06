@@ -1,10 +1,10 @@
 ---
 artifact: architecture_context
 metadata_schema_version: "1.0"
-artifact_version: "1.21.0"
+artifact_version: "1.22.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: manual
 scope: architecture
@@ -66,6 +66,7 @@ evidence:
   - "The 2026-08-27 public/private infrastructure boundary exposes only logical retained-runtime and managed-workspace roles here while routing operational machine details to the private operator inventory."
   - "Operator decision 2026-08-27 defines this repository as the ShipGlows DX system and keeps shipglows_app as the separate public-site and SaaS product repository."
   - "Operator decision 2026-08-26 preserves Mail Intelligence as an inactive fallback and selects Readwise Reader as the first adapter pilot behind a provider-neutral source boundary."
+  - "2026-12-06 added unified agent CLI contract layer (`cli/contract/`), opt-in 7-key envelope, schema exports, thin subprocess MCP adapter, resumable SQLite WAL workflow engine, and offline evals."
 depends_on:
   - artifact: "shipglows_data/technical/guidelines.md"
     artifact_version: "1.0.0"
@@ -117,6 +118,10 @@ The backend boundary reconstructs fixed argv after validating the complete seman
 Native Windows packaging keeps the environment engine as a closed Python package under the runtime `cli/environment` tree. The DevServer launcher resolves that installed tree explicitly, while a source checkout resolves its sibling `cli/environment` tree. `s env` dispatch remains ahead of DevServer module import and workspace initialization, so inspection cannot acquire menu/bootstrap side effects. The bootstrap extracts only the required package files and schema from the immutable archive, and installer tests must prove the installed launcher from an isolated runtime rather than relying on source-relative imports.
 
 The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust` operations through the provider bridge; its fixed action set remains independent of the Node/pnpm pilot. Both Python backends and the Windows installer/toolchain module now read shared mise identity and Rust/Tauri CLI baseline metadata from `cli/windows/ShipGlows.ToolCatalog.json`. The Python loader resolves that catalog relative to its installed package; PowerShell resolves the copy beside its module. Catalogs supply metadata only, with no argv or backend activation authority. Missing or invalid catalog data refuses the affected operation; the CLI reports a structured contract error.
+
+### Unified Agent CLI Contract Layer
+
+`cli/contract/` adds an opt-in machine-readable layer (`--envelope`, `-Envelope`, `--exit-codes sysexits`) plus `schema`, `workflow`, `run`, and `mcp` subcommands across Windows and Unix entrypoints without modifying default interactive outputs or `shipglows.cli-capabilities.v1`. See [cli-agent-contract.md](cli-agent-contract.md).
 
 ## Entry Points
 
