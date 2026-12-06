@@ -93,6 +93,8 @@
     "contract/shipglows_schema.py",
     "contract/runner.py",
     "contract/shipglows_run.py",
-    "contract/mcp_server.py"
+    "contract/mcp_server.py",
+    "contract/workflow.py",
+    "contract/shipglows_workflow.py"
   ]
 }
