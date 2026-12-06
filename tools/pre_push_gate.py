@@ -1,0 +1,645 @@
+#!/usr/bin/env python3
+"""ShipGlows pre-push gate and shared engine-refs alignment tool.
+
+Prevents broken GitHub CI and Vercel deployments before `git push` by enforcing:
+1. Shared sibling engine pins (`engine-refs`) are present, current, and pushed.
+2. Fast proportional static, schema, and format checks pass on touched surfaces.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable, Iterable, Sequence
+
+ENGINE_DIR_TO_REPO: dict[str, str] = {
+    "shipglows-app-engine": "app-engine",
+    "shipglows-audio-engine": "audio-engine",
+    "shipglows-email-engine": "email-engine",
+    "shipglows-analytics-engine": "analytics-engine",
+    "shipglows-astro-engine": "astro-engine",
+    "shipglows-window-engine": "window-engine",
+}
+
+SKIP_DIRS: set[str] = {
+    ".git",
+    "node_modules",
+    ".dart_tool",
+    "build",
+    "dist",
+    ".astro",
+    ".next",
+    ".turbo",
+    ".vercel",
+    "__pycache__",
+    ".venv",
+    "venv",
+}
+
+ZERO_SHA = "0" * 40
+BYPASS_ENV = "SHIPGLOWS_PREPUSH_BYPASS_REASON"
+PATH_DEP_RE = re.compile(r"""^\s+path:\s*["']?([^"'\s#]+)""", re.MULTILINE)
+LINK_DEP_RE = re.compile(r"^(?:link|file):(.+)$")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+CommandRunner = Callable[[Sequence[str], Path], tuple[int, str, str]]
+
+
+def _default_runner(cmd: Sequence[str], cwd: Path) -> tuple[int, str, str]:
+    executable = _resolve_executable(cmd[0])
+    resolved_cmd = [executable, *cmd[1:]]
+    proc = subprocess.run(
+        resolved_cmd,
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def _resolve_executable(name: str) -> str:
+    if os.path.isabs(name):
+        return name
+    if os.name == "nt":
+        for ext in (".cmd", ".bat", ".exe", ""):
+            found = shutil.which(f"{name}{ext}" if ext else name)
+            if found:
+                return found
+    found = shutil.which(name)
+    return found or name
+
+
+def _run_git(repo: Path, args: Sequence[str]) -> tuple[int, str, str]:
+    return _default_runner(["git", "-C", str(repo), *args], repo)
+
+
+def _git_head(checkout: Path) -> str:
+    rc, out, _ = _run_git(checkout, ["rev-parse", "HEAD"])
+    return out.strip() if rc == 0 else ""
+
+
+def _git_is_pushed(checkout: Path, commit: str) -> bool:
+    if not SHA_RE.match(commit):
+        return False
+    rc, out, _ = _run_git(checkout, ["branch", "-r", "--contains", commit])
+    return rc == 0 and bool(out.strip())
+
+
+def _walk_project_dirs(repo_root: Path) -> list[Path]:
+    dirs: list[Path] = []
+    for root, subdirs, _ in os.walk(repo_root):
+        subdirs[:] = sorted(d for d in subdirs if d not in SKIP_DIRS)
+        dirs.append(Path(root))
+    return sorted(set(dirs))
+
+
+def _match_engine_segment(target_path: Path, engines_root: Path | None) -> tuple[str, Path] | None:
+    parts = target_path.parts
+    for idx, part in enumerate(parts):
+        repo_short = ENGINE_DIR_TO_REPO.get(part)
+        if not repo_short:
+            continue
+        candidate = Path(*parts[: idx + 1])
+        if engines_root is not None and (engines_root / part).exists():
+            candidate = engines_root / part
+        return repo_short, candidate
+    return None
+
+
+def _engines_from_pubspec(consumer_dir: Path, engines_root: Path | None) -> dict[str, Path]:
+    engines: dict[str, Path] = {}
+    seen: set[Path] = set()
+    queue: list[Path] = [consumer_dir.resolve()]
+    while queue:
+        directory = queue.pop()
+        if directory in seen:
+            continue
+        seen.add(directory)
+        pubspec = directory / "pubspec.yaml"
+        if not pubspec.is_file():
+            continue
+        text = pubspec.read_text(encoding="utf-8", errors="replace")
+        for match in PATH_DEP_RE.finditer(text):
+            rel = match.group(1)
+            raw_target = Path(os.path.normpath(str(directory / rel)))
+            matched = _match_engine_segment(raw_target, engines_root)
+            if matched:
+                repo_short, checkout = matched
+                engines[repo_short] = checkout
+                resolved_sub = raw_target
+                if engines_root is not None and not resolved_sub.exists():
+                    parts = raw_target.parts
+                    idx = parts.index(checkout.name)
+                    resolved_sub = engines_root / checkout.name / Path(*parts[idx + 1 :])
+                if resolved_sub.exists():
+                    queue.append(resolved_sub.resolve())
+            elif raw_target.exists():
+                queue.append(raw_target.resolve())
+    return engines
+
+
+def _engines_from_package_json(consumer_dir: Path, engines_root: Path | None) -> dict[str, Path]:
+    pkg_file = consumer_dir / "package.json"
+    if not pkg_file.is_file():
+        return {}
+    try:
+        pkg = json.loads(pkg_file.read_text(encoding="utf-8", errors="replace"))
+    except json.JSONDecodeError:
+        return {}
+    engines: dict[str, Path] = {}
+    for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+        deps = pkg.get(section)
+        if not isinstance(deps, dict):
+            continue
+        for spec in deps.values():
+            if not isinstance(spec, str):
+                continue
+            m = LINK_DEP_RE.match(spec.strip())
+            if not m:
+                continue
+            raw_target = Path(os.path.normpath(str(consumer_dir.resolve() / m.group(1))))
+            matched = _match_engine_segment(raw_target, engines_root)
+            if matched:
+                repo_short, checkout = matched
+                engines[repo_short] = checkout
+    return engines
+
+
+def find_consumer_engines(consumer_dir: Path, engines_root: Path | None = None) -> dict[str, Path]:
+    """Return mapping of engine short name -> local checkout directory for a consumer dir."""
+    engines: dict[str, Path] = {}
+    if (consumer_dir / "pubspec.yaml").is_file():
+        engines.update(_engines_from_pubspec(consumer_dir, engines_root))
+    if (consumer_dir / "package.json").is_file():
+        engines.update(_engines_from_package_json(consumer_dir, engines_root))
+    return dict(sorted(engines.items()))
+
+
+def discover_consumer_dirs(repo_root: Path, engines_root: Path | None = None) -> list[Path]:
+    """Find all directories inside repo_root that depend on sibling shared engines."""
+    consumers: list[Path] = []
+    for directory in _walk_project_dirs(repo_root):
+        if not ((directory / "pubspec.yaml").is_file() or (directory / "package.json").is_file()):
+            continue
+        if find_consumer_engines(directory, engines_root=engines_root):
+            consumers.append(directory)
+    return consumers
+
+
+def read_engine_refs(consumer_dir: Path) -> dict[str, str]:
+    refs_file = consumer_dir / "engine-refs"
+    pins: dict[str, str] = {}
+    if not refs_file.is_file():
+        return pins
+    for line in refs_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.strip().split()
+        if len(parts) == 2:
+            pins[parts[0]] = parts[1]
+    return pins
+
+
+def inspect_consumer_engines(
+    consumer_dir: Path, engines_root: Path | None = None
+) -> tuple[dict[str, Path], list[dict[str, str]]]:
+    engines = find_consumer_engines(consumer_dir, engines_root=engines_root)
+    pins = read_engine_refs(consumer_dir)
+    statuses: list[dict[str, str]] = []
+    for repo_short, checkout in engines.items():
+        pin = pins.get(repo_short, "")
+        if not (checkout / ".git").exists():
+            statuses.append(
+                {
+                    "repository": repo_short,
+                    "checkout": str(checkout),
+                    "pin": pin,
+                    "head": "",
+                    "state": "missing_checkout",
+                    "ok": "false",
+                }
+            )
+            continue
+        head = _git_head(checkout)
+        if not pin:
+            state = "missing_pin"
+        elif not _git_is_pushed(checkout, pin):
+            state = "unpushed"
+        elif pin != head:
+            state = "behind_head"
+        else:
+            state = "current"
+        statuses.append(
+            {
+                "repository": repo_short,
+                "checkout": str(checkout),
+                "pin": pin,
+                "head": head,
+                "state": state,
+                "ok": "true" if state == "current" else "false",
+            }
+        )
+    return engines, statuses
+
+
+def cmd_engine_refs(
+    action: str, repo_root: Path, engines_root: Path | None = None
+) -> tuple[int, list[str]]:
+    repo_root = repo_root.resolve()
+    consumers = discover_consumer_dirs(repo_root, engines_root=engines_root)
+    messages: list[str] = []
+    if not consumers:
+        messages.append("No shared engine dependencies found.")
+        return 0, messages
+
+    problems = 0
+    for cdir in consumers:
+        rel = cdir.relative_to(repo_root).as_posix()
+        label = "." if rel == "." else rel
+        engines = find_consumer_engines(cdir, engines_root=engines_root)
+        if action == "update":
+            lines: list[str] = []
+            for repo_short, checkout in sorted(engines.items()):
+                head = _git_head(checkout) if (checkout / ".git").exists() else ""
+                if not head:
+                    messages.append(f"[{label}] {repo_short}: missing git checkout at {checkout}")
+                    problems += 1
+                    continue
+                lines.append(f"{repo_short} {head}")
+                pushed_note = "pushed" if _git_is_pushed(checkout, head) else "NOT PUSHED YET"
+                messages.append(f"[{label}] pinned {repo_short} -> {head[:8]} ({pushed_note})")
+            if lines:
+                (cdir / "engine-refs").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            continue
+
+        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root)
+        for st in statuses:
+            repo_short = st["repository"]
+            state = st["state"]
+            pin8 = st["pin"][:8] if st["pin"] else "-"
+            head8 = st["head"][:8] if st["head"] else "-"
+            if state == "current":
+                messages.append(f"[{label}] {repo_short}: {pin8} current")
+            else:
+                problems += 1
+                if state == "missing_pin":
+                    messages.append(f"[{label}] {repo_short}: missing pin in engine-refs (HEAD {head8})")
+                elif state == "unpushed":
+                    messages.append(f"[{label}] {repo_short}: pinned commit {pin8} is not pushed to remote")
+                elif state == "behind_head":
+                    messages.append(f"[{label}] {repo_short}: {pin8} behind local HEAD {head8}")
+                else:
+                    messages.append(f"[{label}] {repo_short}: checkout missing at {st['checkout']}")
+    return (1 if problems > 0 else 0), messages
+
+
+def parse_ref_lines(lines: Iterable[str]) -> list[tuple[str, str, str, str]]:
+    parsed: list[tuple[str, str, str, str]] = []
+    for raw in lines:
+        parts = raw.strip().split()
+        if len(parts) == 4:
+            parsed.append((parts[0], parts[1], parts[2], parts[3]))
+    return parsed
+
+
+def _default_base_ref(repo_root: Path) -> str:
+    for candidate in ("origin/main", "origin/master", "main", "master"):
+        rc, _, _ = _run_git(repo_root, ["rev-parse", "--verify", "--quiet", candidate])
+        if rc == 0:
+            return candidate
+    return ""
+
+
+def _changed_files_from_refs(
+    repo_root: Path, ref_lines: list[tuple[str, str, str, str]]
+) -> tuple[bool, list[str]]:
+    """Return (has_non_delete_push, sorted_posix_paths)."""
+    active = [item for item in ref_lines if item[1] != ZERO_SHA]
+    if ref_lines and not active:
+        return False, []
+
+    files: set[str] = set()
+    if active:
+        for _, local_sha, _, remote_sha in active:
+            if remote_sha != ZERO_SHA:
+                rc, out, _ = _run_git(
+                    repo_root,
+                    ["diff", "--name-only", "--diff-filter=ACDMRTUXB", f"{remote_sha}..{local_sha}"],
+                )
+                if rc == 0:
+                    files.update(line.strip() for line in out.splitlines() if line.strip())
+                    continue
+            base = _default_base_ref(repo_root)
+            if base and base != local_sha:
+                rc, out, _ = _run_git(
+                    repo_root,
+                    ["diff", "--name-only", "--diff-filter=ACDMRTUXB", f"{base}...{local_sha}"],
+                )
+                if rc == 0 and out.strip():
+                    files.update(line.strip() for line in out.splitlines() if line.strip())
+                    continue
+            rc, out, _ = _run_git(repo_root, ["show", "--pretty=", "--name-only", local_sha])
+            if rc == 0:
+                files.update(line.strip() for line in out.splitlines() if line.strip())
+    else:
+        rc, out, _ = _run_git(
+            repo_root, ["diff", "--name-only", "--diff-filter=ACDMRTUXB", "@{u}..HEAD"]
+        )
+        if rc == 0:
+            files.update(line.strip() for line in out.splitlines() if line.strip())
+        else:
+            rc, out, _ = _run_git(repo_root, ["show", "--pretty=", "--name-only", "HEAD"])
+            if rc == 0:
+                files.update(line.strip() for line in out.splitlines() if line.strip())
+
+    normalized = sorted(path.replace("\\", "/") for path in files if path)
+    return True, normalized
+
+
+def _is_path_under(rel_file: str, rel_dir: str) -> bool:
+    if rel_dir in ("", "."):
+        return True
+    prefix = rel_dir.rstrip("/") + "/"
+    return rel_file == rel_dir or rel_file.startswith(prefix)
+
+
+def _check_astro_sites(
+    repo_root: Path, changed_files: list[str], runner: CommandRunner
+) -> list[str]:
+    errors: list[str] = []
+    for directory in _walk_project_dirs(repo_root):
+        pkg_file = directory / "package.json"
+        if not pkg_file.is_file():
+            continue
+        try:
+            pkg = json.loads(pkg_file.read_text(encoding="utf-8", errors="replace"))
+        except json.JSONDecodeError:
+            continue
+        all_deps = {
+            **(pkg.get("dependencies") if isinstance(pkg.get("dependencies"), dict) else {}),
+            **(pkg.get("devDependencies") if isinstance(pkg.get("devDependencies"), dict) else {}),
+        }
+        if "astro" not in all_deps:
+            continue
+        rel_dir = directory.relative_to(repo_root).as_posix()
+        if not any(_is_path_under(f, rel_dir) for f in changed_files):
+            continue
+        scripts = pkg.get("scripts") if isinstance(pkg.get("scripts"), dict) else {}
+        use_pnpm = (directory / "pnpm-lock.yaml").is_file()
+        if "check" in scripts:
+            cmd = ["pnpm", "run", "check"] if use_pnpm else ["npm", "run", "check"]
+        else:
+            cmd = ["pnpm", "exec", "astro", "sync"] if use_pnpm else ["npx", "astro", "sync"]
+        rc, out, err = runner(cmd, directory)
+        if rc != 0:
+            detail = (err or out).strip().splitlines()[-10:]
+            errors.append(
+                f"Astro check failed in {rel_dir} (`{' '.join(cmd)}`): " + " | ".join(detail)
+            )
+    return errors
+
+
+def _repo_requires_dart_format(repo_root: Path) -> bool:
+    wf_dir = repo_root / ".github" / "workflows"
+    if not wf_dir.is_dir():
+        return False
+    for yml in wf_dir.glob("*.y*ml"):
+        text = yml.read_text(encoding="utf-8", errors="replace")
+        if "dart format" in text and "--set-exit-if-changed" in text:
+            return True
+    return False
+
+
+def _check_flutter_dart_packages(
+    repo_root: Path, changed_files: list[str], runner: CommandRunner
+) -> list[str]:
+    errors: list[str] = []
+    pkg_dirs = [d for d in _walk_project_dirs(repo_root) if (d / "pubspec.yaml").is_file()]
+    if not pkg_dirs:
+        return errors
+
+    pkg_rels = sorted(
+        [(d, "" if d == repo_root else d.relative_to(repo_root).as_posix()) for d in pkg_dirs],
+        key=lambda item: len(item[1]),
+        reverse=True,
+    )
+    touched_by_pkg: dict[Path, list[str]] = {}
+    for rel_file in changed_files:
+        if not (
+            rel_file.endswith(".dart")
+            or rel_file.endswith("pubspec.yaml")
+            or rel_file.endswith("analysis_options.yaml")
+        ):
+            continue
+        for pkg_dir, pkg_rel in pkg_rels:
+            if _is_path_under(rel_file, pkg_rel):
+                touched_by_pkg.setdefault(pkg_dir, []).append(rel_file)
+                break
+
+    check_format = _repo_requires_dart_format(repo_root)
+    for pkg_dir, pkg_files in sorted(touched_by_pkg.items()):
+        pub_text = (pkg_dir / "pubspec.yaml").read_text(encoding="utf-8", errors="replace")
+        tool = "flutter" if re.search(r"^\s*flutter:\s*$", pub_text, re.MULTILINE) else "dart"
+        rel_pkg = "." if pkg_dir == repo_root else pkg_dir.relative_to(repo_root).as_posix()
+        rc, out, err = runner([tool, "analyze"], pkg_dir)
+        if rc != 0:
+            detail = (out + "\n" + err).strip().splitlines()[-12:]
+            errors.append(
+                f"{tool} analyze failed in {rel_pkg}: " + " | ".join(detail)
+            )
+        if check_format:
+            dart_targets: list[str] = []
+            for f in pkg_files:
+                if not f.endswith(".dart"):
+                    continue
+                abs_f = repo_root / f
+                if not abs_f.is_file():
+                    continue
+                rel_to_pkg = abs_f.relative_to(pkg_dir).as_posix()
+                if rel_to_pkg.startswith("lib/") or rel_to_pkg.startswith("test/"):
+                    dart_targets.append(rel_to_pkg)
+            if dart_targets:
+                rc, out, err = runner(
+                    ["dart", "format", "--output=none", "--set-exit-if-changed", *dart_targets],
+                    pkg_dir,
+                )
+                if rc != 0:
+                    errors.append(
+                        f"dart format failed in {rel_pkg}: run `dart format {' '.join(dart_targets)}`"
+                    )
+    return errors
+
+
+def _check_tui(
+    repo_root: Path, changed_files: list[str], runner: CommandRunner
+) -> list[str]:
+    tui_dir = repo_root / "tui"
+    bun_lock = tui_dir / "bun.lock"
+    if not bun_lock.is_file() or not any(_is_path_under(f, "tui") for f in changed_files):
+        return []
+    errors: list[str] = []
+    lock_text = bun_lock.read_text(encoding="utf-8", errors="replace")
+    if '"typescript@7.' in lock_text and "@typescript/typescript-linux-x64" not in lock_text:
+        errors.append(
+            "tui/bun.lock uses typescript@7 without @typescript/typescript-linux-x64 (Linux CI will fail). "
+            "Pin TypeScript 5.x or include Linux optional native binaries."
+        )
+        return errors
+    if runner is _default_runner and shutil.which("bun") is None:
+        print(
+            "[pre-push-gate] warning: bun not installed locally; tui/bun.lock verified, skipping local bun typecheck/test.",
+            file=sys.stderr,
+        )
+        return []
+    for subcmd in (["bun", "run", "typecheck"], ["bun", "test"]):
+        rc, out, err = runner(subcmd, tui_dir)
+        if rc != 0:
+            detail = (err or out).strip().splitlines()[-10:]
+            errors.append(f"`{' '.join(subcmd)}` failed in tui: " + " | ".join(detail))
+    return errors
+
+
+def _check_python_files(
+    repo_root: Path, changed_files: list[str], runner: CommandRunner
+) -> list[str]:
+    targets = [
+        str(repo_root / f)
+        for f in changed_files
+        if f.endswith(".py")
+        and "/fixtures/" not in f
+        and not f.startswith("fixtures/")
+        and (repo_root / f).is_file()
+    ]
+    if not targets:
+        return []
+    rc, out, err = runner([sys.executable, "-m", "py_compile", *targets], repo_root)
+    if rc != 0:
+        detail = (err or out).strip().splitlines()[-10:]
+        return ["Python syntax check failed: " + " | ".join(detail)]
+    return []
+
+
+def run_check(
+    repo_root: Path,
+    ref_lines: list[tuple[str, str, str, str]] | None = None,
+    explicit_changed_files: list[str] | None = None,
+    engines_root: Path | None = None,
+    runner: CommandRunner = _default_runner,
+) -> tuple[int, list[str]]:
+    repo_root = repo_root.resolve()
+    bypass_reason = os.environ.get(BYPASS_ENV, "").strip()
+    if bypass_reason:
+        return 0, [f"[pre-push-gate] BYPASS active ({BYPASS_ENV}): {bypass_reason}"]
+
+    if explicit_changed_files is not None:
+        changed_files = sorted(f.replace("\\", "/") for f in explicit_changed_files if f)
+    else:
+        has_active, changed_files = _changed_files_from_refs(repo_root, ref_lines or [])
+        if not has_active:
+            return 0, ["[pre-push-gate] Deletion-only push; nothing to check."]
+
+    errors: list[str] = []
+    notes: list[str] = []
+
+    # Gate A: Shared engine pins
+    for cdir in discover_consumer_dirs(repo_root, engines_root=engines_root):
+        rel_cdir = "" if cdir == repo_root else cdir.relative_to(repo_root).as_posix()
+        label = "." if not rel_cdir else rel_cdir
+        touched = any(
+            _is_path_under(f, rel_cdir)
+            or f in {"vercel.json", "tool/run-provide-engines.sh"}
+            or (bool(rel_cdir) and f == f"{rel_cdir}/engine-refs")
+            for f in changed_files
+        )
+        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root)
+        for st in statuses:
+            state = st["state"]
+            repo_short = st["repository"]
+            pin8 = st["pin"][:8] if st["pin"] else "-"
+            head8 = st["head"][:8] if st["head"] else "-"
+            if state == "unpushed":
+                errors.append(
+                    f"[{label}] engine-refs pins {repo_short}@{pin8} which is NOT pushed on GitHub yet. "
+                    f"Push {repo_short} first."
+                )
+            elif touched and state != "current":
+                if state == "missing_pin":
+                    errors.append(
+                        f"[{label}] missing {repo_short} pin in {label}/engine-refs. "
+                        f"Run: python $SHIPGLOWS_ROOT/tools/pre_push_gate.py engine-refs update --repo {repo_root}"
+                    )
+                elif state == "behind_head":
+                    errors.append(
+                        f"[{label}] engine-refs pins {repo_short}@{pin8}, behind local HEAD {head8}. "
+                        f"Run `pre_push_gate.py engine-refs update --repo {repo_root}` and push {repo_short} first."
+                    )
+                else:
+                    errors.append(f"[{label}] local checkout missing for {repo_short} ({st['checkout']}).")
+        if touched and not any(st["state"] != "current" for st in statuses):
+            notes.append(f"[{label}] engine-refs current ({len(statuses)} engine(s))")
+
+    # Gate B: Proportional static / schema / format checks on touched surfaces
+    errors.extend(_check_astro_sites(repo_root, changed_files, runner))
+    errors.extend(_check_flutter_dart_packages(repo_root, changed_files, runner))
+    errors.extend(_check_tui(repo_root, changed_files, runner))
+    errors.extend(_check_python_files(repo_root, changed_files, runner))
+
+    if errors:
+        return 1, [*notes, *errors]
+    return 0, notes or ["[pre-push-gate] All pre-push checks passed."]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="ShipGlows pre-push gate and engine-refs manager")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    eng = sub.add_parser("engine-refs", help="Check or update shared engine-refs files")
+    eng.add_argument("action", choices=("status", "update"))
+    eng.add_argument("--repo", required=True, help="Target repository root")
+    eng.add_argument("--engines-root", default=None, help="Optional override directory holding engine checkouts")
+
+    chk = sub.add_parser("check", help="Run pre-push gates on a repository")
+    chk.add_argument("--repo", required=True, help="Target repository root")
+    chk.add_argument("--ref-lines-stdin", action="store_true", help="Read git pre-push ref lines from stdin")
+    chk.add_argument("--changed-file", action="append", default=None, help="Explicit changed path (repeatable)")
+    chk.add_argument("--engines-root", default=None, help="Optional override directory holding engine checkouts")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    engines_root = Path(args.engines_root).resolve() if args.engines_root else None
+    repo_root = Path(args.repo)
+
+    if args.command == "engine-refs":
+        rc, lines = cmd_engine_refs(args.action, repo_root, engines_root=engines_root)
+        stream = sys.stderr if rc != 0 else sys.stdout
+        for line in lines:
+            print(line, file=stream)
+        return rc
+
+    ref_lines: list[tuple[str, str, str, str]] = []
+    if args.ref_lines_stdin and not sys.stdin.isatty():
+        ref_lines = parse_ref_lines(sys.stdin.read().splitlines())
+
+    rc, lines = run_check(
+        repo_root,
+        ref_lines=ref_lines,
+        explicit_changed_files=args.changed_file,
+        engines_root=engines_root,
+    )
+    stream = sys.stderr if rc != 0 else sys.stdout
+    for line in lines:
+        print(line, file=stream)
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

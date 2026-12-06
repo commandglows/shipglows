@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Unit tests for tools.pre_push_gate."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Sequence
+
+from tools import pre_push_gate as gate
+
+
+def _git(cwd: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(cwd), "-c", "core.hooksPath=.git/hooks-disabled", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return proc.stdout.strip()
+
+
+def _init_git_repo(path: Path, with_origin: bool = False, bare_remote: Path | None = None) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    _git(path, "init", "-b", "main")
+    _git(path, "config", "user.email", "test@example.com")
+    _git(path, "config", "user.name", "Test User")
+    (path / ".keep").write_text("init\n", encoding="utf-8")
+    _git(path, "add", ".keep")
+    _git(path, "commit", "-m", "init")
+    if with_origin and bare_remote is not None:
+        _git(path, "remote", "add", "origin", str(bare_remote))
+        _git(path, "push", "-u", "origin", "main")
+
+
+class PrePushGateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _make_bare(self, name: str) -> Path:
+        bare = self.root / "remotes" / f"{name}.git"
+        bare.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+        return bare
+
+    def test_flutter_transitive_engine_refs_lifecycle(self) -> None:
+        app_eng_bare = self._make_bare("app-engine")
+        email_eng_bare = self._make_bare("email-engine")
+
+        app_eng = self.root / "shipglows-app-engine"
+        _init_git_repo(app_eng, with_origin=True, bare_remote=app_eng_bare)
+        (app_eng / "flutter" / "core").mkdir(parents=True)
+        (app_eng / "flutter" / "core" / "pubspec.yaml").write_text("name: core\n", encoding="utf-8")
+        _git(app_eng, "add", ".")
+        _git(app_eng, "commit", "-m", "add core")
+        _git(app_eng, "push", "origin", "main")
+        app_eng_head = _git(app_eng, "rev-parse", "HEAD")
+
+        email_eng = self.root / "shipglows-email-engine"
+        _init_git_repo(email_eng, with_origin=True, bare_remote=email_eng_bare)
+        (email_eng / "pkg").mkdir(parents=True)
+        (email_eng / "pkg" / "pubspec.yaml").write_text(
+            "name: email_pkg\ndependencies:\n  core:\n    path: ../../shipglows-app-engine/flutter/core\n",
+            encoding="utf-8",
+        )
+        _git(email_eng, "add", ".")
+        _git(email_eng, "commit", "-m", "add pkg")
+        _git(email_eng, "push", "origin", "main")
+
+        consumer = self.root / "my_app"
+        _init_git_repo(consumer)
+        (consumer / "app").mkdir(parents=True)
+        (consumer / "app" / "pubspec.yaml").write_text(
+            "name: my_app\ndependencies:\n  flutter:\n    sdk: flutter\n  email_pkg:\n    path: ../../shipglows-email-engine/pkg\n",
+            encoding="utf-8",
+        )
+        _git(consumer, "add", ".")
+        _git(consumer, "commit", "-m", "add app")
+
+        # 1. Missing pin fails status and check when app is touched
+        rc, msgs = gate.cmd_engine_refs("status", consumer)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("missing pin" in m for m in msgs))
+
+        rc, errs = gate.run_check(
+            consumer, explicit_changed_files=["app/lib/main.dart"], runner=lambda cmd, cwd: (0, "", "")
+        )
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("missing app-engine pin" in e for e in errs))
+
+        # 2. Update pins both email-engine and transitive app-engine
+        rc, _ = gate.cmd_engine_refs("update", consumer)
+        self.assertEqual(rc, 0)
+        rc, _ = gate.cmd_engine_refs("status", consumer)
+        self.assertEqual(rc, 0)
+
+        # 3. Unpushed commit on app-engine fails status and check
+        (app_eng / "new.txt").write_text("unpushed\n", encoding="utf-8")
+        _git(app_eng, "add", "new.txt")
+        _git(app_eng, "commit", "-m", "unpushed change")
+        gate.cmd_engine_refs("update", consumer)
+        rc, msgs = gate.cmd_engine_refs("status", consumer)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("not pushed" in m for m in msgs))
+
+        rc, errs = gate.run_check(
+            consumer, explicit_changed_files=["README.md"], runner=lambda cmd, cwd: (0, "", "")
+        )
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("NOT pushed on GitHub" in e for e in errs))
+
+        # 4. Reset app-engine pin to pushed commit while app-engine stays ahead:
+        #    untouched consumer passes, touched consumer fails with behind_head
+        (consumer / "app" / "engine-refs").write_text(
+            f"app-engine {app_eng_head}\nemail-engine {_git(email_eng, 'rev-parse', 'HEAD')}\n",
+            encoding="utf-8",
+        )
+        rc, _ = gate.run_check(
+            consumer, explicit_changed_files=["README.md"], runner=lambda cmd, cwd: (0, "", "")
+        )
+        self.assertEqual(rc, 0)
+
+        rc, errs = gate.run_check(
+            consumer, explicit_changed_files=["app/lib/x.dart"], runner=lambda cmd, cwd: (0, "", "")
+        )
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("behind local HEAD" in e for e in errs))
+
+    def test_astro_content_triggers_check_and_engine_pin(self) -> None:
+        astro_bare = self._make_bare("astro-engine")
+        astro = self.root / "shipglows-astro-engine"
+        _init_git_repo(astro, with_origin=True, bare_remote=astro_bare)
+
+        repo = self.root / "web_site"
+        _init_git_repo(repo)
+        site = repo / "site"
+        site.mkdir(parents=True)
+        (site / "package.json").write_text(
+            '{"name":"site","scripts":{"check":"astro check"},"dependencies":{"astro":"^7.0.0","@shipglows/astro-content":"link:../../shipglows-astro-engine/packages/content"}}',
+            encoding="utf-8",
+        )
+        (site / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+        gate.cmd_engine_refs("update", repo)
+
+        called: list[tuple[list[str], Path]] = []
+
+        def fake_runner(cmd: Sequence[str], cwd: Path) -> tuple[int, str, str]:
+            called.append((list(cmd), cwd))
+            return (0, "ok", "")
+
+        # Content change inside site/ triggers pnpm run check
+        rc, _ = gate.run_check(
+            repo,
+            explicit_changed_files=["site/src/content/articles/fr/guide.md"],
+            runner=fake_runner,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [(["pnpm", "run", "check"], site.resolve())])
+
+        # Doc edit outside site/ does not run astro check
+        called.clear()
+        rc, _ = gate.run_check(
+            repo, explicit_changed_files=["docs/notes.md"], runner=fake_runner
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [])
+
+        # Failing astro check blocks push
+        rc, errs = gate.run_check(
+            repo,
+            explicit_changed_files=["site/src/content/articles/fr/guide.md"],
+            runner=lambda cmd, cwd: (1, "", "InvalidContentEntryDataError"),
+        )
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("InvalidContentEntryDataError" in e for e in errs))
+
+    def test_flutter_analyze_and_dart_format_when_ci_enforces(self) -> None:
+        repo = self.root / "pkg_repo"
+        _init_git_repo(repo)
+        (repo / ".github" / "workflows").mkdir(parents=True)
+        (repo / ".github" / "workflows" / "ci.yml").write_text(
+            "steps:\n  - run: dart format --output=none --set-exit-if-changed lib test\n",
+            encoding="utf-8",
+        )
+        pkg = repo / "packages" / "my_pkg"
+        (pkg / "lib").mkdir(parents=True)
+        (pkg / "pubspec.yaml").write_text("name: my_pkg\ndependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8")
+        (pkg / "lib" / "a.dart").write_text("void main() {}\n", encoding="utf-8")
+
+        called: list[list[str]] = []
+
+        def fake_runner(cmd: Sequence[str], cwd: Path) -> tuple[int, str, str]:
+            called.append(list(cmd))
+            return (0, "", "")
+
+        rc, _ = gate.run_check(
+            repo, explicit_changed_files=["packages/my_pkg/lib/a.dart"], runner=fake_runner
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            called,
+            [
+                ["flutter", "analyze"],
+                ["dart", "format", "--output=none", "--set-exit-if-changed", "lib/a.dart"],
+            ],
+        )
+
+    def test_tui_ts7_without_linux_binary_blocked(self) -> None:
+        repo = self.root / "shipglows_mock"
+        _init_git_repo(repo)
+        tui = repo / "tui"
+        tui.mkdir()
+        (tui / "bun.lock").write_text('"typescript": ["typescript@7.0.2", "", {}]\n', encoding="utf-8")
+
+        called: list[list[str]] = []
+        rc, errs = gate.run_check(
+            repo,
+            explicit_changed_files=["tui/src/main.ts"],
+            runner=lambda cmd, cwd: called.append(list(cmd)) or (0, "", ""),
+        )
+        self.assertEqual(rc, 1)
+        self.assertEqual(called, [])
+        self.assertTrue(any("@typescript/typescript-linux-x64" in e for e in errs))
+
+        # With Linux binary present, runs bun run typecheck and bun test
+        (tui / "bun.lock").write_text(
+            '"typescript": ["typescript@7.0.2", "", {}]\n"@typescript/typescript-linux-x64": []\n',
+            encoding="utf-8",
+        )
+        rc, _ = gate.run_check(
+            repo,
+            explicit_changed_files=["tui/src/main.ts"],
+            runner=lambda cmd, cwd: called.append(list(cmd)) or (0, "", ""),
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [["bun", "run", "typecheck"], ["bun", "test"]])
+
+    def test_deletion_push_and_bypass(self) -> None:
+        repo = self.root / "plain"
+        _init_git_repo(repo)
+
+        rc, msgs = gate.run_check(
+            repo,
+            ref_lines=[("refs/heads/tmp", gate.ZERO_SHA, "refs/heads/tmp", "a" * 40)],
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(any("Deletion-only" in m for m in msgs))
+
+        prev = os.environ.get(gate.BYPASS_ENV)
+        os.environ[gate.BYPASS_ENV] = "emergency hotfix rollback"
+        try:
+            rc, msgs = gate.run_check(repo, explicit_changed_files=["tui/broken.ts"])
+            self.assertEqual(rc, 0)
+            self.assertTrue(any("BYPASS active" in m for m in msgs))
+        finally:
+            if prev is None:
+                os.environ.pop(gate.BYPASS_ENV, None)
+            else:
+                os.environ[gate.BYPASS_ENV] = prev
+
+
+if __name__ == "__main__":
+    unittest.main()

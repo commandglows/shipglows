@@ -68,13 +68,12 @@ Stop for `blocked` unless the user explicitly accepts risk. Retain `partial-risk
 
 ## Checks
 
-Unless `skip-check` was explicit, choose the smallest useful daily proof:
+Unless `skip-check` was explicit, verify pre-push readiness before pushing:
 
-- use no automated check for a low-risk localized change when no focused check adds meaningful regression signal, and record that reason;
-- otherwise run one focused owner test, contract test, syntax check, or smoke check for the changed behavior;
-- add a second check only when it covers a distinct material failure boundary;
-- do not automatically combine lint, typecheck, build, tests, metadata, budget, audit, and full-suite commands because this is a ship action;
-- use a full suite or broad check bundle only for release preparation, an explicit health/security audit, dependency/platform migration, broad shared-runtime change, high-risk security/data/auth/payment/destructive behavior, or after a focused failure proves broader diagnosis is needed.
+- run `python $SHIPGLOWS_ROOT/tools/pre_push_gate.py engine-refs status --repo <repo>` whenever the repo depends on sibling `shipglows-*-engine` checkouts; if an engine changed locally, push the engine first (under approval) and update `engine-refs` before pushing the consumer;
+- let `tools/pre_push_gate.py check` (via global `pre-push` hook or explicit run) verify touched Astro schemas, Dart/Flutter analyze & format, TUI typecheck/tests, and Python syntax; never bypass the hook silently (use `SHIPGLOWS_PREPUSH_BYPASS_REASON` only with explicit justification);
+- use no extra automated check for a low-risk doc-only change outside `site/` when no focused check adds regression signal, and record that reason;
+- otherwise run focused owner checks (or a cleaned-up local verification build when build/prerender risk justifies it) without turning quick daily shipping into a full-repo release rehearsal.
 
 Stop on a required or attempted check failure. The user may then request a distinct risk-accepted ship, but the failed proof remains visible.
 
@@ -90,11 +89,11 @@ For checkpoint mode, push the current branch to its configured unambiguous upstr
 
 ## Push And Failure Handling
 
-Checkpoint, quick, and full modes push the current branch to its configured upstream. If no upstream exists and the branch/remote are unambiguous, establish it without force. Full closure requires every chantier-owned commit reachable from the pushed branch. Never force-push `main` or `master`.
+Checkpoint, quick, and full modes push the current branch to its configured upstream only when push authority applies (keep push under explicit operator approval when operator rules require it). If no upstream exists and the branch/remote are unambiguous, establish it without force. Full closure requires every chantier-owned commit reachable from the pushed branch. Never force-push `main` or `master`.
 
 On rejection or other push failure, stop and report the actual local commit, branch, upstream, dirty state, checks, and error. Do not claim shipment.
 
-After success, use the activation contract's development-mode rule. Hosted-sensitive preview work routes to `405-sg-prod` before downstream proof; a local-mode push needs no invented deployment step.
+After a successful push to a deployed or CI-monitored repository, close the loop before concluding: check Vercel (`vercel ls` / `vercel inspect <url> --logs` or Vercel MCP) and GitHub Actions (`gh run list`) for the pushed commit SHA until terminal green. If a post-push Vercel deployment or CI run turns red, immediately diagnose the logs and prepare/apply the local fix (requesting push approval if needed) instead of leaving `main` broken. Hosted-sensitive preview work also routes through `405-sg-prod` before downstream proof; a local-mode push with no CI/Vercel needs no invented deployment step.
 
 ## Post-Ship Temporary Artifact Review
 

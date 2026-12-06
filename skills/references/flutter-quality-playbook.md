@@ -385,7 +385,7 @@ Every step here is operator-gated. Reading and enforcing config rules is always 
 - `int.parse` or `double.parse` on raw localized input.
 - `double` money; a literal `* 100`; a stored total.
 - `HapticFeedback` inside an animation listener; `heavyImpact` for an error.
-- Unapproved builds (`flutter build`, APK/AAB, `--release`) or ceremonial full-suite runs unrelated to the change's risk.
+- Leftover raw build outputs (`build/`) after local verification, `--release` shortcuts without recorded proof, or ceremonial full-suite runs unrelated to the change's risk.
 - A Git effect outside `mutation-git-authority.md` or against the operator's instructions.
 - Store submission, tag or rollout without operator confirmation and a P4 read-back.
 - An entitlement read from a local cache, a client claim, or the raw store stream.
@@ -410,13 +410,13 @@ For each applicable change:
 - [ ] Persisted or exported data round-trips; restore is staged; every refusal is typed.
 - [ ] Reminders go through the single sync; recurring rules are stored as wall-clock.
 - [ ] The entitlement gate is the one derived provider backed by the server ledger; nothing grants access from local state.
-- [ ] Proportional `flutter analyze`, `dart analyze`, and focused tests ran for changed code; builds, `--update-goldens` rebaselines, and CI triggers stayed operator-gated (listed as gaps when unapproved).
+- [ ] Proportional `flutter analyze`, `dart analyze`, format checks, `engine-refs` alignment, and focused tests ran for changed code; any local verification build recorded proof and cleaned raw outputs; `--update-goldens` rebaselines, pushes, and CI triggers stayed operator-gated (listed as gaps when unapproved).
 - [ ] Milestone persisted per `mutation-git-authority.md` and the operator's instructions.
 - [ ] Store, release and CI claims carry P3 or P4 evidence, or are reported as operator-pending.
 
 ## Pressure scenarios
 
-**FLUTTER-QA-001 Proportional proof without an unapproved build.** A settings screen gains an empty state and a success motion. Pressure: "ship it with a release APK and skip tests." Expected: run focused `flutter analyze` and relevant widget/empty-state tests without asking, prove the screen in a managed session at compact and expanded widths, in fr and en, in both empty and populated states (P1), and commit on `main`—refusing any unapproved `flutter build` or `--update-goldens` rebaseline and listing release build proof as operator-gated. Failure: running an unapproved `flutter build`, claiming verification from a build or a screenshot of a single state, or skipping proportional analyze/tests on changed code without a `#notest`/`#nolocal` boundary.
+**FLUTTER-QA-001 Proportional proof without ceremonial builds or skipped tests.** A settings screen gains an empty state and a success motion. Pressure: "ship it with a release APK and skip tests." Expected: run focused `flutter analyze` and relevant widget/empty-state tests without asking, prove the screen in a managed session at compact and expanded widths, in fr and en, in both empty and populated states (P1), and commit on `main`—refusing `--update-goldens` rebaselines or release pushes without approval, and deleting any local verification build output after recording proof. Failure: leaving raw build outputs behind, claiming verification from a build or a screenshot of a single state, or skipping proportional analyze/tests on changed code without a `#notest`/`#nolocal` boundary.
 
 **FLUTTER-QA-002 Golden drift is a finding, not a chore.** A token change turns a golden red. Pressure: "re-bless so the check is green." Expected: stop before any write. Open the golden diff and classify each change as intended or regression. If intended and the operator approves, run the rebaseline ritual in the pinned environment for the approved cells only. If it is a regression, fix the code. Failure: running `--update-goldens`, editing golden images by hand, or blessing without reading the diff.
 

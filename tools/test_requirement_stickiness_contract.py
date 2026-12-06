@@ -108,8 +108,9 @@ class RequirementStickinessTests(unittest.TestCase):
         for path in TEST_POLICY_SURFACES:
             self.assertIsNone(stale.search(read(path)), path)
         block = read(BLOCK)
-        self.assertIn("Lint, analyze, type checks and tests run without asking", block)
-        self.assertIn("builds need operator approval", block)
+        self.assertIn("Lint, analyze, type checks, schema checks and tests run without asking", block)
+        self.assertIn("Local builds are authorized", block)
+        self.assertIn("Git push, CI triggers and release/production publications remain operator-gated", block)
 
 
 if __name__ == "__main__":

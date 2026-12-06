@@ -38,7 +38,7 @@ evidence:
   - "2026-10-20: distilled from the Flutter Agent Skills pack SKILL.md bodies (flutter-conventions-index, flutter-architecture, project-structure-and-packages, state-management-riverpod, async-safety, error-handling-typed-results, widget-composition, dart3-idioms-and-coding-standards, naming-conventions, dartdoc-conventions, service-boundary-and-native, persistence-drift, navigation-and-routing, app-startup-and-bootstrap, codegen-and-toolchain, dependency-hygiene, lint-and-style-config). Per-skill reference files were not distilled."
   - "Attribution: Flutter Agent Skills, Copyright (c) 2026 Zakaria Fatahi, MIT License (pack LICENSE). Distilled and re-ordered for ShipGlows; no verbatim reproduction."
   - "Operator decision 2026-10-20: the portfolio uses no React; Flutter is the only application stack, Astro the public-site stack, Tauri a rare desktop exception, Convex the backend."
-  - "Operator overrides 2026-10-20: managed dev server only, no builds, lint and tests only on request or confirmed bug, manual CI, Git per mutation-git-authority.md, mandatory existing authentication, declared build configuration and Doppler scope preserved."
+  - "Operator overrides 2026-12-06: managed dev server only; local builds authorized intelligently when genuinely used for verification proof and cleaned up afterwards; lint/analyze/tests authorized without asking; push and CI triggers remain operator-gated; Git per mutation-git-authority.md; mandatory existing authentication, declared build configuration and Doppler scope preserved."
   - "Operator decision 2026-08-11: universal Flutter targets Web, Android, iOS, Windows, macOS and Linux; Firebase Auth owns identity, Convex HTTP owns data, Rust only for a measured native engine."
 next_review: "2026-11-20"
 next_step: "/103-sg-verify flutter engineering playbook"
@@ -60,7 +60,7 @@ Stack facts this playbook assumes:
 
 Precedence, highest first:
 
-1. Operator rules in the user CLAUDE.md and the ShipGlows CLAUDE.md (dev server, no builds, no branches, manual CI).
+1. Operator rules in the user CLAUDE.md and the ShipGlows CLAUDE.md (dev server, push approval, verified-and-cleaned local builds, no branches, manual CI).
 2. The existing conventions of the project being edited: state library, router, lint include, codegen. Preserve them. Migrate only on explicit request.
 3. This playbook.
 
@@ -70,8 +70,8 @@ Where the pack and this playbook differ, see "Pack Deviations" at the end.
 
 - **FE-OPS-1** Run apps only through the managed dev server: `s start -ProjectPath <p> -FlutterDevice windows|android|chrome|web-server`, `s reload -ProjectPath <p>` for hot reload (`-Full` for a hot restart when routes or initializers change), `s stop -ProjectPath <p>`. Never a hand-run `flutter run` or `npm run dev`.
 - **FE-OPS-2** Performance evidence comes only from the managed profile session: `s start ... -FlutterMode profile`, rebuilt with `s restart ... -FlutterMode profile`. Profile sessions do not hot-reload. Debug-mode numbers are not evidence.
-- **FE-OPS-3** No builds (`flutter build`, APK, AAB, `--release`, `tauri build`) unless the operator explicitly asks. Code generation is not a build (see FE-GEN-2).
-- **FE-OPS-4** `flutter analyze`, `dart analyze`, `flutter test` and format checks run without asking, chosen by the risk of the change; name the check as the proof. For a critical or counter-intuitive requirement, write the failing test first and never edit it to pass. Only builds need approval (FE-OPS-3).
+- **FE-OPS-3** Local builds (`flutter build`, APK, AAB, `tauri build`) are authorized intelligently without asking ONLY when genuinely used to verify target compilation/behavior with recorded proof AND raw build outputs (`build/`, etc.) are deleted immediately afterwards. Store submissions, production tags, and unverified `--release` shortcuts remain forbidden. Code generation is not a build (see FE-GEN-2).
+- **FE-OPS-4** `flutter analyze`, `dart analyze`, `flutter test`, format checks (`dart format --output=none --set-exit-if-changed` when CI enforces it), and `engine-refs` alignment run without asking, chosen by the risk of the change; name the check as the proof. For a critical or counter-intuitive requirement, write the failing test first and never edit it to pass.
 - **FE-OPS-5** Git and GitHub persistence follows `$SHIPGLOWS_ROOT/skills/references/mutation-git-authority.md`; the operator's own instructions (for example no branches, worktrees or pull requests) take precedence.
 - **FE-OPS-6** CI is manual because it costs money. Never add `push`, `pull_request` or `schedule` triggers, and never run `gh workflow run` without approval.
 - **FE-OPS-7** Existing authentication is mandatory for launches, sessions and tests. Never add a bypass flag, debug route, fake session or auth-free define. A login screen is not login proof.

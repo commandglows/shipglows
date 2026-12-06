@@ -34,7 +34,7 @@ Compatibility core for deployment and hosted-runtime truth. Activation, canonica
 2. Match provider deployment evidence to the intended commit and branch, wait for a terminal state, and preserve conflicts or uncertainty. Provider-native evidence is primary when available; commit statuses are corroboration or partial fallback.
 3. A ready deployment and responding URL prove deployment reachability only. Never infer auth, permissions, payments, webhooks, jobs, private data, or the main user flow without their owner proof.
 4. Collect enough build/runtime evidence to identify the first causal error and meaningful warnings. Keep secrets, credentials, cookies, private payloads, production PII, and environment values redacted.
-5. Report `ready`, `failed`, `pending`, `partial`, or `blocked` with commit, target, evidence source, proof limits, and concrete next owner. Never rollback, repair, ship, or mutate production without separate authorization.
+5. Report `ready`, `failed`, `pending`, `partial`, or `blocked` with commit, target, evidence source, proof limits, and concrete next owner. If a post-push deployment on an actively delivered commit is `failed`, enter immediate diagnosis (`vercel inspect --logs` / `gh run view --log-failed`) and prepare or apply the local repair (keeping `git push` under operator approval) rather than leaving `main` red. Never rollback or mutate production without separate authorization.
 
 ## Direct Conditional Routes
 
