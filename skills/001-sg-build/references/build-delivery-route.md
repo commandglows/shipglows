@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: shipglows
 created: "2026-08-12"
 updated: "2026-12-06"
@@ -19,6 +19,8 @@ linked_systems:
   - skills/references/zone-memory-and-impact-gate.md
   - skills/references/app-verification-harness.md
   - skills/references/long-chantier-execution-fidelity.md
+  - skills/references/pre-build-prototype-and-dogfooding-gate.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
   - tools/code_antipattern_probe.py
   - tools/security_pattern_probe.py
   - tools/zone_memory.py
@@ -38,6 +40,8 @@ Run `102-sg-start` only from a ready contract, then judge remaining evidence thr
 `BUILD-PROOF-OWNER`: route non-auth browser evidence to `108-sg-browser`, auth/session/callback/provider/tenant/protected routes to `109-sg-auth-debug`, hosted runtime/deployment truth to `405-sg-prod`, and durable manual QA/retest to `107-sg-test`, always with scenario and target/environment. Preview-required flows use bounded ship then hosted proof. Failed or partial proof returns to correction or explicit risk decision before closure.
 
 Evaluate `008-sg-customer` when a feature changes setup, first-run/empty state, permissions, integrations, settings, multi-step discovery, public promises, or support expectations. Route onboarding before closure when acceptance requires it; otherwise suggest only material adoption gains.
+
+On user-facing product milestones, run a milestone **dogfooding** pass per `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md` (exercising the real value loop end-to-end before advancing to the next milestone or traffic launch), and route first public launches or pricing/payment changes through `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md` before declaring launch readiness.
 
 `BUILD-CONTINUE-THROUGH-SHIP`: on substantive code commit(s) or commit batches (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only adversarial review (`skills/references/adversarial-code-review-playbook.md` + `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, plus `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` on security-relevant diffs) paired with `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) and route any `P0 Blocker`/`P1 High` finding or `verdict=blocked` zone invariant (unless explicitly operator-overridden) back to repair before closure or shipping. After verification passes, orchestrate `104-sg-end`, then `005-sg-ship` with chantier-bounded staging. Never ship unrelated dirty files or use all-dirty authority implicitly. Do not end with closure/ship as a manual operator command unless a named stop condition blocks automatic continuation.
 

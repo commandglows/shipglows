@@ -1,7 +1,7 @@
 ---
 artifact: gtm_context
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: "[project name]"
 created: "YYYY-MM-DD"
 updated: "YYYY-MM-DD"
@@ -37,7 +37,15 @@ next_step: "/sg-docs audit"
 
 ## Offer
 
-<!-- Package, transformation, price/commitment hypothesis and risk reversal. -->
+<!-- 7-component Offer (Offer-Before-Growth gate) + AI-compounding check:
+  1. Customer (ICP): ultra-specific, solvent, targetable in distribution (+ disqualifiers).
+  2. Pain: symptom translated into financial/visceral cost.
+  3. Outcome (Outcomes > Features): concrete measurable client result.
+  4. Mechanism: end-to-end delivery journey (outreach -> sale -> onboarding -> core value -> recovery).
+  5. Guarantee: legitimate risk reversal grounded in real commercial policy/evidence.
+  6. Proof / Pilot strategy: ICP-matched evidence, or bounded pilot to generate first proof.
+  7. Pricing: ROI-anchored no-brainer pricing, preserving decided/undecided catalog state.
+  Mission & AI-compounding filter: domain expertise + improves as AI models advance + willingness to pay. -->
 
 ## Positioning
 
@@ -61,7 +69,7 @@ next_step: "/sg-docs audit"
 
 ## Channels
 
-<!-- Channels justified by customer behavior, not a generic list. -->
+<!-- Product-Channel + Founder-Channel Fit: evaluate full spectrum (short/long-form, written, SEO/AEO via free tools, referrals, ads, communities, affiliates, partnerships, newsletter, email/DM outreach, micro-creators warm-up -> DM -> dedicated link). Rank top 3, select 1 primary channel (+ 0-2 secondary), and define the concrete 30-day action plan. -->
 
 ## KPIs And Learning Signals
 
@@ -69,7 +77,19 @@ next_step: "/sg-docs audit"
 
 ## Experiments
 
-<!-- Smallest tests, decision thresholds and what changes after each result. -->
+<!-- Rapid Experimentation (WIP-3) & Kill / Improve / Keep:
+  - ContentGlows-managed projects: use ContentGlows (contentglows MCP) as the single WIP-3 cockpit (channel strategy, Audience Watch, max 3 active experiments, tracked links, check-ins, lessons); do not duplicate active experiment tracking here.
+  - Non-ContentGlows projects or non-editorial tests (pricing, landing, outreach, free tools): track at most 3 active parallel experiments here (proven format inspiration, hypothesis, 1 changed variable, window, primary metric, cadence).
+  - Weekly Kill / Improve / Keep review; automate proven winners ONLY. -->
+
+## Pre-GTM Readiness
+
+<!-- Soft explicit lock before sending traffic (skills/references/pre-gtm-launch-readiness-gate.md):
+  1. Offer, claims & legal/RGPD/CGV coherence.
+  2. Real hosted payment, webhooks, entitlement grant/deny & refund proof.
+  3. Clean-slate real customer smoke test (landing -> signup -> first success -> real/controlled payment -> delivery).
+  4. Live analytics/funnel events (UTM -> activation -> purchase) & consent check.
+  5. Sentry error capture, release SHA, monitors/alerts & SEO canonical/sitemap/robots check. -->
 
 ## Claims Boundary
 

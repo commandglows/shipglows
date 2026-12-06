@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-07-17"
+updated: "2026-12-06"
 status: active
 source_skill: 008-sg-customer
 scope: customer-flow-playbook
@@ -13,7 +13,9 @@ confidence: high
 risk_level: medium
 security_impact: yes
 docs_impact: yes
-linked_systems: ["skills/008-sg-customer/SKILL.md"]
+linked_systems:
+  - skills/008-sg-customer/SKILL.md
+  - skills/references/pre-build-prototype-and-dogfooding-gate.md
 depends_on: []
 supersedes: []
 evidence: ["Formalize sg-customer modes and playbooks spec"]
@@ -44,6 +46,8 @@ Implementation route:
 ```
 
 Make states current, completed, skipped, blocked, unsupported, failed, empty, loading, and recoverable where relevant. Prefer a beginner path with optional expert shortcuts and a small decision surface for repeat setup forks: continue, recommended guided route, or defer/cancel.
+
+For net-new core journeys or commercial flows, pair this contract with `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md`: require **real copy** across primary, empty, and error states (never `Lorem ipsum`), validate a lightweight prototype/walkthrough before `100-sg-spec` (`pre-build-prototype: incomplete (soft-blocked)` unless operator-overridden), and verify milestones through real end-to-end **dogfooding**.
 
 ## Routing And Stops
 

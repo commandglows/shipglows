@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-06"
 status: draft
 source_skill: 001-sg-build
 scope: analytics-measurement-readiness-and-quality
@@ -15,6 +15,7 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/checklists/analytics-measurement-readiness-and-quality-checklist.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal analytics master"]
@@ -40,7 +41,7 @@ Objectifs, événements métier, surfaces, consentement, politique de données, 
 1. Déclarer objectifs et événements utiles.
 2. Vérifier la base légale, le consentement et la minimisation.
 3. Implémenter les événements et paramètres nécessaires.
-4. Tester collecte, attribution et qualité.
+4. Tester collecte, attribution et qualité ; avant toute ouverture de trafic commercial (`skills/references/pre-gtm-launch-readiness-gate.md`), vérifier en conditions réelles le déclenchement de bout en bout du funnel (`UTM -> signup -> first_success -> conversion/purchase`) et le respect du consentement.
 5. Documenter les limites et planifier une revue.
 
 ## Decision Gates

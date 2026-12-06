@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-10-19"
+updated: "2026-12-06"
 status: active
 source_skill: 006-sg-design
 scope: design-lifecycle-routing
@@ -19,6 +19,7 @@ linked_systems:
   - skills/108-sg-browser/SKILL.md
   - skills/109-sg-auth-debug/SKILL.md
   - skills/006-sg-design/references/animation-playbook.md
+  - skills/references/pre-build-prototype-and-dogfooding-gate.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.2.0"
@@ -110,6 +111,7 @@ Before implementation, the ready spec must name:
 - state/transition matrix, temporal invariants, runtime adapter and fallback boundaries, and transition-test obligations when the interactive-state contract applies
 - docs/editorial impact
 - ship/deploy posture
+- **real product copy** (no `Lorem ipsum` on critical screens) and, for unvalidated commercial or core-journey surfaces, lightweight prototype validation with real copy plus mini visual identity before full engineering build per `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md` (`pre-build-prototype: incomplete (soft-blocked)` unless explicitly overridden by the operator)
 
 ## Mode And Lifecycle Sequencing
 

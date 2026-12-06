@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-12-04"
+updated: "2026-12-06"
 status: active
 source_skill: 011-sg-pilotage
 scope: pilotage-priorities-mode
@@ -17,6 +17,7 @@ linked_systems:
   - skills/011-sg-pilotage/SKILL.md
   - shipglows_data/workflow/TASKS.md
   - skills/references/next-outcome-selection.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
 depends_on:
   - artifact: skills/references/operational-record-format.md
     artifact_version: "1.0.0"
@@ -74,3 +75,7 @@ When the tracker is mutated, record the prioritization criteria and current date
 Return the ranked active set, the chosen next target, reasoning, dependencies, and evidence gaps. Route an already-active current chantier to `706-continue`; route a new ready implementation to `102-sg-start`. The priorities mode does not execute, verify, close, commit, or push the target.
 
 When priorities feed a chantier report's mandatory `🧭 SUITE`, apply `skills/references/next-outcome-selection.md`. Current conversational work, pending proof or delivery, and active chantiers outrank the tracker. Within the tracker, preserve `P0 -> P1 -> P2 -> P3`; if no actionable task remains, fall through to audit freshness rather than returning no next action.
+
+## WIP-3 Focus Guard
+
+Keep execution focused with a soft **WIP-3** limit: when a project already has more than 3 active `in_progress` workstreams or tasks, surface an explicit WIP warning and recommend finishing one, marking `waiting`, or deferring via `backlog defer` before opening a fourth. For growth and content experiments, enforce the WIP-3 limit in ContentGlows (or `gtm.md` fallback outside ContentGlows) per `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md`.

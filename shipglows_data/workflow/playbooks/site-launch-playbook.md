@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-08-12"
+updated: "2026-12-06"
 status: draft
 source_skill: 300-sg-docs
 scope: site-launch-playbook
@@ -17,6 +17,7 @@ linked_systems:
   - shipglows_data/workflow/playbooks/README.md
   - shipglows_data/workflow/checklists/site-launch-checklist.md
   - skills/406-sg-seo/references/seo-audit-workflow.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
 depends_on: []
 supersedes: []
 evidence:
@@ -36,7 +37,7 @@ Launch a public site into Google Search Console with one coherent canonical orig
 
 ## Applicability
 
-Use this playbook when a site is about to become indexable or when a production domain has changed enough that Search Console setup, canonical origin, sitemap, or crawlability must be revalidated.
+Use this playbook when a site is about to become indexable or when a production domain has changed enough that Search Console setup, canonical origin, sitemap, or crawlability must be revalidated. When the launch also opens commercial acquisition or paid checkout, pair this SEO launch with `skills/references/pre-gtm-launch-readiness-gate.md`.
 
 Typical triggers:
 
@@ -218,7 +219,7 @@ Do not launch when any of these is true:
 
 ## Linked Checklists
 
-- [site-launch-checklist.md](/home/claude/shipglows/shipglows_data/workflow/checklists/site-launch-checklist.md)
+- `../checklists/site-launch-checklist.md`
 
 ## Common Risks
 
@@ -238,5 +239,5 @@ Do not launch when any of these is true:
 ## Validation
 
 ```bash
-python3 /home/claude/shipglows/tools/shipglows_metadata_lint.py /home/claude/shipglows/shipglows_data/workflow/playbooks/site-launch-playbook.md
+python3 tools/shipglows_metadata_lint.py shipglows_data/workflow/playbooks/site-launch-playbook.md
 ```

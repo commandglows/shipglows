@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 011-sg-pilotage
 scope: pilotage-review-mode
@@ -20,6 +20,7 @@ linked_systems:
   - CHANGELOG.md
   - skills/references/question-contract.md
   - skills/references/post-chantier-zone-reflection.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
   - tools/zone_memory.py
 depends_on:
   - artifact: skills/references/product-decision-chain.md
@@ -102,3 +103,11 @@ Summarize outcome, completed, in progress, blocked, learned, risks, documentatio
 ## Output And Boundaries
 
 Report evidence limits, review-artifact path, tracker/changelog mutations, stale documentation, risks, and next-session candidates. Route current ranking to `priorities`, deferred capture to `backlog`, execution to `706-continue` or `102-sg-start`, proof to `103-sg-verify`, and closure to `104-sg-end`. Review does not replace verification, execute work, or silently prioritize active tasks.
+
+## Kill / Improve / Keep Decision Grid
+
+During `weekly`, `sprint`, `release`, or portfolio reviews, evaluate active features, offers, acquisition channels, and experiments against observed evidence (usage, conversion, retention, maintenance cost, and ContentGlows check-ins/lessons when managed there per `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md`):
+
+- **Kill**: stop or retire work without real signal or disproportionate maintenance cost; free the WIP slot and log the negative lesson.
+- **Improve**: close the current test and propose one bounded single-variable iteration.
+- **Keep**: sustain and scale — **automate proven winners ONLY** after conversion evidence holds.

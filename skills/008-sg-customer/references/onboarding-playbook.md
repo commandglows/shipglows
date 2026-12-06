@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-07-17"
+updated: "2026-12-06"
 status: active
 source_skill: 008-sg-customer
 scope: onboarding-playbook
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/008-sg-customer/SKILL.md
   - skills/008-sg-customer/references/onboarding-progress-overlay-pattern.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.1.0"
@@ -57,6 +58,7 @@ Every onboarding recommendation or implementation contract should cover:
 - **Progressive depth**: beginner path first; shortcuts or expert details only when useful.
 - **Trust**: no permission coercion, dark patterns, fake urgency, or hidden data consequences.
 - **Coherence**: docs, support copy, screenshots, public claims, changelog, and in-app states say the same thing.
+- **Pre-GTM smoke verification**: before a first public or paid launch, link first-success verification to the clean-slate real customer smoke test in `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md`.
 
 When onboarding is already attached to a concrete feature, route, or shipped change, anchor the guidance to the current product state first. Start from the earliest observable success path, then explain the recovery path if the user gets stuck, and only then expand into optional setup or expert shortcuts.
 

@@ -1,10 +1,10 @@
 ---
 artifact: checklist
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-11-26"
+updated: "2026-12-06"
 status: draft
 source_skill: 001-sg-build
 scope: marketing-go-to-market-readiness
@@ -15,6 +15,8 @@ security_impact: none
 docs_impact: yes
 linked_systems:
   - shipglows_data/workflow/playbooks/marketing-go-to-market-readiness-playbook.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal marketing master"]
@@ -40,24 +42,25 @@ Avant lancement, campagne, repositionnement ou revue mensuelle/trimestrielle.
 
 ## Checklist
 
-### Audience et positionnement
+### Audience, Offre 7 piliers et positionnement
 
-- [ ] `marketing-audience` — L’audience prioritaire et son problème sont précis.
-- [ ] `marketing-positioning` — La différence avec les alternatives est formulée.
-- [ ] `marketing-offer` — L’offre, le bénéfice et l’action attendue sont cohérents.
+- [ ] `marketing-audience` — L’ICP solvable et ciblable, ses critères d’exclusion et sa douleur financière sont précis.
+- [ ] `marketing-positioning` — La différence avec les alternatives et le filtre **AI-compounding** sont vérifiés.
+- [ ] `marketing-offer` — Les 7 composantes (ICP, douleur financière, outcome mesurable ≠ features, mécanisme bout-en-bout, garantie légitime, preuve/pilote, pricing ancré ROI) sont cohérentes et conformes au catalogue commercial.
 
-### Distribution et preuve
+### Distribution, pré-GTM et preuve
 
-- [ ] `marketing-channels` — Chaque canal a une audience, un message et une hypothèse.
-- [ ] `marketing-proof` — Les témoignages, chiffres et claims ont une source ou sont qualifiés.
-- [ ] `marketing-funnel` — Le parcours découverte → activation → conversion est décrit.
+- [ ] `marketing-channels` — Product-Channel + Founder-Channel Fit évalués (dont micro-créateurs warm-up/DM/lien dédié et outils gratuits SEO/AEO) ; **1 canal principal** et un **plan 30 jours** sont arrêtés.
+- [ ] `marketing-pre-gtm` — Paiement réel et livraison d’accès, smoke test client vierge, analytics funnel/consentement et observabilité Sentry sont validés (`pre-gtm: ready` ou dérogation opérateur explicite).
+- [ ] `marketing-proof` — Les témoignages, chiffres et claims ont une source ou une stratégie pilote explicite.
+- [ ] `marketing-funnel` — Le parcours découverte → activation → conversion est décrit et instrumenté.
 - [ ] `marketing-assets` — Le kit réseaux sociaux (FR/EN, hors GitHub par défaut) et les visuels de lancement sont versionnés dans `shipglows_data/marketing/assets/` (fidèles au thème et aux limites de claims, médias lourds en Git LFS).
 
-### Apprentissage
+### Expérimentation WIP-3 et apprentissage
 
-- [ ] `marketing-measurement` — Les événements et indicateurs de décision sont liés à `analytics`.
-- [ ] `marketing-experiment` — Le prochain test possède une hypothèse, une durée et un critère de décision.
-- [ ] `marketing-review` — La prochaine revue et les décisions attendues sont planifiées.
+- [ ] `marketing-measurement` — Les événements et indicateurs de décision sont liés à `analytics` (zéro zéro inventé).
+- [ ] `marketing-experiment` — Plafond **WIP-3** respecté (max 3 expériences actives, inspirées de formats prouvés, 1 variable testée ; cockpit **ContentGlows** par défaut ou repli `gtm.md`).
+- [ ] `marketing-review` — Revue **Kill / Improve / Keep** planifiée ; **automatisation réservée aux seuls gagnants prouvés**.
 
 ## Completion Rule
 

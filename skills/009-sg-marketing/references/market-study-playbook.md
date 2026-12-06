@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-07-16"
+updated: "2026-12-06"
 status: active
 source_skill: 009-sg-marketing
 scope: market-study
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - skills/references/source-intake-classification.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
   - shipglows_data/technical/product-behavior-intelligence.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -47,8 +48,9 @@ When competitor pages, marketplaces, or external customer feedback materially af
 2. Map the SERP and 3–5 serious competitors: rankings, organic footprint, content gaps, backlinks, app-store alternatives, reviews, recency, and feature gaps.
 3. Size the opportunity with cited TAM/SAM/SOM, growth, regulation, barriers, substitutes, and conservative capture assumptions. Distinguish observed facts from assumptions.
 4. Compare monetization models, competitor pricing, willingness-to-pay signals, and conservative revenue projections. Do not present industry benchmarks as project facts.
-5. Check domain, brand, social-handle, and trademark signals as preliminary research, never legal clearance. Assess AI/LLM visibility only when useful.
-6. Produce a risk matrix and a GO / GO CONDITIONNEL / PRUDENT / NO-GO conclusion from evidence, not a fabricated score.
+5. Evaluate the **Mission & AI-Compounding Filter** and **7-Component Offer viability** per `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md`: confirm real domain expertise, **AI-compounding** resilience as models improve, and whether observed demand supports an ROI-anchored offer (`Outcomes > Features`, solvent targetable ICP, and bounded pilot path if proof is absent). Flag unresolved offer viability as `offer-gate: incomplete (soft-blocked)` unless exploratory or explicitly operator-overridden.
+6. Check domain, brand, social-handle, and trademark signals as preliminary research, never legal clearance. Assess AI/LLM visibility only when useful.
+7. Produce a risk matrix and a GO / GO CONDITIONNEL / PRUDENT / NO-GO conclusion from evidence, not a fabricated score.
 
 ## Deliverable And Follow-Up
 

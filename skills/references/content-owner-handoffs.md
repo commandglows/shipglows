@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-09"
-updated: "2026-07-09"
+updated: "2026-12-06"
 status: active
 source_skill: 009-sg-skill-build
 scope: content-owner-handoffs
@@ -17,6 +17,7 @@ linked_systems:
   - skills/007-sg-content/SKILL.md
   - skills/007-sg-content/references/content-router.md
   - skills/007-sg-content/references/repurpose-playbook.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
 depends_on: []
 supersedes: []
 evidence:
@@ -50,6 +51,7 @@ This reference centralizes who owns the next step. Local skills may keep activat
 | README, docs, or content-governance update | `300-sg-docs` |
 | Marketing, social-kit, campaign, store, or video visual assets (`shipglows_data/marketing/assets/`) | `006-sg-design assets` |
 | Audience email sequences | `202-sg-emailing` |
+| Operational social/editorial drafting, Audience Watch, WIP-3 growth experiments, channel strategy, and video timelines | `ContentGlows` (`contentglows` MCP per `skills/references/offer-and-gtm-growth-doctrine.md`; human-only activation/verdict/publishing in app) |
 | Public browser proof | `108-sg-browser` |
 | Verification | `103-sg-verify` |
 | Ship | `005-sg-ship` |

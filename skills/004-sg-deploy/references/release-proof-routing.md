@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-08-12"
+updated: "2026-12-06"
 status: active
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-release-proof-routing
@@ -20,6 +20,7 @@ linked_systems:
   - skills/107-sg-test/SKILL.md
   - skills/405-sg-prod/SKILL.md
   - skills/references/preview-proof-routing.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
 depends_on:
   - artifact: "skills/references/preview-proof-routing.md"
     artifact_version: "1.0.0"
@@ -48,6 +49,7 @@ Choose proof based on release scope:
 - Auth, OAuth, cookies, sessions, callbacks, tenants, protected routes -> `/109-sg-auth-debug [target]`
 - Non-auth route, visual state, screenshot, console, network, or page assertion -> `/108-sg-browser [URL] [objective]`
 - Full user flow, human confirmation, retest, or durable QA record -> `/107-sg-test --preview|--prod [scope]`
+- Pre-GTM Customer Smoke Test (first public launch, pricing/payment change, or before opening traffic) -> follow `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md` (`109`/`108`/`107` end-to-end as a brand-new customer: landing -> signup -> first success -> real/controlled payment -> email + entitlement delivery -> live funnel/UTM event check -> Sentry release/alert verification)
 - No browser/manual proof needed -> state why and continue to `103-sg-verify`
 
 Do not invent proof. If the evidence is not collected, report it as missing and keep the release verdict partial or blocked.
@@ -78,7 +80,7 @@ Explicit approval is required before:
 - triggering webhooks or external integrations
 - mutating production data
 
-If approval is missing, route to a safe environment, manual test, or explicit approval prompt instead of running the unsafe action.
+If approval is missing, route to a safe environment, manual test, or explicit approval prompt instead of running the unsafe action. Any live production payment or customer-smoke transaction for Pre-GTM proof requires explicit operator approval beforehand (`pre-gtm: incomplete (soft-blocked)` until verified or overridden).
 
 ## Evidence Requirements
 

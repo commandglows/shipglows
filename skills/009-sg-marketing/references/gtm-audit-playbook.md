@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-07-16"
+updated: "2026-12-06"
 status: active
 source_skill: 009-sg-marketing
 scope: gtm-audit
@@ -16,6 +16,8 @@ docs_impact: yes
 linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - skills/references/source-intake-classification.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
   - shipglows_data/technical/product-behavior-intelligence.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -41,10 +43,12 @@ Load `source-intake-classification.md` for material competitor, marketplace, or 
 
 Treat public promises as product contracts. Security, compliance, AI, payment, pricing, availability, automation, savings, and results claims need visible product/documentation evidence. Flag a mismatch rather than giving an unqualified high grade.
 
+Apply `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md` as the **Offer-Before-Growth Gate**: verify all 7 Offer components (solvent targetable ICP, financial pain, measurable outcome != features, end-to-end mechanism, legitimate risk-reversal guarantee, ICP-matched proof or bounded pilot strategy, ROI-anchored pricing) and the **AI-compounding** filter before recommending acquisition channels, campaigns, or spend. If critical pillars are missing/`undecided`, report `offer-gate: incomplete (soft-blocked)` with exact remediation steps unless the run is exploratory or explicitly operator-overridden.
+
 ## Audit Flow
 
 - For a page, read the target, navigation, homepage, pricing where relevant, and the page's funnel role. Grade positioning/differentiation, conversion architecture, trust/proof, objections, funnel alignment, analytics, market readiness, and documentation coherence.
-- For a project, map the positioning statement and every conversion path from traffic source through post-conversion. Audit awareness, consideration, conversion, and retention surfaces; then test trust architecture, analytics/events/UTMs, mobile/forms/payment where applicable, legal/support readiness, and launch-critical documentation coherence.
+- For a project, map the positioning statement and every conversion path from traffic source through post-conversion. Audit awareness, consideration, conversion, and retention surfaces; evaluate **Product-Channel + Founder-Channel Fit** across the full channel spectrum (including micro-creators warm-up -> personalized DM -> dedicated tracked link and SEO/AEO free tools) to lock **1 primary channel** (+ 0–2 secondary) and a **30-day action plan**. Enforce **WIP-3** rapid experimentation with **Kill / Improve / Keep** reviews and **automate proven winners ONLY**: when ContentGlows manages the project and `contentglows` MCP is callable, inspect `get_channel_strategy`, `list_growth_experiments`, and `list_project_lessons` first and propose drafts via `propose_growth_experiment` (never duplicating a tracker in Markdown or bypassing human-only activation/verdicts); use `shipglows_data/business/gtm.md` only outside ContentGlows or for non-editorial tests. For first launch, pricing/payment changes, or before opening traffic, require `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md` (`pre-gtm: ready` vs `pre-gtm: incomplete (soft-blocked)`); then test trust architecture, analytics/events/UTMs, mobile/forms/payment where applicable, legal/support readiness, and launch-critical documentation coherence.
 - For `global`, select applicable commercial projects explicitly, run bounded project audits, then synthesize cross-project patterns. Do not infer every repository is in scope.
 
 Return A/B/C/D grades with exact evidence, affected surface, business consequence, proof gaps, and bounded owner route. The overall assessment must not average away a launch-critical claim or trust failure.

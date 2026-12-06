@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.16.0"
+artifact_version: "1.17.0"
 project: ShipGlows
 created: "2026-05-04"
 updated: "2026-12-06"
@@ -33,6 +33,9 @@ linked_systems:
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/code-and-test-tidy-playbook.md
   - skills/references/multi-model-council-and-arena.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
+  - skills/references/pre-gtm-launch-readiness-gate.md
+  - skills/references/pre-build-prototype-and-dogfooding-gate.md
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
   - README.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
@@ -62,6 +65,7 @@ evidence:
   - "Operator decision 2026-08-20: execution posture is expressed by transversal #local, #nolocal, and #ci tags rather than métier modes."
   - "Operator decision 2026-12-02: route natural-language adversarial code/commit/batch review requests to sg-engineering review (010-sg-technical audit + adversarial-code-review-playbook.md)."
   - "Operator request 2026-12-06: route natural-language code/test-suite cleanup and test pruning requests to sg-maintenance tidy [code|tests] (002-sg-maintain tidy + code-and-test-tidy-playbook.md)."
+  - "Operator choices 2026-12-06 (1A + 2A + 3A): add Product-To-Growth Stage Compass plus pre-build prototype/real-copy, pre-GTM launch readiness, and growth/WIP-3 routing rows."
 next_review: "2026-08-17"
 next_step: "Review at next_review"
 ---
@@ -183,6 +187,14 @@ A read-only routing scout is allowed only for cheap classification evidence and 
 
 ## Routing Matrix
 
+### Product-To-Growth Stage Compass
+
+Preserve stage order rather than jumping from a vague idea straight to code or from deploy straight to paid/outbound traffic:
+
+`Offer & Mission -> Prototype + Real Copy -> Build + Dogfood -> Pre-GTM Readiness -> Focused Growth & WIP-3 Experiments`
+
+All three stage gates (`offer-gate: incomplete`, `pre-build-prototype: incomplete`, `pre-gtm: incomplete`) act as soft explicit locks (`soft-blocked` unless exploratory or explicitly overridden by the operator).
+
 ### Public Target And Owner Resolution
 
 Resolve every actionable request as `project -> business/brand/product -> outcome -> surface -> work item` before selecting an owner. A project may contain several businesses, brands, products, or public expressions. Inspect conversation and repository evidence before asking, and ask only when an unresolved choice materially changes the outcome; after the answer, continue under one public métier owner.
@@ -221,6 +233,9 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Live Google Search Console data, GSC performance, Search Analytics, property sitemaps, or API URL inspection for a client site | public `sg-seo` with mode `monitoring`; load `skills/references/client-measurement-clis.md` and run `$SHIPGLOWS_ROOT/cli/shipglows-gsc.sh` per `skills/406-sg-seo/references/gsc-evidence-workflow.md` |
 | Adversarial code, commit, commit-batch, diff, or PR review (« revue adversariale », « revue croisée », « challenge ces commits », « adversarial review ») | public `sg-engineering review`; internal `010-sg-technical audit` with conditional `skills/references/adversarial-code-review-playbook.md` (and `skills/references/multi-model-council-and-arena.md` for `--cross-model`/high-risk escalation; read-only by default, runs `tools/code_antipattern_probe.py diff`) |
 | Multi-model read-only option comparison or design/architecture arena (« arène », « council », « débat d'options multi-modèles ») | public `sg-planning explore`; internal `700-sg-explore` with conditional `skills/references/multi-model-council-and-arena.md` (`tools/council_synthesis.py`; read-only before operator choice) |
+| Pre-build offer validation or lightweight prototype with real copy (anti-Lorem) before engineering build | `009-sg-marketing` (`skills/references/offer-and-gtm-growth-doctrine.md`) + `006-sg-design` / `008-sg-customer` (`skills/references/pre-build-prototype-and-dogfooding-gate.md`) |
+| Pre-GTM / traffic launch readiness (real payment, clean-slate customer smoke test, funnel analytics, Sentry) | `004-sg-deploy` + `009-sg-marketing gtm` (`skills/references/pre-gtm-launch-readiness-gate.md`) |
+| Growth channel arbitration, micro-creators outreach, SEO/AEO free-tool assets, WIP-3 experiments, or Kill / Improve / Keep | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/offer-and-gtm-growth-doctrine.md`, bridging to `contentglows` MCP) or `011-sg-pilotage review` for periodic Kill / Improve / Keep reviews |
 | One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing` gtm, copy or copywriting, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-06"
 status: active
 source_skill: 001-sg-build
 scope: build-greenfield-route
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/001-sg-build/SKILL.md
+  - skills/references/pre-build-prototype-and-dogfooding-gate.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
 depends_on: []
 supersedes: []
 evidence:
@@ -23,6 +25,8 @@ next_step: none
 ---
 
 # Build Greenfield Route
+
+Before freezing architecture or spec for a new commercial product or user-facing greenfield app, load `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md` (and `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md` for commercial offers) to verify ICP/offer truth, **real product copy** (no Lorem Ipsum), and lightweight prototype validation (`pre-build-prototype: incomplete (soft-blocked)` unless explicitly overridden by the operator).
 
 Apply the Greenfield Platform Footprint Rule before architecture: distinguish browser/PWA, iOS/Android, desktop, launch phase, and roadmap targets whenever they change credible options. Do not infer responsive web excludes native mobile.
 

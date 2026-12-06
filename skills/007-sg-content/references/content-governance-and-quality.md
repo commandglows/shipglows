@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 007-sg-content
 scope: content-governance-and-quality
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/007-sg-content/SKILL.md
   - skills/references/editorial-anti-slop-contract.md
+  - skills/references/offer-and-gtm-growth-doctrine.md
   - tools/editorial_slop_probe.py
 depends_on: []
 supersedes: []
@@ -38,3 +39,7 @@ Resolve routine structure, cross-links, wording, and promise mismatch autonomous
 Before creating or materially updating an article, resolve all declared public article locales from project governance and the runtime schema. Treat every mapped locale peer as one atomic deliverable: draft or update the source-faithful body, locale-native title, description, summary, slug, CTA, internal links, publication state, article identity, and alternate-locale mapping in the same workstream. Routine translation is agent-owned; never leave it as operator homework or an untracked follow-up.
 
 Block readiness, closure, and delivery for `ARTICLE-LOCALE-MISSING` when a declared peer does not exist, `ARTICLE-LOCALE-STALE` when a material source change does not update every peer, or `ARTICLE-LOCALE-METADATA` when identity, publication state, or locale mapping diverges. Adapt idiom rather than translating literally, but preserve claim strength, caveats, and meaning. A single-locale article is valid only when the article surface is explicitly monolingual by project or operator decision; never infer that exception from a missing translation.
+
+## Offer Gate And ContentGlows Boundary
+
+Before drafting or enriching conversion, BOFU, or acquisition-campaign content, verify the **Offer-Before-Growth Gate** (`$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md`): report `offer-gate: incomplete (soft-blocked)` if core offer/ICP/proof pillars are unresolved unless exploratory or explicitly operator-overridden. Keep repo-governed docs, articles, schemas, and claims in ShipGlows; delegate operational editorial/social multi-format production, Audience Watch, **WIP-3** content experiments, and proven-format lessons to **ContentGlows** (`contentglows` MCP for reads/drafts; human-only activation, verdicts, and publishing in app) without duplicating its tracker in Markdown.
