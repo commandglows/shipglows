@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.11.0"
+artifact_version: "1.12.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: manual
 scope: guidelines
@@ -31,9 +31,10 @@ evidence:
   - "User decision 2026-08-02: .shipglows.env is the optional, durable project runtime policy surface; it must remain data-only and closed-schema."
   - "Operator decision 2026-08-21: project delivery posture is declared separately from validation surface; remote Git persistence remains mandatory in development and after every validated milestone."
   - "Operator decision 2026-08-21: Git persistence preflight is silent when healthy and runs only at existing mutating-start, resume, sensitive-operation, and closure boundaries."
+  - "2026-12-06: Added opt-in machine CLI contract rules (`cli/contract/`) plus deterministic security probing (`tools/security_pattern_probe.py`) and Lane 5 tidy Hard Protection List guardrails."
 depends_on: []
 supersedes: []
-next_review: "2027-06-05"
+next_review: "2027-06-06"
 next_step: "/sg-docs audit shipglows_data/technical/guidelines.md"
 ---
 
@@ -69,6 +70,8 @@ This file defines stable engineering and documentation rules for working inside 
 - Enforce zone memory `blocking` checks (`tools/zone_memory.py`), keep post-chantier reflection (`reflect-candidates`) zero-noise, and require explicit human confirmation before promoting any memory entry to `blocking`.
 - Protect Atlas-linked verification harnesses with `audit-diff` (never weaken or delete assertions to pass), and enforce 2-failure premise challenges plus `skip: <reason>` TSV logging during long chantiers.
 - Keep Council-Lite cross-model review and the design arena strictly read-only (`<= 1` critique round, non-dismissable security/invariant findings).
+- Keep machine CLI responses opt-in through `cli/contract/` (`--envelope` / `-Envelope`), route redacted diagnostics strictly to `stderr` when `-Json` or `-Envelope` is active, never bypass centralized secret redaction or workflow operator stop-latches (`--confirm-resume`), and leave the closed `shipglows.cli-capabilities.v1` snapshot unchanged.
+- Run deterministic static security probing (`tools/security_pattern_probe.py` with `--fail-on-incomplete` and fingerprinted `[fp:<hash>]` suppressions) across security-sensitive reviews/audits, and respect the Hard Protection List when tidying code or tests (`skills/references/code-and-test-tidy-playbook.md`).
 
 ## Preferred Patterns
 

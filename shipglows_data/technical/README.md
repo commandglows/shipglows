@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.20.0"
+artifact_version: "1.21.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: sg-start
 scope: technical-docs-index
@@ -44,7 +44,8 @@ evidence:
   - "SerpApi Google SERP CLI guide added for the isolated one-query API client, environment-only key use, and distinction from GSC evidence."
   - "Hetzner project usage note reduced to public-safe logical runtime and managed-workspace roles; operational inventory now lives in the private operator repository."
   - "2026-12-05 Index completed for all 14 remaining shipglows_data/technical/*.md subsystem docs, AST graph schema 2.2 / zone memory, and 21 codebase-mcp tools."
-next_review: "2027-06-05"
+  - "2026-12-06 Indexed cli-agent-contract.md, refreshed runtime-cli.md entry summary, and added all 18 external-platforms/*.md notes missing from the master technical table."
+next_review: "2027-06-06"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -88,7 +89,8 @@ It does not share canonical ownership with random root notes. When a root techni
 | `product-feedback-triage.md` | `tools/feedback_triage.py`, per-product `inbox`/`apply` triage of `@shipglows/feedback-convex` feedback, requests and votes through the declared Doppler scope; hidden roadmap items via the projection |
 | `product-updates-projection.md` | `tools/product_updates.py`, `.shipglows.product-updates.json`, automatic projection of public context events into site updates and roadmap, `pending`/`publish` review gate |
 | `readwise-cli.md` | `shipglows readwise`, official Reader/highlights commands, maintained dynamic-port OAuth, Doppler NONE, setup and authentication proof limits |
-| `runtime-cli.md` | `shipglows.sh`, `lib.sh`, `config.sh`, PM2/Flox/Caddy/DuckDNS flows |
+| `runtime-cli.md` | `cli/shipglows.sh`, `cli/lib.sh`, `cli/config.sh`, native Windows DevServer (`cli/windows/`), `s env`, PM2/Flox/Caddy/DuckDNS, and `schema\|run\|workflow\|mcp` dispatch |
+| `cli-agent-contract.md` | `cli/contract/**`, opt-in 7-key envelope, 26-code error registry, centralized redaction, schema catalog, thin MCP stdio adapter, SQLite WAL workflows, and offline agent evals (`tools/cli_agent_evals.py`) |
 | `cross-platform-cli-cobra-spec.md` | Future Cobra-based cross-platform CLI contract, Linux/Windows adapters, and deferred migration decisions |
 | `terminal-tui.md` | `tui/`, read-only dashboard behavior, task/audit/spec readers, and operator visibility rules |
 | `local-tunnels-and-mcp-login.md` | `local/`, SSH tunnels, remote helper scripts, MCP OAuth login |
@@ -137,6 +139,24 @@ It does not share canonical ownership with random root notes. When a root techni
 | `external-platforms/python.md` | Python runtime, stdlib tooling, virtual environments, packaging, subprocess, parsing, and script validation |
 | `external-platforms/bash.md` | Bash shell behavior, error handling, traps, pipelines, quoting, installers, and destructive-command safety |
 | `external-platforms/gum.md` | Charmbracelet Gum commands, install sources, TUI output/exit behavior, prompt cancellation, and Bash menu validation |
+| `external-platforms/appetize.md` | Appetize cloud iOS simulators and Android emulators exposed to coding agents for mobile UI/runtime verification |
+| `external-platforms/cloudflare-workers.md` | Cloudflare Workers edge runtime, bindings, secrets, queues, storage, deployment, and runtime limits |
+| `external-platforms/dart.md` | Dart SDK toolchain, analyzer, formatting, testing, package dependencies, and freshness checks |
+| `external-platforms/drizzle-orm.md` | Drizzle ORM TypeScript SQL schemas, queries, migrations, generated artifacts, and database-driver assumptions |
+| `external-platforms/e2b.md` | E2B Firecracker-isolated Linux sandboxes and Desktop sandbox execution lanes for agent testing |
+| `external-platforms/flutter.md` | Flutter SDK toolchains, web/desktop/mobile targets, analyzer/test behavior, and freshness checks |
+| `external-platforms/hono.md` | Hono JavaScript/TypeScript web framework patterns across edge and server runtimes |
+| `external-platforms/javascript.md` | JavaScript language, module resolution, runtime semantics, and freshness checks |
+| `external-platforms/langgraph.md` | LangGraph stateful graph-based agent workflows, persistence, checkpoints, interrupts, and durable execution |
+| `external-platforms/lemonsqueezy.md` | Legacy Lemon Squeezy payment API/webhook/SDK reference (retained as superseded historical evidence beside Stripe Managed Payments) |
+| `external-platforms/neovim.md` | Neovim configuration, Lua plugins, LSP, Treesitter, and headless validation |
+| `external-platforms/pydanticai.md` | PydanticAI typed Python agent applications, structured outputs, tools, dependencies, and model-provider notes |
+| `external-platforms/readwise-reader.md` | Readwise Reader MCP, CLI, API, newsletter ingestion, highlights, tags, and freshness checks |
+| `external-platforms/stripe-managed-payments.md` | Stripe Managed Payments canonical direct-payment provider selection, APIs, webhooks, and proof boundaries |
+| `external-platforms/tanstack-start.md` | TanStack Start full-stack React routing, server functions, rendering, and data loading |
+| `external-platforms/turso.md` | Turso Cloud, embedded Turso/libSQL, CLI authentication, schema proof, replicas, and MCP access |
+| `external-platforms/typescript.md` | TypeScript compiler, strictness settings, tsconfig behavior, and freshness checks |
+| `external-platforms/vue.md` | Vue 3 runtime behavior, SFC reactivity, Astro Vue islands, and freshness checks |
 | `platforms/hetzner.md` | Public-safe Hetzner role boundaries for `sg-runtime-01` and `sg-workspaces-01`, private-inventory routing, and managed-workspace execution status |
 
 ## Non-Coverage

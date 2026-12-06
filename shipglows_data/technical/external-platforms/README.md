@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.2.1"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-10-24"
+updated: "2026-12-06"
 status: draft
 source_skill: sg-docs
 scope: external-platforms-corpus
@@ -38,7 +38,7 @@ evidence:
   - "Vue added on 2026-10-21 as a specialist-backed note for Astro Vue islands."
   - "Appetize and E2B added on 2026-10-24 as the free-tier remote device lanes (iOS/Android simulators, Linux desktop sandboxes) for agent-driven native-app testing."
   - "Readwise Reader added on 2026-08-26 as the freshness source for the first provider-neutral source-ingestion pilot."
-next_review: "2026-06-24"
+next_review: "2027-06-06"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -104,6 +104,7 @@ Each provider note should include:
 
 ## Current Global Notes
 
+- `appetize.md`
 - `astro.md`
 - `auth0.md`
 - `bash.md`
@@ -114,6 +115,7 @@ Each provider note should include:
 - `dart.md`
 - `drizzle-orm.md`
 - `doppler.md`
+- `e2b.md`
 - `firebase.md`
 - `firecrawl.md`
 - `flutter.md`

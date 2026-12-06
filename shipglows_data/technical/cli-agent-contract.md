@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-12-06"
 updated: "2026-12-06"
@@ -46,6 +46,7 @@ depends_on:
 supersedes: []
 evidence:
   - "2026-12-06: Added stdlib-only unified CLI contract layer (cli/contract/), opt-in --envelope / -Envelope across Python and Windows CLIs, centralized redaction & ACL hygiene, self-describing schema catalog & thin MCP stdio bridge, SQLite WAL resumable workflow engine with OS locks and operator stop-latch, cross-CLI contract tests, Windows/Unix parity tests, and fixture-first agent evals."
+  - "2026-12-06: Added standard technical_module_context sections (Owned Files, Entrypoints, Invariants, Reader Checklist, Maintenance Rule) during docs alignment."
 next_review: "2027-06-06"
 next_step: "/sg-docs technical audit cli-agent-contract"
 ---
@@ -105,6 +106,33 @@ Every `--envelope` (or PowerShell `-Envelope`) call emits a single JSON object o
 - Operator stop-latch (`workflow stop`) persists `stopped_by="operator"`; `workflow status` omits `workflow resume` from `next_actions` and `workflow resume` refuses with `STOPPED_BY_OPERATOR` until explicit `--confirm-resume`.
 - `tools/cli_agent_evals.py` provides deterministic `--mode fixture` (6 scenarios synced against `ERROR_CODES` and `SPECS_BY_TOOL_NAME`) and `--mode external --runner-cmd` contract evaluation.
 
+## Owned Files
+
+| Path | Role | Edit notes |
+| --- | --- | --- |
+| `cli/contract/*.py` | Unified 7-key envelope, 26-code error registry, redaction, schema catalog, runner, MCP stdio adapter, SQLite WAL workflows | Stdlib-only Python; keep top-level schema flattening intact |
+| `cli/shipglows.sh` | Unix early dispatch for `schema`, `workflow`, `run`, and `mcp` | Dispatch before menu or interactive flows |
+| `cli/windows/{shipglows-devserver.ps1,ShipGlows.DevServer.psm1,shipglows.ps1,ShipGlows.RuntimeFiles.json}` | Windows `-Envelope` / `-ExitCodes`, `stderr`-only diagnostic routing, and packaged payload list | Never change `shipglows.cli-capabilities.v1` snapshot shape; list all `cli/contract/*.py` files in `ShipGlows.RuntimeFiles.json` |
+| `tools/cli_agent_evals.py`, `tools/fixtures/cli_agent_evals/scenarios.json` | Offline fixture-first and external-runner agent contract evals | Sync assertions against `ERROR_CODES` and `SPECS_BY_TOOL_NAME` |
+| `tools/test_cli_contract.py`, `tools/test_cli_agent_evals.py`, `tests/windows/cli-contract-parity.ps1` | Cross-CLI contract, eval, and Windows/Unix parity test suites | Keep Windows PowerShell and POSIX checks passing without secrets |
+
+## Entrypoints
+
+- `shipglows schema [--format native|openai-tools|anthropic-tools|mcp-tools]`: inspect self-describing operation schemas.
+- `shipglows run <operation> [--input-json <json|->]`: strict schema-validated isolated subprocess execution.
+- `shipglows mcp`: JSON-RPC 2.0 stdio bridge exposing registered core operations to MCP clients.
+- `shipglows workflow <catalog|start|status|resume|stop|list>`: resumable checkpointed workflows with per-`run_id` OS locks and stop-latch guards.
+- `s ... -Envelope [-ExitCodes sysexits]` / `--envelope [--exit-codes sysexits]`: opt-in 7-key machine contract on Windows and Unix CLIs.
+
+## Invariants
+
+- `--envelope` and `-Envelope` stay opt-in: default human output and the closed 31-record `shipglows.cli-capabilities.v1` snapshot remain unchanged.
+- `exit 0` holds if and only if the emitted envelope has `ok=true`.
+- When `-Json` or `-Envelope` is active on Windows DevServer, `Write-SgInfo`, `Write-SgWarn`, and `Write-SgError` route redacted diagnostics strictly to `stderr` so `stdout` remains pure JSON.
+- Centralized recursive secret redaction (`depth <= 64`) and user-private ACL enforcement run on every structured payload and local state store; non-credential counts such as `max_tokens` and `token_expires_in` are preserved.
+- `runner` executes subprocesses strictly with `shell=False` and validated arguments; mutating timeouts emit `outcome_unknown=true` and `replay_safe=false`, never deterministic validation failures.
+- Active workflow execution holds a non-blocking OS advisory lock per `run_id`, and `workflow stop` latches `stopped_by="operator"` so `workflow resume` is omitted from `next_actions` and refused without explicit `--confirm-resume`.
+
 ## Validation
 
 ```bash
@@ -117,3 +145,14 @@ And on Windows:
 ```powershell
 pwsh -NoLogo -NoProfile -File tests\windows\cli-contract-parity.ps1
 ```
+
+## Reader Checklist
+
+- Error code or exit semantics changed -> verify `cli/contract/error_codes.py`, `sysexits` mappings, and scenario fixtures remain aligned.
+- Operation schema or provider export changed -> verify `native`, `openai-tools`, `anthropic-tools`, and `mcp-tools` exports stay strict (`additionalProperties: false`) without breaking top-level combinator flattening.
+- Workflow checkpointing or locking changed -> verify SQLite WAL handles close deterministically on Windows, `WORKFLOW_BUSY` locks remain non-blocking, and the operator stop-latch rejects unconfirmed resume.
+- Windows DevServer structured flags or file inventory changed -> verify `stderr` purity under `-Json`/`-Envelope` and `cli/windows/ShipGlows.RuntimeFiles.json` completeness.
+
+## Maintenance Rule
+
+Update this document whenever `cli/contract/**`, error codes, schema exports, workflow state/lock semantics, redaction rules, or Windows/Unix agent CLI contract wiring changes.

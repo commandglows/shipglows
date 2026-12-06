@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.40.0"
+artifact_version: "1.41.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: reviewed
 source_skill: 300-sg-docs
 scope: windows-devserver-operator-guide
@@ -58,7 +58,8 @@ evidence:
   - "The 2026-08-23 stale-session repair lets the DevServer resolve a complete non-reparse ShipGlows-managed Flutter SDK even when its parent process predates the persistent PATH update."
   - "The 2026-08-24 Windows toolbox contract installs provider CLIs machine-wide while activating MCPs only in registered projects from project evidence, with generated agent files excluded locally from Git."
   - "The 2026-08-24 CommunityGlows retest made npm argv, failed-start diagnostics, durable registration ports and inferred Tauri environment status deterministic."
-next_review: "2027-06-05"
+  - "Le 2026-12-06 (commits 4be85f94 et 1fabd0f6), le runtime PowerShell géré expose `-Envelope`, `-ExitCodes sysexits`, l'isolation `stderr` sous `-Json`/`-Envelope` et le routage `shipglows schema|run|workflow|mcp` empaqueté dans `ShipGlows.RuntimeFiles.json` (`cli/contract/*.py`)."
+next_review: "2027-06-06"
 next_step: "/103-sg-verify Windows operator guide"
 ---
 
@@ -207,9 +208,9 @@ Le menu Authentification affiche les outils sans interroger tous les comptes :
 l'état est vérifié à l'ouverture de l'outil choisi. Les confirmations de connexion
 et déconnexion sont conservées.
 
-Lancez le DevServer avec `s` ou `shipglows-dev`; n'invoquez pas `shipglows-devserver.ps1` directement. Les commandes ciblées `shipglows update`, `shipglows update status` et `shipglows rename rio <nom>` passent elles aussi par le runtime PowerShell 7.6.5 géré par ShipGlows. L'ancienne forme `shipglows update runtime` reste acceptée et est normalisée vers la mise à jour canonique. La première installation complète en ligne peut acquérir l'archive épinglée. Le mode hors ligne ne fonctionne qu'après validation locale du runtime ; sinon, reconnectez la machine et relancez l'installateur complet. Un échec de SHA, d'archive, de sonde, de verrou ou une corruption conserve le pointeur actif précédent. Une mise à jour aboutit même si une autre commande `shipglows-dev.exe` tourne : le launcher en cours d'exécution est renommé en `*.shipglows-old-*`, puis supprimé à l'installation suivante. Si la mise à jour échoue, le retour arrière restaure tous les fichiers qu'il peut et nomme les autres.
+Lancez le DevServer avec `s` ou `shipglows-dev`; n'invoquez pas `shipglows-devserver.ps1` directement. Les commandes ciblées `shipglows update`, `shipglows update status`, `shipglows rename rio <nom>` et le routage contrat agent (`shipglows schema`, `shipglows run`, `shipglows workflow`, `shipglows mcp`) passent eux aussi par le runtime PowerShell 7.6.5 géré par ShipGlows. L'option `-Envelope` (avec `-ExitCodes sysexits` en option) émet l'enveloppe JSON à 7 clés sans modifier la sortie humaine par défaut ni le snapshot fermé `shipglows.cli-capabilities.v1`, et dès que `-Json` ou `-Envelope` est actif, tous les diagnostics caviardés sont dirigés vers `stderr` afin de garder `stdout` strictement JSON. L'ancienne forme `shipglows update runtime` reste acceptée et est normalisée vers la mise à jour canonique. La première installation complète en ligne peut acquérir l'archive épinglée. Le mode hors ligne ne fonctionne qu'après validation locale du runtime ; sinon, reconnectez la machine et relancez l'installateur complet. Un échec de SHA, d'archive, de sonde, de verrou ou une corruption conserve le pointeur actif précédent. Une mise à jour aboutit même si une autre commande `shipglows-dev.exe` tourne : le launcher en cours d'exécution est renommé en `*.shipglows-old-*`, puis supprimé à l'installation suivante. Si la mise à jour échoue, le retour arrière restaure tous les fichiers qu'il peut et nomme les autres.
 
-Le contenu du runtime Windows est déclaré une seule fois dans `cli/windows/ShipGlows.RuntimeFiles.json` (`windows`, `bin`, `environment`, `cli`). `install-shipglows.ps1` lit ce manifeste dans l'archive avant d'extraire, puis en dérive l'extraction, la copie, les chemins gérés et la validation du paquet d'environnement. `install-devserver.ps1` en dérive les copies vers `runtime/bin`. Un fichier déclaré mais absent de l'archive fait échouer l'installation en le nommant. Pour ajouter ou retirer un fichier du runtime, modifiez uniquement ce manifeste.
+Le contenu du runtime Windows est déclaré une seule fois dans `cli/windows/ShipGlows.RuntimeFiles.json` (`windows`, `bin`, `environment`, `cli`, qui inclut `cli/contract/*.py`). `install-shipglows.ps1` lit ce manifeste dans l'archive avant d'extraire, puis en dérive l'extraction, la copie, les chemins gérés et la validation du paquet d'environnement. `install-devserver.ps1` en dérive les copies vers `runtime/bin`. Un fichier déclaré mais absent de l'archive fait échouer l'installation en le nommant. Pour ajouter ou retirer un fichier du runtime, modifiez uniquement ce manifeste.
 
 ## 🎯 Options d'installation
 

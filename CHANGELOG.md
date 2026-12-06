@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.16.4"
+artifact_version: "0.16.5"
 project: "shipglows"
 created: "2026-04-25"
 updated: "2026-12-06"
@@ -28,11 +28,16 @@ evidence:
   - "The 2026-08-30 changelog records global managed-repository closure changelog classification and the shared Context History runtime."
   - "The 2026-08-26 changelog records latest-build artifact access and the native Windows Auth0 CLI integration."
   - "The 2026-08-26 changelog records native Windows Doppler CLI access and the agent secret-use boundary."
+  - "2026-12-06: Recorded the unified agent CLI contract layer (`cli/contract/`) and CLI/OAuth/MCP security hardening under Unreleased, and removed two verbatim duplicate bullets from the historical Unreleased block."
 next_step: "/300-sg-docs audit CHANGELOG.md"
 ---
 # ShipGlows Changelog
 
 ## [Unreleased]
+
+- Added unified stdlib-only agent CLI contract layer (`cli/contract/`, `shipglows_data/technical/cli-agent-contract.md`): opt-in 7-key JSON envelope (`--envelope` / `-Envelope`), 26-code error registry with `sysexits` (`--exit-codes sysexits`), centralized recursive secret redaction and cross-platform private-file ACL hygiene, dual-audience `next_actions`/`operator_actions` hints, self-describing `shipglows schema` exports (`native`, `openai-tools`, `anthropic-tools`, `mcp-tools`), strict `shipglows run` executor (`shell=False`), thin JSON-RPC 2.0 `shipglows mcp` stdio bridge, Windows DevServer `-Json`/`-Envelope` `stderr`-only diagnostic routing while preserving the closed 31-record `shipglows.cli-capabilities.v1` snapshot, SQLite WAL resumable `shipglows workflow` engine with per-`run_id` OS advisory locks (`WORKFLOW_BUSY`) and operator stop-latch (`--confirm-resume`), offline fixture evals (`tools/cli_agent_evals.py`), and Windows/Unix parity & contract tests (`tools/test_cli_contract.py`, `tools/test_cli_agent_evals.py`, `tests/windows/cli-contract-parity.ps1`).
+
+- Hardened OAuth browser openers (`local/remote-helpers.sh`, `local/turso-login.sh`), `tools/codebase-mcp/server.py` workspace path containment, `cli/lib.sh` CLI argument parsing, and the TUI Bun installer (`tui/scripts/install-shipglows-tui.sh`), backed by dedicated security suites (`tests/cli/ecosystem-security.sh`, `tests/local/oauth-browser-security.sh`, `tests/install/tui-installer-contract.sh`, `tools/test_codebase_mcp_security.py`).
 
 - Upgraded deterministic local security probe (`tools/security_pattern_probe.py` schema `1.1`, `tools/test_security_pattern_probe.py`) and OWASP security contracts (`owasp-application-security-awareness.md`, `owasp-stack-vulnerability-class-checklist.md` `OSVC-012`, `adversarial-code-review-playbook.md`, cybersecurity readiness docs, `tools/test_owasp_application_security_contract.py`) with four SkillSpector-inspired improvements while remaining zero-dependency stdlib: fail-closed scan completeness ledger (`--fail-on-incomplete`, resource caps, strict `utf-8-sig` BOM decoding fixing `tools/shipglows_parallel.py` parsing), scope-local Python AST/intra-function taint & JS/TS enclosing-block guard scoping (closing sibling-function guard masking on SSRF, paths, and Git `rev-parse` checks), 4 new vulnerability classes totaling 19 classes (`dependency_source_redirection`, `unsafe_deserialization`, `obfuscated_or_remote_execution`, `tainted_secret_exfiltration`), and evidence-bound 12-hex finding fingerprints (`# sg-security-ok: [fp:<hash>]` stale detection + `baseline` / `--baseline` workflows).
 
@@ -496,10 +501,6 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 - README, workflow doctrine, help, and chantier tracking now present `001-sg-build` as the recommended end-user entrypoint while preserving atomic skills for expert control and recovery.
 
 ## [Unreleased]
-
-- Extended `tools/code_context_graph.py` (schema `2.2`) to Rust (`.rs`, `#[tauri::command]` IPC routes) and Vue (`.vue`, `@/` aliases), wired `skills/references/zone-memory-and-impact-gate.md` (`tools/zone_memory.py check`) across pre-write, checkpoint, bug-fix, adversarial review, verification, closure, shipping, and milestone delivery playbooks, added the transparent `Dismissed / Écarté` ledger to `skills/references/adversarial-code-review-playbook.md`, and aligned `astro-site-playbook.md`, `flutter-quality-playbook.md`, and `flutter-engineering-playbook.md` with risk-proportionate autonomous checks (`tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_010_sg_technical_contract.py`, `tools/test_requirement_stickiness_contract.py`).
-
-- Added scoped zone memory (`shipglows_data/memory/*.md`), `blocking` vs `guidance` invariants, deterministic TypeScript/JavaScript/Astro/Dart `package:` dependency & reverse blast-radius indexing (`tools/code_context_graph.py` schema `2.1`), `code-docs-map.md` pre-commit alignment & invariant checks (`tools/zone_memory.py`), capsule/MCP integration (`tools/context_capsule.py`, `tools/codebase-mcp/server.py`), and governance reference `skills/references/zone-memory-and-impact-gate.md`. Tests: `tools/test_zone_memory.py`, `tools/test_code_context_graph.py`, `tools/test_context_capsule.py`.
 
 ### Added
 - Mode `309-sg-tasks sessions` et playbook reutilisable pour indexer les noms de conversations Codex avec les statuts exacts du tracker local, y compris les forks et reprises de contexte.

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: "ShipGlows"
 created: "2026-12-04"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: manual
 scope: "agent-entry-reference"
@@ -16,8 +16,8 @@ docs_impact: "yes"
 linked_systems: ["AGENT.md", "CLAUDE.md", "shipglows_data/technical/README.md", "shipglows_data/technical/code-docs-map.md", "shipglows_data/technical/context.md", "tools/doc_patch.py", "tools/normative_preservation_check.py"]
 depends_on: []
 supersedes: []
-evidence: ["Repository structure and active context docs", "shipglows_data/editorial/content-map.md added as the content routing artifact", "Canonical path resolution added for ShipGlows-owned tools and references", "Technical documentation layer added for code-proximate agent routing", "Blacksmith CI/SSH Access routing added for APK build and log debugging.", "Business registries added for project competitors/inspirations and affiliate programs.", "App blueprints system added: app-blueprints.md contract, flutter-crud-content blueprint from ContentGlowz, Blueprint Gate in 001-sg-build.", "Operator decision 2026-08-14: two-tier mutation approval keeps explicit consent while reducing ceremony for exact local routine reversible actions.", "Operator correction 2026-08-17: factual append-only additions of supplied public links to an exact internal register are directly authorized and do not prompt twice.", "Compaction 2026-12-04: Route By Task, Context Docs and the web research environment moved verbatim from AGENT.md; AGENT.md keeps role, read order, approval, Git, build and Doppler NONE rules with pointers here."]
-next_review: "2026-12-18"
+evidence: ["Repository structure and active context docs", "shipglows_data/editorial/content-map.md added as the content routing artifact", "Canonical path resolution added for ShipGlows-owned tools and references", "Technical documentation layer added for code-proximate agent routing", "Blacksmith CI/SSH Access routing added for APK build and log debugging.", "Business registries added for project competitors/inspirations and affiliate programs.", "App blueprints system added: app-blueprints.md contract, flutter-crud-content blueprint from ContentGlowz, Blueprint Gate in 001-sg-build.", "Operator decision 2026-08-14: two-tier mutation approval keeps explicit consent while reducing ceremony for exact local routine reversible actions.", "Operator correction 2026-08-17: factual append-only additions of supplied public links to an exact internal register are directly authorized and do not prompt twice.", "Compaction 2026-12-04: Route By Task, Context Docs and the web research environment moved verbatim from AGENT.md; AGENT.md keeps role, read order, approval, Git, build and Doppler NONE rules with pointers here.", "2026-12-06: Added routes for cli-agent-contract.md, security_pattern_probe.py, and Code & Test Suite Tidy Lane 5."]
+next_review: "2027-06-06"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -53,6 +53,9 @@ Détail sorti de `AGENT.md` lors de la compaction du 2026-12-04. `AGENT.md` gard
 - Si la tache touche la fidelite d'execution sur chantier long ou boucle `708-sg-blitz`/`709-sg-auto` (skips explicites, disjoncteur apres 2 echecs sur une meme hypothese, journal TSV), lire `skills/references/long-chantier-execution-fidelity.md` (`python tools/chantier_decision_log.py init|append|validate|summary`).
 - Si la tache touche une revue croisee multi-modeles (`--cross-model`), une arene de conception lecture seule (*« arène »*, *« council »*) ou l'affectation de modeles par role, lire `skills/references/multi-model-council-and-arena.md` (`python tools/council_synthesis.py plan|synthesize`) et `skills/704-sg-model/references/model-routing.md`.
 - Si la tache touche l'anti-slop editorial FR/EN ou la capitalisation post-chantier vers `shipglows_data/memory/`, lire `skills/references/editorial-anti-slop-contract.md` (`python tools/editorial_slop_probe.py scan|diff`) et `skills/references/post-chantier-zone-reflection.md` (`python -m tools.zone_memory reflect-candidates`).
+- Si la tâche touche le contrat CLI unifié des agents (`--envelope`, `-Envelope`, `--exit-codes sysexits`, `shipglows schema|run|mcp|workflow`) ou ses évaluations hors ligne, lire `shipglows_data/technical/cli-agent-contract.md` et `tools/cli_agent_evals.py`.
+- Si la tâche touche la sonde statique locale sécurité/supply-chain (schéma `1.1`, 19 classes OWASP, `--fail-on-incomplete`, empreintes `[fp:<hash>]`), lire `tools/security_pattern_probe.py` (`scan`/`diff`/`baseline`) et `skills/references/owasp-application-security-awareness.md`.
+- Si la tâche touche le tri et nettoyage de code ou suites de tests (voie 5 `shipglows tidy code|tests`, signaux `flaky_timer_tests`/`type_redundant_tests`), lire `skills/references/code-and-test-tidy-playbook.md`.
 
 ## Context Docs
 

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.18.0"
+artifact_version: "0.19.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -16,7 +16,7 @@ docs_impact: "yes"
 linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/config.sh", "cli/install.sh", "cli/windows/", "install-shipglows.ps1", "local/local.sh", "skills/", "skills/900-shipglows-core/", "skills/references/app-blueprints.md", "skills/app-blueprints/", "shipglows_data/workflow/playbooks/spec-driven-workflow.md", "shipglows_data/technical/context-function-tree.md", "shipglows_data/editorial/content-map.md", "shipglows_data/technical/", "shipglows_data/business/project-competitors-and-inspirations.md", "shipglows_data/business/affiliate-programs.md"]
 depends_on: []
 supersedes: []
-evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification.", "2026-12-05 Alignment with codebase-mcp v21 tools, zone memory, graph schema 2.2, doc/resource tools, compaction auditors, adversarial review ledger, and quality/browser guardrails."]
+evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification.", "2026-12-05 Alignment with codebase-mcp v21 tools, zone memory, graph schema 2.2, doc/resource tools, compaction auditors, adversarial review ledger, and quality/browser guardrails.", "2026-12-06 Alignment with cli/contract/ (agent envelope, error registry, schema exports, thin MCP bridge, resumable workflows, offline evals), security_pattern_probe schema 1.1, and Code & Test Suite Tidy Lane 5."]
 next_step: "/sg-docs update shipglows_data/technical/context.md"
 ---
 
@@ -60,7 +60,10 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `tui/`: cockpit terminal optionnel en lecture seule pour projets, taches, audits, specs et diagnostics.
 - `templates/`: templates d'artefacts versionnes.
 - `tools/shipglows_metadata_lint.py`: linter des frontmatters ShipGlows.
-- `tools/code_antipattern_probe.py`: sonde locale stdlib sans dependance externe (CRAP, signaux structurels, duplicatas, hotspots churn × complexite, faux garde-fous IA et signaux faible preuve `scan`/`diff`), adossee a `skills/references/code-antipattern-audit-playbook.md`.
+- `tools/code_antipattern_probe.py`: sonde locale stdlib sans dependance externe (CRAP, signaux structurels, duplicatas, hotspots churn × complexite, faux garde-fous IA, signaux faible preuve et tests fragiles/redondants `flaky_timer_tests`/`type_redundant_tests` via `scan`/`diff`), adossee a `skills/references/code-antipattern-audit-playbook.md`.
+- `tools/security_pattern_probe.py`: sonde statique locale sécurité et supply-chain stdlib sans dependance externe (schema `1.1`, 19 classes de vulnerabilites, journal d'exhaustivite fail-closed `--fail-on-incomplete`, flux/taint local par fonction, empreintes `[fp:<hash>]`, `scan`/`diff`/`baseline`), adossee a `skills/references/owasp-application-security-awareness.md` et `skills/references/owasp-stack-vulnerability-class-checklist.md`.
+- `cli/contract/` et `tools/cli_agent_evals.py`: couche contrat agent stdlib (enveloppe JSON 7 cles opt-in `--envelope`/`-Envelope`, registre de 26 codes d'erreur et `--exit-codes sysexits`, masquage centralise, double guidance `next_actions`/`operator_actions`, catalogue auto-descriptif `schema`, executeur strict `run`, pont MCP stdio `mcp`, moteur de workflows resumables SQLite WAL `workflow` avec verrous OS et verrou d'arret operateur, et evaluations hors ligne), decrite dans `shipglows_data/technical/cli-agent-contract.md`.
+- `skills/references/code-and-test-tidy-playbook.md`: voie 5 de `shipglows tidy` (`tidy code` / `tidy tests`), nettoyage de code mort et tri 7 categories des suites de tests avec liste dure de protection.
 - `tools/code_context_graph.py` et `tools/zone_memory.py`: graphe de contexte AST multi-langages (schema `2.2`) et porte d'impact + memoire par zone (`shipglows_data/memory/`), exposes aussi dans `tools/codebase-mcp/` (21 outils MCP).
 - `tools/doc_patch.py`, `tools/markdown_sections.py`, `tools/resource_resolver.py`: lecture/patch atomique par section (`shipglows doc inspect|apply`) et decouverte progressive de references (`shipglows resource`).
 - `tools/skill_budget_audit.py`, `tools/skill_activation_budget.py`, `tools/skill_invocation_check.py`, `tools/resource_dependency_graph.py`, `tools/reference_anchor_lint.py`, `tools/orphan_reference_audit.py`: auditeurs de compaction, graphe d'activation, ancres et references orphelines.
@@ -259,7 +262,7 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - `skills/300-sg-docs/SKILL.md`: logique de migration metadata et audit documentaire.
 - `skills/references/entrypoint-routing.md`: routeur canonique, y compris les implications d'execution des focus tags.
 - `shipglows_data/technical/code-docs-map.md`: fichier partage qui mappe code, docs primaires, validations et triggers de mise a jour.
-- Garde-fous de revue, bugs et qualite : `shipglows review` (revue adversariale avec registre transparent `Dismissed / Écarté`), `skills/references/adversarial-code-review-playbook.md`, `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, `skills/references/sla-slo-sli-quality-gates.md`.
+- Garde-fous de revue, bugs, sécurité et qualité : `shipglows review` (revue adversariale avec registre transparent `Dismissed / Écarté`), `tools/security_pattern_probe.py` (19 classes sécurité/supply-chain, `--fail-on-incomplete`), `skills/references/code-and-test-tidy-playbook.md` (voie 5 `tidy code`/`tidy tests`), `skills/references/adversarial-code-review-playbook.md`, `skills/references/bug-validation-gate.md`, `skills/references/owasp-stack-vulnerability-class-checklist.md`, `skills/references/executable-invariants-and-property-testing.md`, `skills/references/sla-slo-sli-quality-gates.md`.
 - Inspection UI/web : `skills/references/hoverify-mcp.md` (Hoverify MCP) et `tools/shipglows_browse.py` (mode navigateur cloud Kernel inclus).
 - Harnais & chantiers longs : `skills/references/app-verification-harness.md` (aucune suppression/affaiblissement d'assertion sans spec) et `skills/references/long-chantier-execution-fidelity.md` (challenge de premisse apres 2 echecs consecutifs + skips explicites).
 - Multi-modeles, editorial & capitalisation : `multi-model-council-and-arena.md` (<= 1 tour contradictoire, repli mono-modele honnete, lecture seule), `editorial-anti-slop-contract.md` (suppression du remplissage sans perte de nuance), et `post-chantier-zone-reflection.md` (aucun bruit si rien de durable ; `blocking` sur accord explicite).
@@ -274,6 +277,8 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - Changer le mode Flutter Web interactif : `cli/lib.sh` autour de `action_flutter_web`, puis `local/remote-helpers.sh` si le tunnel doit découvrir de nouveaux ports.
 - Changer le workflow d'agent : `skills/` + `shipglows_data/workflow/playbooks/spec-driven-workflow.md`.
 - Changer le DevServer Windows, ses raccourcis ou ses wrappers : `cli/windows/`, puis `shipglows_data/technical/runtime-cli.md` et `shipglows_data/technical/installer-and-user-scope.md`.
+- Changer le contrat CLI agent, les schémas ou les workflows résumables : `cli/contract/`, `tools/cli_agent_evals.py`, puis `shipglows_data/technical/cli-agent-contract.md` et `shipglows_data/technical/runtime-cli.md`.
+- Changer les sondes statiques de sécurité/supply-chain ou le tri de code/tests : `tools/security_pattern_probe.py`, `tools/code_antipattern_probe.py`, puis les playbooks sécurité/tidy référencés dans `shipglows_data/technical/code-docs-map.md`.
 - Changer les regles metadata : `skills/300-sg-docs/SKILL.md`, `tools/shipglows_metadata_lint.py`, `shipglows_data/technical/metadata-migration-guide.md`, `templates/`.
 - Changer la documentation technique proche du code : `shipglows_data/technical/code-docs-map.md` puis le doc primaire dans `shipglows_data/technical/`.
 - Changer l'UI shell (sélecteurs, menus, headers) : `cli/lib.sh` autour des primitives `ui_choose`, `ui_filter_choose`, `ui_text_center`, `ui_list_filter`, `ui_traffic_color`.

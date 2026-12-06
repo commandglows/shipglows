@@ -1,7 +1,7 @@
 ---
 artifact: architecture_context
 metadata_schema_version: "1.0"
-artifact_version: "1.22.0"
+artifact_version: "1.23.0"
 project: "shipglows"
 created: "2026-04-26"
 updated: "2026-12-06"
@@ -17,6 +17,7 @@ linked_systems:
   - "cli/config.sh"
   - "cli/install.sh"
   - "cli/windows/"
+  - "cli/contract/"
   - "cli/environment/"
   - "install-shipglows.ps1"
   - "local/local.sh"
@@ -72,7 +73,7 @@ depends_on:
     artifact_version: "1.0.0"
     required_status: "reviewed"
 supersedes: []
-next_review: "2027-06-05"
+next_review: "2027-06-06"
 next_step: "/sg-docs audit shipglows_data/technical/architecture.md"
 ---
 
@@ -150,7 +151,7 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
 - `skills/`: task-specific workflows and governance behavior.
 - `templates/`: normalized artifact structures.
 - `tools/shipglows_metadata_lint.py`: executable metadata contract validator.
-- `tools/` governance & quality harnesses: context graph and zone memory (`code_context_graph.py`, `zone_memory.py`), Atlas-linked verification and `audit-diff` (`shipglows_app_verify.py`), long-chantier decision logs (`chantier_decision_log.py`), Council-Lite synthesis (`council_synthesis.py`), and FR/EN editorial anti-slop probing (`editorial_slop_probe.py`).
+- `tools/` governance & quality harnesses: context graph and zone memory (`code_context_graph.py`, `zone_memory.py`), static security & supply-chain probe (`security_pattern_probe.py`, schema `1.1`, 19 classes), Atlas-linked verification and `audit-diff` (`shipglows_app_verify.py`), long-chantier decision logs (`chantier_decision_log.py`), Council-Lite synthesis (`council_synthesis.py`), FR/EN editorial anti-slop probing (`editorial_slop_probe.py`), and offline agent CLI contract evals (`cli_agent_evals.py`).
 - `tests/`: executable regression suites grouped by owning subsystem (`cli`, `governance`, `runtime`, `skills`, and `workflow`).
 
 ## Data And Control Flows
