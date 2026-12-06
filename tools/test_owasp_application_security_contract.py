@@ -143,6 +143,33 @@ class OwaspApplicationSecurityContractTest(unittest.TestCase):
             for marker in markers:
                 self.assertIn(marker, text, f"{rel_path}: missing {marker}")
 
+    def test_skillspector_inspired_completeness_local_flow_and_fingerprint_contracts(self):
+        awareness = (ROOT / "skills/references/owasp-application-security-awareness.md").read_text(encoding="utf-8")
+        checklist = (ROOT / "skills/references/owasp-stack-vulnerability-class-checklist.md").read_text(encoding="utf-8")
+        review = (ROOT / "skills/references/adversarial-code-review-playbook.md").read_text(encoding="utf-8")
+
+        for marker in ("--fail-on-incomplete", "completeness", "[fp:<hash>]", "--baseline"):
+            self.assertIn(marker, awareness, marker)
+            self.assertIn(marker, review, marker)
+        self.assertIn("completeness=partial", review)
+        self.assertIn("stale_suppression", review)
+
+        for marker in (
+            "NVIDIA / SkillSpector",
+            "https://github.com/NVIDIA/SkillSpector",
+            "Apache 2.0",
+            "OSVC-012",
+            "completeness=partial",
+            "--fail-on-incomplete",
+            "PIP_INDEX_URL",
+            "NPM_CONFIG_REGISTRY",
+            "node-serialize",
+            "SafeLoader",
+            "--baseline",
+            "[fp:...]",
+        ):
+            self.assertIn(marker, checklist, marker)
+
 
 if __name__ == "__main__":
     unittest.main()

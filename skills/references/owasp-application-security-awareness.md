@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-07"
 updated: "2026-12-06"
@@ -37,6 +37,7 @@ evidence:
   - "User decision 2026-08-07: integrate OWASP awareness and verifiable security gates across ShipGlows skills."
   - "Operator approval 2026-12-03: conditional per-class defensive checklist for supported stacks (shipglows_data/workflow/specs/owasp-stack-vulnerability-class-checklist.md)."
   - "Hardening 2026-12-06: wired adversarial reviews, local MCP/CLI-OAuth/shared-package coverage, and deterministic tools/security_pattern_probe.py supporting scans into the OWASP gate."
+  - "Hardening 2026-12-06 (SkillSpector-inspired): upgraded tools/security_pattern_probe.py to schema 1.1 (19 classes, fail-closed completeness ledger with --fail-on-incomplete, scope-local flow/taint, and fingerprint-bound [fp:<hash>] / --baseline suppressions)."
 next_review: "2027-02-07"
 next_step: "/103-sg-verify owasp-application-security-awareness"
 ---
@@ -72,7 +73,7 @@ Load this reference for code, specifications, fixes, audits, verification, or re
 
 For a dedicated security audit or adversarial review touching security-relevant surfaces (`adversarial-code-review-playbook.md`), or the security-proof step of a verification of a changed security-relevant surface, built on a supported ShipGlows stack (Astro/Vercel, Flutter, Convex, Clerk, Python, WXT extensions, Obsidian plugins, Tauri, Supabase client exception, GitHub Actions, local MCP servers, CLI helpers, and shared packages), also load `owasp-stack-vulnerability-class-checklist.md` and apply only its matching classes inside the gate below; do not load it for spec drafting, readiness, or not-applicable runs.
 
-Pair that checklist with read-only `tools/security_pattern_probe.py` (`scan` for security audits/hygiene, `diff --base <ref> [--head <ref>]` for reviews, dev gates, and verification) as deterministic supporting evidence inside the `OWASP Security Gate`; a clean probe never substitutes for behavioral, two-account, or negative security proof.
+Pair that checklist with read-only `tools/security_pattern_probe.py` (`scan` for security audits/hygiene, `diff --base <ref> [--head <ref>]` for reviews, dev gates, and verification; schema `1.1`, 19 classes with scope-local flow/taint, fail-closed `completeness` status / `--fail-on-incomplete`, and code-bound `[fp:<hash>]` / `--baseline` suppressions that invalidate when modified code changes) as deterministic supporting evidence inside the `OWASP Security Gate`; a partial scan or clean probe never substitutes for behavioral, two-account, or negative security proof.
 
 For a branch-free local change with no security-relevant surface, record `OWASP: not applicable — <reason>` rather than manufacturing a review.
 

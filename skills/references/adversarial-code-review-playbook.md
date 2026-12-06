@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-06"
@@ -48,6 +48,7 @@ supersedes: []
 evidence:
   - "Operator selection 2026-12-02 (Option 1): add a dedicated read-only adversarial commit/batch review entrypoint (shipglows review / revue and sg-engineering review), natural-language routing, and end-of-batch dev gate integrating tools/code_antipattern_probe.py and low-evidence anti-pattern checks without creating a redundant top-level skill or adding baseline token cost."
   - "Operator request 2026-12-06: flag newly introduced flaky_timer_tests and type_redundant_tests in Phase 1-3 adversarial reviews (skills/references/code-and-test-tidy-playbook.md)."
+  - "Hardening 2026-12-06: require fail-closed security probe completeness (--fail-on-incomplete), stale-fingerprint re-triage, and fingerprint-bound [fp:<hash>] / --baseline suppressions."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -75,12 +76,12 @@ Resolve exact Git boundaries first and state the resolved commits/refs and file 
 
 ## Phase 1 — Deterministic Probe & Impact Baseline
 
-Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius), run read-only `python -m tools.zone_memory check --project-root <dir> [--path ...]` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`, and conditionally run read-only `python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown` whenever the diff touches security-relevant surfaces (auth/tokens/entitlements/quotas/payments/webhooks/APIs/subprocess/git/CLI/paths/HTML-Markdown/Flutter secure storage/diagnostics redaction/sensitive routes/MCP configs/CI workflows/shared packages):
+Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius), run read-only `python -m tools.zone_memory check --project-root <dir> [--path ...]` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`, and conditionally run read-only `python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --fail-on-incomplete --format markdown` whenever the diff touches security-relevant surfaces (auth/tokens/entitlements/quotas/payments/webhooks/APIs/subprocess/git/CLI/paths/HTML-Markdown/Flutter secure storage/diagnostics redaction/sensitive routes/MCP configs/package registries/deserialization/CI workflows/shared packages):
 
 ```text
 python tools/code_antipattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown
 python -m tools.zone_memory --project-root <dir> check [--path ...] --json
-python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown
+python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --fail-on-incomplete --format markdown
 ```
 
 Apply zero-tolerance scrutiny to newly introduced items surfaced on production or test paths:
@@ -111,11 +112,11 @@ Exclude pure style or subjective nitpicks. Every finding requires concrete break
 
 ### Transparent `Dismissed / Considered & Rejected` (`Écarté (et pourquoi)`) Ledger
 
-Every candidate alert from `tools/code_antipattern_probe.py`, `tools/security_pattern_probe.py` (including `# sg-security-ok:` suppressions), `tools/zone_memory.py check`, `skills/references/bug-validation-gate.md` (`KILL`), or the six-surface matrix that was investigated and dismissed (not promoted to `P0`/`P1`/`P2`) MUST remain visible in a compact ledger rather than silently dropped:
+Every candidate alert from `tools/code_antipattern_probe.py`, `tools/security_pattern_probe.py` (including `# sg-security-ok: [fp:<hash>] <reason>` or `--baseline` suppressions), `tools/zone_memory.py check`, `skills/references/bug-validation-gate.md` (`KILL`), or the six-surface matrix that was investigated and dismissed (not promoted to `P0`/`P1`/`P2`) MUST remain visible in a compact ledger rather than silently dropped:
 
 - Format each dismissed item with: target/signal (`symbol` or `file:line`), why it was flagged/investigated, and the concrete verified dismissal reason.
 - If no candidate was investigated and dismissed, emit `Dismissed: none` explicitly.
-- **Hard guard:** never dismiss a verified security, auth/authz, tenant-isolation, billing, data-loss, secret-exposure, or `blocking` zone-invariant defect (`skills/references/bug-validation-gate.md`).
+- **Hard guard:** never dismiss a verified security, auth/authz, tenant-isolation, billing, data-loss, secret-exposure, or `blocking` zone-invariant defect (`skills/references/bug-validation-gate.md`). Prefer fingerprint-bound `# sg-security-ok: [fp:<hash>] <reason>` or `--baseline` entries over unbounded inline suppressions; any `stale_suppression` or `completeness=partial` event requires re-triage and blocks a clean `pass` verdict.
 - **`report=user` mapping:** summarize dismissed items briefly in plain language under **« Alertes examinées et écartées »** (one-line reason per item) so the operator can overrule any filter without reading code.
 
 Emit one compact gate line at the end:
@@ -124,7 +125,7 @@ Emit one compact gate line at the end:
 Adversarial Review Gate: <scope (commits/base)> · <probe diff summary> · impact=<clear|attention|blocked> · <attack surfaces checked> · blockers=<P0/P1 counts> · dismissed=<N> · <proof limits> · verdict=<pass|pass_with_risks|changes_requested|blocked>
 ```
 
-Never report `pass` when the diff is unreadable, probe or impact execution failed, or proof boundaries (auth, hosted, browser, device, production) remain untested; a clean review of a diff still never substitutes for live runtime proof.
+Never report `pass` when the diff is unreadable, probe or impact execution failed, security probe `completeness=partial` or `stale_suppression` remains unresolved, or proof boundaries (auth, hosted, browser, device, production) remain untested; a clean review of a diff still never substitutes for live runtime proof.
 
 ## Optional Cross-Model Escalation
 

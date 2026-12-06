@@ -1,7 +1,7 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-28"
 updated: "2026-12-06"
@@ -71,7 +71,7 @@ Utiliser lors de :
 
 ### 3. Code, dépendances et configuration
 
-- exécuter `tools/security_pattern_probe.py scan|diff` en lecture seule avec `skills/references/owasp-application-security-awareness.md` et sa checklist par classe OWASP (sans installer de scanner tiers) ;
+- exécuter `tools/security_pattern_probe.py scan|diff` avec `--fail-on-incomplete` en lecture seule avec `skills/references/owasp-application-security-awareness.md` et sa checklist par classe OWASP (19 classes incluant redirections de registres, désérialisation non sûre, exécution obfusquée/distante et exfiltration de secrets, avec dérogations liées à l’empreinte `[fp:<hash>]` / `--baseline`, sans installer de scanner tiers) ;
 - rechercher les alertes de dépendances, épingler les serveurs MCP et actions CI, cloisonner les secrets/clés SSH par job, vérifier le délai d’âge minimal des dépendances (`minimumReleaseAge` / `exclude-newer`) et le garde-fou GitLeaks ;
 - vérifier les configurations de production, headers (`Referrer-Policy: no-referrer`, CSP, `nosniff`), l’absence de pisteurs tiers sur les routes sensibles (santé, violences, membre/compte) et règles de transport ;
 - contrôler les surfaces d’upload, de webhook, de redirection, d’options Git/CLI (`--`), de confinement de chemins et d’intégration ;
