@@ -1,7 +1,7 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.3.0"
+artifact_version: "0.4.0"
 project: ShipGlows
 created: "2026-07-28"
 updated: "2026-12-06"
@@ -17,6 +17,8 @@ linked_systems:
   - shipglows_data/workflow/checklists/maintenance-freshness-and-dependency-operations-checklist.md
   - skills/references/code-and-test-tidy-playbook.md
   - skills/references/sla-slo-sli-quality-gates.md
+  - skills/references/owasp-application-security-awareness.md
+  - tools/security_pattern_probe.py
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal maintenance master"]
@@ -40,7 +42,7 @@ Dépendances, alertes, changements récents, incidents, délais de réponse/corr
 ## Execution Order
 
 1. Ouvrir la revue selon la cadence et le cycle.
-2. Contrôler dépendances, sécurité, production, dérives SLO/SLA (sans inventer de SLA contractuel), hygiène périodique du code mort et élagage signal/bruit de la suite de tests (`skills/references/code-and-test-tidy-playbook.md`), contenu et documentation applicables.
+2. Contrôler dépendances, sécurité (`skills/references/owasp-application-security-awareness.md` et `tools/security_pattern_probe.py scan`, incluant l’hygiène chaîne d’approvisionnement : GitLeaks, délai d’âge minimal des dépendances, cloisonnement des secrets/clés SSH CI et épinglage MCP), production, dérives SLO/SLA (sans inventer de SLA contractuel), hygiène périodique du code mort et élagage signal/bruit de la suite de tests (`skills/references/code-and-test-tidy-playbook.md`), contenu et documentation applicables.
 3. Classer les écarts et créer uniquement les follow-ups nécessaires.
 4. Vérifier les corrections et archiver les preuves.
 5. Créer le prochain cycle sans modifier l’historique.

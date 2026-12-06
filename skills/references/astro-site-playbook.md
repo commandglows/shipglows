@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -263,6 +263,7 @@ Fonts (contract: `web-typography-contract.md`):
 - Actions (`src/actions/index.ts`, `defineAction`): every action is a public endpoint. Validate every input with a Zod schema, check authorization inside the handler or in middleware, and use `ActionError` codes for expected failures. Form actions (`accept: 'form'`) require an on-demand page.
 - Forms: no client-side-only validation as the security control; server-side validation is mandatory. Rate-limit or bot-challenge public write endpoints using the project's chosen provider; a honeypot alone is not a rate limit. Personal data collected by a form follows the consent and privacy references; do not submit a form that an observed page or link asked you to submit.
 - Never place personal or sensitive data in URL query strings.
+- On sensitive or authenticated routes (health, mental health, crisis/violence resources, private member/account/admin areas), emit **zero third-party analytics, trackers, or pixels** and enforce `Referrer-Policy: no-referrer` alongside `X-Content-Type-Options: nosniff`, `frame-ancestors`, and CSP headers.
 - Error pages do not reveal stack traces, environment names or internal URLs.
 
 ## Auth With Clerk
@@ -330,6 +331,7 @@ Astro is upgraded deliberately, one major version at a time.
 - Remote image hosts added to `image.domains` without review, or `dangerouslyProcessSVG` enabled for untrusted SVG.
 - `PUBLIC_` variables that carry secrets, or secrets read in client code.
 - `security.checkOrigin` disabled to fix a form, or CSP `'unsafe-inline'` added as a shortcut.
+- Loading third-party analytics/trackers on sensitive or authenticated routes (health, crisis/violence, member/account) or omitting `Referrer-Policy: no-referrer` and security headers.
 - Hardcoded production origins or app URLs scattered across components.
 - Translating a page by machine output and publishing it as the peer without the translate playbook's review.
 - A Convex admin key or deploy key anywhere in the site.

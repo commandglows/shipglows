@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-07-17"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: dependency-audit-playbook
@@ -154,6 +154,8 @@ For each vulnerability found:
 - [ ] No project install scripts download or execute remote code without a clear trust rationale
 - [ ] No plaintext registry tokens or suspicious package-manager credentials committed in repo config
 - [ ] CI/package install path does not obviously weaken integrity or trust boundaries
+- [ ] Exact-pinned MCP runners (no unpinned `npx -y`, `uvx`, or `@latest`) and job-scoped CI secrets/SSH deploy keys
+- [ ] Dependency release-age cooldown configured (`minimumReleaseAge`, `exclude-newer`, or Dependabot/Renovate cooldown)
 - [ ] Security-motivated `overrides` / `resolutions` are still necessary and documented
 
 ---
@@ -231,6 +233,7 @@ Skip this phase for Python or Bash projects.
 - [ ] `overrides` / `resolutions` documented with reason (why is each override needed?)
 - [ ] CI and release workflows install dependencies in a way consistent with the repo trust model
 - [ ] Update automation is not silently auto-merging risky majors or security-sensitive changes without review
+- [ ] Active secret-scanning guard (GitLeaks or equivalent) and release-age cooldown configured (report absence as a supply-chain hygiene gap)
 - [ ] If no automation exists, record the operational risk explicitly instead of merely noting absence
 
 ---

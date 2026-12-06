@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-12-03"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: owasp-application-security-awareness
@@ -23,6 +23,9 @@ linked_systems:
   - skills/106-sg-fix/SKILL.md
   - skills/400-sg-audit/SKILL.md
   - skills/references/owasp-stack-vulnerability-class-checklist.md
+  - skills/references/adversarial-code-review-playbook.md
+  - skills/002-sg-maintain/references/maintenance-playbooks.md
+  - tools/security_pattern_probe.py
 depends_on:
   - artifact: "skills/references/documentation-freshness-gate.md"
     artifact_version: "1.0.0"
@@ -33,6 +36,7 @@ evidence:
   - "OWASP ASVS 5.0.0 official project page: https://owasp.org/www-project-application-security-verification-standard/"
   - "User decision 2026-08-07: integrate OWASP awareness and verifiable security gates across ShipGlows skills."
   - "Operator approval 2026-12-03: conditional per-class defensive checklist for supported stacks (shipglows_data/workflow/specs/owasp-stack-vulnerability-class-checklist.md)."
+  - "Hardening 2026-12-06: wired adversarial reviews, local MCP/CLI-OAuth/shared-package coverage, and deterministic tools/security_pattern_probe.py supporting scans into the OWASP gate."
 next_review: "2027-02-07"
 next_step: "/103-sg-verify owasp-application-security-awareness"
 ---
@@ -66,7 +70,9 @@ Assess only categories relevant to the changed or audited surface:
 
 Load this reference for code, specifications, fixes, audits, verification, or releases touching an internet-facing or privileged surface: authentication, authorization, sensitive data, APIs, webhooks, files, uploads, HTML/Markdown, payments, admin, secrets, integrations, automations, CI/CD, cloud/deploy configuration, or security-sensitive failures.
 
-For a dedicated security audit or review, or the security-proof step of a verification of a changed security-relevant surface, built on a supported ShipGlows stack (Astro/Vercel, Flutter, Convex, Clerk, Python, WXT extensions, Obsidian plugins, Tauri, Supabase client exception, GitHub Actions), also load `owasp-stack-vulnerability-class-checklist.md` and apply only its matching classes inside the gate below; do not load it for spec drafting, readiness, or not-applicable runs.
+For a dedicated security audit or adversarial review touching security-relevant surfaces (`adversarial-code-review-playbook.md`), or the security-proof step of a verification of a changed security-relevant surface, built on a supported ShipGlows stack (Astro/Vercel, Flutter, Convex, Clerk, Python, WXT extensions, Obsidian plugins, Tauri, Supabase client exception, GitHub Actions, local MCP servers, CLI helpers, and shared packages), also load `owasp-stack-vulnerability-class-checklist.md` and apply only its matching classes inside the gate below; do not load it for spec drafting, readiness, or not-applicable runs.
+
+Pair that checklist with read-only `tools/security_pattern_probe.py` (`scan` for security audits/hygiene, `diff --base <ref> [--head <ref>]` for reviews, dev gates, and verification) as deterministic supporting evidence inside the `OWASP Security Gate`; a clean probe never substitutes for behavioral, two-account, or negative security proof.
 
 For a branch-free local change with no security-relevant surface, record `OWASP: not applicable — <reason>` rather than manufacturing a review.
 

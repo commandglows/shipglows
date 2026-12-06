@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.13.0"
+artifact_version: "2.14.0"
 project: ShipGlows
 created: "2026-05-04"
 updated: "2026-12-06"
@@ -37,6 +37,7 @@ evidence:
   - "Operator decision 2026-08-24: expose sg-private memory as the fourteenth public métier while its operator data remains private."
   - "Operator decision 2026-12-02: add shipglows review / revue and sg-engineering review for read-only adversarial commit/batch review plus natural-language routing."
   - "Operator request 2026-12-06: extend shipglows tidy (ménage) with Lane 5 code and test-suite pruning plus focused shipglows tidy code and shipglows tidy tests."
+  - "Hardening 2026-12-06: wire deterministic security pattern probe (tools/security_pattern_probe.py) and upgraded OWASP Classes 1–22 into shipglows review, audits, and security maintenance."
 next_step: "/103-sg-verify public skill catalogue"
 ---
 
@@ -213,8 +214,12 @@ is the exact safe alias of `shipglows git clean`, never native `git clean`.
 Use `shipglows review` (`shipglows revue`, `sg-engineering review`, or a natural-language
 *« revue adversariale »* request) for read-only adversarial review on uncommitted edits,
 the latest commit, or an explicit commit range (`HEAD~N..HEAD`), combining the
-anti-pattern/low-evidence diff probe with a 6-surface flaw hunt and a transparent
-`Dismissed / Écarté` ledger for rejected hypotheses. Add `--cross-model` (*« revue croisée »*)
+anti-pattern/low-evidence diff probe (`tools/code_antipattern_probe.py`), the conditional
+security pattern probe (`tools/security_pattern_probe.py` + OWASP Classes 1–22 on
+security-relevant diffs), a 6-surface flaw hunt, and a transparent
+`Dismissed / Écarté` ledger for rejected hypotheses. Security maintenance
+(`sg-maintenance security` / `010-sg-technical audit`) pairs the same deterministic
+security probe (`scan`) with the OWASP stack class checklist. Add `--cross-model` (*« revue croisée »*)
 for optional multi-model challenging or use `sg-planning explore` arena (*« arène »* / *« council »*)
 for read-only parallel architecture/product option comparison (<=1 cross-critique round,
 preserved `Dissenting Views`). Content drafts/copy audits can screen FR/EN prose filler

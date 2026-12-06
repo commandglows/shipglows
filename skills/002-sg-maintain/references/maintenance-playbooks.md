@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-06"
@@ -23,7 +23,9 @@ linked_systems:
   - skills/references/code-antipattern-audit-playbook.md
   - skills/references/code-and-test-tidy-playbook.md
   - skills/references/sla-slo-sli-quality-gates.md
+  - skills/references/owasp-application-security-awareness.md
   - tools/code_antipattern_probe.py
+  - tools/security_pattern_probe.py
 depends_on:
   - artifact: skills/references/master-workflow-lifecycle.md
     artifact_version: "1.8.0"
@@ -60,7 +62,7 @@ triage and not the mutating `full` lifecycle. Inspect the current project only:
 
 - Git and temporary worktree residue, using local status, refs, worktree metadata, and already available PR evidence without an implicit fetch, plus `tools/git_storage_check.py` for local storage upkeep (`git worktree prune`, `git gc`) routed to `shipglows git` when due
 - dependencies and supply-chain posture
-- security and trust-boundary gaps
+- security and trust-boundary gaps (including read-only `tools/security_pattern_probe.py scan` routed to `010-sg-technical audit` or `deps`, separating verified findings from advisory supply-chain hygiene gaps such as missing GitLeaks or dependency release-age cooldown)
 - documentation and governance drift, plus the read-only workflow tidy inventory (`tools/project_docs_tidy_audit.py`) as a proposal when its `--check` or the `workflow-tidy` cadence says due
 - checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`, `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`), and slow/flaky or type-redundant test bloat (`flaky_timer_tests`, `type_redundant_tests`) as a proposal routed to `010-sg-technical audit` or `tidy code` / `tidy tests`
 - service-level drift and declared Dev/Perf SLA/SLO health (`skills/references/sla-slo-sli-quality-gates.md`): overdue P0/P1 fixes, sustained SLO error-budget burn, or missing pinned median baselines routed as proposals to `003-sg-bug`, `010-sg-technical performance`, or `405-sg-prod`
@@ -124,7 +126,7 @@ Every delegated mission states the project root, active spec or mini-contract, m
 
 ## Security Lane
 
-`security` first reviews bug files, then the optional bug index, for open high/critical security, auth, permission, data, webhook, or secret issues. Identify whether the project exposes auth, payments, webhooks, public APIs, multi-tenant data, admin actions, or production secrets. Route dependency and supply-chain posture to `010-sg-technical deps`; route code-level authn/authz, tenant/trust boundaries, secrets, webhooks, destructive actions, validation, secure failure, and abuse resistance to `010-sg-technical audit`.
+`security` first reviews bug files, then the optional bug index, for open high/critical security, auth, permission, data, webhook, or secret issues. Identify whether the project exposes auth, payments, webhooks, public APIs, multi-tenant data, admin actions, or production secrets. Load `skills/references/owasp-application-security-awareness.md` and run read-only `tools/security_pattern_probe.py scan` as deterministic baseline evidence feeding `010-sg-technical audit` (code-level authn/authz, tenant/trust boundaries, secrets, webhooks, destructive actions, validation, secure failure, abuse resistance, shared-package isolation, sensitive-route headers/trackers) and `010-sg-technical deps` (dependency, release-age cooldown, secret-scanning guard, and supply-chain posture).
 
 Agent fast path: when the current agent is Claude Code and its built-in `/security-review` command is callable, run it first on the pending branch changes as a vulnerability-finding pass, then feed its findings into the `010-sg-technical audit` OWASP Security Gate for triage, remediation, and verification. `/security-review` covers the diff only, uses the operator's Claude subscription, and never replaces the full audit or the dependency lane. On any other agent, or when the command is not callable, follow the `010-sg-technical audit` and `deps` route directly; never invoke a hosted or CI security scanner without operator approval.
 

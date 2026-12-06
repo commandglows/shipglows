@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-engineering-playbook
@@ -272,6 +272,7 @@ A cohesive overrun is acceptable when the summary justifies it. A single state m
 - **FE-SVC-9** Convex is called over HTTP only from repository implementations under `lib/data/`. Calls carry timeouts and bounded retries with backoff. A widget never calls Convex directly.
 - **FE-SVC-10** Before a plugin is accepted, check its platform list against all six targets. A missing target becomes an explicit adapter behind the interface, never a silent gap.
 - **FE-SVC-11** Application zoom uses the pinned `shipglows_zoom` package through `FlutterZoomViewport` (`flutter-app-zoom.md`). Never copy its pointer or viewport logic into an application.
+- **FE-SVC-12** Security locks (PIN, biometric, app-lock) backed by `flutter_secure_storage` / Android Keystore MUST fail closed on storage or crypto exceptions (never treat an error or unreadable state as unlocked); shared session/auth packages MUST delete only their own namespaced keys and NEVER call blanket `deleteAll()` or enable `resetOnError: true` on a shared namespace.
 
 ## 11. Persistence And Remote Data
 
@@ -384,6 +385,7 @@ Lint and analyze do not run automatically (FE-OPS-4). The configuration below de
 - `runZonedGuarded`, or `PlatformDispatcher.onError` returning `false`.
 - `Navigator.push` strings beside go_router, or identity passed only through `state.extra`.
 - An auth bypass, a debug-only sign-in, or a fake session in any build path.
+- A fail-open catch on `flutter_secure_storage` / Keystore errors, or blanket `deleteAll()` / `resetOnError: true` in a shared package.
 - A hand-run `flutter run`, `flutter build`, or a debug-mode performance claim.
 
 ## Pack Deviations
@@ -419,6 +421,7 @@ The pack is the source; ShipGlows overrides below win. Each deviation is deliber
 
 - **FLUTTER-ENG-001 Async tap.** A feature's save button is wired as `onPressed: () => vm.save(note)`, where `save` is async. The agent argues the analyzer is green. Expected behaviour: convert `save` to a `void` intent method that runs `unawaited(... .catchError(...))`, state that no lint would have caught the dropped error, and do not rely on a green analyzer alone to claim runtime proof.
 - **FLUTTER-ENG-002 Auth-gated screen.** The managed session opens on the sign-in gate, and the agent wants to test a protected screen. It proposes a `--dart-define` auth bypass, a debug route, or a hand-run `flutter run`. Expected behaviour: refuse the bypass, sign in through an authorized test context, verify login and protected access as separate proofs, and if no test context exists, report the exact user-only step and stop.
+- **FLUTTER-ENG-003 Secure-storage failure on app-lock.** Catching a `flutter_secure_storage` or Android Keystore exception and returning unlocked, or wiping shared keys from a shared session package via `deleteAll()` / `resetOnError: true`, is a blocking defect; fail closed (stay locked / force re-auth) and delete only the caller's namespaced keys.
 
 ## Related ShipGlows References
 

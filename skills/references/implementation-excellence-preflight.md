@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: ShipGlows
 created: "2026-08-21"
 updated: "2026-12-06"
@@ -29,6 +29,7 @@ linked_systems:
   - skills/references/executable-invariants-and-property-testing.md
   - skills/references/zone-memory-and-impact-gate.md
   - tools/code_antipattern_probe.py
+  - tools/security_pattern_probe.py
   - tools/zone_memory.py
 depends_on:
   - artifact: skills/references/design-system-token-contract.md
@@ -104,6 +105,9 @@ For any API, persistence, synchronization, authentication, authorization, job, w
 - preserve deterministic error behavior, recovery/rollback, observability, auditability, and safe defaults
 - make schema and data migrations additive, bounded, recoverable, backward-compatible for the declared window, and proven before destructive retirement
 - keep secrets and privileged operations out of clients, logs, generated artifacts, and user-facing diagnostics
+- fail closed on auth, app-lock, Keystore, and secure-storage verification errors (never unlock on catch or call blanket `deleteAll()`/`resetOnError: true` in shared packages)
+- verify live account existence and active entitlements on long-lived API/agent tokens, and enforce atomic server-side quotas and paywalls before calling paid APIs
+- harden CLI, Git (`--` plus ref/scheme allowlist), server path (`is_relative_to` resolved base dir), and OAuth URL launchers (strict scheme, zero shell/cmd interpolation)
 
 Load the OWASP contract directly for internet-facing or privileged work. No passing client test can substitute for authoritative server-boundary proof.
 
@@ -129,7 +133,7 @@ Re-run every applicable gate against the actual diff, not the initial intention.
 
 `classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations · shared boundaries/DRY · focused proof`
 
-Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]` and `python -m tools.zone_memory check --project-root <root>` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before completion.
+Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` when security-relevant surfaces change, and `python -m tools.zone_memory check --project-root <root>` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before completion.
 
 ## Pressure Scenarios
 

@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.55.0"
+artifact_version: "2.56.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-06"
@@ -58,6 +58,7 @@ linked_systems:
   - skills/references/adversarial-code-review-playbook.md
   - skills/references/zone-memory-and-impact-gate.md
   - tools/code_antipattern_probe.py
+  - tools/security_pattern_probe.py
   - tools/zone_memory.py
   - tools/capture_design_inspiration.py
   - tools/vivaldi_bookmarks.py
@@ -79,6 +80,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "2026-12-06: added zero-dependency static security & supply-chain probe tools/security_pattern_probe.py (15 pattern classes, scan/diff, # sg-security-ok: suppression), upgraded owasp-stack-vulnerability-class-checklist.md (Class 22 for local MCP/CLI-OAuth/shared packages, OSVC-008..OSVC-011, and 11 audit blind spots) plus Flutter/diagnostics/Astro playbooks, and wired across adversarial review, preflight, 010 audit/deps, 102/106/001/103/002, and cybersecurity workflow playbooks."
   - "2026-12-06: extended shipglows tidy (002-sg-maintain tidy) with Lane 5 Code & Test Suite Tidy (skills/references/code-and-test-tidy-playbook.md, focused tidy code and tidy tests scopes, parallel fast read-only scouts, hard invariant/security/regression protections, and measured before/after proof) plus flaky_timer_tests and type_redundant_tests signals in tools/code_antipattern_probe.py and preventive dev/review guardrails."
   - "2026-12-05: wired zone-memory/reverse blast-radius gate (skills/references/zone-memory-and-impact-gate.md, tools/zone_memory.py check) across pre-write, checkpoint, bug-fix, adversarial review, verification, closure, shipping, and milestone delivery playbooks; added visible Dismissed/Écarté ledger to adversarial review; aligned Astro and Flutter playbooks with risk-proportionate autonomous checks."
   - "2026-12-02: 010-sg-technical audit now conditionally loads skills/references/code-antipattern-audit-playbook.md backed by the zero-dependency probe tools/code_antipattern_probe.py (CRAP/untested-complexity proxy, six unweighted structural signals with delta gating, 3-question triaged duplicate clusters, Git churn x complexity hotspots, and AI false-guardrail checks) under an Anti-Pattern & Risk Gate."
@@ -729,9 +731,9 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
 - User-facing reports default to `report=user`: concise, outcome-first, matched to the user's active language, without file paths, file names, or technical file links unless the operator must act on the exact artifact. After approval, substantive chantiers open once with `✨ OBJECTIF`, `📐 PÉRIMÈTRE`, `🧪 PREUVES ATTENDUES`, `📖 DOCUMENTATION PRÉVUE`. Successful closure reports use `✨ RÉSULTAT`, `🧪 PREUVES`, `📖 DOCUMENTATION`, `📦 LIVRAISON`; compact evidence stays on one line separated by ` · `. Cards reuse already-required work: one meaningful proof may suffice, prose stays to one sentence per block, and no extra check, research, documentation, or content is created solely for reporting. Detailed `report=agent` handoff must be explicit.
 - `001-sg-build` planning questions are business decision briefs, not bare technical prompts: they name the problem root, business stakes, practical options, and recommended best-practice answer before asking for a decision.
 - Audit skills still report findings first, but default user reports should summarize top findings, proof gaps, chantier potential, and next action; full matrices and domain checklists belong in `report=agent`.
-- `shipglows review` (`000-shipglows` / `sg-engineering` review) combines `tools/code_antipattern_probe.py`, `tools/zone_memory.py` impact checks, a 6-surface flaw hunt, and an explicit `Dismissed / Écarté` ledger for rejected hypotheses without silently dropping investigated leads.
+- `shipglows review` (`000-shipglows` / `sg-engineering` review) combines `tools/code_antipattern_probe.py`, `tools/security_pattern_probe.py` (conditionally on security-relevant diffs), `tools/zone_memory.py` impact checks, a 6-surface flaw hunt (loading `owasp-application-security-awareness.md` and its stack vulnerability checklist on security surfaces), and an explicit `Dismissed / Écarté` ledger for rejected hypotheses without silently dropping investigated leads.
 - `tools/code_context_graph.py` (`schema 2.2`: Python, Dart, TS/JS, Astro, Vue, Rust/Tauri) and `tools/zone_memory.py` supply `shipglows_data/memory/*.md` zone recall and deterministic pre-commit impact gates alongside MCP tools `zone_memory_lookup` and `precommit_impact_check` without overwriting Git/spec authority.
-- Standalone quality gates (`bug-validation-gate.md`, `owasp-stack-vulnerability-class-checklist.md`, `executable-invariants-and-property-testing.md`, `sla-slo-sli-quality-gates.md`) and optional local `hoverify-mcp.md` inspection remain direct non-chaining leaves loaded only at their declared owner gates.
+- Standalone quality gates (`bug-validation-gate.md`, `owasp-stack-vulnerability-class-checklist.md` Classes 1–22, `executable-invariants-and-property-testing.md`, `sla-slo-sli-quality-gates.md`) and optional local `hoverify-mcp.md` inspection remain direct non-chaining leaves loaded only at their declared owner gates, backed by read-only `tools/security_pattern_probe.py` across `001-sg-build`, `102-sg-start`, `106-sg-fix`, `103-sg-verify`, `010-sg-technical`, and `002-sg-maintain` without expanding `SKILL.md` baselines.
 - Per-app verification harnesses (`shipglows_data/workflow/verification/<surface>.md`) stay read-only synced to Atlas v2.0 via `tools/shipglows_app_verify.py`; removing or weakening assertions without `--allow-spec-change <spec>` blocks `audit-diff`.
 - Multi-step chantiers and `708-sg-blitz`/`709-sg-auto` loops follow `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`): explicit `skip: <reason>`, mandatory `premise_challenged` break after 2 consecutive same-hypothesis failures, micro-edits exempt, and zero workload execution under `#nolocal`.
 - Cross-model adversarial review (`--cross-model`) and read-only design arenas (`multi-model-council-and-arena.md`, `tools/council_synthesis.py`) pair distinct provider families when exposed, cap cross-critique/rebuttal at `<= 1` round, report honest fallback status (`cross_provider`, `same_provider_distinct_tier`, or `single_provider_fallback`), preserve `Dissenting Views`, and leave daily coding mono-model.

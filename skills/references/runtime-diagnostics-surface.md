@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-06-11"
-updated: "2026-08-03"
+updated: "2026-12-06"
 status: active
 source_skill: 009-sg-skill-build
 scope: runtime-diagnostics-surface
@@ -57,6 +57,8 @@ build_at_utc: YYYY-MM-DD HH:mm UTC
 ```
 
 Useful payload after the header: app version, environment, route/screen, timestamp, platform, Sentry status/event id when visible, and redacted recent logs. Do not include secrets, cookies, tokens, auth codes, raw headers, private text, private URLs, or PII.
+
+Structured redaction contract: diagnostic redactors MUST scrub headers (`Authorization`, `Cookie`), URL query parameters (`token`, `code`, `key`, `sig`), JWT/Bearer/provider key prefixes, AND nested/quoted JSON secret fields (`access_token`, `refresh_token`, `api_key`, `apiKey`, `secret`, `password`, `token`), verified with an automated unit test against nested JSON and query-string fixtures.
 
 ## Reuse Rule
 
@@ -123,4 +125,5 @@ Verification should be `partial` or `not verified` for runtime apps when:
 - no diagnostics/log-copy surface exists,
 - the copy action exists but omits the build identity header,
 - copied diagnostics expose secrets or private user data,
+- structured redaction scrubs only headers while leaving nested/quoted JSON secret fields or query params exposed (or lacks a nested-JSON automated test),
 - the implementation hardcodes stale build metadata instead of deriving it from build/CI inputs.

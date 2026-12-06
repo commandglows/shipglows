@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-07-28"
+updated: "2026-12-06"
 status: draft
 source_skill: 001-sg-build
 scope: "cybersecurity project readiness and maintenance"
@@ -13,6 +13,10 @@ confidence: medium
 risk_level: high
 security_impact: yes
 docs_impact: yes
+linked_systems:
+  - shipglows_data/workflow/checklists/cybersecurity-project-readiness-and-maintenance-checklist.md
+  - skills/references/owasp-application-security-awareness.md
+  - tools/security_pattern_probe.py
 depends_on: []
 supersedes: []
 evidence:
@@ -61,21 +65,23 @@ Utiliser lors de :
 
 - vérifier les rôles, permissions et chemins d’administration ;
 - confirmer que les secrets ne sont pas versionnés ou exposés dans les logs ;
-- vérifier la rotation, la révocation et la séparation des environnements ;
-- confirmer que les actions sensibles sont protégées côté serveur ou fournisseur autoritatif.
+- vérifier la rotation, la révocation (y compris suppression immédiate des clés API/agent à la résiliation ou suppression de compte) et la séparation des environnements ;
+- confirmer que les actions sensibles, quotas IA/API payantes, et vérifications d’abonnements ou paiements (re-vérification serveur API Mollie/Stripe, jamais par email non vérifié ni côté client) sont protégés côté serveur ou fournisseur autoritatif ;
+- vérifier que les verrous applicatifs et stockages sécurisés échouent fermé (fail-closed, sans `deleteAll()`/`resetOnError` sur un coffre partagé).
 
 ### 3. Code, dépendances et configuration
 
-- rechercher les alertes de dépendances et versions non maintenues ;
-- vérifier les configurations de production, headers et règles de transport ;
-- contrôler les surfaces d’upload, de webhook, de redirection et d’intégration ;
+- exécuter `tools/security_pattern_probe.py scan|diff` en lecture seule avec `skills/references/owasp-application-security-awareness.md` et sa checklist par classe OWASP (sans installer de scanner tiers) ;
+- rechercher les alertes de dépendances, épingler les serveurs MCP et actions CI, cloisonner les secrets/clés SSH par job, vérifier le délai d’âge minimal des dépendances (`minimumReleaseAge` / `exclude-newer`) et le garde-fou GitLeaks ;
+- vérifier les configurations de production, headers (`Referrer-Policy: no-referrer`, CSP, `nosniff`), l’absence de pisteurs tiers sur les routes sensibles (santé, violences, membre/compte) et règles de transport ;
+- contrôler les surfaces d’upload, de webhook, de redirection, d’options Git/CLI (`--`), de confinement de chemins et d’intégration ;
 - documenter les exceptions acceptées et leur date d’expiration.
 
 ### 4. Données, sauvegardes et observabilité
 
 - identifier les données collectées, conservées et supprimées ;
 - vérifier que les sauvegardes sont configurées et récupérables ;
-- contrôler la présence de journaux utiles sans y exposer de secrets ou données privées ;
+- contrôler la présence de journaux utiles sans y exposer de secrets, champs JSON imbriqués ou paramètres d’URL privés (rédaction structurée testée sur JSON) ;
 - définir les alertes, propriétaires et seuils de réaction pertinents.
 
 ### 5. Préparation incident et décision

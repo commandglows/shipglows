@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-06"
@@ -29,10 +29,12 @@ linked_systems:
   - skills/references/sla-slo-sli-quality-gates.md
   - skills/references/zone-memory-and-impact-gate.md
   - skills/references/bug-validation-gate.md
+  - skills/references/owasp-application-security-awareness.md
   - skills/references/multi-model-council-and-arena.md
   - tools/council_synthesis.py
   - skills/references/skill-invocation-registry.json
   - tools/code_antipattern_probe.py
+  - tools/security_pattern_probe.py
   - tools/zone_memory.py
   - tools/test_010_sg_technical_contract.py
 depends_on:
@@ -73,11 +75,12 @@ Resolve exact Git boundaries first and state the resolved commits/refs and file 
 
 ## Phase 1 — Deterministic Probe & Impact Baseline
 
-Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius) and run read-only `python -m tools.zone_memory check --project-root <dir> [--path ...]` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`:
+Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius), run read-only `python -m tools.zone_memory check --project-root <dir> [--path ...]` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`, and conditionally run read-only `python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown` whenever the diff touches security-relevant surfaces (auth/tokens/entitlements/quotas/payments/webhooks/APIs/subprocess/git/CLI/paths/HTML-Markdown/Flutter secure storage/diagnostics redaction/sensitive routes/MCP configs/CI workflows/shared packages):
 
 ```text
 python tools/code_antipattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown
 python -m tools.zone_memory --project-root <dir> check [--path ...] --json
+python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown
 ```
 
 Apply zero-tolerance scrutiny to newly introduced items surfaced on production or test paths:
@@ -91,7 +94,7 @@ Apply zero-tolerance scrutiny to newly introduced items surfaced on production o
 Actively try to break the diff across six concrete surfaces on the touched change and its direct or transitive dependents, affected routes, and affected tables surfaced by `zone_memory check`:
 
 1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`).
-2. **Security, trust & data boundaries:** try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, path traversal/injection, secret or PII leaks in errors/logs, and malformed webhook/upload/API inputs.
+2. **Security, trust & data boundaries:** load `skills/references/owasp-application-security-awareness.md` (which conditionally loads the stack vulnerability-class checklist) on security-relevant diffs; try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, email-keyed entitlement claims, missing server-side AI/API quotas or paywalls, unrevoked long-lived API/agent tokens after cancellation or account deletion, Git/CLI/OAuth option (`--`) and path-traversal/symlink injection, SSRF & server-token confused deputy, stored XSS in admin/CMS fields and auto-loaded remote images, unsigned webhooks or unverified Mollie payment callbacks, fail-open Android Keystore/secure-storage catches or blanket `deleteAll()`/`resetOnError`, incomplete JSON diagnostic redaction, third-party trackers or missing `Referrer-Policy: no-referrer` on sensitive routes, workflow-global CI secrets/SSH keys, and unpinned MCP runners.
 3. **Silent failures & type/contract lies:** try triggering swallowed exceptions, empty/default returns masking errors, chained or unparsed type casts hiding runtime shape mismatches, and broken schemas, APIs, or immutable domain codes across linked consumers.
 4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, wall-clock sleep/timer flakiness (`flaky_timer_tests`), framework/runtime trivia, `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`), and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
 5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths. Flag unverified tail-latency (`p95`/`p99`), error-rate, or saturation regressions lacking pinned multi-run median evidence (`skills/references/sla-slo-sli-quality-gates.md`).
@@ -108,7 +111,7 @@ Exclude pure style or subjective nitpicks. Every finding requires concrete break
 
 ### Transparent `Dismissed / Considered & Rejected` (`Écarté (et pourquoi)`) Ledger
 
-Every candidate alert from `tools/code_antipattern_probe.py`, `tools/zone_memory.py check`, `skills/references/bug-validation-gate.md` (`KILL`), or the six-surface matrix that was investigated and dismissed (not promoted to `P0`/`P1`/`P2`) MUST remain visible in a compact ledger rather than silently dropped:
+Every candidate alert from `tools/code_antipattern_probe.py`, `tools/security_pattern_probe.py` (including `# sg-security-ok:` suppressions), `tools/zone_memory.py check`, `skills/references/bug-validation-gate.md` (`KILL`), or the six-surface matrix that was investigated and dismissed (not promoted to `P0`/`P1`/`P2`) MUST remain visible in a compact ledger rather than silently dropped:
 
 - Format each dismissed item with: target/signal (`symbol` or `file:line`), why it was flagged/investigated, and the concrete verified dismissal reason.
 - If no candidate was investigated and dismissed, emit `Dismissed: none` explicitly.

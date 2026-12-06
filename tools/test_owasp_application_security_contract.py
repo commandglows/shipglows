@@ -77,6 +77,72 @@ class OwaspApplicationSecurityContractTest(unittest.TestCase):
         self.assertNotIn(leaf_name, registry)
         self.assertNotIn("skills/references/", leaf.split("\n---", 2)[-1])
 
+    def test_hardened_audit_patterns_and_class_22_in_checklist_and_awareness(self):
+        leaf = (ROOT / "skills/references/owasp-stack-vulnerability-class-checklist.md").read_text(encoding="utf-8")
+        owner = (ROOT / "skills/references/owasp-application-security-awareness.md").read_text(encoding="utf-8")
+        for marker in (
+            "### 22. Local MCP servers, CLI/OAuth openers, and shared packages",
+            "--upload-pack",
+            "is_relative_to",
+            "re-query the authoritative provider API",
+            "unverified or mutable email",
+            "live account existence AND active entitlement/subscription",
+            "server-token confused deputy",
+            "stored admin/back-office/CMS fields",
+            "block or proxy auto-loaded remote images",
+            "zero third-party analytics, trackers, or pixels",
+            "Referrer-Policy: no-referrer",
+            "fail-closed app-lock/PIN/biometric/Keystore error handling",
+            "deleteAll()",
+            "resetOnError: true",
+            "job-scoped secrets and least-privilege SSH/deploy keys",
+            "minimumReleaseAge",
+            "GitLeaks",
+            "pinned MCP server packages",
+            "structured diagnostic redaction",
+            "OSVC-008",
+            "OSVC-009",
+            "OSVC-010",
+            "OSVC-011",
+        ):
+            self.assertIn(marker, leaf, marker)
+
+        for marker in ("tools/security_pattern_probe.py", "adversarial-code-review-playbook.md", "local MCP servers"):
+            self.assertIn(marker, owner, marker)
+
+    def test_security_probe_and_hardened_patterns_wired_across_playbooks(self):
+        wired_markers = {
+            "skills/references/adversarial-code-review-playbook.md": ("tools/security_pattern_probe.py", "owasp-application-security-awareness.md", "sg-security-ok"),
+            "skills/references/implementation-excellence-preflight.md": ("tools/security_pattern_probe.py", "fail closed", "deleteAll()"),
+            "skills/010-sg-technical/references/technical-audit-protocol.md": ("tools/security_pattern_probe.py", "owasp-application-security-awareness.md"),
+            "skills/010-sg-technical/references/technical-project-audit.md": ("tools/security_pattern_probe.py scan", "GitLeaks", "MCP package pinning"),
+            "skills/010-sg-technical/references/technical-file-audit.md": ("tools/security_pattern_probe.py diff", "Mollie"),
+            "skills/010-sg-technical/references/technical-global-audit.md": ("tools/security_pattern_probe.py scan", "shared-package blast radius", "GitLeaks"),
+            "skills/010-sg-technical/references/dependency-audit-playbook.md": ("Exact-pinned MCP runners", "minimumReleaseAge", "GitLeaks"),
+            "skills/002-sg-maintain/references/maintenance-playbooks.md": ("tools/security_pattern_probe.py scan", "owasp-application-security-awareness.md", "GitLeaks"),
+            "skills/001-sg-build/references/build-delivery-route.md": ("tools/security_pattern_probe.py diff",),
+            "skills/102-sg-start/references/implementation-and-proof.md": ("tools/security_pattern_probe.py diff",),
+            "skills/106-sg-fix/references/bug-fix-workflow.md": ("tools/security_pattern_probe.py diff",),
+            "skills/103-sg-verify/references/verification-security-ui-runtime.md": ("tools/security_pattern_probe.py",),
+            "skills/103-sg-verify/references/verification-ci.md": ("job-scoped", "persist-credentials: false"),
+            "skills/references/flutter-engineering-playbook.md": ("FE-SVC-12", "deleteAll()", "FLUTTER-ENG-003"),
+            "skills/references/runtime-diagnostics-surface.md": ("Structured redaction contract", "access_token"),
+            "skills/references/astro-site-playbook.md": ("zero third-party analytics, trackers, or pixels", "Referrer-Policy: no-referrer"),
+            "shipglows_data/workflow/playbooks/cybersecurity-project-readiness-and-maintenance-playbook.md": ("tools/security_pattern_probe.py", "GitLeaks"),
+            "shipglows_data/workflow/checklists/cybersecurity-project-readiness-and-maintenance-checklist.md": (
+                "security-pattern-probe",
+                "security-ci-secrets-and-mcp-pinning",
+                "security-supply-chain-cooldown-and-gitleaks",
+                "security-fail-closed-and-entitlements",
+                "security-sensitive-routes-and-redaction",
+            ),
+            "shipglows_data/workflow/playbooks/maintenance-freshness-and-dependency-operations-playbook.md": ("tools/security_pattern_probe.py scan", "GitLeaks"),
+        }
+        for rel_path, markers in wired_markers.items():
+            text = (ROOT / rel_path).read_text(encoding="utf-8")
+            for marker in markers:
+                self.assertIn(marker, text, f"{rel_path}: missing {marker}")
+
 
 if __name__ == "__main__":
     unittest.main()
