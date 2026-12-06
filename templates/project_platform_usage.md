@@ -55,13 +55,13 @@ Use the global provider note for general source links and ShipGlows rules:
 | Production branch |  | no |  |
 | Preview branches/custom envs |  | no |  |
 | Provider plan |  | no | Use `unknown` rather than inference |
-| Plan capability reason |  | no | Name the required outcome; included credit is not a usage target |
+| Plan capability reason |  | no | Name the required outcome ($0-included vs credit-covered on Pro, or Hobby-portable); included credit is not a busywork target |
 | Build machine policy |  | no | Prefer the economical default until measured evidence justifies more |
 | Build concurrency policy |  | no | Record queue policy and business justification |
 | Spend posture and owner |  | no | Never store billing identifiers or payment data |
 | Deployment protection |  | no | Never store bypass material |
 | Firewall/WAF review state |  | no | Record policy, not sensitive traffic evidence |
-| Paid add-ons |  | no | Disabled by default unless a named outcome justifies recurring cost |
+| Paid add-ons |  | no | Distinguish Tier 3 out-of-credit add-ons (disabled by default) and Auto-Approval seats (OFF) from $0-included or credit-covered features; keep Hobby-portable |
 | Domains/callback origins |  | no | Use public origins only when safe |
 | Build command |  | no |  |
 | Output/runtime expectation |  | no |  |

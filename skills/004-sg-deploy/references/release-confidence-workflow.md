@@ -31,6 +31,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "Operator decision 2026-12-06: preserve Hobby support while verifying plan-conditional Pro Tier 1/Tier 2 defaults (Fluid Compute, Web Analytics/Speed Insights) without convenience builds or out-of-credit add-ons."
   - "Operator decision 2026-09-04: Vercel release proof must preserve economical build defaults and never use Pro credits merely to accelerate agent work."
   - "Extracted from skills/004-sg-deploy/SKILL.md to keep the activation body compact."
   - "Wave 10 verified this pack as the post-scope release route in the explicit activation profile."
@@ -56,7 +57,7 @@ Identify:
 - whether the release is a **first public launch**, a **pricing/payment/entitlement change**, or **opens acquisition traffic** — if so, activate the conditional **Pre-GTM Launch Readiness Gate** (`$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md`, coordinating `digital-product-commerce-launch-playbook.md`, `stripe-payments-commerce-playbook.md`, `analytics-measurement-readiness-and-quality-playbook.md`, `site-launch-playbook.md`, and `sentry-observability.md`)
 - linked open high or critical bugs from `shipglows_data/workflow/bugs/*.md`, using optional `shipglows_data/workflow/BUGS.md` only as triage context when present
 
-When Vercel is the provider, load `skills/references/vercel-cost-conscious-operations.md`. Resolve the declared plan and build/concurrency policy before triggering provider work. Reuse a matching ready deployment when its commit, branch, environment, and proof surface are valid; do not create a new build only for convenience. Hobby remains supported, and Pro never implies Turbo, unrestricted concurrency, or credit consumption.
+When Vercel is the provider, load `skills/references/vercel-cost-conscious-operations.md`. Resolve the declared plan and build/concurrency policy before triggering provider work. Reuse a matching ready deployment when its commit, branch, environment, and proof surface are valid; do not create a new build only for convenience. Hobby remains supported, and declared `vercel_plan: pro` releases verify Fluid Compute and plan-conditional observability without implying Turbo, unrestricted concurrency, out-of-credit add-ons, or discretionary credit consumption.
 
 Ask one targeted question only when the answer changes staging scope, target environment, skip-check risk, destructive side effects, or release framing.
 

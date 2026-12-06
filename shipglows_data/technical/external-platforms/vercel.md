@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-10-21"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: external-platform-vercel
@@ -26,11 +26,13 @@ depends_on:
     required_status: "draft"
 supersedes: []
 evidence:
+  - "Operator decision 2026-12-06: preserve Hobby portability while proactively maximizing Tier 1 ($0-included) and bounded Tier 2 (credit-covered) Pro capabilities under spend alerts; keep out-of-credit add-ons and Auto-Approval seats off."
+  - "Fresh official Vercel docs checked on 2026-12-06 for Hobby/Pro plans, Fair Use, pricing, Fluid Compute (`fluid: true`), Speed Insights, and Web Analytics."
   - "Operator decision 2026-10-21: do not install the official Vercel agent plugin (vercel/vercel-plugin); Vercel MCP plus CLI cover the need."
   - "Operator decision 2026-09-04: use Pro for private organization repository deployment while keeping credit consumption measured, controlled, observed, and planned."
   - "Fresh official Vercel docs checked on 2026-09-04 for Pro plans, spend management, builds, deployment protection, WAF, observability, analytics, and MCP."
   - "Fresh external docs checked on 2026-05-24 against official Vercel deployment, CLI, logs, environment variables, system environment variables, and changelog pages."
-next_review: "2026-10-04"
+next_review: "2027-01-06"
 next_step: none
 ---
 
@@ -65,6 +67,13 @@ Primary sources for Freshness Gate:
 | Vercel MCP | https://vercel.com/docs/agent-resources/vercel-mcp |
 | Changelog and release signals | https://vercel.com/changelog |
 
+Freshness evidence on 2026-12-06:
+
+- Hobby remains free for personal, non-commercial use only (`vercel.com/legal/terms`) and does not support GitHub organization repository connections (`vercel.com/docs/limits`); Pro ($20/month platform fee with 1 deploying seat and $20 expiring monthly credit) enables commercial use, organization repos, and Model Training opt-out by default.
+- Pro includes Flat Rate CDN (1M requests / 1 TB), 1 Custom Environment per project, free Viewer seats, 40 WAF custom rules / 40 IP blocks, 24h runtime logs, 1,000 Bulk Redirects, and 1 free first-year eligible domain per paid Pro team.
+- Fluid Compute (`"fluid": true` in `vercel.json` or project settings) enables Active CPU pricing and in-function concurrency; Speed Insights standard includes 10,000 events / 30 days free on all plans, while Pro Web Analytics provides 12-month retention and custom events billed against the $20 monthly credit (`$0.03 / 1K events`).
+- Keep Auto-Approval of private-repo committers as Developer seats OFF in Pro team settings (otherwise each committer adds a $20/month seat outside credit), and keep out-of-credit Plus/add-on toggles disabled unless explicitly approved.
+
 Freshness evidence on 2026-09-04:
 
 - Pro includes a monthly flexible credit and allocations, then permits on-demand billing; unused credit and allocations reset rather than accumulating.
@@ -96,7 +105,7 @@ Use `fresh-docs conflict` when current Vercel docs or provider state contradict 
 ## ShipGlows Decision Rules
 
 - Load `skills/references/vercel-cost-conscious-operations.md` for plan, spend, build, WAF, preview-protection, analytics, or provider-agent decisions.
-- Keep Hobby as the portable project baseline. A Pro account may be retained solely for private organization repository deployments without enabling other discretionary consumption.
+- Keep Hobby as the portable project baseline: never require Pro-only features on Hobby projects. When `vercel_plan: pro` is declared, proactively leverage Tier 1 ($0-included: Fluid Compute `"fluid": true`, 1 staging custom environment, free Viewer seats, staged WAF, free first-year domain) and bounded Tier 2 (credit-covered Web Analytics/Speed Insights on public commercial routes, or concrete infra like Sandbox/Blob) under Spend Management alerts, while keeping Tier 3 out-of-credit add-ons and Auto-Approval Developer seats OFF.
 - Default to Standard builds and one active build per branch. Enhanced/Turbo machines, unrestricted concurrency, and paid add-ons require measured need, expected benefit, and a cost boundary.
 - Treat credits as a billing offset, never a consumption target. Prefer no spend over low-value speed or telemetry.
 - Spend notifications are the baseline. Webhook side effects need a declared receiver, while all-project pause/resume and billing changes require explicit operator authority.

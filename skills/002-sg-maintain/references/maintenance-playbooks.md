@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.9.1"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-06"
@@ -35,6 +35,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "Operator decision 2026-12-06: preserve Hobby compatibility while auditing underused $0-included and bounded credit-covered Pro capabilities (Fluid Compute, staging env, free Viewer seats, WAF, first-year domain, Web Analytics, Speed Insights, Sandbox) with Auto-Approval seats and out-of-credit add-ons off."
   - "Operator decision 2026-09-04: Vercel Pro maintenance must optimize for measured, controlled consumption rather than speed or credit exhaustion, while preserving Hobby portability."
   - "Operator decision 2026-09-01: hygiene remains proposal-only for non-Git corrections while safe Git/GitHub convergence uses standing authority without validation prompts."
   - "2026-08-12: extracted 002-sg-maintain lane detail so its activation contract stays below the progressive-disclosure risk threshold."
@@ -134,7 +135,7 @@ Create or continue a spec when remediation crosses the chantier threshold; execu
 
 ## Vercel Economy Lane
 
-When Vercel is declared, load `skills/references/vercel-cost-conscious-operations.md`. In quick or hygiene mode, inspect only available project policy and provider evidence; do not mutate the account. Report plan-policy gaps, Standard/Enhanced/Turbo choice, concurrency mode, skipped/superseded build posture, spend ownership, current and projected usage when callable evidence exists, top resource contributors, preview protection, WAF review state, observability fit, and paid add-ons. Preserve Hobby compatibility as the baseline and never recommend consuming credit merely because it is included. Provider usage, billing, firewall, or protection state that is configured but not callable remains an evidence gap.
+When Vercel is declared, load `skills/references/vercel-cost-conscious-operations.md`. In quick or hygiene mode, inspect only available project policy and provider evidence; do not mutate the account. Report plan-policy gaps, Standard/Enhanced/Turbo choice, concurrency mode, skipped/superseded build posture, spend ownership, current and projected usage when callable evidence exists, top resource contributors, preview protection, WAF review state, observability fit, and paid add-ons. Preserve Hobby compatibility as the baseline and never recommend consuming credit merely because it is included. When `vercel_plan: pro` is declared, also flag underused $0-included features (Fluid Compute, 1 `staging` custom environment, free Viewer seats, staged WAF, free first-year domain, Spend Management alerts, Auto-Approval Developer seats OFF) and bounded credit-covered value (Web Analytics, Speed Insights, Sandbox) while keeping out-of-credit add-ons off. Provider usage, billing, firewall, or protection state that is configured but not callable remains an evidence gap.
 
 In mutating maintenance, changing spend thresholds, billing, add-ons, build settings, deployment protection, WAF rules, domains, environments, or production availability retains its explicit provider/security authority. A spend webhook may open a redacted finding through a separately approved receiver, but it never silently pauses or resumes projects.
 

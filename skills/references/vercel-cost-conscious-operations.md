@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-09-04"
-updated: "2026-10-19"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: vercel-cost-conscious-operations
@@ -26,9 +26,10 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "Operator decision 2026-12-06: preserve Hobby portability while proactively leveraging $0-included Pro capabilities and high-value expiring credit use under spend alerts; keep out-of-credit add-ons and auto-approved seats off."
   - "Operator decision 2026-09-04: Pro enables private organization repository deployment but does not justify speed-first or unobserved consumption."
   - "Official Vercel documentation checked 2026-09-04 for Pro, spend management, builds, deployment protection, WAF, observability, analytics, and MCP."
-next_review: "2026-10-04"
+next_review: "2027-01-06"
 next_step: none
 ---
 
@@ -36,14 +37,30 @@ next_step: none
 
 ## Purpose
 
-Apply this contract when a project declares Vercel as its deployment provider and a decision touches plan capabilities, builds, previews, spend, firewall, observability, analytics, or provider-agent access. Hobby is the portable baseline. Pro is a deliberate capability envelope, not permission to consume credits or require paid features.
+Apply this contract when a project declares Vercel as its deployment provider and a decision touches plan capabilities, builds, previews, spend, firewall, observability, analytics, or provider-agent access. Hobby is the portable baseline: Hobby projects must complete all builds, runtime paths, and verification without Pro-only features. Pro is a deliberate capability envelope that unlocks $0-included features and a monthly credit, not permission to turn on out-of-credit add-ons or waste spend.
 
 ## Plan And Capability Truth
 
 - Record `vercel_plan: hobby | pro | enterprise | unknown` as project intent; never infer it from a repository's visibility, organization ownership, URL, local `.vercel` metadata, or one observed deployment.
-- A Pro plan may be justified solely by private organization repository deployments. Do not manufacture infrastructure usage to "use" included credit.
-- Treat credits and included allocations as ceilings and offsets, not targets. Unused credit is an acceptable economical outcome.
+- A Pro plan may be justified solely by private organization repository deployments, commercial compliance, or explicitly accepted Pro features. Do not manufacture infrastructure usage to "use" included credit.
+- Treat credits and included allocations as ceilings and offsets, not busywork targets. Unused credit is an acceptable economical outcome when no real product or engineering need consumes it; conversely, when `vercel_plan: pro` is declared, prefer using real-value $0-included and credit-covered capabilities over leaving the plan idle.
 - Recheck official provider documentation before relying on current prices, allocations, limits, defaults, or add-on availability.
+
+### Three-Tier Pro Value Model (only when `vercel_plan: pro`)
+
+Hobby teams never rely on these Pro capabilities. When `vercel_plan: pro` is explicitly declared:
+
+- **Tier 1 — $0 included on Pro (activate proactively where helpful; never required on Hobby)**:
+  - Fluid Compute (`"fluid": true` on serverless/SSR sites) for Active CPU billing and lower cold starts;
+  - 1 included Custom Environment (e.g., `staging`) per active live or commercial project;
+  - unlimited free Viewer Pro seats for preview review and stakeholder comments;
+  - up to 40 WAF custom rules and 40 IP blocking rules (always staged via `log -> review -> enforce -> verify`);
+  - 24-hour runtime log retention, 1,000 included Bulk Redirects, Flat Rate CDN, and 1 free first-year eligible domain per paid Pro team.
+- **Tier 2 — Covered by the expiring $20/month credit (use intentionally for real product or engineering value under Spend Management alerts; never manufacture busywork)**:
+  - Vercel Web Analytics (12-month retention and custom conversion events) and standard Speed Insights (10,000 events/30 days free) on active public commercial surfaces, excluding private, member-only, admin, and sensitive return routes;
+  - managed infrastructure backed by a concrete product or reliability need (e.g., Vercel Sandbox, Vercel Blob, Image Optimization, or measured faster build machines on high-churn active projects).
+- **Tier 3 — Paid add-ons billed outside the $20 credit (disabled by default; require explicit operator approval)**:
+  - Password Protection ($20/project/month), Web Analytics Plus, Speed Insights Plus, Observability Plus, Preview Deployment Suffix, Static IPs, SAML SSO, HIPAA BAA, and Auto-Approval of private-repository committers as paid Developer seats ($20/seat/month — explicitly keep Auto-Approval OFF).
 
 ## Economical Defaults
 
@@ -85,8 +102,8 @@ Apply new WAF or rate-limit rules as `log -> review -> enforce -> verify`. Start
 
 - Use Vercel observability for deployments, builds, traffic, functions, cache, firewall, and provider-cost signals.
 - Use application observability such as Sentry for errors, releases, traces, and user-impact evidence when the project contract requires it.
-- Enable Web Analytics or Speed Insights only when a named acquisition, conversion, experience, or performance decision will consume the data.
-- Upgrade Observability, Analytics, Speed Insights, deployment protection, or another add-on only after a retained-data, metric, security, or workflow limit is observed and the recurring cost is accepted.
+- Enable standard Web Analytics or Speed Insights when a declared Pro or Hobby budget accommodates them and a named acquisition, conversion, experience, or performance decision will consume the data (excluding private/admin/sensitive routes); do not stack redundant third-party telemetry without a distinct purpose.
+- Upgrade Observability Plus, Web Analytics Plus, Speed Insights Plus, deployment protection add-ons, or other out-of-credit add-ons only after a retained-data, metric, security, or workflow limit is observed and the recurring out-of-credit cost is explicitly accepted.
 
 ## Agent And Tool Boundary
 
@@ -96,6 +113,7 @@ ShipGlows owns intent, authority, sequencing, redaction, and proof. Vercel MCP i
 
 - `VCC-HOBBY-PORTABLE`: a Hobby project completes through supported local or preview proof without Pro-only requirements.
 - `VCC-PRO-PRIVATE-ORG`: Pro is retained for private organization repositories while Standard builds and restrained concurrency remain valid defaults.
+- `VCC-PRO-VALUE-BOUNDED`: when `vercel_plan: pro` is declared, skills proactively recommend or apply Tier 1 ($0-included) and bounded Tier 2 (credit-covered) capabilities under spend alerts without enabling out-of-credit add-ons, Auto-Approval Developer seats, or breaking Hobby portability.
 - `VCC-CREDIT-NOT-TARGET`: unused credit never triggers discretionary builds, analytics, storage, or add-ons.
 - `VCC-TURBO-MEASURED`: Turbo is proposed only with measured pressure, expected benefit, and cost boundary.
 - `VCC-SPEND-AUTHORITY`: an alert or webhook never silently becomes a global project pause, billing change, or resume.

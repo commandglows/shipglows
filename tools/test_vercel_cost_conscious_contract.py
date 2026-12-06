@@ -58,6 +58,17 @@ class VercelCostConsciousContractTests(unittest.TestCase):
         ):
             self.assertIn(field, self.template)
 
+    def test_pro_maximizes_included_value_without_breaking_hobby(self) -> None:
+        self.assertIn("VCC-PRO-VALUE-BOUNDED", self.contract)
+        self.assertIn("Fluid Compute", self.contract)
+        self.assertIn("Auto-Approval", self.contract)
+        self.assertIn("outside the $20 credit", self.contract)
+        self.assertIn("Hobby projects must complete all builds, runtime paths, and verification without Pro-only features", self.contract)
+        self.assertIn("Auto-Approval", self.maintenance)
+        self.assertIn("Fluid Compute", self.prod_vercel)
+        self.assertIn("out-of-credit", self.dev_mode)
+        self.assertIn("out-of-credit", self.release)
+
 
 if __name__ == "__main__":
     unittest.main()
