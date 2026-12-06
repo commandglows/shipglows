@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.16.5"
+artifact_version: "0.16.6"
 project: "shipglows"
 created: "2026-04-25"
 updated: "2026-12-06"
@@ -29,11 +29,14 @@ evidence:
   - "The 2026-08-26 changelog records latest-build artifact access and the native Windows Auth0 CLI integration."
   - "The 2026-08-26 changelog records native Windows Doppler CLI access and the agent secret-use boundary."
   - "2026-12-06: Recorded the unified agent CLI contract layer (`cli/contract/`) and CLI/OAuth/MCP security hardening under Unreleased, and removed two verbatim duplicate bullets from the historical Unreleased block."
+  - "2026-12-06: Recorded Git option-injection hardening across Python probes and Unix/plugin bootstrap scripts plus probe build-cache and structured-redactor calibration."
 next_step: "/300-sg-docs audit CHANGELOG.md"
 ---
 # ShipGlows Changelog
 
 ## [Unreleased]
+
+- Hardened all 9 remaining Git option-injection call sites across internal Python probes and Unix/plugin bootstrap scripts (`tools/code_antipattern_probe.py`, `tools/core_recent_audit.py`, `tools/editorial_slop_probe.py`, `cli/lib.sh`, `install-shipglows.sh`, `plugins/shipglows/scripts/bootstrap_shipglows_repo.sh`) using leading-dash rejection, commit verification, and `--` / `--end-of-options` separators with negative regression tests (`tools/test_code_antipattern_probe.py`, `tools/test_core_recent_audit.py`, `tools/test_editorial_slop_probe.py`, `tests/install/bootstrap-mode-selection.sh`), and calibrated `tools/security_pattern_probe.py` to exclude build/bundler cache directories (`.vercel`, `.vite`, `.gradle`, `.svelte-kit`, `.wrangler`) and recognize recursive `Mapping`/`dict` secret redactors (`cli/contract/redaction.py`), bringing ShipGlows core to `0 critical` and `0 medium` findings under `--fail-on-incomplete --fail-on critical`.
 
 - Added unified stdlib-only agent CLI contract layer (`cli/contract/`, `shipglows_data/technical/cli-agent-contract.md`): opt-in 7-key JSON envelope (`--envelope` / `-Envelope`), 26-code error registry with `sysexits` (`--exit-codes sysexits`), centralized recursive secret redaction and cross-platform private-file ACL hygiene, dual-audience `next_actions`/`operator_actions` hints, self-describing `shipglows schema` exports (`native`, `openai-tools`, `anthropic-tools`, `mcp-tools`), strict `shipglows run` executor (`shell=False`), thin JSON-RPC 2.0 `shipglows mcp` stdio bridge, Windows DevServer `-Json`/`-Envelope` `stderr`-only diagnostic routing while preserving the closed 31-record `shipglows.cli-capabilities.v1` snapshot, SQLite WAL resumable `shipglows workflow` engine with per-`run_id` OS advisory locks (`WORKFLOW_BUSY`) and operator stop-latch (`--confirm-resume`), offline fixture evals (`tools/cli_agent_evals.py`), and Windows/Unix parity & contract tests (`tools/test_cli_contract.py`, `tools/test_cli_agent_evals.py`, `tests/windows/cli-contract-parity.ps1`).
 

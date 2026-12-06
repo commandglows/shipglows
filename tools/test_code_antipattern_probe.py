@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 
-from tools.code_antipattern_probe import run_diff, run_scan
+from tools.code_antipattern_probe import _git_show_text, run_diff, run_scan
 
 
 def _git(root: Path, *args: str) -> None:
@@ -1158,6 +1158,17 @@ it("checks type only", () => {
             check=False,
         )
         self.assertEqual(1, proc.returncode)
+
+    def test_git_option_injection_rejected(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "sample.py").write_text("def ok():\n    return 1\n", encoding="utf-8")
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "base")
+
+        self.assertIsNone(_git_show_text(self.root, "--upload-pack=evil", "sample.py"))
+        self.assertIsNone(_git_show_text(self.root, "HEAD", "--help"))
+        with self.assertRaises(ValueError):
+            run_diff(self.root, base="--upload-pack=evil")
 
 
 if __name__ == "__main__":

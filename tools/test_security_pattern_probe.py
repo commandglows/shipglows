@@ -269,10 +269,30 @@ class SecurityPatternProbeTests(unittest.TestCase):
             "    txt = re.sub(r'Bearer\\s+\\S+', 'Bearer [REDACTED]', txt)\n"
             "    return re.sub(r'\"(access_token|api_key|secret)\"\\s*:\\s*\"[^\"]+\"', r'\"\\1\":\"[REDACTED]\"', txt)\n"
         )
+        good_structured = (
+            "from collections.abc import Mapping\n"
+            "SENSITIVE = {'api_key', 'password', 'secret', 'token'}\n"
+            "def redact_payload(val, key=''):\n"
+            "    if key.lower() in SENSITIVE: return '[REDACTED]'\n"
+            "    if isinstance(val, Mapping): return {k: redact_payload(v, k) for k, v in val.items()}\n"
+            "    return val.replace('Bearer ', 'Bearer [REDACTED]') if isinstance(val, str) else val\n"
+        )
         findings, _ = self._scan_one("services/diagnostics_redact.py", bad)
         self.assertTrue(any(f["signal"] == "incomplete_diagnostic_redaction" for f in findings))
-        findings_good, _ = self._scan_one("services/diagnostics_redact.py", good)
-        self.assertEqual([f for f in findings_good if f["signal"] == "incomplete_diagnostic_redaction"], [])
+        for code in (good, good_structured):
+            findings_good, _ = self._scan_one("services/diagnostics_redact.py", code)
+            self.assertEqual([f for f in findings_good if f["signal"] == "incomplete_diagnostic_redaction"], [])
+
+    def test_15b_build_cache_directories_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, ".gitleaks.toml", 'title = "gitleaks"\n')
+            _write(root, ".vercel/output/_functions/entry.mjs", "export function f(x) { return eval(x); }\n")
+            _write(root, ".vite/deps/chunk.js", "export function g(el, s) { el.innerHTML = s; }\n")
+            _write(root, ".gradle/cache.py", "import os\nos.system('id')\n")
+            payload = probe.run_scan(root)
+            self.assertEqual(payload["completeness"]["status"], "complete")
+            self.assertEqual(payload["findings"], [])
 
     def test_15_repo_supply_chain_hygiene_tp_and_sn(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -662,6 +682,8 @@ class SecurityPatternProbeTests(unittest.TestCase):
     def test_shipglows_repo_smoke_scan_is_clean_of_test_and_doc_noise(self) -> None:
         payload = probe.run_scan(ROOT)
         self.assertEqual(payload["completeness"]["status"], "complete", payload["completeness"])
+        self.assertEqual(payload["summary"]["critical"], 0, [f for f in payload["findings"] if f["severity"] == "critical"])
+        self.assertEqual(payload["summary"]["medium"], 0, [f for f in payload["findings"] if f["severity"] == "medium"])
         paths = [f["path"] for f in payload["findings"]]
         for p in paths:
             self.assertFalse(p.startswith("skills/"), p)

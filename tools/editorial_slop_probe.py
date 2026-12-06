@@ -335,10 +335,29 @@ def cmd_scan(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def _verify_git_ref(root: Path, ref: str) -> str:
+    if not ref or ref.startswith("-"):
+        raise EditorialProbeError("invalid_git_ref", f"Invalid Git ref: {ref}")
+    proc = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise EditorialProbeError("invalid_git_ref", proc.stderr.strip() or f"Invalid Git ref: {ref}")
+    return proc.stdout.strip()
+
+
 def _git_show_or_disk(root: Path, head: str | None, rel_path: str) -> str | None:
     if head:
+        if not rel_path or rel_path.startswith("-"):
+            return None
+        resolved_head = _verify_git_ref(root, head)
         res = subprocess.run(
-            ["git", "-C", str(root), "show", f"{head}:{rel_path}"],
+            ["git", "-C", str(root), "show", "--end-of-options", f"{resolved_head}:{rel_path}"],
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -354,9 +373,11 @@ def _git_show_or_disk(root: Path, head: str | None, rel_path: str) -> str | None
 
 def cmd_diff(args: argparse.Namespace) -> dict[str, Any]:
     root = Path(args.project_root)
-    git_cmd = ["git", "-C", str(root), "diff", "-U0", args.base]
-    if args.head:
-        git_cmd.append(args.head)
+    resolved_base = _verify_git_ref(root, args.base)
+    resolved_head = _verify_git_ref(root, args.head) if args.head else None
+    git_cmd = ["git", "-C", str(root), "diff", "-U0", resolved_base]
+    if resolved_head:
+        git_cmd.append(resolved_head)
     if args.paths:
         norm_paths = [normalize_rel_path(p) for p in args.paths]
         git_cmd.append("--")
@@ -400,7 +421,7 @@ def cmd_diff(args: argparse.Namespace) -> dict[str, Any]:
 
     findings: list[dict[str, Any]] = []
     for rel, added_lines in sorted(added_by_file.items()):
-        text = _git_show_or_disk(root, args.head, rel)
+        text = _git_show_or_disk(root, resolved_head, rel)
         if text is None:
             continue
         prose = _extract_prose_lines(text)

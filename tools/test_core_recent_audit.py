@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from tools.core_recent_audit import AuditError, inventory
+from tools.core_recent_audit import AuditError, content, inventory
 
 
 class RecentAuditTests(unittest.TestCase):
@@ -108,6 +108,16 @@ class RecentAuditTests(unittest.TestCase):
         result = inventory(self.root, "refs/heads/integration", count=2)
         self.assertEqual(len(result["commits"]), 2)
         self.assertEqual(result["changes"][0]["before_estimated_tokens"], result["changes"][0]["after_estimated_tokens"])
+
+    def test_content_rejects_option_injection_and_non_sha_refs(self):
+        for bad_rev, bad_path in (
+            ("--upload-pack=evil", "README.md"),
+            ("-c", "README.md"),
+            ("HEAD", "README.md"),
+            (self.base, "--help"),
+        ):
+            with self.assertRaises(AuditError):
+                content(self.root, bad_rev, bad_path)
 
 
 if __name__ == "__main__":

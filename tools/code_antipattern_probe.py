@@ -2559,8 +2559,20 @@ def _new_guardrail_items(cur_items: list[dict[str, Any]], base_items: list[dict[
 
 def _git_show_text(root: Path, ref: str, rel: str) -> str | None:
     """Read UTF-8 file text from a Git revision or return None when absent."""
+    if not ref or ref.startswith("-") or not rel or rel.startswith("-"):
+        return None
+    rev_proc = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if rev_proc.returncode != 0:
+        return None
+    resolved_ref = rev_proc.stdout.strip()
     proc = subprocess.run(
-        ["git", "-C", str(root), "show", f"{ref}:{rel}"],
+        ["git", "-C", str(root), "show", "--end-of-options", f"{resolved_ref}:{rel}"],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -2583,10 +2595,12 @@ def _read_diff_target_text(resolved_root: Path, rel: str, head: str | None) -> s
 
 def _collect_diff_changed_paths(resolved_root: Path, base: str, head: str | None) -> list[str]:
     """Verify Git diff refs and return sorted changed relative paths."""
+    if not base or base.startswith("-") or (head is not None and (not head or head.startswith("-"))):
+        raise ValueError("git diff rejected flag-like ref")
     try:
-        _run_git_lines(resolved_root, "rev-parse", "--verify", base)
+        _run_git_lines(resolved_root, "rev-parse", "--verify", "--end-of-options", base)
         if head is not None:
-            _run_git_lines(resolved_root, "rev-parse", "--verify", head)
+            _run_git_lines(resolved_root, "rev-parse", "--verify", "--end-of-options", head)
             return sorted(
                 set(_run_git_lines(resolved_root, "diff", "--name-only", "--diff-filter=ACMRT", base, head))
             )

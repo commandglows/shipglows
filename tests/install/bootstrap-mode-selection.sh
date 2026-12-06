@@ -179,7 +179,7 @@ rm -rf "$runtime_fixture/home/shipglows"
 run_case "$runtime_fixture" TEST_UID=2000 SHIPGLOWS_INSTALL_MODE=local
 if [ "$CASE_STATUS" -eq 0 ]; then pass "Runtime sparse checkout succeeds"; else fail "Runtime sparse checkout succeeds"; fi
 assert_contains "$CASE_OUTPUT" "Surface d'installation: runtime" "Runtime is the default installation surface"
-assert_contains "$runtime_fixture/git-calls" "clone --quiet --no-checkout --branch main https://github.com/commandglows/shipglows.git" "Runtime clones the public repository sparsely"
+assert_contains "$runtime_fixture/git-calls" "clone --quiet --no-checkout --branch main -- https://github.com/commandglows/shipglows.git" "Runtime clones the public repository sparsely"
 assert_contains "$runtime_fixture/git-calls" "sparse-checkout set --cone cli local tui .claude" "Runtime checkout excludes the skill corpus"
 assert_not_contains "$runtime_fixture/git-calls" "sparse-checkout set --cone cli local tui .claude .agents" "Runtime does not select corpus paths"
 
@@ -233,6 +233,12 @@ run_case "$invalid_surface_fixture" TEST_UID=2000 SHIPGLOWS_INSTALL_MODE=local S
 if [ "$CASE_STATUS" -ne 0 ]; then pass "Invalid surface fails"; else fail "Invalid surface fails"; fi
 assert_contains "$CASE_OUTPUT" "Surface d'installation invalide" "Invalid surface explains accepted choices"
 assert_not_contains "$invalid_surface_fixture/git-calls" "git:" "Invalid surface performs no Git operation"
+
+invalid_branch_fixture="$(make_fixture invalid-branch)"
+run_case "$invalid_branch_fixture" TEST_UID=2000 SHIPGLOWS_INSTALL_MODE=local SHIPGLOWS_BRANCH="--upload-pack=evil"
+if [ "$CASE_STATUS" -ne 0 ]; then pass "Flag-like Git branch fails"; else fail "Flag-like Git branch fails"; fi
+assert_contains "$CASE_OUTPUT" "Branche Git invalide" "Flag-like Git branch explains invalid branch"
+assert_not_contains "$invalid_branch_fixture/git-calls" "git:" "Flag-like Git branch performs no Git operation"
 
 assert_contains "$REPO_ROOT/cli/install.sh" "SHIPGLOWS_INSTALL_SKILL_CORPUS" "CLI installer gates skill synchronization explicitly"
 assert_contains "$REPO_ROOT/cli/install.sh" "Installer le corpus public de skills" "CLI installer prompts for the public skill corpus"

@@ -10694,11 +10694,19 @@ deploy_github_project() {
         repo_full_name="$github_user/$repo_name"
     fi
 
+    if [[ ! "$repo_full_name" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || [[ "$repo_full_name" == -* ]] || [[ "$project_dir" == -* ]]; then
+        error "Invalid repository identifier or target directory"
+        if [[ -n "$project_dir" && "$project_dir" != -* ]]; then
+            rm -rf -- "$project_dir"
+        fi
+        return 1
+    fi
+
     local repo_url="git@github.com:$repo_full_name.git"
     echo -e "${YELLOW}Cloning (SSH): $repo_url${NC}"
     echo ""
 
-    if git clone "$repo_url" "$project_dir"; then
+    if git clone -- "$repo_url" "$project_dir"; then
         echo ""
         echo -e "${GREEN}✅ Repository cloned successfully${NC}"
     else

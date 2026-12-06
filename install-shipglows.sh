@@ -365,6 +365,21 @@ sparse_checkout_error() {
     log "Mettez Git à jour ou relancez après avoir corrigé le checkout; aucun fallback vers un clone complet n'est appliqué."
 }
 
+validate_git_inputs() {
+    case "$BRANCH" in
+        ""|-*|*[[:space:]]*)
+            log "Branche Git invalide: $BRANCH"
+            return 1
+            ;;
+    esac
+    case "$REPO_URL" in
+        ""|-*|*[[:space:]]*)
+            log "URL de dépôt Git invalide: $REPO_URL"
+            return 1
+            ;;
+    esac
+}
+
 configure_sparse_surface() {
     run_or_explain "sélection sparse de la surface $INSTALL_SURFACE" as_install_user git -C "$SHIPGLOWS_DIR" sparse-checkout set --cone $SPARSE_PATHS
 }
@@ -372,7 +387,7 @@ configure_sparse_surface() {
 clone_sparse_surface() {
     log "Téléchargement de ShipGlows (surface: $INSTALL_SURFACE)..."
     mkdir -p "$(dirname "$SHIPGLOWS_DIR")"
-    run_or_explain "accès au dépôt public ShipGlows" as_install_user git clone --quiet --no-checkout --branch "$BRANCH" "$REPO_URL" "$SHIPGLOWS_DIR" || return 1
+    run_or_explain "accès au dépôt public ShipGlows" as_install_user git clone --quiet --no-checkout --branch "$BRANCH" -- "$REPO_URL" "$SHIPGLOWS_DIR" || return 1
     configure_sparse_surface || return 1
     run_or_explain "activation de la branche $BRANCH" as_install_user git -C "$SHIPGLOWS_DIR" checkout "$BRANCH"
 }
@@ -383,16 +398,17 @@ log "Préparation de l'installation ShipGlows..."
 log "Mode d'installation: $INSTALL_MODE"
 log "Surface d'installation: $INSTALL_SURFACE"
 install_bootstrap_deps
+validate_git_inputs || exit 1
 
 if [ -d "$SHIPGLOWS_DIR/.git" ]; then
     log "Mise à jour du dépôt ShipGlows..."
     stash_shipglows_changes
-    run_or_explain "accès au dépôt public et récupération de $BRANCH" as_install_user git -C "$SHIPGLOWS_DIR" fetch origin "$BRANCH" || {
+    run_or_explain "accès au dépôt public et récupération de $BRANCH" as_install_user git -C "$SHIPGLOWS_DIR" fetch origin -- "$BRANCH" || {
         repository_download_error
         exit 1
     }
     run_or_explain "sélection de la branche $BRANCH" as_install_user git -C "$SHIPGLOWS_DIR" checkout "$BRANCH"
-    run_or_explain "mise à jour du dépôt ShipGlows" as_install_user git -C "$SHIPGLOWS_DIR" pull --ff-only origin "$BRANCH"
+    run_or_explain "mise à jour du dépôt ShipGlows" as_install_user git -C "$SHIPGLOWS_DIR" pull --ff-only origin -- "$BRANCH"
     configure_sparse_surface || {
         sparse_checkout_error
         exit 1

@@ -23,6 +23,15 @@ if [[ $# -gt 0 ]]; then
   ref="$1"
 fi
 
+if [[ -z "$ref" || "$ref" == -* || "$ref" =~ [[:space:]] ]]; then
+  echo "Invalid Git ref: $ref" >&2
+  exit 2
+fi
+if [[ -z "$repo_url" || "$repo_url" == -* || "$repo_url" =~ [[:space:]] ]]; then
+  echo "Invalid Git repository URL: $repo_url" >&2
+  exit 2
+fi
+
 if [[ -e "$target_dir" && ! -d "$target_dir/.git" ]]; then
   echo "Refusing to write into non-Git path: $target_dir" >&2
   echo "Set SHIPGLOWS_ROOT to an empty path or an existing ShipGlows Git checkout." >&2
@@ -44,10 +53,10 @@ if [[ -d "$target_dir/.git" ]]; then
   git -C "$target_dir" fetch --tags origin
   configure_sparse_checkout "$target_dir"
   git -C "$target_dir" checkout "$ref"
-  git -C "$target_dir" pull --ff-only origin "$ref" || true
+  git -C "$target_dir" pull --ff-only origin -- "$ref" || true
 else
   mkdir -p "$(dirname "$target_dir")"
-  git clone --filter=blob:none --sparse --branch "$ref" "$repo_url" "$target_dir"
+  git clone --filter=blob:none --sparse --branch "$ref" -- "$repo_url" "$target_dir"
   configure_sparse_checkout "$target_dir"
 fi
 

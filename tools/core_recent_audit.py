@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -30,8 +31,12 @@ def resolve(root: Path, ref: str) -> str:
 
 def content(root: Path, revision: str, path: str) -> str | None:
     # Revision is a resolved SHA; absence at either endpoint is an add/delete.
+    if not revision or revision.startswith("-") or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision):
+        raise AuditError("revision must be a resolved commit SHA")
+    if not path or path.startswith("-"):
+        raise AuditError("invalid relative path")
     result = subprocess.run(
-        ["git", "--no-optional-locks", "-C", str(root), "show", f"{revision}:{path}"],
+        ["git", "--no-optional-locks", "-C", str(root), "show", "--end-of-options", f"{revision}:{path}"],
         capture_output=True, encoding="utf-8", errors="replace",
     )
     if result.returncode:

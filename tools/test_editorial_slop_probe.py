@@ -137,6 +137,29 @@ class EditorialSlopProbeTests(unittest.TestCase):
             self.assertEqual(1, code_esc)
             self.assertEqual("path_escape", err.get("error_code"))
 
+    def test_diff_rejects_option_injection_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            post = project / "post.md"
+            post.write_text("# Clean\n\nConcrete prose.\n", encoding="utf-8")
+            for cmd in (
+                ("init",),
+                ("config", "user.email", "slop@example.test"),
+                ("config", "user.name", "Slop Tests"),
+                ("add", "."),
+                ("commit", "-m", "baseline"),
+            ):
+                proc = subprocess.run(["git", "-C", str(project), *cmd], text=True, capture_output=True, check=False)
+                self.assertEqual(0, proc.returncode, proc.stderr)
+
+            code_base, err_base = self._run_cli(project, "diff", "--base=--upload-pack=evil")
+            self.assertEqual(1, code_base)
+            self.assertEqual("invalid_git_ref", err_base.get("error_code"))
+
+            code_head, err_head = self._run_cli(project, "diff", "--base", "HEAD", "--head=--upload-pack=evil")
+            self.assertEqual(1, code_head)
+            self.assertEqual("invalid_git_ref", err_head.get("error_code"))
+
 
 if __name__ == "__main__":
     unittest.main()

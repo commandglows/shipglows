@@ -55,6 +55,11 @@ PROBE_IGNORED_PARTS = IGNORED_PARTS | {
     "target",
     ".next",
     ".turbo",
+    ".vercel",
+    ".vite",
+    ".gradle",
+    ".svelte-kit",
+    ".wrangler",
     "coverage",
     "__pycache__",
     ".pytest_cache",
@@ -1910,6 +1915,28 @@ def _enclosing_convex_export_text(lines: list[str], line_idx_0: int) -> str:
     return "\n".join(lines[start:end])
 
 
+def _has_structured_dict_redaction(text: str) -> bool:
+    """Return True when the module implements recursive dict/Mapping secret key redaction."""
+    has_mapping_walk = bool(
+        re.search(
+            r"\b(?:isinstance\s*\([^,]+,\s*(?:\(\s*)?(?:collections\.abc\.)?(?:Mapping|dict)\b|\.items\s*\(\s*\))",
+            text,
+        )
+    )
+    if not has_mapping_walk:
+        return False
+    covered = 0
+    for key_group in (
+        r"['\"](?:api_key|apiKey)['\"]",
+        r"['\"](?:secret|client_secret)['\"]",
+        r"['\"](?:password|passwd)['\"]",
+        r"['\"](?:access_token|refresh_token|token)['\"]",
+    ):
+        if re.search(key_group, text):
+            covered += 1
+    return covered >= 3
+
+
 def _scan_common_file_rules(
     rel: str,
     text: str,
@@ -2070,9 +2097,13 @@ def _scan_common_file_rules(
                 )
                 break
 
-    # 14. Incomplete diagnostic redaction (header-only without JSON-quoted keys)
+    # 14. Incomplete diagnostic redaction (header-only without JSON-quoted keys or recursive dict redaction)
     if DIAGNOSTIC_PATH_RE.search(rel) and HEADER_REDACT_RE.search(text):
-        if not JSON_KEY_PATTERN_RE.search(text) and not JSON_SECRET_KEY_RE.search(text):
+        if (
+            not JSON_KEY_PATTERN_RE.search(text)
+            and not JSON_SECRET_KEY_RE.search(text)
+            and not _has_structured_dict_redaction(text)
+        ):
             for idx, line in enumerate(lines, start=1):
                 if not _is_comment_line(line, suffix) and HEADER_REDACT_RE.search(line):
                     _record_finding(
