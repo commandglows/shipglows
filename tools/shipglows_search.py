@@ -34,6 +34,8 @@ from shipglows_http import (  # noqa: E402
     GATEWAY_HTTP_CODES,
     RETRYABLE_HTTP_CODES,
     ProviderError,
+    classify_provider_error,
+    load_contract_bridge,
     resolve_timeout,
     safe_message,
     send_json,
@@ -345,7 +347,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None, opener=None) -> int:
+def _search_hints(exit_code: int, stdout_data: object, _argv: list[str]) -> tuple[list[str], list[str]]:
+    if exit_code != 0 or not isinstance(stdout_data, dict):
+        return [], []
+    next_actions: list[str] = []
+    for tool in stdout_data.get("alexandria_tools") or []:
+        if isinstance(tool, dict) and tool.get("provider"):
+            next_actions.append(f"shipglows-alexandria find --provider {tool['provider']} --detail")
+    for item in (stdout_data.get("results") or [])[:2]:
+        if isinstance(item, dict) and item.get("url"):
+            next_actions.append(f"shipglows-fetch {item['url']}")
+    return next_actions, []
+
+
+def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         queries = validate(args)
@@ -387,6 +402,23 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         print(f"shipglows-search: {attempt['provider']} {attempt['status']}: {attempt['reason']}", file=sys.stderr)
     print("shipglows-search: all providers failed; use the agent's native web search (WebSearch/WebFetch).", file=sys.stderr)
     return EXIT_ALL_FAILED
+
+
+def main(argv: list[str] | None = None, opener=None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.search",
+            lambda clean: _legacy_main(clean, opener=opener),
+            list(sys.argv[1:] if argv is None else argv),
+            error_classifier=lambda code, msg, data, ncode: classify_provider_error(
+                code, msg, data, ncode, all_failed_code=EXIT_ALL_FAILED
+            ),
+            hints_extractor=_search_hints,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv, opener=opener)
 
 
 if __name__ == "__main__":

@@ -104,7 +104,54 @@ def status() -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def _load_cli_bridge():
+    try:
+        from cli.contract.cli_bridge import run_wrapped_main
+        return run_wrapped_main
+    except ImportError:
+        base = Path(__file__).resolve().parent
+        if (base / "contract" / "cli_bridge.py").is_file():
+            if str(base.parent) not in sys.path:
+                sys.path.insert(0, str(base.parent))
+            try:
+                from cli.contract.cli_bridge import run_wrapped_main
+                return run_wrapped_main
+            except ImportError:
+                pass
+    return None
+
+
+def _resolve_readwise_command(argv: list[str]) -> str:
+    for token in argv:
+        if not token.startswith("-"):
+            return f"readwise.{token.replace('-', '_')}"
+    return "readwise"
+
+
+def _classify_readwise_error(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
+    lowered = message.lower()
+    if "introuvable" in lowered or "node.js/readwise" in lowered or "incomplète" in lowered:
+        return {"code": "DEPENDENCY_MISSING", "message": message}
+    if "token" in lowered or "oauth" in lowered or "login" in lowered:
+        return {"code": "AUTH_REQUIRED", "message": message}
+    if "usage" in lowered or "n'accepte aucun argument" in lowered:
+        return {"code": "INVALID_PARAM", "message": message}
+    return {"code": "UNAVAILABLE", "message": message}
+
+
+def _readwise_hints(exit_code: int, stdout_data: Any, clean_argv: list[str]) -> tuple[list[str], list[str]]:
+    if exit_code != 0 or not isinstance(stdout_data, dict):
+        return [], []
+    if stdout_data.get("provider") == "readwise":
+        next_cmd = stdout_data.get("next_command")
+        if not stdout_data.get("installed"):
+            return [], [f"Install the official Readwise CLI via `{next_cmd or 'shipglows readwise setup'}`."]
+        if not stdout_data.get("credentials_present"):
+            return [], [f"Complete Readwise sign-in interactively via `{next_cmd or 'shipglows readwise login'}`."]
+    return [], []
+
+
+def _legacy_main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     try:
         if not args or args in (["--help"], ["-h"]):
@@ -157,6 +204,24 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except KeyboardInterrupt:
         return 130
+
+
+def main(argv: list[str] | None = None) -> int:
+    run_wrapped_main = _load_cli_bridge()
+    if run_wrapped_main is not None:
+        raw_argv = list(sys.argv[1:] if argv is None else argv)
+        # Only wrap deterministic non-interactive subcommands or status checks via --envelope.
+        wrapped = run_wrapped_main(
+            "readwise",
+            _legacy_main,
+            raw_argv,
+            command_resolver=_resolve_readwise_command,
+            error_classifier=_classify_readwise_error,
+            hints_extractor=_readwise_hints,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

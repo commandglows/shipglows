@@ -38,6 +38,8 @@ from shipglows_http import (  # noqa: E402
     GATEWAY_HTTP_CODES,
     RETRYABLE_HTTP_CODES,
     ProviderError,
+    classify_provider_error,
+    load_contract_bridge,
     resolve_timeout,
     safe_message,
     send_json,
@@ -499,7 +501,22 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None, opener=None) -> int:
+def _fetch_hints(exit_code: int, stdout_data: object, _argv: list[str]) -> tuple[list[str], list[str]]:
+    if not isinstance(stdout_data, dict):
+        return [], []
+    next_actions: list[str] = []
+    for page in stdout_data.get("pages") or []:
+        if not isinstance(page, dict):
+            continue
+        for tool in page.get("alexandria_tools") or []:
+            if isinstance(tool, dict) and tool.get("provider") and tool.get("capability"):
+                next_actions.append(
+                    f"shipglows-alexandria run {tool['provider']} {tool['capability']}"
+                )
+    return next_actions, []
+
+
+def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
     args = build_parser().parse_args(argv)
     # Page Markdown is arbitrary Unicode; a cp1252 Windows console must not crash the output.
     if hasattr(sys.stdout, "reconfigure"):
@@ -550,6 +567,25 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         for attempt in page["attempts"]:
             print(f"shipglows-fetch: {page['url']}: {attempt['provider']} {attempt['status']}: {attempt['reason']}", file=sys.stderr)
     return EXIT_ALL_FAILED if failed else 0
+
+
+def main(argv: list[str] | None = None, opener=None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.fetch",
+            lambda clean: _legacy_main(clean, opener=opener),
+            list(sys.argv[1:] if argv is None else argv),
+            error_classifier=lambda code, msg, data, ncode: classify_provider_error(
+                code, msg, data, ncode,
+                all_failed_code=EXIT_ALL_FAILED,
+                all_failed_message="One or more URLs failed every configured fetch provider.",
+            ),
+            hints_extractor=_fetch_hints,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv, opener=opener)
 
 
 if __name__ == "__main__":

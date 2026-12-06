@@ -18,6 +18,8 @@ import time
 from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from pathlib import Path
+import sys
 
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_TIMEOUT = 600.0
@@ -167,3 +169,78 @@ def send_json(
     if not isinstance(data, dict):
         raise error_cls(f"{provider} returned an unexpected response format.")
     return data
+
+
+def load_contract_bridge():
+    """Lazily load cli.contract.cli_bridge without failing when cli/contract is absent."""
+    try:
+        from cli.contract.cli_bridge import run_wrapped_main
+        return run_wrapped_main
+    except ImportError:
+        repo_root = Path(__file__).resolve().parents[1]
+        if (repo_root / "cli" / "contract" / "cli_bridge.py").is_file():
+            if str(repo_root) not in sys.path:
+                sys.path.insert(0, str(repo_root))
+            try:
+                from cli.contract.cli_bridge import run_wrapped_main
+                return run_wrapped_main
+            except ImportError:
+                pass
+    return None
+
+
+def secure_private_path(path: Path, *, is_dir: bool = False) -> None:
+    """Apply cross-platform user-only permissions (POSIX chmod + Windows icacls when available)."""
+    try:
+        from cli.contract.redaction import protect_private_path
+        protect_private_path(path, is_dir=is_dir)
+        return
+    except ImportError:
+        repo_root = Path(__file__).resolve().parents[1]
+        if (repo_root / "cli" / "contract" / "redaction.py").is_file():
+            if str(repo_root) not in sys.path:
+                sys.path.insert(0, str(repo_root))
+            try:
+                from cli.contract.redaction import protect_private_path
+                protect_private_path(path, is_dir=is_dir)
+                return
+            except ImportError:
+                pass
+    if os.name != "nt":
+        os.chmod(path, 0o700 if is_dir else 0o600)
+
+
+def classify_provider_error(
+    exit_code: int,
+    message: str,
+    stdout_data: object = None,
+    native_code: str | None = None,
+    *,
+    all_failed_code: int | None = None,
+    all_failed_message: str | None = None,
+) -> dict:
+    """Map web/provider CLI failures to registered ShipGlows error codes."""
+    if all_failed_code is not None and exit_code == all_failed_code:
+        return {
+            "code": "ALL_PROVIDERS_FAILED",
+            "message": all_failed_message or message,
+            "operator_actions": ["Check provider API keys (Doppler dotfiles/dev) or fall back to another source."],
+        }
+    lowered = message.lower()
+    if "third_party_data_terms_required" in lowered or "accept terms" in lowered:
+        return {"code": "APPROVAL_REQUIRED", "message": message}
+    if any(tok in lowered for tok in ("401", "403", "api_key", "api key", "not set", "oauth", "authorized", "refresh token", "unauthorized", "revoked")):
+        return {"code": "AUTH_REQUIRED", "message": message}
+    if any(tok in lowered for tok in ("429", "rate limit", "too many requests")):
+        return {"code": "RATE_LIMITED", "message": message}
+    if any(tok in lowered for tok in ("402", "credit", "credits", "insufficient balance", "cap of")):
+        return {"code": "BUDGET_EXCEEDED", "message": message}
+    if any(tok in lowered for tok in ("network request failed", "network unavailable", "timed out", "timeout")):
+        return {"code": "NETWORK_ERROR", "message": message}
+    if "docker is not installed" in lowered:
+        return {"code": "DEPENDENCY_MISSING", "message": message}
+    if "docker" in lowered and ("not running" in lowered or "unavailable" in lowered):
+        return {"code": "UNAVAILABLE", "message": message}
+    if any(tok in lowered for tok in ("must be", "required", "invalid", "expected", "at most", "usage:")):
+        return {"code": "INVALID_PARAM", "message": message}
+    return {"code": "UNAVAILABLE", "message": message}

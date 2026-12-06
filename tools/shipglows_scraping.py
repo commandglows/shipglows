@@ -19,10 +19,15 @@ import secrets
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from shipglows_http import classify_provider_error, load_contract_bridge, secure_private_path  # noqa: E402
 
 STACK_DIR = Path(__file__).resolve().parent.parent / "local" / "scraping"
 COMPOSE_FILE = STACK_DIR / "docker-compose.yml"
@@ -33,7 +38,7 @@ CRAWL4AI_URL = os.environ.get("SHIPGLOWS_CRAWL4AI_URL", "http://127.0.0.1:11235"
 READY_TIMEOUT = 120.0
 DOCKER_START_TIMEOUT = 180
 AUTOSTART_ENV = "SHIPGLOWS_SCRAPING_AUTOSTART"
-AUTOSTART_STAMP = Path(tempfile.gettempdir()) / "shipglows-scraping-autostart.stamp"
+AUTOSTART_STAMP = Path.home() / ".shipglows" / "state" / "scraping-autostart.stamp"
 # One background start covers Docker Desktop boot plus container readiness.
 AUTOSTART_COOLDOWN = DOCKER_START_TIMEOUT + READY_TIMEOUT
 
@@ -55,12 +60,17 @@ def crawl4ai_token() -> str:
 
 
 def ensure_token() -> bool:
-    """Create the token file once; return True when it was created."""
+    """Create the token file once with strict user-only permissions; return True when created."""
     if crawl4ai_token():
         return False
     STACK_DIR.mkdir(parents=True, exist_ok=True)
-    with ENV_FILE.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(f"{TOKEN_NAME}={secrets.token_hex(32)}\n")
+    if ENV_FILE.exists():
+        with ENV_FILE.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"{TOKEN_NAME}={secrets.token_hex(32)}\n")
+    else:
+        with os.fdopen(os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"{TOKEN_NAME}={secrets.token_hex(32)}\n")
+    secure_private_path(ENV_FILE, is_dir=False)
     return True
 
 
@@ -96,6 +106,7 @@ def autostart_in_background() -> str:
             return "local stack start already in progress"
     except OSError:
         pass
+    AUTOSTART_STAMP.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     AUTOSTART_STAMP.touch()
     command = [sys.executable, str(Path(__file__).resolve()), "up"]
     options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
@@ -111,7 +122,17 @@ def autostart_in_background() -> str:
     return "starting the local stack in the background (shipglows-scraping up)"
 
 
-def compose(*args: str, capture: bool = False) -> subprocess.CompletedProcess:
+def compose(*args: str, capture: bool = False, stream_to_stderr: bool = False) -> subprocess.CompletedProcess:
+    if stream_to_stderr and not capture:
+        return subprocess.run(
+            ["docker", "compose", "-f", str(COMPOSE_FILE), *args],
+            stdout=sys.stderr,
+            stderr=sys.stderr,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=1800,
+        )
     return subprocess.run(["docker", "compose", "-f", str(COMPOSE_FILE), *args],
                           capture_output=capture, text=True, encoding="utf-8", errors="replace", timeout=1800)
 
@@ -142,24 +163,29 @@ def wait_ready(deadline: float) -> dict:
     return state
 
 
-def command_up(_args) -> int:
+def command_up(args) -> int:
     ok, detail = start_docker()
     if not ok:
         raise StackError(detail)
     if ensure_token():
         print(f"shipglows-scraping: created {ENV_FILE} (git-ignored Crawl4AI token).", file=sys.stderr)
-    if compose("up", "-d", "--remove-orphans").returncode != 0:
+    envelope_mode = bool(getattr(args, "_envelope_mode", False))
+    if compose("up", "-d", "--remove-orphans", stream_to_stderr=envelope_mode).returncode != 0:
         raise StackError("docker compose up failed; see the output above.")
     state = wait_ready(time.monotonic() + READY_TIMEOUT)
     print(json.dumps(state, indent=2))
     return 0 if all(service["ready"] for service in state.values()) else 1
 
 
-def command_down(_args) -> int:
+def command_down(args) -> int:
     ok, detail = docker_ready()
     if not ok:
         raise StackError(detail)
-    return compose("down").returncode
+    envelope_mode = bool(getattr(args, "_envelope_mode", False))
+    rc = compose("down", stream_to_stderr=envelope_mode).returncode
+    if envelope_mode and rc == 0:
+        print(json.dumps({"stopped": True}))
+    return rc
 
 
 def command_status(_args) -> int:
@@ -205,13 +231,36 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def _resolve_scraping_command(argv: list[str]) -> str:
+    for token in argv:
+        if token in {"up", "install", "start", "down", "stop", "status", "logs"}:
+            return f"web.scraping_{token}"
+    return "web.scraping"
+
+
+def _legacy_main(argv: list[str] | None = None, *, envelope_mode: bool = False) -> int:
     args = build_parser().parse_args(argv)
+    args._envelope_mode = envelope_mode
     try:
         return args.handler(args)
     except (StackError, subprocess.TimeoutExpired) as error:
         print(f"shipglows-scraping: {error}", file=sys.stderr)
         return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.scraping",
+            lambda clean: _legacy_main(clean, envelope_mode=True),
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_scraping_command,
+            error_classifier=classify_provider_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

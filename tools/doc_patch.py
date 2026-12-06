@@ -53,6 +53,7 @@ from markdown_sections import (  # noqa: E402
     split_frontmatter,
     text_sha256,
 )
+from shipglows_http import load_contract_bridge  # noqa: E402
 from shipglows_metadata_lint import read_frontmatter, validate as lint_validate  # noqa: E402
 from spec_delta_merge import validate_capability_text  # noqa: E402
 
@@ -786,7 +787,35 @@ def _run_apply(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def _resolve_doc_command(argv: list[str]) -> str:
+    for token in argv:
+        if token in {"inspect", "apply"}:
+            return f"doc.{token}"
+    return "doc"
+
+
+def _classify_doc_error(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
+    mapping = {
+        "staleBase": "STALE_BASE",
+        "invalidOperation": "CONTRACT_ERROR",
+        "invalidResult": "CONTRACT_ERROR",
+        "usage": "INVALID_PARAM",
+        "io": "LOCAL_IO_ERROR",
+    }
+    code = mapping.get(native_code or "", "CONTRACT_ERROR" if exit_code == 1 else "INVALID_PARAM")
+    return {"code": code, "message": message}
+
+
+def _doc_hints(exit_code: int, stdout_data: Any, clean_argv: list[str]) -> tuple[list[str], list[str]]:
+    if exit_code == 0 and isinstance(stdout_data, dict) and "sha256" in stdout_data and "sections" in stdout_data:
+        path = stdout_data.get("path", "")
+        sha = stdout_data.get("sha256", "")
+        if path and sha:
+            return [f"shipglows doc apply {path} --base-sha256 {sha} --ops <ops.json> --check"], []
+    return [], []
+
+
+def _legacy_main(argv: list[str] | None = None) -> int:
     try:
         args = build_parser().parse_args(argv)
         if args.command == "inspect":
@@ -801,6 +830,22 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "doc",
+            _legacy_main,
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_doc_command,
+            error_classifier=_classify_doc_error,
+            hints_extractor=_doc_hints,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

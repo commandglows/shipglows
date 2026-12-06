@@ -16,6 +16,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.append(_TOOLS_DIR)
 
+from shipglows_http import load_contract_bridge  # noqa: E402
 from markdown_sections import (  # noqa: E402
     Section,
     SectionError,
@@ -589,7 +590,18 @@ def _runtime_info() -> dict[str, object]:
     return {"root": str(ROOT), "version": version}
 
 
-def main() -> int:
+def _resolve_resource_command(argv: list[str]) -> str:
+    return "resource.get" if "--get" in argv else "resource.resolve"
+
+
+def _classify_resource_error(exit_code: int, message: str, stdout_data: object, native_code: str | None) -> dict[str, object]:
+    lowered = message.lower()
+    if exit_code == 1 or "unknown resource" in lowered or "not found" in lowered or native_code in {"unknownSection", "sectionNotFound"}:
+        return {"code": "NOT_FOUND", "message": message}
+    return {"code": "INVALID_PARAM", "message": message}
+
+
+def _legacy_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skill", help="Registered ShipGlows skill identity")
     parser.add_argument("--mode", default="", help="Selected skill mode")
@@ -616,7 +628,7 @@ def main() -> int:
     )
     parser.add_argument("--include-inactive", action="store_true")
     parser.add_argument("--format", choices=("json", "text"), default="json")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
         selected_actions = sum(bool(value) for value in (args.skill, args.get, args.expand))
@@ -718,6 +730,21 @@ def main() -> int:
             )
         )
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "resource",
+            _legacy_main,
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_resource_command,
+            error_classifier=_classify_resource_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

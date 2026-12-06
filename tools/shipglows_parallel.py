@@ -15,13 +15,13 @@ from urllib.request import Request
 
 try:
     from .shipglows_http import (
-        MAX_RESPONSE_BYTES, ProviderError, _NoRedirectHandler, _open_once, resolve_timeout as _resolve_timeout,
-        safe_message, send_json,
+        MAX_RESPONSE_BYTES, ProviderError, _NoRedirectHandler, _open_once, classify_provider_error,
+        load_contract_bridge, resolve_timeout as _resolve_timeout, safe_message, send_json,
     )
 except ImportError:  # run as a script or imported from the tools directory
     from shipglows_http import (  # type: ignore[no-redef]
-        MAX_RESPONSE_BYTES, ProviderError, _NoRedirectHandler, _open_once, resolve_timeout as _resolve_timeout,
-        safe_message, send_json,
+        MAX_RESPONSE_BYTES, ProviderError, _NoRedirectHandler, _open_once, classify_provider_error,
+        load_contract_bridge, resolve_timeout as _resolve_timeout, safe_message, send_json,
     )
 
 API_URL = "https://api.parallel.ai/v1/search"
@@ -415,7 +415,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None, opener=None) -> int:
+def _resolve_parallel_command(argv: list[str]) -> str:
+    for token in argv:
+        if token in {"search", "extract", "research", "monitor"}:
+            return f"web.parallel_{token}"
+    return "web.parallel"
+
+
+def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
@@ -432,6 +439,21 @@ def main(argv: list[str] | None = None, opener=None) -> int:
         return 2
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 0
+
+
+def main(argv: list[str] | None = None, opener=None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.parallel",
+            lambda clean: _legacy_main(clean, opener=opener),
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_parallel_command,
+            error_classifier=classify_provider_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv, opener=opener)
 
 
 if __name__ == "__main__":

@@ -361,7 +361,73 @@ def render(payload: dict[str, Any], output_format: str) -> None:
         print(f"{key}: {value}")
 
 
-def parse_args() -> argparse.Namespace:
+def _load_cli_bridge():
+    try:
+        from cli.contract.cli_bridge import run_wrapped_main
+        return run_wrapped_main
+    except ImportError:
+        for base in (Path(__file__).resolve().parent, Path(__file__).resolve().parent / "cli"):
+            if (base / "contract" / "cli_bridge.py").is_file():
+                parent = str(base.parent)
+                if parent not in sys.path:
+                    sys.path.insert(0, parent)
+                try:
+                    from contract.cli_bridge import run_wrapped_main  # type: ignore[import-not-found]
+                    return run_wrapped_main
+                except ImportError:
+                    try:
+                        from cli.contract.cli_bridge import run_wrapped_main
+                        return run_wrapped_main
+                    except ImportError:
+                        pass
+    return None
+
+
+def _resolve_private_data_command(argv: list[str]) -> str:
+    skip_next = False
+    for token in argv:
+        if skip_next:
+            skip_next = False
+            continue
+        if token == "--format":
+            skip_next = True
+            continue
+        if token.startswith("--format="):
+            continue
+        if not token.startswith("-"):
+            return f"private_data.{token}"
+    return "private_data"
+
+
+def _classify_private_data_error(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
+    if isinstance(stdout_data, dict) and stdout_data.get("healthy") is False:
+        return {
+            "code": "UNAVAILABLE",
+            "message": "Private-data repository failed health checks.",
+            "recoverable": True,
+            "recovery_action": "Inspect the private-data status details and resolve git/manifest issues.",
+            "operator_actions": ["Ensure the private-data repository exists, is clean, and matches manifest v1."],
+        }
+    lowered = message.lower()
+    if "unavailable" in lowered:
+        return {"code": "UNAVAILABLE", "message": message}
+    if "permissions" in lowered or "unsafe" in lowered:
+        return {"code": "PERMISSION_DENIED", "message": message}
+    if "clean repository" in lowered or "upstream" in lowered:
+        return {"code": "REFUSED", "message": message}
+    return {"code": "INVALID_PARAM" if "invalid" in lowered else "REFUSED", "message": message}
+
+
+def _private_data_hints(exit_code: int, stdout_data: Any, clean_argv: list[str]) -> tuple[list[str], list[str]]:
+    if exit_code != 0 or not isinstance(stdout_data, dict):
+        return [], []
+    for key, label in (("sync", "synchronization"), ("connect", "connection"), ("migration", "migration"), ("open", "folder open")):
+        if stdout_data.get(key) == "planned":
+            return [], [f"Review the planned private-data {label} and rerun with --apply to execute it."]
+    return [], []
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--format", choices=("json", "text"), default="text")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -383,18 +449,19 @@ def parse_args() -> argparse.Namespace:
     migrate_command.add_argument("--apply", action="store_true", help="Atomically apply the planned repository-format migration.")
     open_command = commands.add_parser("open")
     open_command.add_argument("--apply", action="store_true", help="Open the private-data folder in the local file manager.")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> int:
+def _legacy_main(argv: list[str] | None = None, *, default_format: str | None = None) -> int:
     try:
-        args = parse_args()
+        args = parse_args(argv)
+        output_format = default_format or args.format
         if args.command in {"status", "doctor"}:
             payload = status()
             healthy = bool(payload["available"] and payload["git_state"] == "clean" and payload["compatibility"] == "current" and payload["windows_portable"])
             payload["healthy"] = healthy
             if args.command == "doctor" and not healthy:
-                render(payload, args.format)
+                render(payload, output_format)
                 return 2
         elif args.command == "capability":
             payload = require_namespace(args.namespace, args.operation)
@@ -406,11 +473,27 @@ def main() -> int:
             payload = migrate(args.manifest, args.apply)
         else:
             payload = open_data_dir(args.apply)
-        render(payload, args.format)
+        render(payload, output_format)
         return 0
     except PrivateDataError as error:
         print(f"ShipGlows private data: {error}", file=sys.stderr)
         return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    run_wrapped_main = _load_cli_bridge()
+    if run_wrapped_main is not None:
+        wrapped = run_wrapped_main(
+            "private_data",
+            lambda clean: _legacy_main(clean, default_format="json"),
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_private_data_command,
+            error_classifier=_classify_private_data_error,
+            hints_extractor=_private_data_hints,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from shipglows_http import classify_provider_error, load_contract_bridge  # noqa: E402
+
 API_URL = "https://serpapi.com/search"
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 COUNTRY_RE = re.compile(r"^[a-z]{2}$", re.IGNORECASE)
@@ -206,7 +212,7 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
-def main(argv=None, opener=urlopen) -> int:
+def _legacy_main(argv=None, opener=urlopen) -> int:
     args = parser().parse_args(argv)
     try:
         result = args.handler(args, opener=opener)
@@ -215,6 +221,20 @@ def main(argv=None, opener=urlopen) -> int:
     except SerpApiError as error:
         print(f"shipglows-serp: {error}", file=sys.stderr)
         return 2
+
+
+def main(argv=None, opener=urlopen) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.serp_search",
+            lambda clean: _legacy_main(clean, opener=opener),
+            list(sys.argv[1:] if argv is None else argv),
+            error_classifier=classify_provider_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv, opener=opener)
 
 
 if __name__ == "__main__":

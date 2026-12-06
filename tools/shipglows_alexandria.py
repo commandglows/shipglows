@@ -45,8 +45,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shipglows_http import (  # noqa: E402
     RETRYABLE_HTTP_CODES,
     ProviderError,
+    classify_provider_error,
+    load_contract_bridge,
     resolve_timeout,
     safe_message,
+    secure_private_path,
     send_json,
 )
 
@@ -63,7 +66,7 @@ MAX_CALLS = 10
 TERMS_ERROR = "THIRD_PARTY_DATA_TERMS_REQUIRED"
 # Bookkeeping fields that cost tokens and tell the reader nothing about the page.
 NOISE_KEYS = frozenset({"observed_at_ms", "upstream_requests", "quota", "success"})
-DOMAIN_CACHE = Path(tempfile.gettempdir()) / "shipglows-alexandria-domains.json"
+DOMAIN_CACHE = Path.home() / ".shipglows" / "cache" / "alexandria-domains.json"
 DOMAIN_CACHE_TTL = 7 * 24 * 3600
 MAX_HINTS = 8
 _END = r"/?(?:[?#].*)?$"
@@ -360,9 +363,11 @@ def _write_domain_cache(host: str, entry: dict) -> None:
     cache = _read_domain_cache()
     cache[host] = entry
     try:
+        DOMAIN_CACHE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         scratch = DOMAIN_CACHE.with_name(f"{DOMAIN_CACHE.name}.{os.getpid()}.tmp")
         scratch.write_text(json.dumps(cache), encoding="utf-8")
         os.replace(scratch, DOMAIN_CACHE)
+        secure_private_path(DOMAIN_CACHE, is_dir=False)
     except OSError:
         pass
 
@@ -613,7 +618,14 @@ Run `shipglows-alexandria <command> --help` for each command.""")
     return parser
 
 
-def main(argv: list[str] | None = None, opener=None) -> int:
+def _resolve_alexandria_command(argv: list[str]) -> str:
+    for token in argv:
+        if token in {"routes", "find", "run", "papers", "paper", "gov"}:
+            return f"web.alexandria_{token}"
+    return "web.alexandria"
+
+
+def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
     args = build_parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -623,6 +635,21 @@ def main(argv: list[str] | None = None, opener=None) -> int:
     except (ProviderError, AlexandriaSkipped) as error:
         print(f"shipglows-alexandria: {error}", file=sys.stderr)
         return 2
+
+
+def main(argv: list[str] | None = None, opener=None) -> int:
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.alexandria",
+            lambda clean: _legacy_main(clean, opener=opener),
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_alexandria_command,
+            error_classifier=classify_provider_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv, opener=opener)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from shipglows_http import classify_provider_error, load_contract_bridge, secure_private_path  # noqa: E402
+
 READONLY_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -37,13 +43,13 @@ def token_path(profile: str) -> Path:
 
 def write_private_json(path: Path, value: dict) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path.parent, 0o700)
+    secure_private_path(path.parent, is_dir=True)
     temp = path.with_suffix(".tmp")
     with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as handle:
         json.dump(value, handle)
         handle.write("\n")
     os.replace(temp, path)
-    os.chmod(path, 0o600)
+    secure_private_path(path, is_dir=False)
 
 
 def read_json(path: Path) -> dict:
@@ -189,7 +195,23 @@ def parser():
     return root
 
 
-def main(argv=None):
+def _resolve_gsc_command(argv: list[str]) -> str:
+    skip_next = False
+    for token in argv:
+        if skip_next:
+            skip_next = False
+            continue
+        if token == "--profile":
+            skip_next = True
+            continue
+        if token.startswith("--profile="):
+            continue
+        if not token.startswith("-"):
+            return f"web.gsc_{token}"
+    return "web.gsc"
+
+
+def _legacy_main(argv=None):
     args = parser().parse_args(argv)
     try:
         print(json.dumps(args.handler(args), indent=2, sort_keys=True))
@@ -197,6 +219,21 @@ def main(argv=None):
     except GscError as error:
         print(f"shipglows-gsc: {error}", file=sys.stderr)
         return 2
+
+
+def main(argv=None):
+    bridge = load_contract_bridge()
+    if bridge is not None:
+        wrapped = bridge(
+            "web.gsc",
+            _legacy_main,
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_gsc_command,
+            error_classifier=classify_provider_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

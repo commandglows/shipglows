@@ -242,8 +242,55 @@ def delete(script_dir: Path) -> dict:
     return with_registry_lock(registry_path, "projectUpdateBusy", locked)
 
 
-def main() -> int:
-    command = sys.argv[1:]
+def _load_cli_bridge():
+    try:
+        from cli.contract.cli_bridge import run_wrapped_main
+        return run_wrapped_main
+    except ImportError:
+        base = Path(__file__).resolve().parent
+        if (base / "contract" / "cli_bridge.py").is_file():
+            if str(base.parent) not in sys.path:
+                sys.path.insert(0, str(base.parent))
+            try:
+                from cli.contract.cli_bridge import run_wrapped_main
+                return run_wrapped_main
+            except ImportError:
+                pass
+    return None
+
+
+def _resolve_project_command(argv: list[str]) -> str:
+    for token in argv:
+        if token in {"create", "rename", "delete"}:
+            return f"project.{token}"
+    return "project"
+
+
+def _classify_project_error(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
+    mapping = {
+        "unsupportedCommand": "UNSUPPORTED_COMMAND",
+        "idempotencyConflict": "IDEMPOTENCY_CONFLICT",
+        "projectNotFound": "NOT_FOUND",
+        "projectNotOwned": "PERMISSION_DENIED",
+        "projectCreateBusy": "RESOURCE_BUSY",
+        "projectUpdateBusy": "RESOURCE_BUSY",
+        "repositoryUnavailable": "NOT_FOUND",
+        "registryUnavailable": "LOCAL_IO_ERROR",
+        "projectCreateUnavailable": "UNAVAILABLE",
+        "projectUpdateUnavailable": "UNAVAILABLE",
+        "catalogRefreshFailed": "UNAVAILABLE",
+        "projectCapacityReached": "BUDGET_EXCEEDED",
+        "repositoryAlreadyRegistered": "REFUSED",
+    }
+    if native_code in mapping:
+        return {"code": mapping[native_code], "message": message, "details": {"native_code": native_code}}
+    if native_code and native_code.startswith("invalid"):
+        return {"code": "INVALID_PARAM", "message": message, "details": {"native_code": native_code}}
+    return {"code": "REFUSED" if exit_code == 1 else "INVALID_PARAM", "message": message}
+
+
+def _legacy_main(argv: list[str] | None = None) -> int:
+    command = list(sys.argv[1:] if argv is None else argv)
     if command not in (["create"], ["rename"], ["delete"]):
         emit({"status": "invalid", "code": "unsupportedCommand"}, error=True)
         return 2
@@ -268,6 +315,21 @@ def main() -> int:
     except (OSError, subprocess.SubprocessError):
         emit({"status": "unavailable", "code": "projectCreateUnavailable" if command == ["create"] else "projectUpdateUnavailable"}, error=True)
         return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    run_wrapped_main = _load_cli_bridge()
+    if run_wrapped_main is not None:
+        wrapped = run_wrapped_main(
+            "project",
+            _legacy_main,
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_project_command,
+            error_classifier=_classify_project_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":
