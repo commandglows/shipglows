@@ -117,6 +117,13 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(any("NOT pushed on GitHub" in e for e in errs))
 
+        # Self-referencing internal packages inside an engine repo are NOT treated as external sibling pins
+        rc, msgs = gate.cmd_engine_refs("update", email_eng)
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            set(gate.read_engine_refs(email_eng / "pkg").keys()), {"app-engine"}
+        )
+
         # 4. Reset app-engine pin to pushed commit while app-engine stays ahead:
         #    untouched consumer passes, touched consumer fails with behind_head
         (consumer / "app" / "engine-refs").write_text(

@@ -101,8 +101,11 @@ def _walk_project_dirs(repo_root: Path) -> list[Path]:
     return sorted(set(dirs))
 
 
-def _match_engine_segment(target_path: Path, engines_root: Path | None) -> tuple[str, Path] | None:
+def _match_engine_segment(
+    target_path: Path, engines_root: Path | None, self_repo_root: Path | None = None
+) -> tuple[str, Path] | None:
     parts = target_path.parts
+    self_resolved = self_repo_root.resolve() if self_repo_root is not None else None
     for idx, part in enumerate(parts):
         repo_short = ENGINE_DIR_TO_REPO.get(part)
         if not repo_short:
@@ -110,11 +113,15 @@ def _match_engine_segment(target_path: Path, engines_root: Path | None) -> tuple
         candidate = Path(*parts[: idx + 1])
         if engines_root is not None and (engines_root / part).exists():
             candidate = engines_root / part
+        if self_resolved is not None and candidate.resolve() == self_resolved:
+            continue
         return repo_short, candidate
     return None
 
 
-def _engines_from_pubspec(consumer_dir: Path, engines_root: Path | None) -> dict[str, Path]:
+def _engines_from_pubspec(
+    consumer_dir: Path, engines_root: Path | None, self_repo_root: Path | None = None
+) -> dict[str, Path]:
     engines: dict[str, Path] = {}
     seen: set[Path] = set()
     queue: list[Path] = [consumer_dir.resolve()]
@@ -130,7 +137,7 @@ def _engines_from_pubspec(consumer_dir: Path, engines_root: Path | None) -> dict
         for match in PATH_DEP_RE.finditer(text):
             rel = match.group(1)
             raw_target = Path(os.path.normpath(str(directory / rel)))
-            matched = _match_engine_segment(raw_target, engines_root)
+            matched = _match_engine_segment(raw_target, engines_root, self_repo_root)
             if matched:
                 repo_short, checkout = matched
                 engines[repo_short] = checkout
@@ -146,7 +153,9 @@ def _engines_from_pubspec(consumer_dir: Path, engines_root: Path | None) -> dict
     return engines
 
 
-def _engines_from_package_json(consumer_dir: Path, engines_root: Path | None) -> dict[str, Path]:
+def _engines_from_package_json(
+    consumer_dir: Path, engines_root: Path | None, self_repo_root: Path | None = None
+) -> dict[str, Path]:
     pkg_file = consumer_dir / "package.json"
     if not pkg_file.is_file():
         return {}
@@ -166,20 +175,22 @@ def _engines_from_package_json(consumer_dir: Path, engines_root: Path | None) ->
             if not m:
                 continue
             raw_target = Path(os.path.normpath(str(consumer_dir.resolve() / m.group(1))))
-            matched = _match_engine_segment(raw_target, engines_root)
+            matched = _match_engine_segment(raw_target, engines_root, self_repo_root)
             if matched:
                 repo_short, checkout = matched
                 engines[repo_short] = checkout
     return engines
 
 
-def find_consumer_engines(consumer_dir: Path, engines_root: Path | None = None) -> dict[str, Path]:
+def find_consumer_engines(
+    consumer_dir: Path, engines_root: Path | None = None, self_repo_root: Path | None = None
+) -> dict[str, Path]:
     """Return mapping of engine short name -> local checkout directory for a consumer dir."""
     engines: dict[str, Path] = {}
     if (consumer_dir / "pubspec.yaml").is_file():
-        engines.update(_engines_from_pubspec(consumer_dir, engines_root))
+        engines.update(_engines_from_pubspec(consumer_dir, engines_root, self_repo_root))
     if (consumer_dir / "package.json").is_file():
-        engines.update(_engines_from_package_json(consumer_dir, engines_root))
+        engines.update(_engines_from_package_json(consumer_dir, engines_root, self_repo_root))
     return dict(sorted(engines.items()))
 
 
@@ -189,7 +200,7 @@ def discover_consumer_dirs(repo_root: Path, engines_root: Path | None = None) ->
     for directory in _walk_project_dirs(repo_root):
         if not ((directory / "pubspec.yaml").is_file() or (directory / "package.json").is_file()):
             continue
-        if find_consumer_engines(directory, engines_root=engines_root):
+        if find_consumer_engines(directory, engines_root=engines_root, self_repo_root=repo_root):
             consumers.append(directory)
     return consumers
 
@@ -207,9 +218,9 @@ def read_engine_refs(consumer_dir: Path) -> dict[str, str]:
 
 
 def inspect_consumer_engines(
-    consumer_dir: Path, engines_root: Path | None = None
+    consumer_dir: Path, engines_root: Path | None = None, self_repo_root: Path | None = None
 ) -> tuple[dict[str, Path], list[dict[str, str]]]:
-    engines = find_consumer_engines(consumer_dir, engines_root=engines_root)
+    engines = find_consumer_engines(consumer_dir, engines_root=engines_root, self_repo_root=self_repo_root)
     pins = read_engine_refs(consumer_dir)
     statuses: list[dict[str, str]] = []
     for repo_short, checkout in engines.items():
@@ -262,7 +273,7 @@ def cmd_engine_refs(
     for cdir in consumers:
         rel = cdir.relative_to(repo_root).as_posix()
         label = "." if rel == "." else rel
-        engines = find_consumer_engines(cdir, engines_root=engines_root)
+        engines = find_consumer_engines(cdir, engines_root=engines_root, self_repo_root=repo_root)
         if action == "update":
             lines: list[str] = []
             for repo_short, checkout in sorted(engines.items()):
@@ -278,7 +289,7 @@ def cmd_engine_refs(
                 (cdir / "engine-refs").write_text("\n".join(lines) + "\n", encoding="utf-8")
             continue
 
-        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root)
+        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root, self_repo_root=repo_root)
         for st in statuses:
             repo_short = st["repository"]
             state = st["state"]
@@ -597,7 +608,7 @@ def run_check(
             or (bool(rel_cdir) and f == f"{rel_cdir}/engine-refs")
             for f in changed_files
         )
-        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root)
+        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root, self_repo_root=repo_root)
         for st in statuses:
             state = st["state"]
             repo_short = st["repository"]
