@@ -397,6 +397,17 @@ def _uses_typescript_7(pkg: dict) -> bool:
     return False
 
 
+def _uses_pnpm(directory: Path, repo_root: Path) -> bool:
+    cur = directory.resolve()
+    root = repo_root.resolve()
+    while True:
+        if (cur / "pnpm-lock.yaml").is_file() or (cur / "pnpm-workspace.yaml").is_file():
+            return True
+        if cur == root or cur.parent == cur:
+            return False
+        cur = cur.parent
+
+
 def _check_astro_sites(
     repo_root: Path, changed_files: list[str], runner: CommandRunner
 ) -> list[str]:
@@ -420,7 +431,7 @@ def _check_astro_sites(
         if not site_changed:
             continue
         scripts = pkg.get("scripts") if isinstance(pkg.get("scripts"), dict) else {}
-        use_pnpm = (directory / "pnpm-lock.yaml").is_file()
+        use_pnpm = _uses_pnpm(directory, repo_root)
         sync_cmd = ["pnpm", "exec", "astro", "sync"] if use_pnpm else ["npx", "astro", "sync"]
         rc, out, err = runner(sync_cmd, directory)
         if rc != 0:

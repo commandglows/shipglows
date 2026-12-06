@@ -210,6 +210,18 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(called, [])
 
+        # Monorepo pnpm-lock.yaml at repo root still detects pnpm (not npx)
+        (site / "pnpm-lock.yaml").unlink()
+        (repo / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+        called.clear()
+        rc, _ = gate.run_check(
+            repo,
+            explicit_changed_files=["site/src/content/articles/fr/guide.md"],
+            runner=fake_runner,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [(["pnpm", "exec", "astro", "sync"], site.resolve())])
+
         # Failing astro sync blocks push
         rc, errs = gate.run_check(
             repo,
