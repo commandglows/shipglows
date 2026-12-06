@@ -458,6 +458,31 @@ def _repo_requires_dart_format(repo_root: Path) -> bool:
     return False
 
 
+def _repo_enforces_fatal_analyze_infos(repo_root: Path) -> bool:
+    wf_dir = repo_root / ".github" / "workflows"
+    if not wf_dir.is_dir():
+        return False
+    for yml in wf_dir.glob("*.y*ml"):
+        text = yml.read_text(encoding="utf-8", errors="replace")
+        for line in text.splitlines():
+            if re.search(r"\bflutter\s+analyze\b", line) and "--no-fatal-infos" not in line:
+                return True
+            if re.search(r"\bdart\s+analyze\b", line) and "--fatal-infos" in line:
+                return True
+    return False
+
+
+def _has_package_config(pkg_dir: Path, repo_root: Path) -> bool:
+    cur = pkg_dir.resolve()
+    root = repo_root.resolve()
+    while True:
+        if (cur / ".dart_tool" / "package_config.json").is_file():
+            return True
+        if cur == root or cur.parent == cur:
+            return False
+        cur = cur.parent
+
+
 def _check_flutter_dart_packages(
     repo_root: Path, changed_files: list[str], runner: CommandRunner
 ) -> list[str]:
@@ -485,6 +510,7 @@ def _check_flutter_dart_packages(
                 break
 
     check_format = _repo_requires_dart_format(repo_root)
+    fatal_infos = _repo_enforces_fatal_analyze_infos(repo_root)
     for pkg_dir, pkg_files in sorted(touched_by_pkg.items()):
         pub_text = (pkg_dir / "pubspec.yaml").read_text(encoding="utf-8", errors="replace")
         tool = "flutter" if re.search(r"^\s*flutter:\s*$", pub_text, re.MULTILINE) else "dart"
@@ -499,10 +525,16 @@ def _check_flutter_dart_packages(
             abs_f = repo_root / f
             if abs_f.is_file():
                 existing_dart_rels.append(abs_f.relative_to(pkg_dir).as_posix())
-        if manifest_touched or not existing_dart_rels:
-            analyze_cmd = [tool, "analyze"]
-        else:
-            analyze_cmd = [tool, "analyze", *existing_dart_rels]
+        analyze_cmd = [tool, "analyze"]
+        if tool == "flutter":
+            if not manifest_touched and _has_package_config(pkg_dir, repo_root):
+                analyze_cmd.append("--no-pub")
+            if not fatal_infos:
+                analyze_cmd.append("--no-fatal-infos")
+        elif fatal_infos:
+            analyze_cmd.append("--fatal-infos")
+        if not manifest_touched and existing_dart_rels:
+            analyze_cmd.extend(existing_dart_rels)
         rc, out, err = runner(analyze_cmd, pkg_dir)
         if rc != 0:
             detail = (out + "\n" + err).strip().splitlines()[-12:]

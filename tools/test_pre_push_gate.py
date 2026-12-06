@@ -224,7 +224,7 @@ class PrePushGateTests(unittest.TestCase):
         _init_git_repo(repo)
         (repo / ".github" / "workflows").mkdir(parents=True)
         (repo / ".github" / "workflows" / "ci.yml").write_text(
-            "steps:\n  - run: dart format --output=none --set-exit-if-changed lib test\n",
+            "steps:\n  - run: flutter analyze\n  - run: dart format --output=none --set-exit-if-changed lib test\n",
             encoding="utf-8",
         )
         pkg = repo / "packages" / "my_pkg"
@@ -256,6 +256,26 @@ class PrePushGateTests(unittest.TestCase):
         )
         self.assertEqual(rc, 0)
         self.assertEqual(called, [["flutter", "analyze"]])
+
+        # Without strict flutter analyze in CI, info-level lints are non-fatal and existing package_config skips pub get
+        (repo / ".github" / "workflows" / "ci.yml").unlink()
+        called.clear()
+        rc, _ = gate.run_check(
+            repo, explicit_changed_files=["packages/my_pkg/lib/a.dart"], runner=fake_runner
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [["flutter", "analyze", "--no-fatal-infos", "lib/a.dart"]])
+
+        (repo / ".dart_tool").mkdir(parents=True)
+        (repo / ".dart_tool" / "package_config.json").write_text("{}", encoding="utf-8")
+        called.clear()
+        rc, _ = gate.run_check(
+            repo, explicit_changed_files=["packages/my_pkg/lib/a.dart"], runner=fake_runner
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            called, [["flutter", "analyze", "--no-pub", "--no-fatal-infos", "lib/a.dart"]]
+        )
 
     def test_tui_ts7_without_linux_binary_blocked(self) -> None:
         repo = self.root / "shipglows_mock"
