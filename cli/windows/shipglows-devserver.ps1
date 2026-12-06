@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
     [string]$Action = 'menu',
@@ -30,6 +30,8 @@ param(
     [switch]$Full,
     [switch]$Missing,
     [switch]$Unattended,
+    [switch]$Envelope,
+    [ValidateSet('default','sysexits')][string]$ExitCodes = 'default',
     [ValidateSet('','1','2','3','4','5','6','7','8','9','n','a','r','t','u','0')]
     [string]$InitialMenuSelection = '',
     [string]$MenuSessionRequestPath = '',
@@ -165,6 +167,43 @@ if ($Action.Trim().ToLowerInvariant() -eq 'doc') {
     Invoke-SgToolScript 'doc' 'doc_patch.py' @($ShortcutPath)
 }
 
+function Invoke-SgContractScript([string]$Label, [string]$ScriptName, [string[]]$ContractArguments) {
+    $contractCandidates = @(
+        [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\contract\$ScriptName")),
+        [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\cli\contract\$ScriptName"))
+    )
+    $contractScript = $contractCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $contractScript) {
+        [Console]::Error.WriteLine("ShipGlows $Label control-plane script ($ScriptName) not found in the source or installed runtime.")
+        exit 2
+    }
+    $python = @(
+        Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue
+        Get-Command python3.exe -CommandType Application -ErrorAction SilentlyContinue
+    ) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $python) {
+        [Console]::Error.WriteLine("ShipGlows $Label commands require Python 3.")
+        exit 2
+    }
+    $forwarded = New-Object 'System.Collections.Generic.List[string]'
+    if ($PSBoundParameters.ContainsKey('Envelope') -and $Envelope.IsPresent -and $Label -notin @('schema','run','workflow','mcp')) {
+        [void]$forwarded.Add('--envelope')
+    }
+    if ($PSBoundParameters.ContainsKey('ExitCodes') -and $Label -ne 'mcp') {
+        [void]$forwarded.Add('--exit-codes')
+        [void]$forwarded.Add($ExitCodes)
+    }
+    foreach ($item in @($ContractArguments)) { [void]$forwarded.Add([string]$item) }
+    & $python.Source $contractScript @($forwarded.ToArray())
+    exit $LASTEXITCODE
+}
+
+$contractAction = $Action.Trim().ToLowerInvariant()
+if ($contractAction -eq 'schema') { Invoke-SgContractScript 'schema' 'shipglows_schema.py' @($ShortcutPath) }
+if ($contractAction -eq 'workflow') { Invoke-SgContractScript 'workflow' 'shipglows_workflow.py' @($ShortcutPath) }
+if ($contractAction -eq 'run') { Invoke-SgContractScript 'run' 'shipglows_run.py' @($ShortcutPath) }
+if ($contractAction -eq 'mcp') { Invoke-SgContractScript 'mcp' 'mcp_server.py' @($ShortcutPath) }
+
 function Test-SgImmediateAction([string]$RequestedAction, [string[]]$RemainingPath) {
     return @($RemainingPath).Count -eq 0 -and $RequestedAction.Trim().ToLowerInvariant() -in @('h','help','x','exit')
 }
@@ -217,6 +256,10 @@ function Show-SgShortcutHelp {
     Write-Host '  s resource ...                  Resolve ShipGlows skill references and resources (read-only)'
     Write-Host '  s doc ...                       Inspect and apply documentation patches (tools\doc_patch.py)'
     Write-Host '  s env inspect|plan|verify|status|apply    Manage the current project environment'
+    Write-Host '  s schema [--format native|openai-tools|anthropic-tools|mcp-tools]  Read CLI schema & error catalog'
+    Write-Host '  s workflow catalog|start|status|resume|stop|list   Run bounded resumable local workflows'
+    Write-Host '  s run <operation> [--input-json JSON]              Invoke one operation with 7-key JSON envelope'
+    Write-Host '  s mcp                           Start thin stdio MCP adapter over ShipGlows core CLIs'
     Write-Host '  s u      Update ShipGlows from the active stable or linked channel'
     Write-Host '  s update status  Show the active ShipGlows update channel'
     Write-Host '  s tools status   Preview global developer-tool updates without changing them'
@@ -248,6 +291,7 @@ $runtimeStatusModule = Join-Path $PSScriptRoot 'ShipGlows.RuntimeStatus.psm1'
 Import-Module $runtimeStatusModule -Force -DisableNameChecking
 $authModule = Join-Path $PSScriptRoot 'ShipGlows.Auth.psm1'
 $script:authenticationModuleLoaded = $false
+Set-SgStructuredOutput ($Json.IsPresent -or $Envelope.IsPresent)
 $config = Get-SgDevConfig
 Ensure-SgDirectory $config.Workspace
 Ensure-SgDirectory $config.LogDirectory
@@ -361,6 +405,14 @@ function Resolve-SgAction([string]$RequestedAction, [string[]]$RemainingPath) {
 
 try { $Action = Resolve-SgAction $Action $ShortcutPath }
 catch {
+    if ($Envelope) {
+        Write-SgEnvelope (ConvertTo-SgErrorEnvelope 'devserver' 'UNSUPPORTED_COMMAND' $_.Exception.Message -NextActions @('s schema --group devserver'))
+        exit (Resolve-SgSysexitCode $false 'UNSUPPORTED_COMMAND' $ExitCodes)
+    }
+    if ($Json) {
+        [Console]::Error.WriteLine((Protect-SgSecretValue $_.Exception.Message))
+        exit 2
+    }
     Write-SgError $_.Exception.Message
     exit 2
 }
@@ -1332,55 +1384,120 @@ function Write-SgCommandFailure([System.Management.Automation.ErrorRecord]$Recor
     }
 }
 
+function Write-SgDevServerEnvelopeResult([string]$OperationAction, [object]$Data, [string[]]$NextActions = @(), [string[]]$OperatorActions = @()) {
+    $cmdId = "devserver.$($OperationAction.Replace('-', '_'))"
+    Write-SgEnvelope (ConvertTo-SgSuccessEnvelope $cmdId $Data $NextActions $OperatorActions)
+}
+
 try {
     switch ($Action) {
         'menu' { Invoke-Menu }
-        'dashboard' { Show-SgWindowsDashboard; Start-SgBackgroundUpdateStatusRefresh }
+        'dashboard' {
+            if ($Envelope) {
+                $registry = Reconcile-SgRegistry $config
+                Write-SgDevServerEnvelopeResult 'dashboard' ([ordered]@{ projects = @($registry.projects) })
+            } else {
+                Show-SgWindowsDashboard; Start-SgBackgroundUpdateStatusRefresh
+            }
+        }
         'status' {
             if ($ProjectPath) {
                 $path = ConvertTo-SgCanonicalPath $ProjectPath -AllowMissing
                 $entry = @((Reconcile-SgRegistry $config).projects | Where-Object { $_.path -eq $path }) | Select-Object -First 1
                 if (-not $entry) { throw "Project is not registered: $path" }
-                if ($Json) {
+                if ($Json -or $Envelope) {
                     # Each target reports the log files actually being written (live Flutter supervisor logs while they exist).
                     $targets = @(Get-SgEntrySessions $entry | ForEach-Object { $view = $_ | Select-Object *; $logs = Get-SgSessionLogFiles $_; $view | Add-Member -NotePropertyName logPath -NotePropertyValue $(if ($logs.Out) { $logs.Out } else { $null }) -Force; $view | Add-Member -NotePropertyName errorLogPath -NotePropertyValue $(if ($logs.Err) { $logs.Err } else { $null }) -Force; $view | Add-Member -NotePropertyName logDirectory -NotePropertyValue $(if ($logs.Directory) { $logs.Directory } else { $null }) -Force; $view })
-                    [pscustomobject]@{ name=[string]$entry.name; path=[string]$entry.path; kind=[string]$entry.kind; status=$(if (@(Get-SgLiveSessions $entry).Count -eq 0 -and (Test-SgProjectSurfaceMissing $entry)) { 'missing' } else { [string]$entry.status }); port=[int]$entry.port; targets=$targets } | ConvertTo-Json -Depth 6
+                    $payload = [pscustomobject]@{ name=[string]$entry.name; path=[string]$entry.path; kind=[string]$entry.kind; status=$(if (@(Get-SgLiveSessions $entry).Count -eq 0 -and (Test-SgProjectSurfaceMissing $entry)) { 'missing' } else { [string]$entry.status }); port=[int]$entry.port; targets=$targets }
+                    if ($Envelope) { Write-SgDevServerEnvelopeResult 'status' $payload }
+                    else { $payload | ConvertTo-Json -Depth 6 }
                 } else { Show-SgProjectStatus $entry }
+            } elseif ($Envelope) {
+                $registry = Reconcile-SgRegistry $config
+                Write-SgDevServerEnvelopeResult 'status' ([ordered]@{ projects = @($registry.projects) })
             } else { Show-SgWindowsDashboard }
         }
         'refresh' {
             Get-SgProjectCatalog $config -ForceRefresh | Out-Null
-            Show-SgWindowsDashboard
-            # Vanished folders are flagged, never purged: a folder can be briefly absent (offline drive, checkout in progress).
             $missingEntries = @(Get-SgMissingProjects $config)
-            if ($missingEntries.Count -gt 0) {
-                Write-SgWarn "$($missingEntries.Count) registered surface(s) have no folder anymore:"
-                foreach ($item in $missingEntries) { Write-Host "  $($item.path)" }
-                Write-SgInfo 'Next: run s unregister -Missing (or s unregister -ProjectPath <path>) to remove them.'
+            if ($Envelope) {
+                $registry = Reconcile-SgRegistry $config
+                $next = if ($missingEntries.Count -gt 0) { @('s unregister -Missing') } else { @() }
+                Write-SgDevServerEnvelopeResult 'refresh' ([ordered]@{ projects = @($registry.projects); missing = @($missingEntries | ForEach-Object { [string]$_.path }) }) $next
+            } else {
+                Show-SgWindowsDashboard
+                # Vanished folders are flagged, never purged: a folder can be briefly absent (offline drive, checkout in progress).
+                if ($missingEntries.Count -gt 0) {
+                    Write-SgWarn "$($missingEntries.Count) registered surface(s) have no folder anymore:"
+                    foreach ($item in $missingEntries) { Write-Host "  $($item.path)" }
+                    Write-SgInfo 'Next: run s unregister -Missing (or s unregister -ProjectPath <path>) to remove them.'
+                }
             }
         }
         'clone' { Invoke-Clone }
         'register' {
             $path = if ($ProjectPath) { $ProjectPath } else { Read-SgInput 'Project path' $config.Workspace }
-            if ($path) { Invoke-SgRegisterProject $path }
+            if ($path) {
+                if ($Envelope) {
+                    $registered = @(Register-SgProject $config $path)
+                    if ($registered.Count -eq 0) { throw "No runnable surface was registered for: $path" }
+                    Write-SgDevServerEnvelopeResult 'register' ([ordered]@{ registered = $registered }) @("s status -ProjectPath $path -Envelope")
+                } else { Invoke-SgRegisterProject $path }
+            }
         }
-        'unregister' { if ($Missing) { Unregister-SgMissingProjects $config } elseif ($ProjectPath) { Unregister-SgProject $config $ProjectPath } else { $entry = Get-SelectedRegisteredProject 'Choose a stopped project to unregister'; if ($entry) { Unregister-SgProject $config $entry.path } } }
+        'unregister' {
+            if ($Missing) {
+                $missingBefore = @(Get-SgMissingProjects $config)
+                Unregister-SgMissingProjects $config
+                if ($Envelope) { Write-SgDevServerEnvelopeResult 'unregister' ([ordered]@{ missingCount = $missingBefore.Count; unregistered = $true }) }
+            } elseif ($ProjectPath) {
+                Unregister-SgProject $config $ProjectPath
+                if ($Envelope) { Write-SgDevServerEnvelopeResult 'unregister' ([ordered]@{ project = $ProjectPath; unregistered = $true }) }
+            } else {
+                $entry = Get-SelectedRegisteredProject 'Choose a stopped project to unregister'
+                if ($entry) {
+                    Unregister-SgProject $config $entry.path
+                    if ($Envelope) { Write-SgDevServerEnvelopeResult 'unregister' ([ordered]@{ project = [string]$entry.path; unregistered = $true }) }
+                }
+            }
+        }
         'start' {
             # -Open (web Dev shortcuts) starts a visible session and opens it once running.
             $startPath = if ($ProjectPath) { $ProjectPath } else { $entry = Get-SelectedProject 'start'; if ($entry) { $entry.path } else { $null } }
-            if ($startPath) { $started = Invoke-SgRequiredStart $startPath $Port -Visible:$Open; if ($Open) { Open-SgManagedProject $started } }
+            if ($startPath) {
+                $started = Invoke-SgRequiredStart $startPath $Port -Visible:$Open
+                if ($Open) { Open-SgManagedProject $started }
+                if ($Envelope) { Write-SgDevServerEnvelopeResult 'start' $started @("s status -ProjectPath $startPath -Envelope") }
+            }
         }
         'reload' {
             if (-not $ProjectPath) { throw 'Usage: s reload -ProjectPath <path> [-Full]' }
             $reload = Invoke-SgFlutterProjectReload $config $ProjectPath 40 (Get-SgRequestedTarget) -Full:$Full
-            if ($reload.Status -eq 'succeeded') { Write-SgInfo "$($reload.Name) $(if ($Full) { 'hot restart' } else { 'reload' }) succeeded" }
+            if ($reload.Status -eq 'succeeded') {
+                if ($Envelope) { Write-SgDevServerEnvelopeResult 'reload' $reload }
+                else { Write-SgInfo "$($reload.Name) $(if ($Full) { 'hot restart' } else { 'reload' }) succeeded" }
+            }
             elseif ($reload.Status -eq 'unavailable') { throw "reload unavailable: $($reload.Reason)" }
             else { throw "reload failed: $($reload.Reason)" }
         }
-        'stop' { if ($ProjectPath) { [void](Stop-SgProject $config $ProjectPath -Target (Get-SgRequestedTarget)) } else { $entry = Get-SgStopSelection; if ($entry) { [void](Stop-SgProject $config $entry.path -Target (Get-SgRequestedTarget)) } } }
+        'stop' {
+            if ($ProjectPath) {
+                $stopped = [bool](Stop-SgProject $config $ProjectPath -Target (Get-SgRequestedTarget))
+                if ($Envelope) { Write-SgDevServerEnvelopeResult 'stop' ([ordered]@{ project = $ProjectPath; stopped = $stopped }) }
+            } else {
+                $entry = Get-SgStopSelection
+                if ($entry) {
+                    $stopped = [bool](Stop-SgProject $config $entry.path -Target (Get-SgRequestedTarget))
+                    if ($Envelope) { Write-SgDevServerEnvelopeResult 'stop' ([ordered]@{ project = [string]$entry.path; stopped = $stopped }) }
+                }
+            }
+        }
         'restart' {
-            if ($ProjectPath) { Invoke-SgRestart $ProjectPath }
-            else { $entry = Get-SelectedProject 'restart'; if ($entry) { Invoke-SgRestart $entry.path } }
+            $restartPath = if ($ProjectPath) { $ProjectPath } else { $entry = Get-SelectedProject 'restart'; if ($entry) { [string]$entry.path } else { $null } }
+            if ($restartPath) {
+                Invoke-SgRestart $restartPath
+                if ($Envelope) { Write-SgDevServerEnvelopeResult 'restart' ([ordered]@{ project = $restartPath; restarted = $true }) @("s status -ProjectPath $restartPath -Envelope") }
+            }
         }
         'logs' { if ($ProjectPath) { $entry = @(Read-SgRegistry $config).projects | Where-Object { $_.path -eq (ConvertTo-SgCanonicalPath $ProjectPath) } | Select-Object -First 1; if ($entry -and (Get-SgProjectKind $entry.path) -ne $entry.kind) { throw 'The registered project surface no longer matches its manifest.' } } else { $entry = Get-SelectedProject 'logs' }; if ($entry) { Invoke-Logs $entry } }
         'open' { if ($ProjectPath) { $entry = @(Read-SgRegistry $config).projects | Where-Object { $_.path -eq (ConvertTo-SgCanonicalPath $ProjectPath) } | Select-Object -First 1; if ($entry -and (Get-SgProjectKind $entry.path) -ne $entry.kind) { throw 'The registered project surface no longer matches its manifest.' } } else { $entry = Get-SelectedProject 'open' }; if ($entry) { $view = Resolve-SgTargetView $entry; Open-SgManagedProject $view; Open-SgAndroidCompanionSessions $entry $view } }
@@ -1388,7 +1505,8 @@ try {
             $path = Resolve-SgExtensionSurfacePath $(if ($ProjectPath) { $ProjectPath } else { (Get-Location).Path }) $Browser
             $descriptor = Get-SgBrowserExtensionDescriptor $path $Browser
             if (-not $descriptor) { throw "No browser extension manifest or supported build contract was detected in: $path" }
-            if ($Json) { $descriptor | ConvertTo-Json -Depth 4 -Compress }
+            if ($Envelope) { Write-SgDevServerEnvelopeResult 'extension-inspect' $descriptor }
+            elseif ($Json) { $descriptor | ConvertTo-Json -Depth 4 -Compress }
             else { Write-SgInfo "$($descriptor.Name) | $($descriptor.Mode) | Manifest V$($descriptor.ManifestVersion) | $($descriptor.RelativeManifestPath)" }
         }
         'extension-lab' {
@@ -1399,7 +1517,13 @@ try {
             $path = if ($ProjectPath) { $ProjectPath } else { (Get-Location).Path }
             [void](Invoke-SgObsidianPluginLab $config $path -Headless:$Headless -Json:$Json -InteractionCommand $InteractionCommand -Screenshot:$Screenshot -ClickSelector $ClickSelector -VisualSelector $VisualSelector)
         }
-        'stop-all' { foreach ($entry in @(Read-SgRegistry $config).projects) { [void](Stop-SgProject $config $entry.path) } }
+        'stop-all' {
+            $stoppedPaths = @()
+            foreach ($entry in @(Read-SgRegistry $config).projects) {
+                if (Stop-SgProject $config $entry.path) { $stoppedPaths += [string]$entry.path }
+            }
+            if ($Envelope) { Write-SgDevServerEnvelopeResult 'stop-all' ([ordered]@{ stopped = $stoppedPaths }) }
+        }
         'select-start' { $entry = Get-SelectedProject 'start'; if ($entry) { Invoke-SgRequiredStart $entry.path $Port | Out-Null } }
         'select-stop' { $entry = Get-SelectedProject 'stop'; if ($entry) { [void](Stop-SgProject $config $entry.path) } }
         'select-unregister' { $entry = Get-SelectedRegisteredProject 'Choose a stopped project to unregister'; if ($entry) { Unregister-SgProject $config $entry.path } }
@@ -1407,15 +1531,44 @@ try {
         'select-logs' { $entry = Get-SelectedProject 'logs'; if ($entry) { Invoke-Logs $entry } }
         'navigate' { Invoke-Navigate }
         'auth' { Invoke-SgAuthenticationMenu }
-        'doctor' { Invoke-SgDoctor }
+        'doctor' {
+            if ($Envelope) {
+                $report = Get-SgRuntimeProcessReport $config
+                $portReport = Get-SgPortExclusionReport $config
+                $report | Add-Member -NotePropertyName Ports -NotePropertyValue $portReport -Force
+                Write-SgDevServerEnvelopeResult 'doctor' $report
+            } else { Invoke-SgDoctor }
+        }
         'unlock' { Invoke-SgUnlock }
-        'disk' { Invoke-SgDisk }
+        'disk' {
+            if ($Envelope) {
+                Import-SgDiskHygieneModule
+                $entries = @((Read-SgRegistry $config).projects)
+                $report = Get-SgDiskHygienePlan $entries
+                $next = if (@($report.Plan).Count -gt 0) { @('s disk clean') } else { @() }
+                $op = if (@($report.Plan).Count -gt 0) { @('Review the disk cleanup plan and run `s disk clean` in an interactive console if approved.') } else { @() }
+                Write-SgDevServerEnvelopeResult 'disk' $report $next $op
+            } else { Invoke-SgDisk }
+        }
         'disk-clean' { Invoke-SgDisk -Clean }
         'disk-schedule' { Invoke-SgDiskSchedule }
-        'capabilities' { Read-SgCliCapabilitySnapshot $config | ConvertTo-Json -Depth 5 -Compress }
+        'capabilities' {
+            $capSnapshot = Read-SgCliCapabilitySnapshot $config
+            if ($Envelope) { Write-SgDevServerEnvelopeResult 'capabilities' $capSnapshot }
+            else { $capSnapshot | ConvertTo-Json -Depth 5 -Compress }
+        }
         'update' { Invoke-SgUpdate }
-        'update-status' { Show-SgUpdateStatus }
-        'tools-status' { Show-SgDeveloperToolsStatus }
+        'update-status' {
+            if ($Envelope) {
+                $source = Get-SgUpdateSource
+                Write-SgDevServerEnvelopeResult 'update-status' $source
+            } else { Show-SgUpdateStatus }
+        }
+        'tools-status' {
+            if ($Envelope) {
+                Write-SgDevServerEnvelopeResult 'tools-status' ([ordered]@{ allowlist = @(Get-SgDeveloperToolAllowlist) })
+            } else { Show-SgDeveloperToolsStatus }
+        }
         'tools-update' { Invoke-SgDeveloperToolsUpdate }
         'refresh-update-status' {
             $paths = Get-SgRuntimeStatusPaths $config
@@ -1425,4 +1578,18 @@ try {
         'help' { Show-SgShortcutHelp }
         'exit' { return }
     }
-} catch { Write-SgCommandFailure $_; exit 1 }
+} catch {
+    $msg = [string]$_.Exception.Message
+    if ($Envelope) {
+        $errCode = Get-SgDevServerErrorCode $msg $Action
+        $cmdId = "devserver.$($Action.Replace('-', '_'))"
+        $opHints = if ($errCode -eq 'APPROVAL_REQUIRED') { @('Re-run in an interactive console or pass the required explicit flag.') } else { @() }
+        Write-SgEnvelope (ConvertTo-SgErrorEnvelope $cmdId $errCode $msg @() $opHints)
+        exit (Resolve-SgSysexitCode $false $errCode $ExitCodes)
+    }
+    if ($Json) {
+        [Console]::Error.WriteLine((Protect-SgSecretValue $msg))
+        exit 1
+    }
+    Write-SgCommandFailure $_; exit 1
+}

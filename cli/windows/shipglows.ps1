@@ -665,6 +665,10 @@ if ($CommandArguments[0] -ieq 'resource' -or $CommandArguments[0] -ieq 'doc') {
     Invoke-SgManagedDevServer -Arguments $CommandArguments
 }
 
+if ($CommandArguments[0] -in @('schema','workflow','run','mcp')) {
+    Invoke-SgManagedDevServer -Arguments $CommandArguments
+}
+
 if ($CommandArguments.Count -eq 1 -and $CommandArguments[0] -ieq 'check') {
     Invoke-SgCheck
 }
@@ -674,7 +678,7 @@ if ($CommandArguments[0] -ieq 'stack') {
 }
 
 if ($CommandArguments[0] -ine 'rename') {
-    Stop-SgCommand "unknown command '$($CommandArguments[0])'; expected: shipglows update [status], shipglows check, shipglows stack scan, shipglows tools <status|update>, shipglows private-data ..., shipglows resource ..., shipglows doc ..., or shipglows rename rio <name>"
+    Stop-SgCommand "unknown command '$($CommandArguments[0])'; expected: shipglows update [status], shipglows check, shipglows stack scan, shipglows tools <status|update>, shipglows private-data ..., shipglows resource ..., shipglows doc ..., shipglows schema|workflow|run|mcp ..., or shipglows rename rio <name>"
 }
 if ($CommandArguments.Count -lt 2 -or $CommandArguments[1] -ine 'rio') {
     $target = if ($CommandArguments.Count -ge 2) { $CommandArguments[1] } else { '' }

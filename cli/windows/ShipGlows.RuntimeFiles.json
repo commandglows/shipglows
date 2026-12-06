@@ -82,6 +82,17 @@
     "private_data.py",
     "shipglows_readwise.py",
     "readwise_oauth.py",
-    "install-turso-cloud.sh"
+    "install-turso-cloud.sh",
+    "contract/__init__.py",
+    "contract/redaction.py",
+    "contract/error_codes.py",
+    "contract/envelope.py",
+    "contract/cli_bridge.py",
+    "contract/workflow_catalog.py",
+    "contract/schema_catalog.py",
+    "contract/shipglows_schema.py",
+    "contract/runner.py",
+    "contract/shipglows_run.py",
+    "contract/mcp_server.py"
   ]
 }

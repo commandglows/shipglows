@@ -104,6 +104,25 @@ if [ "${1:-}" = "readwise" ]; then
     exec bash "$SCRIPT_DIR/shipglows-readwise.sh" "$@"
 fi
 
+# Unified agent CLI contract surfaces (schema, workflow, runner, thin MCP stdio).
+# These run directly without DevServer menu or Flox/PM2/Caddy bootstrap.
+for _sg_contract_cmd in schema workflow run mcp; do
+    if [ "${1:-}" = "$_sg_contract_cmd" ]; then
+        shift
+        if ! shipglows_python3_ready; then
+            shipglows_python3_diagnose "ShipGlows $_sg_contract_cmd commands"
+            exit 2
+        fi
+        case "$_sg_contract_cmd" in
+            schema)   exec python3 "$SCRIPT_DIR/contract/shipglows_schema.py" "$@" ;;
+            workflow) exec python3 "$SCRIPT_DIR/contract/shipglows_workflow.py" "$@" ;;
+            run)      exec python3 "$SCRIPT_DIR/contract/shipglows_run.py" "$@" ;;
+            mcp)      exec python3 "$SCRIPT_DIR/contract/mcp_server.py" "$@" ;;
+        esac
+    fi
+done
+unset _sg_contract_cmd
+
 source "$SCRIPT_DIR/lib.sh"
 
 # Load the right menu frontend

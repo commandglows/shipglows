@@ -24,9 +24,20 @@ $script:SgSessionFieldSet = [Collections.Generic.HashSet[string]]::new([string[]
 # The fields reconciliation can change on a session.
 $script:SgLiveStateFields = @('status','pid','startTimeUtc','lastError','reservationToken','reservationTimeUtc','reservationOwner','flutterStartupState','flutterAppId','flutterDaemonPid','vmServiceUri','devToolsUri','dtdUri','stoppedAtUtc')
 
-function Write-SgInfo([string]$Message) { Write-Host "[ShipGlows] $Message" -ForegroundColor Cyan }
-function Write-SgWarn([string]$Message) { Write-Host "[ShipGlows] $Message" -ForegroundColor Yellow }
-function Write-SgError([string]$Message) { Write-Host "[ShipGlows] $Message" -ForegroundColor Red }
+$script:SgStructuredOutput = $false
+function Set-SgStructuredOutput([bool]$Enabled) { $script:SgStructuredOutput = $Enabled }
+function Write-SgInfo([string]$Message) {
+    if ($script:SgStructuredOutput) { [Console]::Error.WriteLine("[ShipGlows] $(Protect-SgDiagnosticText $Message)") }
+    else { Write-Host "[ShipGlows] $Message" -ForegroundColor Cyan }
+}
+function Write-SgWarn([string]$Message) {
+    if ($script:SgStructuredOutput) { [Console]::Error.WriteLine("[ShipGlows] $(Protect-SgDiagnosticText $Message)") }
+    else { Write-Host "[ShipGlows] $Message" -ForegroundColor Yellow }
+}
+function Write-SgError([string]$Message) {
+    if ($script:SgStructuredOutput) { [Console]::Error.WriteLine("[ShipGlows] $(Protect-SgDiagnosticText $Message)") }
+    else { Write-Host "[ShipGlows] $Message" -ForegroundColor Red }
+}
 
 function Get-SgDevConfig {
     $workspace = if ($env:SHIPGLOWS_WINDOWS_WORKSPACE) { $env:SHIPGLOWS_WINDOWS_WORKSPACE } else { Join-Path $env:USERPROFILE 'ShipGlows' }
@@ -3794,6 +3805,8 @@ function Protect-SgDiagnosticText([string]$Text) {
     $result = [regex]::Replace($result, $key+'(\s*(?::|=)\s*)'+$quotedOrAtom, '$1$2[REDACTED]')
     $result = [regex]::Replace($result, $key+'(\s+)(?:"[^"\r\n]*"|''[^''\r\n]*'')', '$1$2[REDACTED]')
     $result = [regex]::Replace($result, $key+'(\s+)(?!(?:is|was|missing|invalid|validation|required|failed|not|unset|empty)\b)[^\s,;]+', '$1$2[REDACTED]')
+    $result = [regex]::Replace($result, '(?i)(https?://)[^@\s/]+@', '$1')
+    $result = [regex]::Replace($result, '\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]+)', '[REDACTED]')
     return $result
 }
 
@@ -5758,5 +5771,124 @@ function Show-SgDashboard([object]$Config) {
 
 . (Join-Path $PSScriptRoot 'ShipGlows.Backend.ps1')
 
+$script:SgErrorSpecTable = @{
+    'INVALID_PARAM'       = @{ Message='Invalid command arguments or parameters.'; Recoverable=$true;  ReplaySafe=$true;  Sysexit=64; Recovery='Inspect `s schema` and correct the parameters.' }
+    'UNSUPPORTED_COMMAND' = @{ Message='Unknown or unsupported command or shortcut.'; Recoverable=$true; ReplaySafe=$true;  Sysexit=64; Recovery='Run `s help` or `s schema` to list supported commands.' }
+    'APPROVAL_REQUIRED'   = @{ Message='Interactive console confirmation is required.'; Recoverable=$true; ReplaySafe=$true; Sysexit=77; Recovery='Run in an interactive console to confirm.' }
+    'NOT_FOUND'           = @{ Message='Requested project or resource was not found.'; Recoverable=$false; ReplaySafe=$true; Sysexit=65; Recovery='Register the project or verify the path via `s status`.' }
+    'NOT_SUPPORTED'       = @{ Message='Operation is not supported on this target.'; Recoverable=$false; ReplaySafe=$true; Sysexit=69; Recovery='Check `s schema` for supported targets.' }
+    'UNAVAILABLE'         = @{ Message='Required service or runtime is unavailable.'; Recoverable=$true; ReplaySafe=$true; Sysexit=69; Recovery='Inspect logs or run `s doctor`.' }
+    'RESOURCE_BUSY'       = @{ Message='Registry lock or resource is busy.'; Recoverable=$true; ReplaySafe=$true; Sysexit=75; Recovery='Wait briefly or inspect lock holder with `s doctor`.' }
+    'OPERATION_TIMEOUT'   = @{ Message='Operation timed out.'; Recoverable=$false; ReplaySafe=$false; Sysexit=75; Recovery='Check live state with `s status` before retrying.' }
+    'REFUSED'             = @{ Message='Operation refused by safety guard.'; Recoverable=$false; ReplaySafe=$true; Sysexit=65; Recovery='Resolve the condition described in the error message.' }
+    'LOCAL_IO_ERROR'      = @{ Message='Local file or registry operation failed.'; Recoverable=$false; ReplaySafe=$true; Sysexit=74; Recovery='Check local disk space and permissions.' }
+    'INTERNAL_ERROR'      = @{ Message='Unexpected DevServer error.'; Recoverable=$false; ReplaySafe=$false; Sysexit=70; Recovery='Inspect DevServer diagnostics.' }
+}
+
+function Protect-SgSecretValue([object]$Value, [string]$KeyName = '', [int]$Depth = 0) {
+    if ($null -eq $Value -or $Value -is [bool] -or $Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) { return $Value }
+    if ($Depth -gt 32) { return '[REDACTED]' }
+    if ($KeyName -and $KeyName -notin @('schema_version','max_tokens','token_expires_in','reservationToken') -and $KeyName -match '(?i)(api[-_]?key|authorization|cookie|credential|password|passwd|private_key|secret|stoken|token)') {
+        return '[REDACTED]'
+    }
+    if ($Value -is [string]) { return (Protect-SgDiagnosticText $Value) }
+    if ($Value -is [Collections.IDictionary]) {
+        $copy = [ordered]@{}
+        foreach ($entryKey in @($Value.Keys)) {
+            $kStr = [string]$entryKey
+            $copy[$kStr] = Protect-SgSecretValue $Value[$entryKey] $kStr ($Depth + 1)
+        }
+        return $copy
+    }
+    if ($Value -is [Collections.IEnumerable] -and $Value -isnot [string]) {
+        $items = @()
+        foreach ($item in $Value) { $items += ,(Protect-SgSecretValue $item '' ($Depth + 1)) }
+        return $items
+    }
+    if ($Value.PSObject -and $Value.PSObject.Properties) {
+        $props = @($Value.PSObject.Properties | Where-Object { $_.MemberType -in @('NoteProperty','Property') })
+        if ($props.Count -gt 0) {
+            $copy = [ordered]@{}
+            foreach ($prop in $props) {
+                $copy[[string]$prop.Name] = Protect-SgSecretValue $prop.Value ([string]$prop.Name) ($Depth + 1)
+            }
+            return $copy
+        }
+    }
+    return (Protect-SgDiagnosticText ([string]$Value))
+}
+
+function Get-SgDevServerErrorCode([string]$Message, [string]$Action = '') {
+    $lower = if ($Message) { $Message.ToLowerInvariant() } else { '' }
+    if ($lower -match 'unknown windows shortcut') { return 'UNSUPPORTED_COMMAND' }
+    if ($lower -match 'usage:|must be|required|cannot be combined|unexpected argument') {
+        if ($lower -match 'interactive console|explicit confirmation') { return 'APPROVAL_REQUIRED' }
+        return 'INVALID_PARAM'
+    }
+    if ($lower -match 'not registered|does not exist|not found|has no .* session') { return 'NOT_FOUND' }
+    if ($lower -match 'registry lock|busy|still running') { return 'RESOURCE_BUSY' }
+    if ($lower -match 'timed out|timeout') { return 'OPERATION_TIMEOUT' }
+    if ($lower -match 'unavailable|failed|could not') { return 'UNAVAILABLE' }
+    return 'REFUSED'
+}
+
+function Resolve-SgSysexitCode([bool]$Ok, [string]$ErrorCode = '', [string]$Mode = 'default') {
+    if ($Ok) { return 0 }
+    if ($Mode -ne 'sysexits') { return 1 }
+    if ($ErrorCode -and $script:SgErrorSpecTable.ContainsKey($ErrorCode)) {
+        return [int]$script:SgErrorSpecTable[$ErrorCode].Sysexit
+    }
+    return 70
+}
+
+function ConvertTo-SgSuccessEnvelope([string]$Command, [object]$Data, [string[]]$NextActions = @(), [string[]]$OperatorActions = @()) {
+    return [ordered]@{
+        ok             = $true
+        schema_version = '1.0'
+        command        = $Command
+        data           = (Protect-SgSecretValue $Data)
+        pagination     = $null
+        error          = $null
+        hints          = [ordered]@{
+            next_actions     = @($NextActions | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { Protect-SgDiagnosticText $_ })
+            operator_actions = @($OperatorActions | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { Protect-SgDiagnosticText $_ })
+        }
+    }
+}
+
+function ConvertTo-SgErrorEnvelope([string]$Command, [string]$Code, [string]$Message, [string[]]$NextActions = @(), [string[]]$OperatorActions = @(), [bool]$OutcomeUnknown = $false, [bool]$ReplaySafe = $true) {
+    $spec = if ($script:SgErrorSpecTable.ContainsKey($Code)) { $script:SgErrorSpecTable[$Code] } else { $script:SgErrorSpecTable['REFUSED'] }
+    $resolvedCode = if ($script:SgErrorSpecTable.ContainsKey($Code)) { $Code } else { 'REFUSED' }
+    $deterministic = $resolvedCode -in @('INVALID_PARAM','UNSUPPORTED_COMMAND','NOT_FOUND','NOT_SUPPORTED','REFUSED')
+    $effOutcomeUnknown = if ($deterministic) { $false } else { $OutcomeUnknown }
+    $effReplaySafe = if ($resolvedCode -eq 'OPERATION_TIMEOUT') { $ReplaySafe } else { [bool]$spec.ReplaySafe }
+    return [ordered]@{
+        ok             = $false
+        schema_version = '1.0'
+        command        = $Command
+        data           = $null
+        pagination     = $null
+        error          = [ordered]@{
+            code            = $resolvedCode
+            message         = (Protect-SgDiagnosticText $(if ([string]::IsNullOrWhiteSpace($Message)) { [string]$spec.Message } else { $Message }))
+            recoverable     = [bool]$spec.Recoverable
+            recovery_action = [string]$spec.Recovery
+            details         = [ordered]@{
+                replay_safe     = $effReplaySafe
+                outcome_unknown = $effOutcomeUnknown
+            }
+        }
+        hints          = [ordered]@{
+            next_actions     = @($NextActions | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { Protect-SgDiagnosticText $_ })
+            operator_actions = @($OperatorActions | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { Protect-SgDiagnosticText $_ })
+        }
+    }
+}
+
+function Write-SgEnvelope([object]$Envelope) {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    [Console]::Out.WriteLine(($Envelope | ConvertTo-Json -Depth 12 -Compress))
+}
+
 Export-ModuleMember -Function Get-SgRegistryLockState,Get-SgRuntimeProcessReport,Get-SgPortExclusionReport,ConvertFrom-SgDynamicPortOutput,Get-SgDynamicPortRange,Get-SgDynamicPortOverlap,Stop-SgProcessTree,Get-SgEntryDevice,Get-SgEntrySessions,Get-SgEntrySession,Get-SgLiveSessions,Get-SgSessionView,Select-SgPrimarySession,Format-SgSessionStatusLines,Get-SgSessionLogFiles,Get-SgSessionPortLabel,Get-SgSessionMutexName,Invoke-SgNamedMutex,Get-SgDefaultSessionTarget,Write-SgInfo,Write-SgWarn,Write-SgError,Ensure-SgDirectory,ConvertTo-SgCanonicalPath,Get-SgDevConfig,Complete-SgManagedProcessExit,Get-SgCliCapabilityRecords,Write-SgCliCapabilitySnapshot,Read-SgCliCapabilitySnapshot,Get-SgProjectKind,Get-SgProjectExperience,Format-SgProjectStatus,Get-SgProjectDescriptor,Get-SgProjectDescriptors,Get-SgRuntimeSettings,Get-SgObsidianPluginDescriptor,Get-SgObsidianBratArtifactReport,Wait-SgObsidianPluginReady,Sync-SgObsidianPluginArtifacts,Invoke-SgObsidianPluginLab,Resolve-SgObsidianVault,Get-SgBrowserExtensionDescriptor,Get-SgManagedPlaywrightModulePath,Invoke-SgBrowserExtensionLab,Get-SgFlutterAndroidDevices,Resolve-SgFlutterAndroidDevice,Assert-SgFlutterAndroidJdk,Assert-SgFlutterAndroidSdk,Get-SgFlutterEndedStatus,Get-SgFlutterAndroidApplicationId,Wait-SgFlutterAndroidAppStopped,Read-SgRegistry,Reconcile-SgRegistry,Register-SgProject,Sync-SgRegisteredProjectEnvironments,Start-SgProject,Stop-SgProject,Open-SgProject,Invoke-SgFlutterSupervisorCommand,Invoke-SgFlutterProjectReload,Install-SgDevShortcut,Get-SgGitCheckoutInfo,Unregister-SgProject,Unregister-SgMissingProjects,Get-SgMissingProjects,Test-SgProjectSurfaceMissing,Show-SgDashboard,Test-SgGitUrl,Test-SgProjectPath,ConvertTo-SgGitHubRepositoryIdentity,Get-SgInstalledGitHubRepositoryIdentities,Select-SgGitHubCloneCandidates,Get-SgFreePort,Test-SgPortAvailable,Reserve-SgProjectPort,Set-SgReservationState,Release-SgProjectPort,Get-SgRunnableIdentity,Get-SgCanonicalSurfaceName,Get-SgDisplayName,Add-SgDiscoveredMetadata,Sync-SgDiscoveredProjectMetadata,Get-SgOwnedFlutterListenerPids,Stop-SgOwnedFlutterListener,Get-SgOwnedFlutterBrowserPids,Stop-SgOwnedFlutterBrowser,Rotate-SgLogFile,Get-SgProjectEnvironmentPath,Write-SgProjectEnvironment,Get-SgProjectEnvironment,Remove-SgLegacyProjectServerState,Get-SgWorkspaceProjectCandidates,Get-SgProjectCatalog,Get-SgProjectCatalogForDisplay,Clear-SgProjectCatalogCache,Resolve-SgProjectCatalogEntry,New-SgProjectChoiceMap
-Export-ModuleMember -Function Clear-SgProjectCatalogMemoryCache,Test-SgProjectCatalogRefreshRequired,Test-SgInteractiveConsole,Resolve-SgWorkingDirectoryProject
+Export-ModuleMember -Function Clear-SgProjectCatalogMemoryCache,Test-SgProjectCatalogRefreshRequired,Test-SgInteractiveConsole,Resolve-SgWorkingDirectoryProject,Set-SgStructuredOutput,Protect-SgDiagnosticText,Protect-SgSecretValue,Get-SgDevServerErrorCode,Resolve-SgSysexitCode,ConvertTo-SgSuccessEnvelope,ConvertTo-SgErrorEnvelope,Write-SgEnvelope
