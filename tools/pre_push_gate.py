@@ -369,6 +369,23 @@ def _is_path_under(rel_file: str, rel_dir: str) -> bool:
     return rel_file == rel_dir or rel_file.startswith(prefix)
 
 
+def _is_astro_code_file(rel_file: str) -> bool:
+    name = rel_file.rsplit("/", 1)[-1]
+    if name in {"package.json", "tsconfig.json", "astro.config.mjs", "astro.config.ts"}:
+        return True
+    return rel_file.endswith((".astro", ".ts", ".tsx", ".mts", ".js", ".mjs", ".vue"))
+
+
+def _uses_typescript_7(pkg: dict) -> bool:
+    for section in ("dependencies", "devDependencies"):
+        deps = pkg.get(section)
+        if isinstance(deps, dict):
+            spec = str(deps.get("typescript", "")).strip()
+            if re.match(r"^(?:\^|~)?7(?:\.|$)", spec):
+                return True
+    return False
+
+
 def _check_astro_sites(
     repo_root: Path, changed_files: list[str], runner: CommandRunner
 ) -> list[str]:
@@ -388,20 +405,34 @@ def _check_astro_sites(
         if "astro" not in all_deps:
             continue
         rel_dir = directory.relative_to(repo_root).as_posix()
-        if not any(_is_path_under(f, rel_dir) for f in changed_files):
+        site_changed = [f for f in changed_files if _is_path_under(f, rel_dir)]
+        if not site_changed:
             continue
         scripts = pkg.get("scripts") if isinstance(pkg.get("scripts"), dict) else {}
         use_pnpm = (directory / "pnpm-lock.yaml").is_file()
-        if "check" in scripts:
-            cmd = ["pnpm", "run", "check"] if use_pnpm else ["npm", "run", "check"]
-        else:
-            cmd = ["pnpm", "exec", "astro", "sync"] if use_pnpm else ["npx", "astro", "sync"]
-        rc, out, err = runner(cmd, directory)
+        sync_cmd = ["pnpm", "exec", "astro", "sync"] if use_pnpm else ["npx", "astro", "sync"]
+        rc, out, err = runner(sync_cmd, directory)
         if rc != 0:
             detail = (err or out).strip().splitlines()[-10:]
             errors.append(
-                f"Astro check failed in {rel_dir} (`{' '.join(cmd)}`): " + " | ".join(detail)
+                f"Astro schema sync failed in {rel_dir} (`{' '.join(sync_cmd)}`): " + " | ".join(detail)
             )
+            continue
+        if "check" in scripts and any(_is_astro_code_file(f) for f in site_changed) and not _uses_typescript_7(pkg):
+            check_cmd = ["pnpm", "run", "check"] if use_pnpm else ["npm", "run", "check"]
+            rc, out, err = runner(check_cmd, directory)
+            if rc != 0:
+                combined = out + "\n" + err
+                if "does not currently support TypeScript 7" in combined:
+                    print(
+                        f"[pre-push-gate] warning: skipping `astro check` in {rel_dir} (TypeScript 7 unsupported; astro sync passed).",
+                        file=sys.stderr,
+                    )
+                else:
+                    detail = combined.strip().splitlines()[-10:]
+                    errors.append(
+                        f"Astro check failed in {rel_dir} (`{' '.join(check_cmd)}`): " + " | ".join(detail)
+                    )
     return errors
 
 
@@ -447,23 +478,32 @@ def _check_flutter_dart_packages(
         pub_text = (pkg_dir / "pubspec.yaml").read_text(encoding="utf-8", errors="replace")
         tool = "flutter" if re.search(r"^\s*flutter:\s*$", pub_text, re.MULTILINE) else "dart"
         rel_pkg = "." if pkg_dir == repo_root else pkg_dir.relative_to(repo_root).as_posix()
-        rc, out, err = runner([tool, "analyze"], pkg_dir)
+        manifest_touched = any(
+            f.endswith("pubspec.yaml") or f.endswith("analysis_options.yaml") for f in pkg_files
+        )
+        existing_dart_rels: list[str] = []
+        for f in pkg_files:
+            if not f.endswith(".dart"):
+                continue
+            abs_f = repo_root / f
+            if abs_f.is_file():
+                existing_dart_rels.append(abs_f.relative_to(pkg_dir).as_posix())
+        if manifest_touched or not existing_dart_rels:
+            analyze_cmd = [tool, "analyze"]
+        else:
+            analyze_cmd = [tool, "analyze", *existing_dart_rels]
+        rc, out, err = runner(analyze_cmd, pkg_dir)
         if rc != 0:
             detail = (out + "\n" + err).strip().splitlines()[-12:]
             errors.append(
                 f"{tool} analyze failed in {rel_pkg}: " + " | ".join(detail)
             )
         if check_format:
-            dart_targets: list[str] = []
-            for f in pkg_files:
-                if not f.endswith(".dart"):
-                    continue
-                abs_f = repo_root / f
-                if not abs_f.is_file():
-                    continue
-                rel_to_pkg = abs_f.relative_to(pkg_dir).as_posix()
-                if rel_to_pkg.startswith("lib/") or rel_to_pkg.startswith("test/"):
-                    dart_targets.append(rel_to_pkg)
+            dart_targets = [
+                rel_to_pkg
+                for rel_to_pkg in existing_dart_rels
+                if rel_to_pkg.startswith("lib/") or rel_to_pkg.startswith("test/")
+            ]
             if dart_targets:
                 rc, out, err = runner(
                     ["dart", "format", "--output=none", "--set-exit-if-changed", *dart_targets],

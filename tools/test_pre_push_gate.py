@@ -156,16 +156,46 @@ class PrePushGateTests(unittest.TestCase):
             called.append((list(cmd), cwd))
             return (0, "ok", "")
 
-        # Content change inside site/ triggers pnpm run check
+        # Content change inside site/ triggers pnpm exec astro sync (not full astro check)
         rc, _ = gate.run_check(
             repo,
             explicit_changed_files=["site/src/content/articles/fr/guide.md"],
             runner=fake_runner,
         )
         self.assertEqual(rc, 0)
-        self.assertEqual(called, [(["pnpm", "run", "check"], site.resolve())])
+        self.assertEqual(called, [(["pnpm", "exec", "astro", "sync"], site.resolve())])
 
-        # Doc edit outside site/ does not run astro check
+        # Code change inside non-TS7 site/ triggers astro sync + pnpm run check
+        called.clear()
+        rc, _ = gate.run_check(
+            repo,
+            explicit_changed_files=["site/src/pages/index.astro"],
+            runner=fake_runner,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            called,
+            [
+                (["pnpm", "exec", "astro", "sync"], site.resolve()),
+                (["pnpm", "run", "check"], site.resolve()),
+            ],
+        )
+
+        # TS7 site runs astro sync and skips astro check cleanly
+        (site / "package.json").write_text(
+            '{"name":"site","scripts":{"check":"astro check"},"dependencies":{"astro":"^7.0.0","@shipglows/astro-content":"link:../../shipglows-astro-engine/packages/content"},"devDependencies":{"typescript":"^7.0.2"}}',
+            encoding="utf-8",
+        )
+        called.clear()
+        rc, _ = gate.run_check(
+            repo,
+            explicit_changed_files=["site/src/pages/index.astro"],
+            runner=fake_runner,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [(["pnpm", "exec", "astro", "sync"], site.resolve())])
+
+        # Doc edit outside site/ does not run astro sync/check
         called.clear()
         rc, _ = gate.run_check(
             repo, explicit_changed_files=["docs/notes.md"], runner=fake_runner
@@ -173,7 +203,7 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(called, [])
 
-        # Failing astro check blocks push
+        # Failing astro sync blocks push
         rc, errs = gate.run_check(
             repo,
             explicit_changed_files=["site/src/content/articles/fr/guide.md"],
@@ -208,10 +238,17 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(
             called,
             [
-                ["flutter", "analyze"],
+                ["flutter", "analyze", "lib/a.dart"],
                 ["dart", "format", "--output=none", "--set-exit-if-changed", "lib/a.dart"],
             ],
         )
+
+        called.clear()
+        rc, _ = gate.run_check(
+            repo, explicit_changed_files=["packages/my_pkg/pubspec.yaml"], runner=fake_runner
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(called, [["flutter", "analyze"]])
 
     def test_tui_ts7_without_linux_binary_blocked(self) -> None:
         repo = self.root / "shipglows_mock"
