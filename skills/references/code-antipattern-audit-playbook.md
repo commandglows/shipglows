@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-06"
@@ -121,13 +121,14 @@ Combine per-file Git commit frequency (`--since "90 days ago"`) with unweighted 
 ## Lane 5 — AI-Drift, False-Guardrail And Low-Evidence Anti-Patterns
 
 - `cosmetic_tests`: assertionless tests, tautological assertions (`assert True`, `expect(true).toBe(true)`), or over-mocked tests verifying only mock calls without behavioral/state assertions (`-> strengthen-test`).
-- `silent_fallbacks`: production `catch`/`except` blocks silently dropping errors or returning empty/default values (`pass`, `None`, `null`, `[]`, `{}`) with no logging, diagnostic signal, re-raise, or explicit rationale comment (`-> surface-failure`).
+- `silent_fallbacks`: production `catch`/`except` blocks silently dropping errors, returning empty/default values (`pass`, `None`, `null`, `[]`, `{}`), or only `log_and_swallow`-ing via `console.log`/`console.debug`/`print` with no structured error signal, re-raise, recovery, or explicit rationale comment (`-> surface-failure`).
 - `premature_abstractions`: single-implementation `interface`/`abstract class`/`ABC`/`Protocol`/`trait` or single-caller pass-through wrappers adding indirection without a real provider/boundary seam, respecting Rule of Three / AHA (`advisory`, `-> inline-abstraction`).
-- `unsafe_type_bypasses`: chained assertions (`as X as Y`), widen-then-assert, and unjustified non-const type assertions / `typing.cast` / bare `# type: ignore` lacking a `SAFETY:`/`INVARIANT:`/`intentional` rationale (excluding `as const` and `import`/`export` aliases) (`-> justify-or-parse`).
+- `unsafe_type_bypasses`: chained assertions (`as X as Y`), widen-then-assert, direct `: any` annotations (`explicit_any_annotation`), `@ts-expect-error` lacking an upstream issue reference (`unjustified_ts_expect_error`), and unjustified non-const type assertions / `typing.cast` / bare `# type: ignore` lacking a `SAFETY:`/`INVARIANT:`/`intentional` rationale (excluding `as const` and `import`/`export` aliases) (`-> justify-or-parse`).
 - `module_mocking`: whole-module mocking in tests (`vi.mock`, `vi.doMock`, `jest.mock`, `jest.doMock`, `jest.unstable_mockModule`, `mock.module`, Python `sys.modules` patching, or `>= 3` stacked `@patch` decorators) instead of real dependency seams (`-> use-dependency-seam`).
 - `quadratic_accumulators`: O(n²) accumulator copies inside reducers or loops (TS/JS `.reduce`/`.reduceRight` spreads/`Object.assign({}, acc)`/`concat`/`slice`, Dart `.fold` spreads, Python loop dict/list copy reassignment) (`-> mutate-local-accumulator`).
 - `flaky_timer_tests`: tests relying on unmocked wall-clock delays (`time.sleep`, `asyncio.sleep(>0)`, `setTimeout(>0)`, `Future.delayed`, `std::thread::sleep`, `Start-Sleep`) rather than fake clocks (`useFakeTimers`, `fakeAsync`, `start_paused = true`) or injected seams (`-> stabilize-or-prune-test`).
 - `type_redundant_tests`: tests asserting only runtime types (`typeof`, `toBeTypeOf`, `toBeDefined`, `isinstance`, `assertIsInstance`, `isA<T>`) on already statically typed internal values with no behavioral assertion, excluding untrusted boundary parsers (`advisory`, `-> prune-or-strengthen-test`). See `skills/references/code-and-test-tidy-playbook.md` for full test-suite pruning.
+- `disabled_or_focused_tests`: committed focus filters (`.only`, `fit`, `fdescribe`) or unconditional skipped/ignored unit tests (`.skip`, `xit`, bare `@unittest.skip`/`@pytest.mark.skip`, Dart `skip: true`, Rust bare `#[ignore]`) lacking a tracked rationale (`-> remove-test-filter-or-justify`).
 
 ## Local Zero-Dependency Probe (`tools/code_antipattern_probe.py`)
 
@@ -159,7 +160,7 @@ Every reported finding must include:
 - **Target & exact span:** symbol name and `file:line-line` range.
 - **Signal & delta:** signal name, measured value, and `old -> new` delta when a baseline or diff exists.
 - **Concrete impact:** maintenance, breakage, crash, or divergence risk (never bare aesthetic preference).
-- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
+- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `remove-test-filter-or-justify`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
 
 Read-only boundary: findings never grant fix authority; mutation requires explicit fix scope or an active lifecycle contract.
 

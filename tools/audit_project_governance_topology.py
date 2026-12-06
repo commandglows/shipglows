@@ -47,6 +47,9 @@ GENERATED_ROOT_NAMES = {
     "test-results",
 }
 SKIP_DIR_NAMES = GENERATED_ROOT_NAMES | {".git", "__pycache__"}
+ROOT_INSTRUCTION_FILES = ("AGENT.md", "CLAUDE.md")
+ROOT_INSTRUCTION_MAX_LINES = 500
+ROOT_INSTRUCTION_MAX_CHARS = 12000
 GIT_SYMLINK_MODE = "120000"
 # A project declares frozen copies of a corpus (evidence snapshots, fixtures)
 # in .gitattributes, e.g. `tools/fixtures/** shipglows-governance-snapshot`.
@@ -166,6 +169,25 @@ def governance_dirs(root: Path) -> list[Path]:
     return sorted(path for path in found if path not in excluded)
 
 
+def root_instruction_budget_issues(root: Path) -> list[str]:
+    """Flag client AGENT.md / CLAUDE.md files exceeding 500 lines or 12,000 normalized chars."""
+    issues: list[str] = []
+    for name in ROOT_INSTRUCTION_FILES:
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+        lines = len(text.splitlines())
+        chars = len(text)
+        if lines > ROOT_INSTRUCTION_MAX_LINES or chars > ROOT_INSTRUCTION_MAX_CHARS:
+            issues.append(
+                f"{name} exceeds client context budget ({lines} lines, {chars} chars; "
+                f"limit {ROOT_INSTRUCTION_MAX_LINES} lines / {ROOT_INSTRUCTION_MAX_CHARS} chars) "
+                "- move detail behind section pointers or shipglows_data/"
+            )
+    return issues
+
+
 def audit(root: Path) -> TopologyReport:
     root = root.expanduser().resolve()
     if not root.is_dir():
@@ -212,6 +234,7 @@ def audit(root: Path) -> TopologyReport:
 
     if not canonical_present:
         review.append(f"{CANONICAL_DIR}/ missing at project root")
+    review.extend(root_instruction_budget_issues(root))
 
     migration = sorted(set(migration))
     review = sorted(set(review))

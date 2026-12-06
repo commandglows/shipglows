@@ -1159,6 +1159,227 @@ it("checks type only", () => {
         )
         self.assertEqual(1, proc.returncode)
 
+    def test_log_and_swallow_ts_expect_error_any_and_disabled_focused_tests(self) -> None:
+        (self.root / "errors.py").write_text(
+            """import logging
+
+logger = logging.getLogger(__name__)
+
+def bad_print_swallow():
+    try:
+        return 1
+    except Exception as err:
+        print(err)
+        return None
+
+def bare_print_swallow():
+    try:
+        return 1
+    except ValueError as err:
+        print("failed", err)
+
+def ok_logger_fallback():
+    try:
+        return 1
+    except Exception as err:
+        logger.warning("ok: %s", err)
+        return None
+
+def ok_rethrow_after_print():
+    try:
+        return 1
+    except Exception as err:
+        print(err)
+        raise
+""",
+            encoding="utf-8",
+        )
+        (self.root / "typed_and_errors.ts").write_text(
+            """export function logSwallowTs() {
+  try {
+    return 1;
+  } catch (err) {
+    console.log("oops", err);
+    return null;
+  }
+}
+
+export function logErrorOk() {
+  try {
+    return 1;
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+export function logRethrowOk() {
+  try {
+    return 1;
+  } catch (err) {
+    console.log(err);
+    throw err;
+  }
+}
+
+// @ts-expect-error fix later
+export const badExpectError = 1;
+
+// @ts-expect-error upstream issue #412
+export const okExpectError = 2;
+
+export function leakyTypes(raw: any): Record<string, any> {
+  const items: any[] = [];
+  // SAFETY: upstream runtime check ensures shape
+  const trusted: any = raw;
+  return { raw, items, trusted };
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "client.dart").write_text(
+            """void runCatch() {
+  try {
+    print("work");
+  } catch (e) {
+    print(e);
+    return;
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "test_skips.py").write_text(
+            """import unittest
+
+@unittest.skip
+def test_bare_unittest_skip():
+    assert True
+
+@unittest.skip("blocked on upstream ticket #99")
+def test_reasoned_unittest_skip():
+    assert True
+
+@unittest.skipIf(True, "platform guard")
+def test_conditional_skip():
+    assert True
+
+class TestSuiteSkip:
+    @pytest.mark.skip()
+    def test_empty_pytest_skip(self):
+        assert 1 == 1
+""",
+            encoding="utf-8",
+        )
+        (self.root / "suite_filters.test.ts").write_text(
+            """describe.only("focused suite", () => {
+  it.only("focused case", () => {
+    expect(1 + 1).toBe(2);
+  });
+});
+
+it.skip("skipped without reason", () => {
+  expect(1 + 1).toBe(2);
+});
+
+// upstream issue #77
+it.skip("skipped with issue ref", () => {
+  expect(1 + 1).toBe(2);
+});
+""",
+            encoding="utf-8",
+        )
+        (self.root / "skip_test.dart").write_text(
+            """void main() {
+  test('unjustified dart skip', () {
+    expect(1, 1);
+  }, skip: true);
+
+  test('reasoned dart skip', () {
+    expect(1, 1);
+  }, skip: 'upstream bug #12');
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "ignore_test.rs").write_text(
+            """#[test]
+#[ignore]
+fn bare_ignored() {
+    assert_eq!(1, 1);
+}
+
+#[test]
+#[ignore = "requires live device"]
+fn reasoned_ignored() {
+    assert_eq!(1, 1);
+}
+""",
+            encoding="utf-8",
+        )
+
+        scan = run_scan(self.root, top=50)
+        summary = scan["summary"]
+        guard = scan["ai_guardrails"]
+
+        sf = {(x["path"], x["symbol"]): x.get("kind") for x in guard["silent_fallbacks"]}
+        self.assertEqual("log_and_swallow", sf[("errors.py", "bad_print_swallow")])
+        self.assertEqual("log_and_swallow", sf[("errors.py", "bare_print_swallow")])
+        self.assertNotIn(("errors.py", "ok_logger_fallback"), sf)
+        self.assertNotIn(("errors.py", "ok_rethrow_after_print"), sf)
+        self.assertEqual("log_and_swallow", sf[("typed_and_errors.ts", "logSwallowTs")])
+        self.assertNotIn(("typed_and_errors.ts", "logErrorOk"), sf)
+        self.assertNotIn(("typed_and_errors.ts", "logRethrowOk"), sf)
+        self.assertEqual("log_and_swallow", sf[("client.dart", "runCatch")])
+
+        utb = [(x["path"], x["symbol"], x["kind"]) for x in guard["unsafe_type_bypasses"]]
+        self.assertIn(("typed_and_errors.ts", "<module>", "unjustified_ts_expect_error"), utb)
+        self.assertEqual(1, sum(1 for item in utb if item[2] == "unjustified_ts_expect_error"))
+        self.assertEqual(2, sum(1 for item in utb if item[2] == "explicit_any_annotation"))
+
+        df_items = guard["disabled_or_focused_tests"]
+        df = {(x["path"], x["symbol"], x["kind"]) for x in df_items}
+        self.assertIn(("test_skips.py", "test_bare_unittest_skip", "unjustified_skipped_test"), df)
+        self.assertIn(("test_skips.py", "TestSuiteSkip::test_empty_pytest_skip", "unjustified_skipped_test"), df)
+        self.assertFalse(any(x[1] == "test_reasoned_unittest_skip" for x in df))
+        self.assertFalse(any(x[1] == "test_conditional_skip" for x in df))
+        self.assertEqual(2, sum(1 for x in df_items if x["path"] == "suite_filters.test.ts" and x["kind"] == "focused_test_only"))
+        self.assertEqual(1, sum(1 for x in df_items if x["path"] == "suite_filters.test.ts" and x["kind"] == "unjustified_skipped_test"))
+        self.assertEqual(1, sum(1 for x in df_items if x["path"] == "skip_test.dart"))
+        self.assertEqual(1, sum(1 for x in df_items if x["path"] == "ignore_test.rs"))
+        self.assertEqual(len(df_items), summary["disabled_or_focused_tests"])
+
+    def test_diff_catches_disabled_test_and_log_swallow_regressions(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "handler.ts").write_text("export function ok() { return 1; }\n", encoding="utf-8")
+        (self.root / "unit.test.ts").write_text('it("works", () => { expect(1).toBe(1); });\n', encoding="utf-8")
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "base")
+
+        (self.root / "handler.ts").write_text(
+            """// @ts-expect-error
+export function ok(raw: any) {
+  try {
+    return raw;
+  } catch (err) {
+    console.log(err);
+    return null;
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "unit.test.ts").write_text(
+            'it.only("works", () => { expect(1).toBe(1); });\n',
+            encoding="utf-8",
+        )
+        diff = run_diff(self.root, base="HEAD")
+        signals = {item["signal"] for item in diff["guardrail_regressions"]}
+        self.assertIn("log_and_swallow", signals)
+        self.assertIn("unjustified_ts_expect_error", signals)
+        self.assertIn("explicit_any_annotation", signals)
+        self.assertIn("focused_test_only", signals)
+
     def test_git_option_injection_rejected(self) -> None:
         _init_git_repo(self.root)
         (self.root / "sample.py").write_text("def ok():\n    return 1\n", encoding="utf-8")

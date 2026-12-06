@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-09-07"
-updated: "2026-11-21"
+updated: "2026-12-06"
 status: active
 source_skill: 008-sg-customer
 scope: interface-voice-and-care
@@ -35,7 +35,7 @@ Help the person succeed: lead with intention/benefit, translate state into their
 - Empty: invite an achievable action; distinguish new workspace, no results and failure. Never invite creation when seeking existing work.
 - Loading: say what we prepare for them; real progress, no invented duration or jargon; unobtrusive repeated updates.
 - Success: acknowledge accomplishment and next action; celebrate meaningful, brand-appropriate milestones.
-- Error: calmly acknowledge interruption/consequence and offer working recovery; no blame or jokes about loss/failure.
+- Error: calmly acknowledge interruption/consequence and offer working recovery; no blame or jokes about loss/failure. Ban generic catch-alls ("Something went wrong" / bare "Une erreur est survenue"); use sentence case for buttons/labels.
 
 Warm visuals/interactions may help; no mandatory mascots, emojis, confetti, familiarity or repetitive praise. Preserve focus, contrast, reduced motion, choice persistence and usable recovery.
 

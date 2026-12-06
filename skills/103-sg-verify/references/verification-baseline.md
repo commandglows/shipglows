@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-baseline
@@ -56,7 +56,7 @@ Classify the validation surface. Missing required hosted, browser, or manual pro
 
 ## Requirement Stickiness
 
-Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited assertions that pinned a requirement. For each critical or counter-intuitive requirement, a distinct agent writes, after implementation and unseen by the implementer, a property-level check across inputs, not one example. Measure claimed memory, time, or size externally. Apply `executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). On code changes run `tools.zone_memory check` (`skills/references/zone-memory-and-impact-gate.md`): `blocked` prevents `verified`; cover dependents, routes, and docs. Failing or dropped requirements stay `partial` or `not verified`.
+Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited assertions that pinned a requirement (requiring an explicit rationale before changing any wrong test), newly introduced `.only` focus filters, or unjustified `.skip` unit tests (`disabled_or_focused_tests`). Verify that cross-layer E2E proofs confirm real persistence without working around failed steps and that data-reading features report an explicit performance pass (`EXPLAIN ANALYZE` above ~10k rows, bounded pagination, no `SELECT *`). For each critical or counter-intuitive requirement, a distinct agent writes, after implementation and unseen by the implementer, a property-level check across inputs, not one example. Measure claimed memory, time, or size externally. Apply `executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). On code changes run `tools.zone_memory check` (`skills/references/zone-memory-and-impact-gate.md`): `blocked` prevents `verified`; cover dependents, routes, and docs. Failing or dropped requirements stay `partial` or `not verified`.
 
 ## Decision And Structure
 

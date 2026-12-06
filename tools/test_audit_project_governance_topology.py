@@ -180,6 +180,24 @@ class GovernanceTopologyAuditTests(unittest.TestCase):
             report = audit(Path(temp))
         self.assertEqual(report.status, "review-required")
 
+    def test_compact_root_instructions_stay_compliant_and_oversized_require_review(self) -> None:
+        temp, root = self.project()
+        self.addCleanup(temp.cleanup)
+        (root / "AGENT.md").write_text("# AGENT\n\nShort routing entrypoint.\n", encoding="utf-8")
+        (root / "CLAUDE.md").write_text("# CLAUDE\n\n- Rule 1\n", encoding="utf-8")
+        self.assertEqual(audit(root).status, "compliant")
+
+        (root / "CLAUDE.md").write_text("\n".join(f"- rule {i}" for i in range(505)), encoding="utf-8")
+        report_lines = audit(root)
+        self.assertEqual(report_lines.status, "review-required")
+        self.assertTrue(any("CLAUDE.md exceeds client context budget" in item for item in report_lines.review_items))
+
+        (root / "CLAUDE.md").write_text("# CLAUDE\n", encoding="utf-8")
+        (root / "AGENT.md").write_text("x" * 12050, encoding="utf-8")
+        report_chars = audit(root)
+        self.assertEqual(report_chars.status, "review-required")
+        self.assertTrue(any("AGENT.md exceeds client context budget" in item for item in report_chars.review_items))
+
 
 if __name__ == "__main__":
     unittest.main()

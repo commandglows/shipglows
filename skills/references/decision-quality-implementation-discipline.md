@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-13"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: decision-quality-implementation-discipline
@@ -72,11 +72,13 @@ Do not:
 
 Targeted edits protect the worktree and review surface; they do not lower solution quality. Change the intended row, function, module, or file when the correct owner is known, avoid stale whole-file rewrites and unrelated churn, and keep the diff connected to the accepted outcome.
 
-Expand scope only when root-cause evidence proves that the complete fix crosses the initial boundary. If expansion changes product behavior, security, data handling, permissions, destructive behavior, material cost, or external effects, return to the applicable gate in the core contract.
+Expand scope only when root-cause evidence proves that the complete fix crosses the initial boundary. Note spotted adjacent out-of-scope defects in the summary; do not fix them unprompted. If expansion changes product behavior, security, data handling, permissions, destructive behavior, material cost, or external effects, return to the applicable gate in the core contract.
 
 ## Tools And Dependencies
 
 Prefer current, maintained, proven libraries, framework features, platform APIs, and official provider paths for security, cryptography, authentication, migrations, parsing, accessibility, observability, performance measurement, and other mature domains. Verify current external behavior through the documentation freshness gate when it can have changed.
+
+Before adopting a new dependency, check and state adoption/maintenance evidence (e.g. >100k weekly downloads or equivalent maturity, release within 6 months, and >1 maintainer or recognized official publisher). Refuse single-maintainer or freshly published packages for authentication, cryptography, networking, or file I/O unless explicitly approved by the operator. Never add a dependency as a side effect of another task or pin to `latest`.
 
 Do not add a tool because it is fashionable or available. It must replace manual work, fragility, ambiguity, drift, or maintenance cost without weakening the decision baseline.
 

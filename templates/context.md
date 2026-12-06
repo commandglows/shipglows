@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: "[project name]"
 created: "YYYY-MM-DD"
-updated: "YYYY-MM-DD"
+updated: "2026-12-06"
 status: draft
 source_skill: "[manual|sg-docs|sg-init]"
 scope: "context"
@@ -82,7 +82,11 @@ next_step: "/sg-docs update CONTEXT.md"
 
 ## Where To Edit What
 
-- [Kind of change] -> `[files to read first]`
+| You need | Look in |
+| --- | --- |
+| `[Recurring domain / surface]` | `[files or folder to read first]` |
+| `[Shared schemas / contracts]` | `[packages/contracts/]` |
+
 - [Kind of change] -> `[files to read first]`
 - [Kind of change] -> `[files to read first]`
 
@@ -107,3 +111,4 @@ Update this file when:
 - [major flow changed]
 - [important invariant changed]
 - [official context docs changed]
+- an agent had to search across multiple files to locate a recurring entrypoint, contract, schema, or hotspot that belongs in `Where To Edit What` or `Read First By Task` (add the row in the same commit)

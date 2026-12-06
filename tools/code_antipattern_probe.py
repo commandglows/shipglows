@@ -109,7 +109,7 @@ PS_PLACEHOLDER_THROW_RE = re.compile(
 )
 CONTROL_WORDS = {"if", "else", "for", "while", "switch", "catch", "match", "try", "loop", "unsafe", "do", "finally"}
 
-PY_LOG_NAMES = {"logger", "logging", "print", "warn", "warning", "error", "exception", "capture_exception", "debug"}
+PY_LOG_NAMES = {"logger", "logging", "warn", "warning", "error", "exception", "capture_exception"}
 PY_MOCK_NAMES = {"Mock", "MagicMock", "AsyncMock", "patch", "monkeypatch"}
 PY_MOCK_ASSERT_METHODS = {
     "assert_called",
@@ -162,6 +162,22 @@ DART_REAL_TIMER_RE = re.compile(
 RUST_PAUSED_TIME_RE = re.compile(r"\bstart_paused\s*=\s*true\b|\btime::pause\s*\(\s*\)")
 RUST_REAL_TIMER_RE = re.compile(r"\b(?:std::thread::sleep|thread::sleep|tokio::time::sleep)\s*\(")
 PS_REAL_TIMER_RE = re.compile(r"\bStart-Sleep\b", re.IGNORECASE)
+TS_EXPECT_ERROR_RE = re.compile(r"@ts-expect-error\b(.*)$", re.IGNORECASE)
+TS_UPSTREAM_ISSUE_RE = re.compile(
+    r"(?:#\d+|https?://|\b(?:issue|bug|upstream|pr|cve-\d+|gh-\d+|safety|invariant|intentional)\b|[A-Z]{2,}-\d+)",
+    re.IGNORECASE,
+)
+TS_EXPLICIT_ANY_RE = re.compile(
+    r"(?::\s*any\b|\b(?:Array|Record|Promise|Set|Map|Partial|Readonly)\s*<[^<>]*\bany\b[^<>]*>|\bany\s*\[\s*\])"
+)
+CATCH_HEADER_RE = re.compile(r"\bcatch\s*(?:\([^)]*\))?\s*\{")
+BRACE_LOG_ONLY_TAIL_RE = re.compile(
+    r"^\s*(?:return\s*(?:null|undefined|false|true|0|\"\"|''|\[\s*\]|\{\s*\})?\s*;?\s*)?$"
+)
+TS_FOCUS_TEST_RE = re.compile(r"\b(?:(?:it|test|describe)\.only|fit|fdescribe)\s*\(")
+TS_SKIP_TEST_RE = re.compile(r"\b(?:(?:it|test|describe)\.skip|xit|xtest|xdescribe)\s*\(")
+DART_SKIP_TEST_RE = re.compile(r"\bskip\s*:\s*true\b")
+RUST_IGNORE_TEST_RE = re.compile(r"#\s*\[\s*ignore\s*\]")
 
 
 @dataclass
@@ -220,6 +236,7 @@ class FileAnalysis:
     quadratic_accumulators: list[dict[str, Any]] = field(default_factory=list)
     flaky_timer_tests: list[dict[str, Any]] = field(default_factory=list)
     type_redundant_tests: list[dict[str, Any]] = field(default_factory=list)
+    disabled_or_focused_tests: list[dict[str, Any]] = field(default_factory=list)
 
 
 def is_test_path(relative: str) -> bool:
@@ -423,10 +440,7 @@ def _py_is_abstract_or_overload(node: ast.FunctionDef | ast.AsyncFunctionDef, in
     return False
 
 
-def _py_is_empty_or_constant_return(stmts: list[ast.stmt]) -> bool:
-    if len(stmts) != 1:
-        return False
-    stmt = stmts[0]
+def _py_is_empty_or_constant_stmt(stmt: ast.stmt) -> bool:
     if isinstance(stmt, ast.Pass):
         return True
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and stmt.value.value is Ellipsis:
@@ -442,6 +456,35 @@ def _py_is_empty_or_constant_return(stmts: list[ast.stmt]) -> bool:
         if isinstance(val, ast.Dict) and not val.keys:
             return True
     return False
+
+
+def _py_is_empty_or_constant_return(stmts: list[ast.stmt]) -> bool:
+    return len(stmts) == 1 and _py_is_empty_or_constant_stmt(stmts[0])
+
+
+def _py_is_print_only_swallow(stmts: list[ast.stmt]) -> bool:
+    """Return True when a handler logs only via print() and drops or returns empty/constant."""
+    if not stmts or _py_has_logging_or_raise(stmts):
+        return False
+    saw_print = False
+    for stmt in stmts:
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call) and _py_call_name(stmt.value) == "print":
+            saw_print = True
+        elif not _py_is_empty_or_constant_stmt(stmt):
+            return False
+    return saw_print
+
+
+def _py_classify_silent_handler(handler: ast.ExceptHandler, line_texts: list[str]) -> str | None:
+    h_end = handler.end_lineno or handler.lineno
+    line_slice = "\n".join(line_texts[handler.lineno - 1 : h_end])
+    if RATIONALE_RE.search(line_slice):
+        return None
+    if _py_is_empty_or_constant_return(handler.body) and not _py_has_logging_or_raise(handler.body):
+        return "silent_fallback"
+    if _py_is_print_only_swallow(handler.body):
+        return "log_and_swallow"
+    return None
 
 
 def _py_has_logging_or_raise(stmts: list[ast.stmt]) -> bool:
@@ -578,13 +621,12 @@ def _py_measure_body(
                 stats["tokens"].append("EXCEPT")
                 if handler.type is None:
                     stats["panics"] += 1
-                if _py_is_empty_or_constant_return(handler.body) and not _py_has_logging_or_raise(handler.body):
+                fb_kind = _py_classify_silent_handler(handler, line_texts)
+                if fb_kind is not None:
                     h_end = handler.end_lineno or handler.lineno
-                    line_slice = "\n".join(line_texts[handler.lineno - 1 : h_end])
-                    if not RATIONALE_RE.search(line_slice):
-                        if handler.type is not None:
-                            stats["panics"] += 1
-                        stats["silent_fallbacks"].append((handler.lineno, h_end))
+                    if fb_kind == "silent_fallback" and handler.type is not None:
+                        stats["panics"] += 1
+                    stats["silent_fallbacks"].append((handler.lineno, h_end, fb_kind))
                 for child in handler.body:
                     local_max = max(local_max, walk_stmt(child, depth + 1, in_except=True, in_loop=in_loop))
             for child in [*stmt.orelse, *stmt.finalbody]:
@@ -941,6 +983,131 @@ def _py_collect_sys_modules_mocks(
     return findings
 
 
+def _py_skip_decorator_has_reason(dec: ast.expr) -> bool:
+    if not isinstance(dec, ast.Call):
+        return False
+    reason = dec.args[0] if dec.args else next((kw.value for kw in dec.keywords if kw.arg == "reason"), None)
+    return isinstance(reason, ast.Constant) and isinstance(reason.value, str) and bool(reason.value.strip())
+
+
+def _py_inspect_disabled_test(
+    relative: str,
+    symbol: str,
+    node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
+) -> dict[str, Any] | None:
+    """Detect unconditional @unittest.skip / @pytest.mark.skip lacking a non-empty reason."""
+    for dec in node.decorator_list:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        chain = _py_expr_chain(target)
+        if chain in {"unittest.skip", "skip", "pytest.mark.skip", "mark.skip"} and not _py_skip_decorator_has_reason(dec):
+            return {
+                "path": relative,
+                "symbol": symbol,
+                "start_line": dec.lineno,
+                "end_line": getattr(dec, "end_lineno", dec.lineno) or dec.lineno,
+                "kind": "unjustified_skipped_test",
+                "signal": "disabled_or_focused_tests",
+                "action": "remove-test-filter-or-justify",
+            }
+    return None
+
+
+def _py_collect_test_node_guardrails(
+    relative: str,
+    symbol: str,
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    line_texts: list[str],
+    *,
+    file_time_mocked: bool,
+    buckets: dict[str, list[dict[str, Any]]],
+) -> None:
+    end_line = node.end_lineno or node.lineno
+    issue = _py_inspect_test_fn(relative, symbol, node)
+    if issue is not None:
+        buckets["cosmetic_tests"].append(issue)
+    fn_first_line = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+    fn_block_text = "\n".join(line_texts[max(0, fn_first_line - 1) : end_line])
+    fn_sleep_mocked = file_time_mocked or bool(PY_SLEEP_MOCK_RE.search(fn_block_text))
+    flaky_issue = _py_inspect_test_flaky_timer(relative, symbol, node, sleep_mocked=fn_sleep_mocked)
+    if flaky_issue is not None:
+        buckets["flaky_timer_tests"].append(flaky_issue)
+    type_issue = _py_inspect_test_type_redundant(relative, symbol, node)
+    if type_issue is not None:
+        buckets["type_redundant_tests"].append(type_issue)
+    disabled_issue = _py_inspect_disabled_test(relative, symbol, node)
+    if disabled_issue is not None:
+        buckets["disabled_or_focused_tests"].append(disabled_issue)
+    if _py_has_stacked_patch_decorators(node):
+        buckets["module_mocking"].append(
+            {
+                "path": relative,
+                "symbol": symbol,
+                "start_line": node.lineno,
+                "end_line": end_line,
+                "kind": "stacked_patch_decorators",
+                "signal": "module_mocking",
+                "action": "use-dependency-seam",
+            }
+        )
+
+
+def _py_collect_prod_fn_guardrails(
+    relative: str,
+    symbol: str,
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    metrics: dict[str, Any],
+    *,
+    in_class: bool,
+    buckets: dict[str, list[dict[str, Any]]],
+) -> None:
+    for fb_start, fb_end, fb_kind in metrics["silent_fallbacks"]:
+        entry: dict[str, Any] = {
+            "path": relative,
+            "symbol": symbol,
+            "start_line": fb_start,
+            "end_line": fb_end,
+            "signal": "silent_fallback",
+            "action": "surface-failure",
+        }
+        if fb_kind != "silent_fallback":
+            entry["kind"] = fb_kind
+        buckets["silent_fallbacks"].append(entry)
+    for tb_start, tb_end, tb_kind in metrics["unsafe_type_bypasses"]:
+        buckets["unsafe_type_bypasses"].append(
+            {
+                "path": relative,
+                "symbol": symbol,
+                "start_line": tb_start,
+                "end_line": tb_end,
+                "kind": tb_kind,
+                "signal": "unsafe_type_bypass",
+                "action": "justify-or-parse",
+            }
+        )
+    for qa_start, qa_end in metrics["quadratic_accumulators"]:
+        buckets["quadratic_accumulators"].append(
+            {
+                "path": relative,
+                "symbol": symbol,
+                "start_line": qa_start,
+                "end_line": qa_end,
+                "kind": "loop_accumulator_copy",
+                "signal": "quadratic_accumulator",
+                "action": "mutate-local-accumulator",
+            }
+        )
+    if not in_class and _py_is_passthrough_fn(node, metrics["cc"]):
+        buckets["passthroughs"].append(
+            {
+                "path": relative,
+                "symbol": symbol,
+                "name": node.name,
+                "start_line": node.lineno,
+                "end_line": node.end_lineno or node.lineno,
+            }
+        )
+
+
 def analyze_python_file(relative: str, text: str) -> FileAnalysis:
     is_test = is_test_path(relative)
     line_texts = text.splitlines()
@@ -950,15 +1117,18 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
         return FileAnalysis(relative, "python", is_test, [], [], [], [], [], parse_error=True)
 
     functions: list[FunctionMetrics] = []
-    silent_fallbacks: list[dict[str, Any]] = []
-    cosmetic_tests: list[dict[str, Any]] = []
-    abstractions: list[dict[str, Any]] = []
-    passthroughs: list[dict[str, Any]] = []
-    unsafe_type_bypasses: list[dict[str, Any]] = []
-    module_mocking: list[dict[str, Any]] = []
-    quadratic_accumulators: list[dict[str, Any]] = []
-    flaky_timer_tests: list[dict[str, Any]] = []
-    type_redundant_tests: list[dict[str, Any]] = []
+    buckets: dict[str, list[dict[str, Any]]] = {
+        "silent_fallbacks": [],
+        "cosmetic_tests": [],
+        "abstractions": [],
+        "passthroughs": [],
+        "unsafe_type_bypasses": [],
+        "module_mocking": [],
+        "quadratic_accumulators": [],
+        "flaky_timer_tests": [],
+        "type_redundant_tests": [],
+        "disabled_or_focused_tests": [],
+    }
     file_time_mocked = is_test and bool(PY_FILE_TIME_MOCK_RE.search(text))
 
     def visit_block(stmts: list[ast.stmt], prefix: str, *, in_protocol: bool = False, in_class: bool = False) -> None:
@@ -970,7 +1140,7 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                 }
                 cls_protocol = in_protocol or ("Protocol" in base_names)
                 if not is_test and (base_names & PY_ABSTRACTION_BASES):
-                    abstractions.append(
+                    buckets["abstractions"].append(
                         {
                             "path": relative,
                             "symbol": f"{prefix}::{node.name}" if prefix else node.name,
@@ -981,7 +1151,7 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                         }
                     )
                 elif not is_test and base_names:
-                    abstractions.append(
+                    buckets["abstractions"].append(
                         {
                             "path": relative,
                             "symbol": node.name,
@@ -991,6 +1161,10 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                         }
                     )
                 next_prefix = f"{prefix}::{node.name}" if prefix else node.name
+                if is_test and node.name.startswith("Test"):
+                    dis = _py_inspect_disabled_test(relative, next_prefix, node)
+                    if dis is not None:
+                        buckets["disabled_or_focused_tests"].append(dis)
                 visit_block(node.body, next_prefix, in_protocol=cls_protocol, in_class=True)
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 symbol = f"{prefix}::{node.name}" if prefix else node.name
@@ -1016,99 +1190,35 @@ def analyze_python_file(relative: str, text: str) -> FileAnalysis:
                     )
                 )
                 if is_test and node.name.startswith("test_"):
-                    issue = _py_inspect_test_fn(relative, symbol, node)
-                    if issue is not None:
-                        cosmetic_tests.append(issue)
-                    fn_first_line = min([node.lineno, *(d.lineno for d in node.decorator_list)])
-                    fn_block_text = "\n".join(line_texts[max(0, fn_first_line - 1) : end_line])
-                    fn_sleep_mocked = file_time_mocked or bool(PY_SLEEP_MOCK_RE.search(fn_block_text))
-                    flaky_issue = _py_inspect_test_flaky_timer(
-                        relative, symbol, node, sleep_mocked=fn_sleep_mocked
+                    _py_collect_test_node_guardrails(
+                        relative, symbol, node, line_texts, file_time_mocked=file_time_mocked, buckets=buckets
                     )
-                    if flaky_issue is not None:
-                        flaky_timer_tests.append(flaky_issue)
-                    type_issue = _py_inspect_test_type_redundant(relative, symbol, node)
-                    if type_issue is not None:
-                        type_redundant_tests.append(type_issue)
-                    if _py_has_stacked_patch_decorators(node):
-                        module_mocking.append(
-                            {
-                                "path": relative,
-                                "symbol": symbol,
-                                "start_line": node.lineno,
-                                "end_line": end_line,
-                                "kind": "stacked_patch_decorators",
-                                "signal": "module_mocking",
-                                "action": "use-dependency-seam",
-                            }
-                        )
                 if not is_test:
-                    for fb_start, fb_end in metrics["silent_fallbacks"]:
-                        silent_fallbacks.append(
-                            {
-                                "path": relative,
-                                "symbol": symbol,
-                                "start_line": fb_start,
-                                "end_line": fb_end,
-                                "signal": "silent_fallback",
-                                "action": "surface-failure",
-                            }
-                        )
-                    for tb_start, tb_end, tb_kind in metrics["unsafe_type_bypasses"]:
-                        unsafe_type_bypasses.append(
-                            {
-                                "path": relative,
-                                "symbol": symbol,
-                                "start_line": tb_start,
-                                "end_line": tb_end,
-                                "kind": tb_kind,
-                                "signal": "unsafe_type_bypass",
-                                "action": "justify-or-parse",
-                            }
-                        )
-                    for qa_start, qa_end in metrics["quadratic_accumulators"]:
-                        quadratic_accumulators.append(
-                            {
-                                "path": relative,
-                                "symbol": symbol,
-                                "start_line": qa_start,
-                                "end_line": qa_end,
-                                "kind": "loop_accumulator_copy",
-                                "signal": "quadratic_accumulator",
-                                "action": "mutate-local-accumulator",
-                            }
-                        )
-                    if not in_class and _py_is_passthrough_fn(node, metrics["cc"]):
-                        passthroughs.append(
-                            {
-                                "path": relative,
-                                "symbol": symbol,
-                                "name": node.name,
-                                "start_line": node.lineno,
-                                "end_line": end_line,
-                            }
-                        )
+                    _py_collect_prod_fn_guardrails(
+                        relative, symbol, node, metrics, in_class=in_class, buckets=buckets
+                    )
                 visit_block(node.body, symbol, in_protocol=in_protocol, in_class=False)
 
     visit_block(tree.body, "")
     if not is_test:
-        unsafe_type_bypasses.extend(_py_collect_type_ignores(relative, text, line_texts, functions))
+        buckets["unsafe_type_bypasses"].extend(_py_collect_type_ignores(relative, text, line_texts, functions))
     else:
-        module_mocking.extend(_py_collect_sys_modules_mocks(relative, tree, text, functions))
+        buckets["module_mocking"].extend(_py_collect_sys_modules_mocks(relative, tree, text, functions))
     return FileAnalysis(
         relative,
         "python",
         is_test,
         functions,
-        silent_fallbacks,
-        cosmetic_tests,
-        abstractions,
-        passthroughs,
-        unsafe_type_bypasses=unsafe_type_bypasses,
-        module_mocking=module_mocking,
-        quadratic_accumulators=quadratic_accumulators,
-        flaky_timer_tests=flaky_timer_tests,
-        type_redundant_tests=type_redundant_tests,
+        buckets["silent_fallbacks"],
+        buckets["cosmetic_tests"],
+        buckets["abstractions"],
+        buckets["passthroughs"],
+        unsafe_type_bypasses=buckets["unsafe_type_bypasses"],
+        module_mocking=buckets["module_mocking"],
+        quadratic_accumulators=buckets["quadratic_accumulators"],
+        flaky_timer_tests=buckets["flaky_timer_tests"],
+        type_redundant_tests=buckets["type_redundant_tests"],
+        disabled_or_focused_tests=buckets["disabled_or_focused_tests"],
     )
 
 
@@ -1827,6 +1937,160 @@ def _detect_brace_quadratic_accumulators(
     return findings
 
 
+def _is_brace_log_and_swallow_body(body: str, *, stack: str) -> bool:
+    call_re = re.compile(r"^\s*console\.(?:log|debug)\s*\(") if stack == "typescript" else re.compile(r"^\s*(?:debug)?print\s*\(")
+    pos = 0
+    calls = 0
+    while pos < len(body):
+        m = call_re.match(body, pos)
+        if m is None:
+            break
+        close_p = _find_matching_paren(body, m.end() - 1)
+        pos = close_p + 1
+        while pos < len(body) and body[pos] in " \t\r\n;":
+            pos += 1
+        calls += 1
+    return calls > 0 and bool(BRACE_LOG_ONLY_TAIL_RE.match(body[pos:]))
+
+
+def _detect_brace_silent_fallbacks(
+    relative: str,
+    code: str,
+    line_offsets: list[int],
+    comments: dict[int, str],
+    functions: list[FunctionMetrics],
+    *,
+    stack: str,
+) -> list[dict[str, Any]]:
+    """Detect empty/constant catch fallbacks plus console.log/print log-and-swallow catches."""
+    findings: list[dict[str, Any]] = []
+    for m in CATCH_EMPTY_OR_CONST_RE.finditer(code):
+        s_line = _line_at(line_offsets, m.start())
+        e_line = _line_at(line_offsets, m.end())
+        around = " ".join(comments.get(ln, "") for ln in range(max(1, s_line - 1), e_line + 1))
+        if not RATIONALE_RE.search(around):
+            findings.append(
+                {
+                    "path": relative,
+                    "symbol": _enclosing_symbol(functions, s_line),
+                    "start_line": s_line,
+                    "end_line": e_line,
+                    "signal": "silent_fallback",
+                    "action": "surface-failure",
+                }
+            )
+    if stack not in ("typescript", "dart"):
+        return findings
+    for m in CATCH_HEADER_RE.finditer(code):
+        open_idx = m.end() - 1
+        close_idx = _find_matching_brace(code, open_idx)
+        if not _is_brace_log_and_swallow_body(code[open_idx + 1 : close_idx], stack=stack):
+            continue
+        s_line = _line_at(line_offsets, m.start())
+        e_line = _line_at(line_offsets, close_idx)
+        around = " ".join(comments.get(ln, "") for ln in range(max(1, s_line - 1), e_line + 1))
+        if not RATIONALE_RE.search(around):
+            findings.append(
+                {
+                    "path": relative,
+                    "symbol": _enclosing_symbol(functions, s_line),
+                    "start_line": s_line,
+                    "end_line": e_line,
+                    "kind": "log_and_swallow",
+                    "signal": "silent_fallback",
+                    "action": "surface-failure",
+                }
+            )
+    return findings
+
+
+def _detect_ts_comment_and_any_bypasses(
+    relative: str,
+    code: str,
+    line_offsets: list[int],
+    comments: dict[int, str],
+    functions: list[FunctionMetrics],
+    existing_lines: set[int],
+) -> list[dict[str, Any]]:
+    """Detect unjustified @ts-expect-error comments and explicit `: any` annotations."""
+    findings: list[dict[str, Any]] = []
+    for ln, ctext in sorted(comments.items()):
+        m = TS_EXPECT_ERROR_RE.search(ctext)
+        if m is None:
+            continue
+        around = f"{comments.get(ln - 1, '')} {ctext}"
+        if not TS_UPSTREAM_ISSUE_RE.search(around):
+            existing_lines.add(ln)
+            findings.append(
+                {
+                    "path": relative,
+                    "symbol": _enclosing_symbol(functions, ln),
+                    "start_line": ln,
+                    "end_line": ln,
+                    "kind": "unjustified_ts_expect_error",
+                    "signal": "unsafe_type_bypass",
+                    "action": "justify-or-parse",
+                }
+            )
+    for m in TS_EXPLICIT_ANY_RE.finditer(code):
+        s_line = _line_at(line_offsets, m.start())
+        around = f"{comments.get(s_line - 1, '')} {comments.get(s_line, '')}"
+        if s_line in existing_lines or TYPE_JUSTIFICATION_RE.search(around):
+            continue
+        existing_lines.add(s_line)
+        findings.append(
+            {
+                "path": relative,
+                "symbol": _enclosing_symbol(functions, s_line),
+                "start_line": s_line,
+                "end_line": s_line,
+                "kind": "explicit_any_annotation",
+                "signal": "unsafe_type_bypass",
+                "action": "justify-or-parse",
+            }
+        )
+    return findings
+
+
+def _detect_brace_disabled_or_focused_tests(
+    relative: str,
+    code: str,
+    line_offsets: list[int],
+    comments: dict[int, str],
+    functions: list[FunctionMetrics],
+    *,
+    stack: str,
+) -> list[dict[str, Any]]:
+    """Detect committed .only focus filters or unjustified skipped/ignored unit tests."""
+    pattern_specs_by_stack: dict[str, tuple[tuple[re.Pattern[str], str, bool], ...]] = {
+        "typescript": ((TS_FOCUS_TEST_RE, "focused_test_only", False), (TS_SKIP_TEST_RE, "unjustified_skipped_test", True)),
+        "dart": ((DART_SKIP_TEST_RE, "unjustified_skipped_test", True),),
+        "rust": ((RUST_IGNORE_TEST_RE, "unjustified_skipped_test", True),),
+    }
+    specs = pattern_specs_by_stack.get(stack, ())
+    if not specs:
+        return []
+    findings: list[dict[str, Any]] = []
+    for pat, kind, allow_rationale in specs:
+        for m in pat.finditer(code):
+            s_line = _line_at(line_offsets, m.start())
+            around = f"{comments.get(s_line - 1, '')} {comments.get(s_line, '')}"
+            if allow_rationale and (RATIONALE_RE.search(around) or TS_UPSTREAM_ISSUE_RE.search(around)):
+                continue
+            findings.append(
+                {
+                    "path": relative,
+                    "symbol": _enclosing_symbol(functions, s_line),
+                    "start_line": s_line,
+                    "end_line": s_line,
+                    "kind": kind,
+                    "signal": "disabled_or_focused_tests",
+                    "action": "remove-test-filter-or-justify",
+                }
+            )
+    return findings
+
+
 def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> FileAnalysis:
     is_test = is_test_path(relative)
     is_ts_typed = stack == "typescript" and Path(relative).suffix.lower() in TS_TYPE_SUFFIXES
@@ -1909,6 +2173,7 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
     abstractions: list[dict[str, Any]] = []
     flaky_timer_tests: list[dict[str, Any]] = []
     type_redundant_tests: list[dict[str, Any]] = []
+    disabled_or_focused_tests: list[dict[str, Any]] = []
 
     if is_test:
         file_uses_fake_timers = (
@@ -2001,22 +2266,15 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
                         "action": "use-dependency-seam",
                     }
                 )
+        disabled_or_focused_tests.extend(
+            _detect_brace_disabled_or_focused_tests(relative, code, line_offsets, comments, functions, stack=stack)
+        )
     else:
-        for m in CATCH_EMPTY_OR_CONST_RE.finditer(code):
-            s_line = _line_at(line_offsets, m.start())
-            e_line = _line_at(line_offsets, m.end())
-            around = " ".join(comments.get(ln, "") for ln in range(max(1, s_line - 1), e_line + 1))
-            if RATIONALE_RE.search(around):
-                continue
-            silent_fallbacks.append(
-                {
-                    "path": relative,
-                    "symbol": _enclosing_symbol(functions, s_line),
-                    "start_line": s_line,
-                    "end_line": e_line,
-                    "signal": "silent_fallback",
-                    "action": "surface-failure",
-                }
+        silent_fallbacks = _detect_brace_silent_fallbacks(relative, code, line_offsets, comments, functions, stack=stack)
+        if is_ts_typed:
+            existing_utb_lines = {item["start_line"] for item in unsafe_type_bypasses}
+            unsafe_type_bypasses.extend(
+                _detect_ts_comment_and_any_bypasses(relative, code, line_offsets, comments, functions, existing_utb_lines)
             )
         if stack in ("typescript", "dart"):
             quadratic_accumulators = _detect_brace_quadratic_accumulators(
@@ -2053,6 +2311,7 @@ def analyze_brace_or_shell_file(relative: str, text: str, *, stack: str) -> File
         quadratic_accumulators=quadratic_accumulators,
         flaky_timer_tests=flaky_timer_tests,
         type_redundant_tests=type_redundant_tests,
+        disabled_or_focused_tests=disabled_or_focused_tests,
     )
 
 
@@ -2461,35 +2720,24 @@ def run_scan(
     hotspots = rank_hotspots(analyses, churn, git_status=git_status, coupling=coupling, top=top)
     duplicates = cluster_duplicates(prod_functions, dup_threshold=dup_threshold)
 
-    cosmetic_tests = sorted(
-        (item for a in analyses for item in a.cosmetic_tests),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+    guardrail_names = (
+        "cosmetic_tests",
+        "silent_fallbacks",
+        "unsafe_type_bypasses",
+        "module_mocking",
+        "quadratic_accumulators",
+        "flaky_timer_tests",
+        "type_redundant_tests",
+        "disabled_or_focused_tests",
     )
-    silent_fallbacks = sorted(
-        (item for a in analyses for item in a.silent_fallbacks),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
-    )
-    premature_abstractions = resolve_premature_abstractions(analyses, raw_texts)
-    unsafe_type_bypasses = sorted(
-        (item for a in analyses for item in a.unsafe_type_bypasses),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
-    )
-    module_mocking = sorted(
-        (item for a in analyses for item in a.module_mocking),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
-    )
-    quadratic_accumulators = sorted(
-        (item for a in analyses for item in a.quadratic_accumulators),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
-    )
-    flaky_timer_tests = sorted(
-        (item for a in analyses for item in a.flaky_timer_tests),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
-    )
-    type_redundant_tests = sorted(
-        (item for a in analyses for item in a.type_redundant_tests),
-        key=lambda item: (item["path"], item["start_line"], item["symbol"]),
-    )
+    guardrails = {
+        name: sorted(
+            (item for a in analyses for item in getattr(a, name)),
+            key=lambda item: (item["path"], item["start_line"], item["symbol"]),
+        )
+        for name in guardrail_names
+    }
+    guardrails["premature_abstractions"] = resolve_premature_abstractions(analyses, raw_texts)
 
     stacks_seen = sorted({a.stack for a in analyses})
     return {
@@ -2507,28 +2755,12 @@ def run_scan(
             "stacks": stacks_seen,
             "duplicate_groups": len(duplicates),
             "hotspots_reported": len(hotspots),
-            "cosmetic_tests": len(cosmetic_tests),
-            "silent_fallbacks": len(silent_fallbacks),
-            "premature_abstractions": len(premature_abstractions),
-            "unsafe_type_bypasses": len(unsafe_type_bypasses),
-            "module_mocking": len(module_mocking),
-            "quadratic_accumulators": len(quadratic_accumulators),
-            "flaky_timer_tests": len(flaky_timer_tests),
-            "type_redundant_tests": len(type_redundant_tests),
+            **{name: len(items) for name, items in guardrails.items()},
         },
         "top_functions": [fn.to_dict() for fn in worst_functions[:top]],
         "hotspots": hotspots,
         "duplicate_groups": duplicates[:top],
-        "ai_guardrails": {
-            "cosmetic_tests": cosmetic_tests[:top],
-            "silent_fallbacks": silent_fallbacks[:top],
-            "premature_abstractions": premature_abstractions[:top],
-            "unsafe_type_bypasses": unsafe_type_bypasses[:top],
-            "module_mocking": module_mocking[:top],
-            "quadratic_accumulators": quadratic_accumulators[:top],
-            "flaky_timer_tests": flaky_timer_tests[:top],
-            "type_redundant_tests": type_redundant_tests[:top],
-        },
+        "ai_guardrails": {name: items[:top] for name, items in guardrails.items()},
     }
 
 
@@ -2711,49 +2943,27 @@ def run_diff(
                             }
                         )
 
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.silent_fallbacks,
-                    base_analysis.silent_fallbacks if base_analysis is not None else [],
+            for field_name in ("silent_fallbacks", "unsafe_type_bypasses", "quadratic_accumulators"):
+                guardrail_regressions.extend(
+                    _new_guardrail_items(
+                        getattr(cur_analysis, field_name),
+                        getattr(base_analysis, field_name) if base_analysis is not None else [],
+                    )
                 )
-            )
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.unsafe_type_bypasses,
-                    base_analysis.unsafe_type_bypasses if base_analysis is not None else [],
-                )
-            )
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.quadratic_accumulators,
-                    base_analysis.quadratic_accumulators if base_analysis is not None else [],
-                )
-            )
         else:
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.cosmetic_tests,
-                    base_analysis.cosmetic_tests if base_analysis is not None else [],
+            for field_name in (
+                "cosmetic_tests",
+                "module_mocking",
+                "flaky_timer_tests",
+                "type_redundant_tests",
+                "disabled_or_focused_tests",
+            ):
+                guardrail_regressions.extend(
+                    _new_guardrail_items(
+                        getattr(cur_analysis, field_name),
+                        getattr(base_analysis, field_name) if base_analysis is not None else [],
+                    )
                 )
-            )
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.module_mocking,
-                    base_analysis.module_mocking if base_analysis is not None else [],
-                )
-            )
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.flaky_timer_tests,
-                    base_analysis.flaky_timer_tests if base_analysis is not None else [],
-                )
-            )
-            guardrail_regressions.extend(
-                _new_guardrail_items(
-                    cur_analysis.type_redundant_tests,
-                    base_analysis.type_redundant_tests if base_analysis is not None else [],
-                )
-            )
 
     regressions.sort(key=lambda r: (r["path"], r["start_line"], r["symbol"], r["signal"]))
     guardrail_regressions.sort(key=lambda r: (r["path"], r["start_line"], r["symbol"], r["signal"]))
@@ -2812,7 +3022,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
     )
     if mode == "scan":
         lines.append(
-            "- Files: {files} | Prod functions: {fns} | Duplicate groups: {dups} | Cosmetic tests: {ct} | Silent fallbacks: {sf} | Premature abstractions (advisory): {pa} | Unsafe type bypasses: {utb} | Module mocking: {mm} | Quadratic accumulators: {qa} | Flaky timer tests: {ft} | Type-redundant tests (advisory): {tr}".format(
+            "- Files: {files} | Prod functions: {fns} | Duplicate groups: {dups} | Cosmetic tests: {ct} | Silent fallbacks: {sf} | Premature abstractions (advisory): {pa} | Unsafe type bypasses: {utb} | Module mocking: {mm} | Quadratic accumulators: {qa} | Flaky timer tests: {ft} | Type-redundant tests (advisory): {tr} | Disabled/focused tests: {df}".format(
                 files=summary["files_scanned"],
                 fns=summary["production_functions"],
                 dups=summary["duplicate_groups"],
@@ -2824,6 +3034,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 qa=summary["quadratic_accumulators"],
                 ft=summary["flaky_timer_tests"],
                 tr=summary["type_redundant_tests"],
+                df=summary["disabled_or_focused_tests"],
             )
         )
         if payload["hotspots"]:

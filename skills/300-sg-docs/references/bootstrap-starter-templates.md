@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.3.0"
+artifact_version: "0.4.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-08-12"
+updated: "2026-12-06"
 status: draft
 source_skill: 009-sg-skill-build
 scope: 300-sg-docs-bootstrap-starter-templates
@@ -80,17 +80,32 @@ If the operator answers partially, write known facts and keep the rest as `unkno
 
 ## Root `AGENT.md`
 
+Starter template: `templates/agent_entrypoint.md` (keep `<= 500` lines and `<= 12,000` chars; `AGENTS.md` symlinks to `AGENT.md`).
+
 Required sections:
 
-- `Project Scope`
-- `Governance`
-- `Current State`
+- `Project Scope` / `Role` & `Read Order`
+- `Where Things Live` (`You need | Look in` lookup table, self-maintained in the same commit when search friction reveals a gap)
+- `Governance` & `Current State`
 
 Required content rules:
 
 - state that the repository is in bootstrap if no code exists yet
 - state that durable decisions belong under `shipglows_data/`
 - avoid feature promises, stack assumptions, or runtime claims unless observed
+
+## Root `CLAUDE.md`
+
+Starter template: `templates/project_claude.md` (optional at bootstrap until repo-specific constraints exist; keep `<= 500` lines and `<= 12,000` chars).
+
+Required sections when materialized:
+
+- `Project Overview & Surfaces`
+- `Where Things Live` (`You need | Look in` lookup table)
+- `Verification Commands`
+- `Critical Coding & Contract Rules`
+- `Failure Log` (repo-specific imperative traps updated in the same commit)
+- `ShipGlows Development Mode`
 
 ## Root `README.md`
 

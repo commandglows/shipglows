@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: sla-slo-sli-quality-gates
@@ -88,6 +88,7 @@ Use measurable SLIs and internal SLOs as explicit pass/warn/fail quality gates a
    - **Astro / Web:** hosted/preview `LCP <=2.5 s`, `INP <=200 ms`, `CLS <=0.1`, plus per-page JS and transfer budgets (dev server figures rejected).
    - **Tauri:** release startup and IPC round-trip/payload budgets (debug builds diagnose IPC counts only, never startup or Rust CPU timing).
    - **Convex:** indexed query shape (`withIndex`), bounded `.take(n)`/`.paginate()`, and action-vs-mutation latency separation.
+   - **Backend / API endpoints:** gate against project-declared latency budgets; when undeclared, treat `p95 <= 200 ms` as a `proposed internal SLO (hypothesis)` for standard read/CRUD endpoints and run a data-read performance pass (`EXPLAIN ANALYZE` above ~10k rows, bounded pagination, no `SELECT *`, same-migration indexes) while keeping `sla=undeclared`.
 
 ## Pinned Multi-Run Median Baselines & Breach Remediation
 

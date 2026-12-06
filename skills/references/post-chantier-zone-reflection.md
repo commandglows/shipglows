@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: post-chantier-zone-reflection
@@ -55,6 +55,6 @@ Inspect `existing_overlaps[]` first so overlapping memories are updated with `ad
 
 ## Promotion Boundary & Hygiene
 
-- **`guidance` entries:** agents may add or refine `guidance` entries under `shipglows_data/memory/<slug>.md` via `python -m tools.zone_memory --project-root <dir> add --severity guidance ...` once verified against existing overlaps.
+- **`guidance` entries:** agents may add or refine `guidance` entries under `shipglows_data/memory/<slug>.md` via `python -m tools.zone_memory --project-root <dir> add --severity guidance ...` once verified against existing overlaps. Reconcile and deduplicate any mid-task same-commit `CLAUDE.md` `## Failure Log` bullets with `shipglows_data/memory/*.md` at closure (graduating recurring module traps to scoped zone memory without duplicating prose).
 - **`blocking` invariants:** promoting or creating a `blocking` invariant **always requires explicit operator confirmation** before writing.
 - **Never store:** secrets/tokens/credentials, ephemeral task state, raw command logs, or routine formatting/micro-edit trivia.

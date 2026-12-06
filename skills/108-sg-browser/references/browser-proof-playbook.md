@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 108-sg-browser
 scope: browser-proof-playbook
@@ -65,6 +65,9 @@ Use normal user inputs such as keyboard, mouse, click, touch, or the equivalent 
 - verify one end-to-end critical flow when the surface is interactive
 - check the initial state, changed state, and return path for reversible controls
 - confirm visible outcomes rather than only internal state
+- verify authoritative persistence after cross-layer mutations (hard reload and/or backend/DB read-back confirming persisted state beyond optimistic UI)
+- deliberately exercise applicable unhappy paths and fault-injection scenarios: offline/network drop mid-sync or mid-submit, expired/revoked token, duplicate submit, and interrupted/aborted action (reload or force-quit mid-flow)
+- record concrete actions and observed outcomes; if a step fails, keep the failure visible—never work around a broken UI step (direct URL jump or API/DB shortcut) and call the flow passing
 - finish with a short safe exploratory pass and add any discovered state to the inventory
 
 ### Visual Pass
@@ -76,6 +79,9 @@ Run visual QA separately from the functional pass while using the same inventory
 - inspect an in-transition state when motion or transitions materially affect the experience
 - inspect the densest realistic reachable state for interfaces that grow after loading or interaction
 - verify every explicitly supported viewport and the minimum supported viewport; otherwise choose a smaller realistic viewport and name it
+- capture and visually inspect at least one screenshot of every touched screen for user-visible UI changes (passing unit tests or text snapshots alone never prove visual fit)
+- test the extreme-condition triad whenever supported by the surface: smallest supported viewport, largest supported text scaling / 200% zoom (or Dynamic Type), and dark/light theme parity
+- exercise screens with realistic seed data (real long names, empty states, and high-volume lists such as hundreds of items / pagination boundaries; never rely solely on `Lorem ipsum`, `"Test User"`, or 2-item toy lists) and check the unified visual-defect checklist (clipped or unintended truncated text, overlapping views, safe-area/keyboard-inset collisions, missing empty/loading/error states)
 - inspect clipping, overflow, occlusion, distortion, weak contrast, broken layering, inconsistent spacing or alignment, illegible text, layout imbalance, and awkward motion
 - prefer viewport screenshots for signoff; use full-page captures as secondary context and focused captures for local defects
 

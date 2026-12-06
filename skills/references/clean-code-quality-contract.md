@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-07"
 updated: "2026-12-06"
@@ -55,14 +55,14 @@ Use this contract for authored or materially modified code. Treat Clean Code as 
 
 ## Observable Gates
 
-- **Intent-revealing names:** use domain language and established conventions; avoid vague names, misleading abbreviations, type noise, and comments needed only to decode a name.
+- **Intent-revealing names:** use domain language and established conventions; avoid vague names, misleading abbreviations, type noise, and comments needed only to decode a name. Apply the project's ubiquitous domain vocabulary (`Concept | Use | Never`), standardized CRUD verbs (`create`/`get`/`list`/`update`/`delete` over mixed `fetch`/`remove`/`save`/`handle`), and assertion booleans (`is`/`has`/`can`).
 - **Cohesive responsibility:** keep a function, class, component, or module focused on one coherent responsibility and one level of abstraction. “Single responsibility” does not require artificially tiny units.
 - **Controlled complexity:** make control flow and state transitions understandable; reduce avoidable nesting, flag arguments, hidden temporal coupling, and oversized branches. Extract only when the result is clearer. Avoid quadratic accumulator copies inside loops or reducers, and verify substantive diffs do not regress complexity or nesting.
 - **Evidence-based abstraction:** remove duplicated knowledge, not every repeated line. Prefer a small amount of honest duplication over a premature or leaky abstraction; use Rule of Three/AHA when project evidence does not already establish the shared concept.
-- **Explicit errors and side effects:** validate at trust boundaries, preserve actionable context, make failure/recovery behavior visible, and never silently swallow errors. Keep I/O, mutation, time, randomness, and external calls identifiable and isolate them from pure decisions when that improves reasoning or testing. Reject silent fallbacks and unjustified type-safety bypasses (chained or unparsed casts without a boundary check or explicit SAFETY/INVARIANT rationale).
+- **Explicit errors and side effects:** validate at trust boundaries, preserve actionable context, make failure/recovery behavior visible, and never silently swallow errors. Keep I/O, mutation, time, randomness, and external calls identifiable and isolate them from pure decisions when that improves reasoning or testing. Reject silent fallbacks, `catch { console.log }` / `print` `log_and_swallow`, write-loose-then-patch authoring, hand-duplicated types beside validation schemas, direct `: any`, `@ts-expect-error` without an upstream issue reference, and unjustified type-safety bypasses (chained or unparsed casts without a boundary check or explicit SAFETY/INVARIANT rationale).
 - **Useful comments and documentation:** explain why, constraints, invariants, non-obvious trade-offs, or external contracts. Do not narrate obvious code or keep commented-out implementations; follow the project’s public API documentation convention.
 - **No unjustified dead code:** do not add unused branches, helpers, dependencies, flags, exports, or compatibility paths. Remove dead code in the owned change surface when proof is sufficient; do not expand scope into speculative cleanup.
-- **Behavior-focused tests:** prove public behavior, boundaries, errors, and regressions without coupling tests unnecessarily to private implementation structure. Apply the shared ZOMBIES heuristic when the behavior is non-trivial. Reject cosmetic tests (assertionless, tautological, or over-mocked), whole-module mocking where a dependency seam works, wall-clock timer/sleep flakiness (prefer fake clocks or injected seams), framework/runtime trivia, and type-redundant assertions on already statically typed internal values (`skills/references/code-and-test-tidy-playbook.md`).
+- **Behavior-focused tests:** prove public behavior, boundaries, errors, and regressions without coupling tests unnecessarily to private implementation structure. Apply the shared ZOMBIES heuristic when the behavior is non-trivial. Reject cosmetic tests (assertionless, tautological, or over-mocked), whole-module mocking where a dependency seam works, wall-clock timer/sleep flakiness (prefer fake clocks or injected seams), framework/runtime trivia, type-redundant assertions on already statically typed internal values (`skills/references/code-and-test-tidy-playbook.md`), and committed `.only` focus filters or unjustified `.skip` / disabled unit tests (`disabled_or_focused_tests`). In test-first workflows, verify the failing test fails for the right behavioral reason before implementing; if an existing test is wrong, state why explicitly before editing it.
 - **Production-Ready Finish:** remove unresolved implementation/content placeholders, commented-out alternatives, debug scaffolding, generated clutter, accidental duplication, and misleading temporary names from the owned surface. Consolidate duplicated knowledge at its canonical boundary when the abstraction is evidenced. Any intentional temporary path must be a deliberately accepted follow-up with an owner, bounded risk, removal criterion, and proof path; it is never silently called complete.
 
 ## Domain Identifier Gate

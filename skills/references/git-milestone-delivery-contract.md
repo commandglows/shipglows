@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: git-milestone-delivery-contract
@@ -62,6 +62,7 @@ Before crossing a milestone boundary:
 - inspect the staged diff and exclude every unrelated or pre-existing path
 - scan the staged scope for suspected secrets or sensitive data
 - on substantive code milestones (or when `shipglows_data/memory/` exists), run `python -m tools.zone_memory check --project-root <dir> --path <staged...>` (`skills/references/zone-memory-and-impact-gate.md`) and stop on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`)
+- include any same-commit `CLAUDE.md` `## Failure Log` / scoped `guidance` memory rule or navigation-map lookup row captured during the slice in the milestone commit, and note it in the milestone summary
 - create one non-interactive commit with an accurate project-conventional subject
 - push the current branch to its configured unambiguous upstream without force
 - reconcile the validated slice into the canonical integration branch when it is on a temporary branch and integration is mechanically safe

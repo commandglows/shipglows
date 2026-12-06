@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-12-02"
 updated: "2026-12-06"
@@ -87,8 +87,8 @@ python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [
 Apply zero-tolerance scrutiny to newly introduced items surfaced on production or test paths:
 - Unacknowledged `blocking` zone invariants or mutated blocking memory files (`P0 Blocker` unless explicitly human-overridden via `--override id=reason`)
 - Structural regressions (`nesting`, `bumps`, `bool_ops`, `lines`, `cc`) without simplification payoff
-- Leftover `stubs`, unguarded `panics`/escape hatches, and `silent_fallbacks`
-- Low-evidence signals (`unsafe_type_bypasses`, `quadratic_accumulators`, `cosmetic_tests`, `module_mocking`, `flaky_timer_tests`, `type_redundant_tests`)
+- Leftover `stubs`, unguarded `panics`/escape hatches, `silent_fallbacks`, and `log_and_swallow`
+- Low-evidence signals (`unsafe_type_bypasses` including `unjustified_ts_expect_error`/`explicit_any_annotation`, `quadratic_accumulators`, `cosmetic_tests`, `module_mocking`, `flaky_timer_tests`, `type_redundant_tests`, `disabled_or_focused_tests`)
 
 ## Phase 2 — Six-Surface Adversarial Attack Matrix
 
@@ -96,9 +96,9 @@ Actively try to break the diff across six concrete surfaces on the touched chang
 
 1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`).
 2. **Security, trust & data boundaries:** load `skills/references/owasp-application-security-awareness.md` (which conditionally loads the stack vulnerability-class checklist) on security-relevant diffs; try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, email-keyed entitlement claims, missing server-side AI/API quotas or paywalls, unrevoked long-lived API/agent tokens after cancellation or account deletion, Git/CLI/OAuth option (`--`) and path-traversal/symlink injection, SSRF & server-token confused deputy, stored XSS in admin/CMS fields and auto-loaded remote images, unsigned webhooks or unverified Mollie payment callbacks, fail-open Android Keystore/secure-storage catches or blanket `deleteAll()`/`resetOnError`, incomplete JSON diagnostic redaction, third-party trackers or missing `Referrer-Policy: no-referrer` on sensitive routes, workflow-global CI secrets/SSH keys, and unpinned MCP runners.
-3. **Silent failures & type/contract lies:** try triggering swallowed exceptions, empty/default returns masking errors, chained or unparsed type casts hiding runtime shape mismatches, and broken schemas, APIs, or immutable domain codes across linked consumers.
-4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, wall-clock sleep/timer flakiness (`flaky_timer_tests`), framework/runtime trivia, `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`), and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
-5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths. Flag unverified tail-latency (`p95`/`p99`), error-rate, or saturation regressions lacking pinned multi-run median evidence (`skills/references/sla-slo-sli-quality-gates.md`).
+3. **Silent failures & type/contract lies:** try triggering swallowed exceptions, `catch { console.log }` `log_and_swallow`, empty/default returns masking errors, `5xx` server errors masked as friendly `200`, missing correlation context (`requestId`, `userId`, `entityId`), chained or unparsed type casts, hand-duplicated types drifting from schemas, edited already-applied DB migrations, and broken schemas, APIs, or immutable domain codes across linked consumers.
+4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, wall-clock sleep/timer flakiness (`flaky_timer_tests`), framework/runtime trivia, `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`), committed `.only`/unjustified `.skip` unit tests (`disabled_or_focused_tests`), unexplained assertion rewrites, and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
+5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), in-memory filtering/sorting of DB rows, `SELECT *`, missing pagination defaults/hard caps, missing same-migration indexes or `EXPLAIN ANALYZE` on >10k-row data reads, N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths. Flag unverified tail-latency (`p95`/`p99`), error-rate, or saturation regressions lacking pinned multi-run median evidence (`skills/references/sla-slo-sli-quality-gates.md`).
 6. **Scope, cohesion & docs/governance drift:** check for absorbed unrelated dirty files, leftover debug/placeholder code, premature single-use abstractions, stale mapped docs (`code-docs-map.md`), or completion claims exceeding actual proof.
 
 ## Phase 3 — Findings Contract & `Adversarial Review Gate`
@@ -108,7 +108,7 @@ Exclude pure style or subjective nitpicks. Every finding requires concrete break
 - **Severity:** `P0 Blocker` (crash, security/tenant breach, data loss, silent corruption, broken invariant) | `P1 High` (likely edge-case bug, silent fallback, unjustified type bypass, O(n²) hotspot, cosmetic/unproven test, scope/doc lie) | `P2 Medium` (bounded maintainability or structural regression worth addressing).
 - **Target & exact span:** `symbol` and `file:line-line`.
 - **Failure mechanism:** exact input, state, or execution sequence that breaks the code.
-- **One deterministic action:** e.g., `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, `mutate-local-accumulator`, or exact owner route.
+- **One deterministic action:** e.g., `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `remove-test-filter-or-justify`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, `mutate-local-accumulator`, or exact owner route.
 
 ### Transparent `Dismissed / Considered & Rejected` (`Écarté (et pourquoi)`) Ledger
 

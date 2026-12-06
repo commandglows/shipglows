@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.19.0"
+artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-08-13"
-updated: "2026-10-19"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: universal-mutation-plan-approval
@@ -138,7 +138,7 @@ A displayed fast validation or full plan remains the current pending proposal un
 
 Authority covers only the clear bounded actions and targets contained in the request, the displayed fast action/target/safety guarantee, or the full objective/scope/actions/proof path. If execution discovers a material expansion, unbounded target set, new directional choice, or change to behavior, risk, data, permissions, destructive effects, external state, or validation strategy, stop before that change, present the newly appropriate fast validation or replacement full plan, and obtain new explicit approval.
 
-Routine implementation details inside the approved scope do not require repeated approval. Destructive, privileged, production, credential, billing, publication, and irreversible actions keep their stricter existing gates in addition to this one.
+Routine implementation details inside the approved scope do not require repeated approval; changing a public API shape, DB schema, or shared cross-surface contract is a material contract change requiring explicit scope or confirmation rather than silent absorption. Note spotted adjacent out-of-scope defects in the summary; do not fix them unprompted. Destructive, privileged, production, credential, billing, publication, and irreversible actions keep their stricter existing gates in addition to this one.
 
 ## Approved chantier continuation
 

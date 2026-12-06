@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.3.0"
+artifact_version: "2.4.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 010-sg-technical
 scope: performance-audit-playbook
@@ -370,6 +370,14 @@ Load `web-image-performance-contract.md` and `web-typography-contract.md` when i
 ---
 
 ### PHASE 4: DATA AND CONVEX BACKEND
+
+#### 4.0 SQL / Relational & REST API Query Hygiene
+- [ ] Filter, sort, aggregate, and paginate in SQL; never pull unbounded rows into app memory to filter or sort
+- [ ] Every list endpoint enforces a pagination default plus a hard max limit cap (e.g. default 25, hard max 100); no unbounded `SELECT`
+- [ ] Select only needed columns (no `SELECT *` in repo queries) and prevent N+1 via join or batch
+- [ ] Keep migrations append-only and ship supporting indexes for new query patterns in the same migration
+- [ ] Run `EXPLAIN ANALYZE` and include the query plan in the summary when queries touch or can exceed ~10k rows
+- [ ] Complete an explicit end-of-feature **data-read performance pass** against declared or proposed internal latency budgets (`p95 <= 200ms` hypothesis per `sla-slo-sli-quality-gates.md`) and report what was checked
 
 #### 4.1 Query shape
 - [ ] Every filtered read uses `withIndex` on an index declared in `schema.ts`; no `.filter()` scans on growing tables

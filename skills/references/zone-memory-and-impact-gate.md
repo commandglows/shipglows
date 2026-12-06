@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-05"
+updated: "2026-12-06"
 status: active
 source_skill: 301-sg-context
 scope: zone-memory-and-impact-gate
@@ -78,6 +78,14 @@ Run `python -m tools.zone_memory check --project-root <root>` (or the `precommit
 - **Checkpoints, fixes & review:** `implementation-excellence-preflight.md` (Phase 3), `102-sg-start`, `106-sg-fix`, and `adversarial-code-review-playbook.md` run `tools/zone_memory.py check` to catch unacknowledged blocking invariants and verify surfaced dependents/routes.
 - **Verification, closure & shipping:** `103-sg-verify`, `001-sg-build`, `104-sg-end` (`docs_to_align`), `005-sg-ship`, and `git-milestone-delivery-contract.md` enforce `verdict!=blocked` (unless explicitly human-overridden via `--override id=reason`) before verified closure, milestone commits, or pushes.
 - **Post-chantier reflection:** `104-sg-end` (outside `summary-only`) and `011-sg-pilotage review` run read-only `python -m tools.zone_memory reflect-candidates` to surface non-overlapping `guidance` candidates (keeping `blocking` creation operator-confirmed).
+
+### Same-Commit Failure Capture (Continuous Lightweight Loop)
+
+- Whenever an ordinary edit, fix, or slice hits a real mistake, operator correction, or undocumented repo trap (not only at formal `104-sg-end` closure), append **one imperative repo-specific line in the same commit**:
+  - repo-wide operational/command traps go in `CLAUDE.md` `## Failure Log` (staying within the `<= 500` lines / `<= 12,000` chars cap);
+  - module-scoped constraints or ruled-out paths go into `<project-root>/shipglows_data/memory/<slug>.md` as a `guidance` entry (`python -m tools.zone_memory add --severity guidance ...` after checking overlaps; `blocking` invariants still require explicit operator confirmation).
+- Mention any newly captured rule or invariant explicitly in the work/milestone summary.
+- When locating a recurring entrypoint, contract, or schema required searching across multiple files, add one lookup row to `Where Things Live` / `context.md` / `code-docs-map.md` in the same commit.
 
 ## Reporting
 

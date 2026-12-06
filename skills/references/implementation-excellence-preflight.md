@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.10.0"
 project: ShipGlows
 created: "2026-08-21"
 updated: "2026-12-06"
@@ -91,6 +91,8 @@ For any UI, layout, component, theme, motion, interaction, responsive, or visual
 - record the functional justification for presentation-layer JavaScript and keep its client-owned behavior as small as practical; framework convenience, visual novelty, or library availability alone does not pass the gate
 - prove content visibility with failed or disabled JavaScript/animation initialization on public and product-critical pages when applicable; build success or source inspection alone does not prove this fallback
 - keep reusable state and domain decisions outside screen-specific presentation code when that improves reuse and proof
+- keep presentation views free of direct networking or business logic, and keep heavy work off the main/UI thread (lazy/virtualized lists for growing collections, downsampled/appropriately sized images)
+- map every backend/domain error code exhaustively to specific, actionable copy (cause + concrete next step; never generic `"Something went wrong"` catch-all alerts) and a real recovery action; keep UI strings in localization files using consistent sentence case for buttons and labels
 - for stateful, temporal, session-based, continuously interactive, Rive-driven, or 3D-driven UI, load `interactive-state-transition-contract.md`; implement product-semantic state separately from renderer/provider flags and prove material transitions and temporal invariants rather than only static states
 
 Load the design-system token contract directly from the activating skill and apply its drift scan to changed UI files. A local component or raw literal is not justified merely because it is faster.
@@ -100,10 +102,13 @@ Load the design-system token contract directly from the activating skill and app
 For any API, persistence, synchronization, authentication, authorization, job, webhook, migration, or privileged surface:
 
 - validate untrusted input at the authoritative boundary and keep errors actionable without leaking sensitive data
+- follow contract-first order (`packages/contracts/` or shared schemas -> server -> client) with runtime/API types inferred directly from schemas (never hand-written duplicate types alongside schemas), and keep route/transport handlers free of direct DB queries (`route -> service -> repo` where backend layering applies)
 - enforce authentication, authorization, tenant/resource ownership, and data isolation server-side; client checks are UX only
 - reason explicitly about stale writes, duplicate delivery, replay, races, ordering, transactions, idempotence, retries, and partial failure where applicable
 - preserve deterministic error behavior, recovery/rollback, observability, auditability, and safe defaults
-- make schema and data migrations additive, bounded, recoverable, backward-compatible for the declared window, and proven before destructive retirement
+- fail loudly with zero empty `catch` or `catch { console.log }` / `print` `log_and_swallow`; throw typed domain/app errors with stable machine-readable codes and a consistent error envelope (`{ error: { code, message, details? } }`), return HTTP `422` with structured schema issue details on validation failures, keep unexpected server failures as `5xx` (never mask as friendly `200`), and emit structured redacted logs with correlation context (`requestId`, `userId`, `entityId`, never bare strings)
+- make schema and data migrations additive, strictly append-only (never edit an already-applied migration), bounded, recoverable, backward-compatible for the declared window, and proven before destructive retirement, shipping indexes supporting new query patterns in the same migration
+- filter, sort, aggregate, and paginate in the database (never pull rows into app memory to filter/sort), enforce default pagination limits plus hard max caps on every list endpoint (no unbounded `SELECT`), select only needed columns (no `SELECT *` in repo queries), prevent N+1, and run an explicit end-of-feature **data-read performance pass** (query shape, indexes, `EXPLAIN ANALYZE` / query plan when tables can exceed ~10k rows, latency vs declared or proposed internal `p95 <= 200ms` hypothesis) reporting what was checked
 - keep secrets and privileged operations out of clients, logs, generated artifacts, and user-facing diagnostics
 - fail closed on auth, app-lock, Keystore, and secure-storage verification errors (never unlock on catch or call blanket `deleteAll()`/`resetOnError: true` in shared packages)
 - verify live account existence and active entitlements on long-lived API/agent tokens, and enforce atomic server-side quotas and paywalls before calling paid APIs
@@ -118,7 +123,8 @@ Load the OWASP contract directly for internet-facing or privileged work. No pass
 - Inspect existing abstractions before adding one. Reuse canonical knowledge, follow DRY/AHA and the Rule of Three, and avoid both copy-paste drift and speculative generalization.
 - Keep configuration validated, least-privileged, reproducible, observable, and free of embedded secrets. Infrastructure changes retain rollback and environment-boundary proof.
 - Apply the clean-code contract to all authored code: intent, cohesion, controlled complexity, explicit side effects, behavior-focused tests, no dead/debug residue, and production-ready finish.
-- Keep changed code free of newly introduced stubs, silent fallbacks, unjustified type bypasses, quadratic accumulator copies, cosmetic or whole-module-mocked tests, wall-clock `flaky_timer_tests`, framework trivia, and `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`).
+- Write strict from the start (never author loose/untyped code to patch later): keep strict TypeScript compiler flags active (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax` where supported), reject direct `: any`, unjustified `as`/`!` casts, and `@ts-expect-error` without an upstream issue reference; apply ubiquitous project domain vocabulary (`Concept | Use | Never`), standardized CRUD verbs (`create`/`get`/`list`/`update`/`delete`), and assertion booleans (`is`/`has`/`can`); avoid unprompted new files/folders at repository root.
+- Keep changed code free of newly introduced stubs, silent fallbacks, `log_and_swallow`, unjustified type bypasses (`unjustified_ts_expect_error`, `explicit_any_annotation`), quadratic accumulator copies, cosmetic or whole-module-mocked tests, wall-clock `flaky_timer_tests`, framework trivia, `type_redundant_tests` on statically typed internals, and `disabled_or_focused_tests` (`.only` / unjustified `.skip`) (`skills/references/code-and-test-tidy-playbook.md`).
 - Lock high-risk domain, state, ledger, or boundary invariants as protected executable laws (with property/oracle checks and an explicit checked-vs-unchecked proof boundary per `skills/references/executable-invariants-and-property-testing.md`); never weaken a law assertion to make implementation pass.
 
 ## Phase 2 — Reclassify During Implementation
@@ -131,7 +137,7 @@ Prefer existing shared authority over a local workaround. When an exception is g
 
 Re-run every applicable gate against the actual diff, not the initial intention. Retain an `Implementation Excellence Gate` verdict covering:
 
-`classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations · shared boundaries/DRY · focused proof`
+`classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations/data-read perf pass · shared boundaries/DRY · focused proof`
 
 Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` when security-relevant surfaces change, and `python -m tools.zone_memory check --project-root <root>` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before completion.
 

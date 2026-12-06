@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "2.6.0"
+artifact_version: "2.7.0"
 project: ShipGlows
 created: "2026-05-05"
-updated: "2026-09-05"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: skill-question-contract
@@ -79,10 +79,10 @@ still apply. Material expansion requires its own authority; silence is no answer
 Proceed when the safe default is clear, in scope, reversible or low-risk,
 compatible with project truth and best practices, and verifiable in this run.
 Ask for operator-owned missing truth affecting behavior, scope, business promise,
-audience, public claims, SEO, legal posture, cost, architecture, providers,
+audience, public claims, SEO, legal posture, cost, architecture, public API shape, DB schema, shared cross-surface contracts, providers,
 security/privacy, retention, auth/tenant/permissions, money, destructive effects,
 deployment, staging, release, closure, ship risk or confidence in proof.
-Never invent a target/default; report assumptions only if they affect trust or review.
+Never invent a target/default; list any unresolved assumption affecting behavior, review, or trust explicitly at the top of the summary.
 
 Recommend the fastest, simplest path meeting the accepted product, architecture,
 safety, performance and maintainability floor. Preserve trust, reversibility,

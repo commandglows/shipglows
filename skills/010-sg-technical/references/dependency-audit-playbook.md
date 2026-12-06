@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-17"
 updated: "2026-12-06"
@@ -157,6 +157,12 @@ For each vulnerability found:
 - [ ] Exact-pinned MCP runners (no unpinned `npx -y`, `uvx`, or `@latest`) and job-scoped CI secrets/SSH deploy keys
 - [ ] Dependency release-age cooldown configured (`minimumReleaseAge`, `exclude-newer`, or Dependabot/Renovate cooldown)
 - [ ] Security-motivated `overrides` / `resolutions` are still necessary and documented
+
+#### New-Dependency Vetting Bar
+
+- [ ] Check and state before adopting a new dependency: healthy adoption (e.g. >100k weekly downloads on npm or equivalent ecosystem maturity), recent release (<6 months), and >1 maintainer (or recognized official organization)
+- [ ] **Sensitive-domain ban:** refuse single-maintainer or freshly published packages for **auth, cryptography, networking, or file I/O** without explicit operator approval
+- [ ] Do not add a package for what the standard library, platform primitives, or an existing dependency already provides; never add a dependency as a side effect of another task; never pin to `latest`/`*` (pin exact versions where standard, or caret + committed lockfile where stack policy mandates it such as Flutter `FE-DEP-1`)
 
 ---
 

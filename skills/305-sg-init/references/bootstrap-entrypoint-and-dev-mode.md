@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.1"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-03"
 updated: "2026-12-06"
@@ -27,7 +27,7 @@ next_step: "/103-sg-verify compact monolithic skill references"
 
 # Bootstrap Entry Point And Development Mode
 
-Detect framework/runtime/package manager/UI/CSS/content/i18n/auth/backend/storage/hosting/payment from actual project files. Create or update `CLAUDE.md` only after confirmation; it records project overview, commands, architecture, conventions, and development mode. Product delivery posture belongs only in canonical business context. If absent, `SHIPGLOWS.md` may carry the development-mode section.
+Detect framework/runtime/package manager/UI/CSS/content/i18n/auth/backend/storage/hosting/payment from actual project files. Create or update `CLAUDE.md` (from `templates/project_claude.md`) and `AGENT.md` (from `templates/agent_entrypoint.md`) only after confirmation; `CLAUDE.md` records project overview, `Where Things Live` lookup table, commands, contract/coding constraints, `## Failure Log`, and development mode while staying `<= 500` lines and `<= 12,000` chars (`tools/audit_project_governance_topology.py`). Product delivery posture belongs only in canonical business context. If absent, `SHIPGLOWS.md` may carry the development-mode section. Do not add unprompted files or folders at the repository root.
 
 Choose `local`, `vercel-preview-push`, or `hybrid` from the real validation surface. Record hosting, preview source, production URL, observability, diagnostics/log-copy ownership, review date and explicit unknowns. For Vercel, load `skills/references/vercel-cost-conscious-operations.md` and record plan, build-machine policy, concurrency policy, spend posture, and preview protection without reading or storing secrets. Default to Hobby portability, Standard builds, and one active build per branch; a Pro declaration may exist for private organization repository deployment, commercial compliance, or Pro-included capabilities, and bootstrap records Tier 1/Tier 2 opportunities without mutating billing or add-ons. Bootstrap records intent and observed evidence but never enables billing, add-ons, builds, firewall rules, protection, or account settings. A runtime project needs Sentry and safe diagnostics unless it documents the strict static-site exception. Do not leave pipe-delimited placeholders.
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-06-30"
-updated: "2026-07-13"
+updated: "2026-12-06"
 status: active
 source_skill: 900-shipglows-core
 scope: governed-project-rules
@@ -85,7 +85,10 @@ Root `archive/`, `bugs/`, `docs/`, `specs/`, `research/`, `BUGS.md`, and `TEST_L
 - Do not patch duplicated surfaces first when the source of truth is known.
 - If code and docs diverge, the code wins temporarily and the canonical doc must be corrected in the same workstream or with an explicit no-impact justification.
 - `AGENT.md` is the fast routing entrypoint, not the place to duplicate the whole corpus.
-- `CLAUDE.md` holds execution constraints and critical coding rules, not the whole project map.
+- `CLAUDE.md` holds execution constraints, critical coding rules, and repo-specific `## Failure Log` entries, not the whole project map.
+- **Root instruction budget (client repos):** keep root `AGENT.md` and `CLAUDE.md` concise (`<= 500` lines and `<= 12,000` normalized chars each, verified by `tools/audit_project_governance_topology.py`); move bulky workflows, specs, and matrices into `shipglows_data/` behind pointers.
+- **Root cleanliness:** do not add unprompted files or folders at the repository root outside allowlisted entrypoints (`AGENT.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `CHANGELOG.md`, `ENVIRONMENT.md`), `shipglows_data/`, and declared workspace/surface roots.
+- **Self-maintaining lookup maps:** if an agent had to search across multiple files for a recurring entrypoint, schema, or contract that belongs in `Where Things Live` / `context.md` / `code-docs-map.md`, add that lookup row in the same commit.
 
 ## Monorepo Rules
 

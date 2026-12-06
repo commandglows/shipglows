@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: "shipglows"
 created: "2026-06-10"
 updated: "2026-12-06"
@@ -118,7 +118,8 @@ When classified `direct`:
 - re-read trackers immediately before edits
 - run relevant checks and at least one user-story sanity check
 - for non-trivial logic, parser, state, ledger, or concurrency defects, apply `skills/references/executable-invariants-and-property-testing.md` proportionally: never weaken existing invariant/law assertions, and pin any shrunk counterexample plus deterministic seed as a permanent regression test
-- on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, plus `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` on security-relevant diffs, and `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), stopping on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`), checking impacted dependents/routes, and verifying the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, unjustified type bypasses, quadratic accumulators, cosmetic/module-mocked tests, wall-clock `flaky_timer_tests`, or internal `type_redundant_tests`
+- on substantive code repairs, run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, plus `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` on security-relevant diffs, and `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) paired with a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), stopping on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`), checking impacted dependents/routes, and verifying the fix does not regress complexity/nesting or introduce stubs, silent fallbacks, `log_and_swallow`, unjustified type bypasses (`unjustified_ts_expect_error`, `explicit_any_annotation`), quadratic accumulators, cosmetic/module-mocked tests, wall-clock `flaky_timer_tests`, internal `type_redundant_tests`, or `disabled_or_focused_tests`
+- when the repair uncovers a reusable repo trap or undocumented constraint, append one imperative rule in `CLAUDE.md` `## Failure Log` (or a scoped `guidance` entry in `shipglows_data/memory/` per `skills/references/zone-memory-and-impact-gate.md`) in the same commit and mention it in the summary
 - append a Fix Attempts row
 - if two consecutive attempts fail under the same root-cause hypothesis, trigger the `premise_challenged` circuit breaker per `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`) and challenge the premise before attempt 3
 - keep status `fix-attempted` until retest evidence exists
