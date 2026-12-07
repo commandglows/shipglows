@@ -342,6 +342,115 @@ class PrePushGateTests(unittest.TestCase):
             else:
                 os.environ[gate.BYPASS_ENV] = prev
 
+    def test_security_gate_blocks_secrets_convex_idor_and_sql_rls_and_supports_delta_suppression(self) -> None:
+        bare = self._make_bare("sec-origin")
+        repo = self.root / "sec_app"
+        _init_git_repo(repo, with_origin=True, bare_remote=bare)
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        # Pre-existing legacy secret committed on main earlier -> should not block unrelated later push
+        legacy_key_val = "PreExisting" + "Key" + "123456"
+        (repo / "src").mkdir(parents=True, exist_ok=True)
+        (repo / "src" / "legacy.ts").write_text(
+            f'export const LEGACY_MASTER_KEY = "{legacy_key_val}";\nexport const v = 1;\n',
+            encoding="utf-8",
+        )
+        _git(repo, "add", "src/legacy.ts")
+        _git(repo, "commit", "-m", "legacy baseline")
+        _git(repo, "push", "origin", "main")
+        remote_sha = _git(repo, "rev-parse", "HEAD")
+
+        # 1. Doc-only push passes without blocking
+        (repo / "docs").mkdir(parents=True, exist_ok=True)
+        (repo / "docs" / "notes.md").write_text("clean doc update\n", encoding="utf-8")
+        _git(repo, "add", "docs/notes.md")
+        _git(repo, "commit", "-m", "docs")
+        doc_sha = _git(repo, "rev-parse", "HEAD")
+        rc, _ = gate.run_check(
+            repo,
+            ref_lines=[("refs/heads/main", doc_sha, "refs/heads/main", remote_sha)],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc, 0)
+
+        # 2. Unrelated clean edit on legacy.ts does NOT fail on pre-existing finding (delta check)
+        (repo / "src" / "legacy.ts").write_text(
+            f'export const LEGACY_MASTER_KEY = "{legacy_key_val}";\nexport const v = 2;\n',
+            encoding="utf-8",
+        )
+        _git(repo, "add", "src/legacy.ts")
+        _git(repo, "commit", "-m", "clean line update")
+        delta_sha = _git(repo, "rev-parse", "HEAD")
+        rc, errs = gate.run_check(
+            repo,
+            ref_lines=[("refs/heads/main", delta_sha, "refs/heads/main", remote_sha)],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc, 0, errs)
+
+        # 3. Tracked .env + hardcoded ENCRYPTION_KEY + Convex v.id without auth + SQL missing RLS -> blocked
+        secret_sentinel = "PushSecretSentinelKey9988"
+        (repo / ".env").write_text("KEY=123\n", encoding="utf-8")
+        (repo / "src" / "crypto.ts").write_text(
+            f'export const ENCRYPTION_KEY = "{secret_sentinel}";\n',
+            encoding="utf-8",
+        )
+        (repo / "convex").mkdir(parents=True, exist_ok=True)
+        (repo / "convex" / "keys.ts").write_text(
+            "export const getKey = query({\n  args: { id: v.id('keys') },\n  handler: async (ctx, args) => ctx.db.get(args.id),\n});\n",
+            encoding="utf-8",
+        )
+        (repo / "supabase" / "migrations").mkdir(parents=True, exist_ok=True)
+        (repo / "supabase" / "migrations" / "001.sql").write_text(
+            "CREATE TABLE public.keys (id uuid PRIMARY KEY);\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", ".env", "src/crypto.ts", "convex/keys.ts", "supabase/migrations/001.sql")
+        _git(repo, "commit", "-m", "bad push")
+        bad_sha = _git(repo, "rev-parse", "HEAD")
+
+        rc, errs = gate.run_check(
+            repo,
+            ref_lines=[("refs/heads/main", bad_sha, "refs/heads/main", remote_sha)],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc, 1)
+        joined = "\n".join(errs)
+        self.assertIn("tracked sensitive file in push: .env", joined)
+        self.assertIn("client_exposed_secret_or_encryption_key", joined)
+        self.assertIn("convex_public_id_without_auth", joined)
+        self.assertIn("missing_rls_on_exposed_table", joined)
+        self.assertNotIn(secret_sentinel, joined)
+
+        # 4. Extract fingerprint from error line and verify `# sg-security-ok: [fp:<hash>] <reason>` unblocks
+        crypto_err = [e for e in errs if "src/crypto.ts" in e][0]
+        fp = crypto_err.split("fp=", 1)[1].split(" ", 1)[0]
+        _git(repo, "rm", "--cached", "-f", ".env")
+        (repo / ".env").unlink()
+        (repo / "src" / "crypto.ts").write_text(
+            f'export const ENCRYPTION_KEY = "{secret_sentinel}"; // sg-security-ok: [fp:{fp}] reviewed test fixture\n',
+            encoding="utf-8",
+        )
+        (repo / "convex" / "keys.ts").write_text(
+            "export const getKey = query({\n  args: { id: v.id('keys') },\n  handler: async (ctx, args) => {\n    const id = await ctx.auth.getUserIdentity();\n    const doc = await ctx.db.get(args.id);\n    if (!doc || doc.userId !== id?.subject) throw new Error('denied');\n    return doc;\n  },\n});\n",
+            encoding="utf-8",
+        )
+        (repo / "supabase" / "migrations" / "001.sql").write_text(
+            "CREATE TABLE public.keys (id uuid PRIMARY KEY, user_id uuid);\nALTER TABLE public.keys ENABLE ROW LEVEL SECURITY;\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", "src/crypto.ts", "convex/keys.ts", "supabase/migrations/001.sql")
+        _git(repo, "commit", "--amend", "-m", "fixed push")
+        fixed_sha = _git(repo, "rev-parse", "HEAD")
+
+        rc, errs = gate.run_check(
+            repo,
+            ref_lines=[("refs/heads/main", fixed_sha, "refs/heads/main", remote_sha)],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc, 0, errs)
+        self.assertNotEqual(base_sha, fixed_sha)
+
 
 if __name__ == "__main__":
     unittest.main()

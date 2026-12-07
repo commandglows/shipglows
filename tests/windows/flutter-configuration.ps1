@@ -3,7 +3,9 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $bootstrap = Get-Content -Raw (Join-Path $root 'install-shipglows.ps1')
-if (($bootstrap -split '\r?\n' | Where-Object { $_ -match 'FlutterConfiguration' }).Count -ne 4) { throw 'Configured Flutter helper must be in archive extraction, update source, rollback and launcher copy lists.' }
+if ($bootstrap -notmatch 'ShipGlows\.RuntimeFiles\.json') { throw 'Windows bootstrap must derive runtime files from ShipGlows.RuntimeFiles.json.' }
+$runtimeFiles = Get-Content -Raw (Join-Path $root 'cli\windows\ShipGlows.RuntimeFiles.json') | ConvertFrom-Json
+if (@($runtimeFiles.windows) -notcontains 'ShipGlows.FlutterConfiguration.ps1' -or @($runtimeFiles.bin) -notcontains 'ShipGlows.FlutterConfiguration.ps1') { throw 'Configured Flutter helper must be declared in ShipGlows.RuntimeFiles.json windows and bin lists.' }
 $guard = Get-Content -Raw (Join-Path $root 'skills/references/agent-runtime-awareness.md')
 foreach ($required in @('APP-AUTH-LAUNCH-GUARD','authentication is not yet implemented','exposes no protected data','state that exception explicitly','Missing, broken or misconfigured existing auth blocks','A login screen proves only','end-to-end validation','exact remaining proof and user-only step')) {
     if (-not $guard.Contains($required)) { throw "Shared launch auth guard missing: $required" }
@@ -101,6 +103,27 @@ try {
             Expect-Blocked {Get-SgFlutterConfiguration $Fixture $settings 3010 {param($f,$a) [pscustomobject]@{ExitCode=0;Output='{broken'}}}
             $recipe.doppler.config='production'; Save-Recipe
             Expect-Blocked {Read-SgFlutterRecipe $Fixture}
+            foreach ($badKey in @('ENCRYPTION_KEY','SERVICE_ROLE_KEY','OPENAI_API_KEY','MASTER_KEY')) {
+                $badRecipe=[ordered]@{schemaVersion='shipglows.flutter-recipe.v1';configurationScript='config.py';doppler='NONE';publicDefines=@($badKey);publicEnvironment=@();requiredDefines=@();forbiddenTrueDefines=@()}
+                $badRecipe | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recipePath
+                Expect-Blocked {Read-SgFlutterRecipe $Fixture}
+            }
+            $goodPublicRecipe=[ordered]@{schemaVersion='shipglows.flutter-recipe.v1';configurationScript='config.py';doppler='NONE';publicDefines=@('CLERK_PUBLISHABLE_KEY','FREESOUND_API_KEY');publicEnvironment=@();requiredDefines=@();forbiddenTrueDefines=@()}
+            $goodPublicRecipe | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recipePath
+            Assert-Config ((Read-SgFlutterRecipe $Fixture).publicDefines.Count -eq 2) 'Legitimate public Flutter defines (CLERK_PUBLISHABLE_KEY, FREESOUND_API_KEY) were rejected.'
+            Remove-Item -LiteralPath $recipePath -Force
+            [IO.File]::WriteAllText((Join-Path $Fixture 'pubspec.yaml'),"name: public_fixture`ndependencies:`n  flutter: any")
+            $legacyDefinePath=Join-Path $Fixture 'legacy-defines.json'
+            $legacySettings=[pscustomobject]@{FlutterDevice='windows';FlutterDeviceId='windows';DartDefineFile=$legacyDefinePath}
+            foreach ($badKey in @('ENCRYPTION_KEY','SERVICE_ROLE_KEY','OPENAI_API_KEY','MASTER_KEY')) {
+                [IO.File]::WriteAllText($legacyDefinePath, (@{$badKey='secret-val'} | ConvertTo-Json -Compress))
+                Expect-Blocked {Get-SgFlutterConfiguration $Fixture $legacySettings 3010}
+            }
+            [IO.File]::WriteAllText($legacyDefinePath, (@{CLERK_PUBLISHABLE_KEY='pk_test_123';FREESOUND_API_KEY='fs_pub_123'} | ConvertTo-Json -Compress))
+            $legacyOk=Get-SgFlutterConfiguration $Fixture $legacySettings 3010
+            Assert-Config ($legacyOk.Defines['CLERK_PUBLISHABLE_KEY'] -ceq 'pk_test_123' -and $legacyOk.Defines['FREESOUND_API_KEY'] -ceq 'fs_pub_123') 'Legitimate legacy public defines were rejected.'
+            Remove-Item -LiteralPath $legacyDefinePath -Force
+            [IO.File]::WriteAllText((Join-Path $Fixture 'pubspec.yaml'),"name: fixture`ndependencies:`n  auth0_flutter: any")
             $recipe.doppler='NONE'; Save-Recipe
             $noneRecipe=Read-SgFlutterRecipe $Fixture
             Assert-Config ($noneRecipe.doppler -ceq 'NONE') 'Explicit Doppler NONE declaration was not accepted.'

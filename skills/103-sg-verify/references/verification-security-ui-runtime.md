@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-06"
+updated: "2026-12-07"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-security-ui-runtime
@@ -32,7 +32,7 @@ Use only for an applicable surface. The activation contract supplies selected sh
 
 ## Security And Data
 
-Map the actual internet-facing or privileged surface to relevant OWASP Top 10:2025 risks and ASVS v5.0.0 requirements. Pair the applicable OWASP stack class checklist with read-only `tools/security_pattern_probe.py` (`diff --base <ref> [--head <ref>]` on changed security surfaces, `scan` on security audits) as deterministic supporting evidence inside the `OWASP Security Gate`. Verify authorization/resource/tenant boundaries, input and exceptional-condition handling, integrity, secrets/logging, and residual gaps. One scan never proves complete coverage. Unproven critical security/data/workflow behavior blocks.
+Map the actual internet-facing or privileged surface to relevant OWASP Top 10:2025 risks and ASVS v5.0.0 requirements. Pair the applicable OWASP stack class checklist with read-only `tools/security_pattern_probe.py` (`diff --base <ref> [--head <ref>]` on changed security surfaces, `scan` on security audits, and `bundle-scan --auto` when built client artifacts already exist) as deterministic supporting evidence inside the `OWASP Security Gate`. Verify authorization/resource/tenant boundaries—requiring `templates/two_account_isolation_test_playbook.md` proof whenever a public route, query, mutation, or action reads or mutates a private resource by id—input and exceptional-condition handling, integrity, secrets/logging, and residual gaps. One scan never proves complete coverage. Unproven critical security/data/workflow behavior blocks.
 
 ## UI And Design System
 

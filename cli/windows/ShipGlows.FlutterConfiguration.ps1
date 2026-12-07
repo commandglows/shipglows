@@ -1,5 +1,7 @@
 # Loaded into the DevServer module; project resolvers may return PUBLIC client
 # configuration only. Doppler service credentials never enter launch artifacts.
+$script:SgForbiddenFlutterKeyPattern = '(SECRET|PASSWORD|TOKEN|PRIVATE_KEY|ENCRYPTION_KEY|CIPHER_KEY|MASTER_KEY|VAULT_KEY|SIGNING_KEY|HMAC_KEY|AES_KEY|SERVICE_ROLE|DEPLOY_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY|ANTHROPIC_API_KEY)'
+
 function Assert-SgFlutterRecipePath([string]$Path,[string]$ProjectPath) {
     $root=[IO.Path]::GetFullPath($ProjectPath).TrimEnd('\','/')
     $current=[IO.Path]::GetFullPath($Path)
@@ -30,7 +32,7 @@ function Read-SgFlutterRecipe([string]$ProjectPath) {
     foreach ($field in @('publicDefines','publicEnvironment','requiredDefines','forbiddenTrueDefines')) {
         if ($recipe.$field -isnot [array]) { throw "Flutter recipe $field must be an array." }
         foreach ($key in $recipe.$field) {
-            if ($key -isnot [string] -or $key -cnotmatch '^[A-Z][A-Z0-9_]{0,95}$' -or $key -match '(SECRET|PASSWORD|TOKEN|PRIVATE_KEY)') { throw "Flutter recipe $field contains a non-public or invalid key." }
+            if ($key -isnot [string] -or $key -cnotmatch '^[A-Z][A-Z0-9_]{0,95}$' -or $key -match $script:SgForbiddenFlutterKeyPattern) { throw "Flutter recipe $field contains a non-public or invalid key." }
         }
         if (@($recipe.$field | Select-Object -Unique).Count -ne $recipe.$field.Count) { throw "Flutter recipe $field contains duplicate keys." }
     }
@@ -150,7 +152,7 @@ function Get-SgFlutterConfiguration([string]$ProjectPath,[object]$Settings,[int]
         if ((Get-Item -LiteralPath $Settings.DartDefineFile).Length -gt 65536) { throw 'Flutter define file exceeds 64 KiB.' }
         try { $legacy = ConvertFrom-SgFlutterJson (Get-Content -LiteralPath $Settings.DartDefineFile -Raw) } catch { throw 'Flutter define file is not valid JSON.' }
         $allowed = @($legacy.PSObject.Properties.Name)
-        if (@($allowed | Where-Object { $_ -match '(SECRET|PASSWORD|TOKEN|PRIVATE_KEY)' }).Count -gt 0) { throw 'Flutter defines may not contain service secrets.' }
+        if (@($allowed | Where-Object { $_ -match $script:SgForbiddenFlutterKeyPattern }).Count -gt 0) { throw 'Flutter defines may not contain service secrets.' }
         $defines = ConvertTo-SgPublicFlutterMap $legacy $allowed 'defines'
         foreach ($key in $defines.Keys) { if ($key -match '(AUTH_BYPASS|OPEN_ACCESS)' -and $defines[$key] -eq 'true') { throw 'A normal Flutter launch cannot enable an authentication bypass.' } }
     }

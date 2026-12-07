@@ -9,6 +9,7 @@ Prevents broken GitHub CI and Vercel deployments before `git push` by enforcing:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import os
 import re
@@ -17,6 +18,14 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
+
+if __package__ in (None, ""):
+    _repo_root = str(Path(__file__).resolve().parents[1])
+    if _repo_root not in sys.path:
+        sys.path.insert(0, _repo_root)
+
+from tools import pre_commit_security_gate as pre_commit_sec
+from tools import security_pattern_probe as sec_probe
 
 ENGINE_DIR_TO_REPO: dict[str, str] = {
     "shipglows-app-engine": "app-engine",
@@ -619,6 +628,85 @@ def _check_python_files(
     return []
 
 
+def _resolve_security_diff_range(
+    repo_root: Path, ref_lines: list[tuple[str, str, str, str]]
+) -> tuple[str | None, str | None]:
+    active = [item for item in ref_lines if item[1] != ZERO_SHA]
+    if len(active) == 1:
+        _, local_sha, _, remote_sha = active[0]
+        if remote_sha != ZERO_SHA:
+            return remote_sha, local_sha
+        base = _default_base_ref(repo_root)
+        if base and base != local_sha:
+            return base, local_sha
+        return None, local_sha
+    return None, None
+
+
+def _check_security_on_changed_files(
+    repo_root: Path,
+    changed_files: list[str],
+    ref_lines: list[tuple[str, str, str, str]],
+) -> list[str]:
+    if not changed_files:
+        return []
+
+    errors: list[str] = []
+    for rel in changed_files:
+        if pre_commit_sec.is_sensitive_filename(rel):
+            errors.append(
+                f"[security] tracked sensitive file in push: {rel} — "
+                "remove from Git history/commit or move to Doppler/SOPS."
+            )
+
+    scannable = [rel for rel in changed_files if sec_probe._is_any_candidate(rel)]
+    if not scannable:
+        return errors
+
+    base_ref, head_ref = _resolve_security_diff_range(repo_root, ref_lines)
+    for rel in scannable:
+        if head_ref is not None:
+            cur_text = sec_probe._git_show_text(repo_root, head_ref, rel)
+        else:
+            cur_file = repo_root / rel
+            if cur_file.is_symlink() or not cur_file.is_file():
+                continue
+            if not cur_file.resolve().is_relative_to(repo_root):
+                continue
+            cur_text = sec_probe._read_candidate_text(cur_file, rel, None)
+
+        if cur_text is None:
+            continue
+
+        cur_findings, _ = sec_probe.scan_file_text(rel, cur_text)
+        if base_ref is not None:
+            base_text = sec_probe._git_show_text(repo_root, base_ref, rel)
+            if base_text is not None:
+                base_findings, _ = sec_probe.scan_file_text(rel, base_text)
+                base_counts: Counter[tuple[str, str, int, str | None]] = Counter(
+                    (f.path, f.signal, f.owasp_class, f.sub_signal) for f in base_findings
+                )
+                filtered_cur = []
+                for item in cur_findings:
+                    key = (item.path, item.signal, item.owasp_class, item.sub_signal)
+                    if base_counts[key] > 0:
+                        base_counts[key] -= 1
+                        continue
+                    filtered_cur.append(item)
+                cur_findings = filtered_cur
+
+        for item in cur_findings:
+            if item.severity not in {"critical", "high"}:
+                continue
+            sub = f" ({item.sub_signal})" if item.sub_signal else ""
+            errors.append(
+                f"[security] [{item.severity}] {item.signal}{sub} {item.path}:{item.start_line} "
+                f"| fp={item.fingerprint} (Class {item.owasp_class}/{item.top10}) -> {item.action} "
+                f"(false positive: `# sg-security-ok: [fp:{item.fingerprint}] <reason>`)"
+            )
+    return errors
+
+
 def run_check(
     repo_root: Path,
     ref_lines: list[tuple[str, str, str, str]] | None = None,
@@ -683,6 +771,9 @@ def run_check(
     errors.extend(_check_flutter_dart_packages(repo_root, changed_files, runner))
     errors.extend(_check_tui(repo_root, changed_files, runner))
     errors.extend(_check_python_files(repo_root, changed_files, runner))
+
+    # Gate C: Proportional security probe & tracked-secret gate on touched files
+    errors.extend(_check_security_on_changed_files(repo_root, changed_files, ref_lines or []))
 
     if errors:
         return 1, [*notes, *errors]

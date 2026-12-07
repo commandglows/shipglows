@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.11.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-06"
+updated: "2026-12-07"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -110,6 +110,7 @@ For any API, persistence, synchronization, authentication, authorization, job, w
 - make schema and data migrations additive, strictly append-only (never edit an already-applied migration), bounded, recoverable, backward-compatible for the declared window, and proven before destructive retirement, shipping indexes supporting new query patterns in the same migration
 - filter, sort, aggregate, and paginate in the database (never pull rows into app memory to filter/sort), enforce default pagination limits plus hard max caps on every list endpoint (no unbounded `SELECT`), select only needed columns (no `SELECT *` in repo queries), prevent N+1, and run an explicit end-of-feature **data-read performance pass** (query shape, indexes, `EXPLAIN ANALYZE` / query plan when tables can exceed ~10k rows, latency vs declared or proposed internal `p95 <= 200ms` hypothesis) reporting what was checked
 - keep secrets and privileged operations out of clients, logs, generated artifacts, and user-facing diagnostics
+- encrypt BYOK / user-supplied API keys strictly server-side with key versioning (never ship encryption keys or client-side decryption to browsers/mobile apps) and pair every private resource-by-id endpoint or Convex function with a two-account isolation test (`templates/two_account_isolation_test_playbook.md`)
 - fail closed on auth, app-lock, Keystore, and secure-storage verification errors (never unlock on catch or call blanket `deleteAll()`/`resetOnError: true` in shared packages)
 - verify live account existence and active entitlements on long-lived API/agent tokens, and enforce atomic server-side quotas and paywalls before calling paid APIs
 - harden CLI, Git (`--` plus ref/scheme allowlist), server path (`is_relative_to` resolved base dir), and OAuth URL launchers (strict scheme, zero shell/cmd interpolation)

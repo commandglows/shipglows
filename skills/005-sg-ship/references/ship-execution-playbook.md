@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.10.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-05"
+updated: "2026-12-07"
 status: active
 source_skill: 005-sg-ship
 scope: ship-execution
@@ -54,7 +54,7 @@ For bounded staging, enumerate explicit task-owned paths. For `all-dirty`, inspe
 
 ## Secret And Bug Gates
 
-Inspect untracked and staged candidates for unignored environment files, credentials, private keys, tokens, or equivalent sensitive material. Stop rather than partially staging an unsafe all-dirty scope.
+Inspect untracked and staged candidates for unignored environment files, credentials, private keys, tokens, or equivalent sensitive material. The Tier 1 `pre-commit` hook (`tools/pre_commit_security_gate.py` + `gitleaks`) blocks staged secrets, hardcoded encryption keys, client secret env vars, and unignored `.env`/`.pem`/`.key` files in sub-second time (bypass only via `# sg-security-ok: <reason>` or explicit `SHIPGLOWS_PRECOMMIT_BYPASS_REASON`). Stop rather than partially staging an unsafe all-dirty scope.
 
 Read `shipglows_data/workflow/bugs/*.md` as the known-bug source of truth and `shipglows_data/workflow/BUGS.md` only as optional triage context. Open only linked high-impact bug files needed to confirm scope and status; do not turn quick ship into a broad audit.
 
@@ -71,7 +71,7 @@ Stop for `blocked` unless the user explicitly accepts risk. Retain `partial-risk
 Unless `skip-check` was explicit, verify pre-push readiness before pushing:
 
 - run `python $SHIPGLOWS_ROOT/tools/pre_push_gate.py engine-refs status --repo <repo>` whenever the repo depends on sibling `shipglows-*-engine` checkouts; if an engine changed locally, push the engine first (under approval) and update `engine-refs` before pushing the consumer;
-- let `tools/pre_push_gate.py check` (via global `pre-push` hook or explicit run) verify touched Astro schemas, Dart/Flutter analyze & format, TUI typecheck/tests, and Python syntax; never bypass the hook silently (use `SHIPGLOWS_PREPUSH_BYPASS_REASON` only with explicit justification);
+- let `tools/pre_push_gate.py check` (via global `pre-push` hook or explicit run) verify touched Astro schemas, Dart/Flutter analyze & format, TUI typecheck/tests, Python syntax, tracked sensitive files, and proportional `tools/security_pattern_probe.py` checks on pushed files; never bypass the hook silently (use `SHIPGLOWS_PREPUSH_BYPASS_REASON` only with explicit justification);
 - use no extra automated check for a low-risk doc-only change outside `site/` when no focused check adds regression signal, and record that reason;
 - otherwise run focused owner checks (or a cleaned-up local verification build when build/prerender risk justifies it) without turning quick daily shipping into a full-repo release rehearsal.
 

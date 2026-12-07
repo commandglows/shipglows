@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import base64
 from collections import Counter
 from dataclasses import dataclass, field
 import hashlib
@@ -29,12 +30,25 @@ if __package__ in (None, ""):
         sys.path.insert(0, _repo_root)
 
 from tools.code_context_graph import IGNORED_PARTS, _repository_identity
+from tools.pre_commit_security_gate import (
+    FLUTTER_DEFINE_KEY_RE,
+    FLUTTER_SECRET_TERMS_RE,
+    HARDCODED_SECRET_ASSIGN_RE,
+    LIVE_TOKEN_PREFIX_RE,
+    PRIVATE_KEY_HEADER_RE,
+    SAFE_PUBLIC_KEY_SUFFIX_RE,
+    WEB_PUBLIC_ENV_VAR_RE,
+    WEB_PUBLIC_SECRET_TERMS_RE,
+    _is_placeholder_literal,
+)
 
 
 SCHEMA_VERSION = "1.1"
 SELF_REL_PATH = "tools/security_pattern_probe.py"
+SELF_REL_PATHS = frozenset({SELF_REL_PATH, "tools/pre_commit_security_gate.py"})
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
+MAX_BUNDLE_FILE_BYTES = 10 * 1024 * 1024
 MAX_FILES = 10_000
 MAX_LEDGER_EVENTS = 1_000
 
@@ -157,7 +171,7 @@ CANONICAL_REGISTRIES = {
     },
 }
 
-SUPPRESSION_RE = re.compile(r"(?:#|//|<!--)\s*sg-security-ok\s*:\s*(.*)$", re.IGNORECASE)
+SUPPRESSION_RE = re.compile(r"(?:#|//|--|<!--)\s*sg-security-ok\s*:\s*(.*)$", re.IGNORECASE)
 SUPPRESSION_FP_RE = re.compile(r"^\[fp:([0-9a-fA-F]{8,64})\]\s*(.*)$", re.IGNORECASE)
 
 # Rule scoping & indicator regexes
@@ -227,6 +241,62 @@ AUTHZ_TERMS_RE = re.compile(r"\b(?:role|admin|isAdmin|plan|entitlement|tier|acce
 CONVEX_EXPORT_RE = re.compile(r"\bexport\s+const\s+\w+\s*=\s*(?:query|mutation|action)\s*\(")
 CONVEX_CLIENT_ID_ARGS_RE = re.compile(r"\b(?:userId|clerkId|isAdmin|role|plan)\s*:")
 CONVEX_AUTH_CHECK_RE = re.compile(r"\bctx\.auth\.getUserIdentity\b")
+CONVEX_AUTH_HELPER_RE = re.compile(
+    r"\b(?:ctx\.auth\.getUserIdentity|requireAuth|assertAuthenticated|getCurrentUser|getAuthUser|getViewer|requireUser|requireViewer|requireOwner|requireMembership|assertAuthorized|ensureAuthenticated)\b"
+)
+CONVEX_OWNER_CHECK_RE = re.compile(
+    r"\b(?:userId|ownerId|clerkId|tenantId|orgId|memberId|subject|tokenIdentifier|createdBy|authorId|isAdmin|role|assertOwner|requireOwner|requireMembership|canAccess|hasAccess|belongsTo)\b"
+)
+CONVEX_VID_ARG_RE = re.compile(r"\bv\.id\s*\(")
+CONVEX_DB_LOOKUP_RE = re.compile(r"\bctx\.db\.(?:get|patch|replace|delete)\s*\(")
+
+CLIENT_FILE_PATH_RE = re.compile(
+    r"(?:^|/)(?:components|pages|islands|ui|client|web|app/lib|frontend)/",
+    re.IGNORECASE,
+)
+CLIENT_CRYPTO_API_RE = re.compile(
+    r"(?:CryptoJS\.AES\.(?:encrypt|decrypt)|crypto\.subtle\.importKey|\bencrypt\.AES\s*\(|\bEncrypter\s*\(\s*(?:encrypt\.)?AES\b)"
+)
+CLIENT_CRYPTO_KEY_WINDOW_RE = re.compile(
+    r"(?:\b(?:PUBLIC|VITE|NEXT_PUBLIC|EXPO_PUBLIC|NUXT_PUBLIC)_[A-Z0-9_]+\b"
+    r"|String\.fromEnvironment\s*\("
+    r"|(?:Key\.fromUtf8|Key\.fromBase64|CryptoJS\.enc\.\w+\.parse|TextEncoder\(\)\.encode)\s*\(\s*['\"][^'\"]{6,}['\"]"
+    r")"
+)
+CLIENT_CRYPTO_STRING_LIT_RE = re.compile(r"(['\"])([^'\"]{12,})\1")
+STATIC_CRYPTO_ALGO_LITERALS = frozenset(
+    {
+        "aes-gcm",
+        "aes-cbc",
+        "aes-ctr",
+        "aes-kw",
+        "pbkdf2",
+        "sha-256",
+        "sha-512",
+    }
+)
+
+SQL_PG_RLS_RELEVANCE_RE = re.compile(
+    r"(?:auth\.uid\s*\(|ROW\s+LEVEL\s+SECURITY|CREATE\s+POLICY|\bpublic\.[a-z_]+|SECURITY\s+DEFINER|gen_random_uuid\s*\(|uuid_generate_v4\s*\()",
+    re.IGNORECASE,
+)
+SQL_ENABLE_RLS_RE = re.compile(
+    r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:([A-Za-z_][A-Za-z0-9_]*|\"[^\"]+\")\.)?(\"?[A-Za-z_][A-Za-z0-9_]*\"?)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\b",
+    re.IGNORECASE,
+)
+SQL_CREATE_TABLE_RE = re.compile(
+    r"^\s*CREATE\s+(?:(TEMP|TEMPORARY|UNLOGGED)\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:([A-Za-z_][A-Za-z0-9_]*|\"[^\"]+\")\.)?(\"?[A-Za-z_][A-Za-z0-9_]*\"?)\b",
+    re.IGNORECASE,
+)
+SQL_CREATE_POLICY_RE = re.compile(r"^\s*CREATE\s+POLICY\b", re.IGNORECASE)
+SQL_CREATE_FUNCTION_RE = re.compile(r"^\s*CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b", re.IGNORECASE)
+
+BUNDLE_AUTO_SUBDIRS = ("dist", "build/web", ".output/public", ".vercel/output/static")
+BUNDLE_TEXT_EXTENSIONS = frozenset({".js", ".mjs", ".cjs", ".html", ".json"})
+BUNDLE_SOURCEMAP_ENDINGS = (".js.map", ".mjs.map", ".cjs.map", ".css.map")
+BUNDLE_SERVICE_ROLE_JWT_RE = re.compile(
+    r'(?:InJvbGUiOiJzZXJ2aWNlX3JvbGUi|"role"\s*:\s*"service_role")'
+)
 
 ENTITLEMENT_PATH_RE = re.compile(
     r"(?:entitlement|subscription|billing|license|plan|checkout|stripe|mollie|access)",
@@ -519,7 +589,7 @@ def _is_test_path(rel: str) -> bool:
 
 
 def _is_code_sink_candidate(rel: str) -> bool:
-    if rel == SELF_REL_PATH:
+    if rel in SELF_REL_PATHS:
         return False
     p = Path(rel)
     if _has_ignored_part(p.parts):
@@ -527,6 +597,15 @@ def _is_code_sink_candidate(rel: str) -> bool:
     if _is_generated_path(rel) or _is_test_path(rel):
         return False
     return p.suffix.lower() in CODE_EXTENSIONS
+
+
+def _is_sql_candidate(rel: str) -> bool:
+    if rel in SELF_REL_PATHS:
+        return False
+    p = Path(rel)
+    if _has_ignored_part(p.parts) or _is_test_path(rel):
+        return False
+    return p.suffix.lower() == ".sql"
 
 
 def _is_workflow_candidate(rel: str) -> bool:
@@ -537,7 +616,7 @@ def _is_workflow_candidate(rel: str) -> bool:
 
 
 def _is_mcp_candidate(rel: str) -> bool:
-    if rel == SELF_REL_PATH:
+    if rel in SELF_REL_PATHS:
         return False
     p = Path(rel)
     if _has_ignored_part(p.parts) or _is_test_path(rel):
@@ -552,7 +631,7 @@ def _is_mcp_candidate(rel: str) -> bool:
 
 
 def _is_dep_config_candidate(rel: str) -> bool:
-    if rel == SELF_REL_PATH:
+    if rel in SELF_REL_PATHS:
         return False
     p = Path(rel)
     if _has_ignored_part(p.parts) or _is_test_path(rel):
@@ -567,6 +646,7 @@ def _is_dep_config_candidate(rel: str) -> bool:
 def _is_any_candidate(rel: str) -> bool:
     return (
         _is_code_sink_candidate(rel)
+        or _is_sql_candidate(rel)
         or _is_workflow_candidate(rel)
         or _is_mcp_candidate(rel)
         or _is_dep_config_candidate(rel)
@@ -1900,8 +1980,8 @@ def _js_block_prefix_text(lines: list[str], line_idx_0: int, fn_blocks: list[tup
     return "\n".join(top)
 
 
-def _enclosing_convex_export_text(lines: list[str], line_idx_0: int) -> str:
-    """Return text of the enclosing `export const ... = query|mutation|action(...)` block."""
+def _enclosing_convex_export_range(lines: list[str], line_idx_0: int) -> tuple[int, int]:
+    """Return 0-based (start, end_exclusive) range of enclosing Convex public export."""
     start = 0
     for i in range(line_idx_0, -1, -1):
         if CONVEX_EXPORT_RE.search(lines[i]):
@@ -1912,7 +1992,92 @@ def _enclosing_convex_export_text(lines: list[str], line_idx_0: int) -> str:
         if re.match(r"^\s*export\s+", lines[i]):
             end = i
             break
+    return start, end
+
+
+def _enclosing_convex_export_text(lines: list[str], line_idx_0: int) -> str:
+    """Return text of the enclosing `export const ... = query|mutation|action(...)` block."""
+    start, end = _enclosing_convex_export_range(lines, line_idx_0)
     return "\n".join(lines[start:end])
+
+
+def _iter_convex_public_exports(lines: list[str]) -> list[tuple[int, str]]:
+    """Return list of (1-based start_line, block_text) for public Convex exports."""
+    exports: list[tuple[int, str]] = []
+    n = len(lines)
+    idx = 0
+    while idx < n:
+        match = CONVEX_EXPORT_RE.search(lines[idx])
+        if not match:
+            idx += 1
+            continue
+        start_idx = idx
+        paren_depth = 0
+        started = False
+        in_block_comment = False
+        end_idx = n - 1
+        for cur in range(start_idx, n):
+            line = lines[cur]
+            if cur > start_idx and not started and re.match(r"^\s*export\s+", line):
+                end_idx = cur - 1
+                break
+            pos = match.end() - 1 if cur == start_idx else 0
+            in_str: str | None = None
+            length = len(line)
+            while pos < length:
+                ch = line[pos]
+                nxt = line[pos + 1] if pos + 1 < length else ""
+                if in_block_comment:
+                    if ch == "*" and nxt == "/":
+                        in_block_comment = False
+                        pos += 2
+                        continue
+                    pos += 1
+                    continue
+                if in_str is not None:
+                    if ch == "\\":
+                        pos += 2
+                        continue
+                    if ch == in_str:
+                        in_str = None
+                    pos += 1
+                    continue
+                if ch == "/" and nxt == "/":
+                    break
+                if ch == "/" and nxt == "*":
+                    in_block_comment = True
+                    pos += 2
+                    continue
+                if ch in {"'", '"', "`"}:
+                    in_str = ch
+                    pos += 1
+                    continue
+                if ch == "(":
+                    paren_depth += 1
+                    started = True
+                elif ch == ")":
+                    if paren_depth > 0:
+                        paren_depth -= 1
+                        if started and paren_depth == 0:
+                            end_idx = cur
+                            break
+                pos += 1
+            if started and paren_depth == 0:
+                break
+        exports.append((start_idx + 1, "\n".join(lines[start_idx : end_idx + 1])))
+        idx = end_idx + 1
+    return exports
+
+
+def _window_has_client_crypto_secret_key(window_text: str) -> bool:
+    if CLIENT_CRYPTO_KEY_WINDOW_RE.search(window_text):
+        return True
+    for match in CLIENT_CRYPTO_STRING_LIT_RE.finditer(window_text):
+        val = match.group(2)
+        if val.lower() in STATIC_CRYPTO_ALGO_LITERALS or _is_placeholder_literal(val):
+            continue
+        return True
+    return False
 
 
 def _has_structured_dict_redaction(text: str) -> bool:
@@ -1971,13 +2136,16 @@ def _scan_common_file_rules(
                 break
 
     # 9b. Convex args trusting client identity without ctx.auth.getUserIdentity in the same export block
+    flagged_9b_starts: set[int] = set()
     if "convex/" in rel and suffix in {".ts", ".js", ".mts", ".cts"} and CONVEX_EXPORT_RE.search(text):
         for idx, line in enumerate(lines, start=1):
             if not _is_comment_line(line, suffix) and CONVEX_CLIENT_ID_ARGS_RE.search(line):
                 window = "\n".join(lines[max(0, idx - 8) : idx])
                 if "args:" in window:
-                    export_block = _enclosing_convex_export_text(lines, idx - 1)
+                    exp_start, exp_end = _enclosing_convex_export_range(lines, idx - 1)
+                    export_block = "\n".join(lines[exp_start:exp_end])
                     if not CONVEX_AUTH_CHECK_RE.search(export_block):
+                        flagged_9b_starts.add(exp_start + 1)
                         _record_finding(
                             findings,
                             suppressed,
@@ -1993,6 +2161,47 @@ def _scan_common_file_rules(
                             baseline_entries=baseline_entries,
                         )
                         break
+
+        for exp_start_line, exp_block in _iter_convex_public_exports(lines):
+            if exp_start_line in flagged_9b_starts:
+                continue
+            has_vid = bool(CONVEX_VID_ARG_RE.search(exp_block))
+            has_db_lookup = bool(CONVEX_DB_LOOKUP_RE.search(exp_block))
+            if not (has_vid or has_db_lookup):
+                continue
+            has_auth = bool(CONVEX_AUTH_HELPER_RE.search(exp_block))
+            if not has_auth:
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=exp_start_line,
+                    end_line=exp_start_line,
+                    signal="client_trusted_identity_or_email_entitlement",
+                    severity="high",
+                    owasp_class=1,
+                    top10="A01",
+                    action="enforce-auth-and-owner-check",
+                    sub_signal="convex_public_id_without_auth",
+                    baseline_entries=baseline_entries,
+                )
+            elif has_db_lookup and not CONVEX_OWNER_CHECK_RE.search(exp_block):
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=exp_start_line,
+                    end_line=exp_start_line,
+                    signal="client_trusted_identity_or_email_entitlement",
+                    severity="high",
+                    owasp_class=1,
+                    top10="A01",
+                    action="verify-document-ownership-and-add-two-account-test",
+                    sub_signal="convex_id_lookup_missing_owner_check",
+                    baseline_entries=baseline_entries,
+                )
 
     # 9c. Entitlement/billing email lookup without verified email check
     if ENTITLEMENT_PATH_RE.search(rel):
@@ -2141,6 +2350,127 @@ def _scan_common_file_rules(
                     baseline_entries=baseline_entries,
                 )
                 break
+
+    # 19. Client-exposed secrets, hardcoded encryption keys, and client-side symmetric crypto
+    is_server_file = bool(
+        SERVER_PATH_RE.search(rel)
+        or "convex/" in rel
+        or rel.startswith(("api/", "server/", "cli/", "tools/"))
+        or "/api/" in rel
+        or "/server/" in rel
+        or suffix == ".py"
+    )
+    is_client_crypto_candidate = (not is_server_file) and (
+        suffix in {".astro", ".vue", ".dart"} or bool(CLIENT_FILE_PATH_RE.search(rel))
+    )
+    for idx, line in enumerate(lines, start=1):
+        if _is_comment_line(line, suffix):
+            continue
+
+        flagged_pub_env = False
+        for match in WEB_PUBLIC_ENV_VAR_RE.finditer(line):
+            var_name = match.group(1)
+            if SAFE_PUBLIC_KEY_SUFFIX_RE.search(var_name):
+                continue
+            if WEB_PUBLIC_SECRET_TERMS_RE.search(var_name):
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=idx,
+                    end_line=idx,
+                    signal="client_exposed_secret_or_encryption_key",
+                    severity="critical",
+                    owasp_class=13,
+                    top10="A02",
+                    action="move-secret-and-encryption-to-server",
+                    sub_signal="client_public_env_secret",
+                    baseline_entries=baseline_entries,
+                )
+                flagged_pub_env = True
+                break
+        if not flagged_pub_env:
+            for match in FLUTTER_DEFINE_KEY_RE.finditer(line):
+                var_name = match.group(1) or match.group(2) or ""
+                if not var_name or SAFE_PUBLIC_KEY_SUFFIX_RE.search(var_name):
+                    continue
+                if FLUTTER_SECRET_TERMS_RE.search(var_name):
+                    _record_finding(
+                        findings,
+                        suppressed,
+                        lines,
+                        path=rel,
+                        start_line=idx,
+                        end_line=idx,
+                        signal="client_exposed_secret_or_encryption_key",
+                        severity="critical",
+                        owasp_class=13,
+                        top10="A02",
+                        action="move-secret-and-encryption-to-server",
+                        sub_signal="client_public_env_secret",
+                        baseline_entries=baseline_entries,
+                    )
+                    break
+
+        if PRIVATE_KEY_HEADER_RE.search(line) or LIVE_TOKEN_PREFIX_RE.search(line):
+            _record_finding(
+                findings,
+                suppressed,
+                lines,
+                path=rel,
+                start_line=idx,
+                end_line=idx,
+                signal="client_exposed_secret_or_encryption_key",
+                severity="critical",
+                owasp_class=13,
+                top10="A02",
+                action="move-secret-and-encryption-to-server",
+                sub_signal="hardcoded_encryption_or_secret_key",
+                baseline_entries=baseline_entries,
+            )
+        else:
+            for match in HARDCODED_SECRET_ASSIGN_RE.finditer(line):
+                if not _is_placeholder_literal(match.group(2)):
+                    _record_finding(
+                        findings,
+                        suppressed,
+                        lines,
+                        path=rel,
+                        start_line=idx,
+                        end_line=idx,
+                        signal="client_exposed_secret_or_encryption_key",
+                        severity="critical",
+                        owasp_class=13,
+                        top10="A02",
+                        action="move-secret-and-encryption-to-server",
+                        sub_signal="hardcoded_encryption_or_secret_key",
+                        baseline_entries=baseline_entries,
+                    )
+                    break
+
+        if is_client_crypto_candidate and CLIENT_CRYPTO_API_RE.search(line):
+            win_lines = [
+                ln
+                for ln in lines[max(0, idx - 4) : min(len(lines), idx + 3)]
+                if not _is_comment_line(ln, suffix)
+            ]
+            if _window_has_client_crypto_secret_key("\n".join(win_lines)):
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=idx,
+                    end_line=idx,
+                    signal="client_exposed_secret_or_encryption_key",
+                    severity="critical",
+                    owasp_class=13,
+                    top10="A02",
+                    action="move-secret-and-encryption-to-server",
+                    sub_signal="client_side_symmetric_crypto",
+                    baseline_entries=baseline_entries,
+                )
 
 
 def _scan_js_ts_astro_vue(
@@ -3239,6 +3569,293 @@ def _build_completeness(
     }
 
 
+def _strip_sql_comments_preserving_lines(text: str) -> str:
+    """Strip `--` line comments and `/* ... */` block comments while preserving line indices."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_sq = False
+    in_dq = False
+    dollar_tag: str | None = None
+
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+
+        if dollar_tag is not None:
+            if text.startswith(dollar_tag, i):
+                out.append(dollar_tag)
+                i += len(dollar_tag)
+                dollar_tag = None
+                continue
+            out.append(ch)
+            i += 1
+            continue
+
+        if in_sq:
+            out.append(ch)
+            if ch == "'" and nxt == "'":
+                out.append("'")
+                i += 2
+                continue
+            if ch == "'":
+                in_sq = False
+            i += 1
+            continue
+
+        if in_dq:
+            out.append(ch)
+            if ch == '"' and nxt == '"':
+                out.append('"')
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            i += 1
+            continue
+
+        if ch == "-" and nxt == "-":
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+
+        if ch == "/" and nxt == "*":
+            i += 2
+            while i < n:
+                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
+                    i += 2
+                    break
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+
+        if ch == "$":
+            tag_match = re.match(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$", text[i:])
+            if tag_match:
+                dollar_tag = tag_match.group(0)
+                out.append(dollar_tag)
+                i += len(dollar_tag)
+                continue
+
+        if ch == "'":
+            in_sq = True
+            out.append(ch)
+            i += 1
+            continue
+
+        if ch == '"':
+            in_dq = True
+            out.append(ch)
+            i += 1
+            continue
+
+        out.append(ch)
+        i += 1
+
+    return "".join(out)
+
+
+def _iter_sql_statements(stripped_text: str) -> list[tuple[int, int, str]]:
+    """Split stripped SQL into (start_line_1, end_line_1, statement_text) tuples."""
+    statements: list[tuple[int, int, str]] = []
+    n = len(stripped_text)
+    i = 0
+    line_no = 1
+    stmt_start_pos = 0
+    stmt_start_line = 1
+    has_non_ws = False
+    in_sq = False
+    in_dq = False
+    dollar_tag: str | None = None
+
+    while i < n:
+        ch = stripped_text[i]
+        nxt = stripped_text[i + 1] if i + 1 < n else ""
+
+        if not has_non_ws and not ch.isspace():
+            stmt_start_pos = i
+            stmt_start_line = line_no
+            has_non_ws = True
+
+        if dollar_tag is not None:
+            if stripped_text.startswith(dollar_tag, i):
+                i += len(dollar_tag)
+                dollar_tag = None
+                continue
+            if ch == "\n":
+                line_no += 1
+            i += 1
+            continue
+
+        if in_sq:
+            if ch == "'" and nxt == "'":
+                i += 2
+                continue
+            if ch == "'":
+                in_sq = False
+            elif ch == "\n":
+                line_no += 1
+            i += 1
+            continue
+
+        if in_dq:
+            if ch == '"' and nxt == '"':
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            elif ch == "\n":
+                line_no += 1
+            i += 1
+            continue
+
+        if ch == "$":
+            tag_match = re.match(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$", stripped_text[i:])
+            if tag_match:
+                dollar_tag = tag_match.group(0)
+                i += len(dollar_tag)
+                continue
+
+        if ch == "'":
+            in_sq = True
+            i += 1
+            continue
+
+        if ch == '"':
+            in_dq = True
+            i += 1
+            continue
+
+        if ch == ";":
+            if has_non_ws:
+                statements.append((stmt_start_line, line_no, stripped_text[stmt_start_pos : i + 1]))
+            has_non_ws = False
+            i += 1
+            continue
+
+        if ch == "\n":
+            line_no += 1
+        i += 1
+
+    if has_non_ws:
+        statements.append((stmt_start_line, line_no, stripped_text[stmt_start_pos:]))
+    return statements
+
+
+def _scan_sql_file(
+    rel: str,
+    text: str,
+    lines: list[str],
+    findings: list[SecurityFinding],
+    suppressed: list[SuppressedFinding],
+    *,
+    baseline_entries: set[tuple[str, str, str | None, str]] | None = None,
+) -> None:
+    """Detect missing Postgres/Supabase RLS, permissive policies, and unsafe SECURITY DEFINER."""
+    stripped = _strip_sql_comments_preserving_lines(text)
+    is_relevant = ("supabase/" in rel.lower()) or bool(SQL_PG_RLS_RELEVANCE_RE.search(stripped))
+    if not is_relevant:
+        return
+
+    rls_enabled_tables: set[tuple[str, str]] = set()
+    for match in SQL_ENABLE_RLS_RE.finditer(stripped):
+        schema = (match.group(1) or "public").strip('"').lower()
+        table = match.group(2).strip('"').lower()
+        rls_enabled_tables.add((schema, table))
+
+    for start_line, end_line, stmt in _iter_sql_statements(stripped):
+        table_match = SQL_CREATE_TABLE_RE.match(stmt)
+        if table_match:
+            qual = (table_match.group(1) or "").upper()
+            if qual in {"TEMP", "TEMPORARY"}:
+                continue
+            schema = (table_match.group(2) or "public").strip('"').lower()
+            table = table_match.group(3).strip('"').lower()
+            if schema == "public" and (schema, table) not in rls_enabled_tables:
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=start_line,
+                    end_line=start_line,
+                    signal="missing_sql_rls_or_permissive_policy",
+                    severity="critical",
+                    owasp_class=1,
+                    top10="A01",
+                    action="enable-sql-rls-and-owner-policy",
+                    sub_signal="missing_rls_on_exposed_table",
+                    baseline_entries=baseline_entries,
+                )
+            continue
+
+        if SQL_CREATE_POLICY_RE.match(stmt):
+            if re.search(r"\bTO\s+service_role\b", stmt, re.IGNORECASE):
+                continue
+            for_match = re.search(r"\bFOR\s+(ALL|SELECT|INSERT|UPDATE|DELETE)\b", stmt, re.IGNORECASE)
+            command_kind = for_match.group(1).upper() if for_match else "ALL"
+            has_true_using = bool(re.search(r"\bUSING\s*\(\s*true\s*\)", stmt, re.IGNORECASE))
+            has_true_check = bool(re.search(r"\bWITH\s+CHECK\s*\(\s*true\s*\)", stmt, re.IGNORECASE))
+            if command_kind != "SELECT" and (has_true_using or has_true_check):
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=start_line,
+                    end_line=end_line,
+                    signal="missing_sql_rls_or_permissive_policy",
+                    severity="critical",
+                    owasp_class=1,
+                    top10="A01",
+                    action="enable-sql-rls-and-owner-policy",
+                    sub_signal="permissive_rls_policy",
+                    baseline_entries=baseline_entries,
+                )
+            elif (
+                command_kind == "UPDATE"
+                and re.search(r"\bUSING\s*\(", stmt, re.IGNORECASE)
+                and not re.search(r"\bWITH\s+CHECK\s*\(", stmt, re.IGNORECASE)
+            ):
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=start_line,
+                    end_line=end_line,
+                    signal="missing_sql_rls_or_permissive_policy",
+                    severity="high",
+                    owasp_class=1,
+                    top10="A01",
+                    action="enable-sql-rls-and-owner-policy",
+                    sub_signal="missing_rls_with_check",
+                    baseline_entries=baseline_entries,
+                )
+            continue
+
+        if SQL_CREATE_FUNCTION_RE.match(stmt):
+            if re.search(r"\bSECURITY\s+DEFINER\b", stmt, re.IGNORECASE) and not re.search(
+                r"\bSET\s+search_path\b", stmt, re.IGNORECASE
+            ):
+                _record_finding(
+                    findings,
+                    suppressed,
+                    lines,
+                    path=rel,
+                    start_line=start_line,
+                    end_line=start_line,
+                    signal="missing_sql_rls_or_permissive_policy",
+                    severity="high",
+                    owasp_class=1,
+                    top10="A01",
+                    action="enable-sql-rls-and-owner-policy",
+                    sub_signal="security_definer_without_search_path",
+                    baseline_entries=baseline_entries,
+                )
+
+
 def scan_file_text(
     rel: str,
     text: str,
@@ -3254,6 +3871,10 @@ def scan_file_text(
 
     if _is_workflow_candidate(rel):
         _scan_ci_workflow(rel, text, lines, findings, suppressed, baseline_entries=baseline_entries)
+        return findings, suppressed
+
+    if _is_sql_candidate(rel):
+        _scan_sql_file(rel, text, lines, findings, suppressed, baseline_entries=baseline_entries)
         return findings, suppressed
 
     if _is_dep_config_candidate(rel):
@@ -3647,6 +4268,236 @@ def run_baseline(
     }
 
 
+def _has_service_role_jwt_payload(text: str) -> bool:
+    if BUNDLE_SERVICE_ROLE_JWT_RE.search(text):
+        return True
+    for jwt_match in re.finditer(r"\beyJ[A-Za-z0-9_-]{8,}\.([A-Za-z0-9_-]{12,})\.[A-Za-z0-9_-]{8,}\b", text):
+        seg = jwt_match.group(1)
+        padded = seg + ("=" * ((4 - len(seg) % 4) % 4))
+        try:
+            decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8", errors="ignore")
+            data = json.loads(decoded)
+        except (ValueError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict) and str(data.get("role", "")).lower() == "service_role":
+            return True
+    return False
+
+
+def _discover_auto_bundle_dirs(resolved_root: Path) -> list[Path]:
+    candidates: list[Path] = []
+    seen: set[Path] = set()
+
+    def _add_if_dir(path: Path) -> None:
+        if path.is_dir() and not path.is_symlink():
+            res = path.resolve()
+            if res.is_relative_to(resolved_root) and res not in seen:
+                seen.add(res)
+                candidates.append(res)
+
+    for sub in BUNDLE_AUTO_SUBDIRS:
+        _add_if_dir(resolved_root / sub)
+
+    for entry in sorted(resolved_root.iterdir(), key=lambda p: p.name.casefold()):
+        if not entry.is_dir() or entry.is_symlink():
+            continue
+        if entry.name in PROBE_IGNORED_PARTS or entry.name.startswith(".") or entry.name in CODE_SKIP_PARTS:
+            continue
+        for sub in BUNDLE_AUTO_SUBDIRS:
+            _add_if_dir(entry / sub)
+
+    return candidates
+
+
+def _scan_bundle_text_file(
+    rel: str,
+    text: str,
+    findings: list[SecurityFinding],
+    suppressed: list[SuppressedFinding],
+) -> None:
+    lines = text.splitlines()
+    seen: set[tuple[int, str]] = set()
+
+    def _emit(line_no: int, sub_signal: str, action: str) -> None:
+        key = (line_no, sub_signal)
+        if key in seen:
+            return
+        seen.add(key)
+        _record_finding(
+            findings,
+            suppressed,
+            lines,
+            path=rel,
+            start_line=line_no,
+            end_line=line_no,
+            signal="client_bundle_secret_or_sourcemap",
+            severity="critical",
+            owasp_class=13,
+            top10="A02",
+            action=action,
+            sub_signal=sub_signal,
+        )
+
+    for pat in (PRIVATE_KEY_HEADER_RE, LIVE_TOKEN_PREFIX_RE):
+        for m in pat.finditer(text):
+            line_no = text.count("\n", 0, m.start()) + 1
+            _emit(line_no, "bundle_live_secret_token", "remove-secret-from-client-bundle-and-rotate")
+
+    if _has_service_role_jwt_payload(text):
+        for jwt_match in re.finditer(
+            r'(?:InJvbGUiOiJzZXJ2aWNlX3JvbGUi|"role"\s*:\s*"service_role"|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{8,}\b)',
+            text,
+        ):
+            line_no = text.count("\n", 0, jwt_match.start()) + 1
+            if _has_service_role_jwt_payload(jwt_match.group(0)):
+                _emit(line_no, "bundle_supabase_service_role_jwt", "remove-service-role-key-from-client-bundle")
+
+    for m in HARDCODED_SECRET_ASSIGN_RE.finditer(text):
+        if _is_placeholder_literal(m.group(2)):
+            continue
+        line_no = text.count("\n", 0, m.start()) + 1
+        _emit(line_no, "bundle_exposed_encryption_or_secret_key", "move-encryption-or-secret-key-to-server")
+
+
+def run_bundle_scan(
+    root: str | Path,
+    *,
+    bundle_dirs: Iterable[str] | None = None,
+    auto: bool = False,
+) -> dict[str, Any]:
+    """Scan existing built client bundles/sourcemaps for leaked secrets without invoking builds."""
+    resolved_root = Path(root).resolve()
+    if not resolved_root.is_dir():
+        raise ValueError("project root does not exist")
+
+    target_dirs: list[Path] = []
+    explicit = list(bundle_dirs or ())
+    if explicit:
+        for raw_dir in explicit:
+            candidate = Path(raw_dir)
+            if not candidate.is_absolute():
+                candidate = (resolved_root / candidate).resolve(strict=False)
+            else:
+                candidate = candidate.resolve(strict=False)
+            if not candidate.is_relative_to(resolved_root):
+                raise ValueError("bundle dir escapes project root")
+            if not candidate.is_dir():
+                raise ValueError(f"bundle dir does not exist: {raw_dir}")
+            if candidate not in target_dirs:
+                target_dirs.append(candidate)
+    if auto or not explicit:
+        for d in _discover_auto_bundle_dirs(resolved_root):
+            if d not in target_dirs:
+                target_dirs.append(d)
+
+    ledger: list[CompletenessEvent] = []
+    if not target_dirs:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "mode": "bundle-scan",
+            "status": "no_artifacts",
+            "bundle_dirs": [],
+            "project_root_name": resolved_root.name,
+            "repository": _repository_identity(resolved_root),
+            "completeness": _build_completeness(
+                ledger,
+                scope="bundle-auto",
+                files_discovered=0,
+                files_analyzed=0,
+                overflow_count=0,
+            ),
+            "summary": _summarize([], [], 0),
+            "findings": [],
+            "suppressed": [],
+        }
+
+    findings: list[SecurityFinding] = []
+    suppressed: list[SuppressedFinding] = []
+    files_discovered = 0
+    files_analyzed = 0
+    overflow_count = 0
+    limit_hit = False
+
+    for bdir in sorted(target_dirs):
+        for dirpath, dirnames, filenames in os.walk(bdir):
+            dirnames[:] = sorted(d for d in dirnames if d not in {".git", "node_modules"})
+            cur_dir = Path(dirpath)
+            for fname in sorted(filenames):
+                fpath = cur_dir / fname
+                rel = fpath.relative_to(resolved_root).as_posix()
+                lower_rel = rel.lower()
+                suffix = fpath.suffix.lower()
+                is_map = any(lower_rel.endswith(end) for end in BUNDLE_SOURCEMAP_ENDINGS)
+                if not is_map and suffix not in BUNDLE_TEXT_EXTENSIONS:
+                    continue
+                files_discovered += 1
+                if fpath.is_symlink():
+                    _record_ledger(ledger, rel, "symlink_skipped")
+                    continue
+                if files_analyzed >= MAX_FILES:
+                    if not limit_hit:
+                        _record_ledger(ledger, ".", "file_count_limit")
+                        limit_hit = True
+                    overflow_count += 1
+                    continue
+
+                if is_map:
+                    files_analyzed += 1
+                    _record_finding(
+                        findings,
+                        suppressed,
+                        [],
+                        path=rel,
+                        start_line=1,
+                        end_line=1,
+                        signal="client_bundle_secret_or_sourcemap",
+                        severity="medium",
+                        owasp_class=13,
+                        top10="A02",
+                        action="disable-public-sourcemaps",
+                        sub_signal="public_sourcemap_exposed",
+                    )
+                    continue
+
+                try:
+                    size = fpath.stat().st_size
+                    if size > MAX_BUNDLE_FILE_BYTES:
+                        _record_ledger(ledger, rel, "oversized_file")
+                        continue
+                    raw = fpath.read_bytes()
+                except OSError:
+                    _record_ledger(ledger, rel, "read_error")
+                    continue
+                try:
+                    text = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    _record_ledger(ledger, rel, "decode_error")
+                    text = raw.decode("utf-8-sig", errors="replace")
+
+                files_analyzed += 1
+                _scan_bundle_text_file(rel, text, findings, suppressed)
+
+    completeness = _build_completeness(
+        ledger,
+        scope="bundle",
+        files_discovered=files_discovered,
+        files_analyzed=files_analyzed,
+        overflow_count=overflow_count,
+    )
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "mode": "bundle-scan",
+        "status": "scanned",
+        "bundle_dirs": [d.relative_to(resolved_root).as_posix() or "." for d in sorted(target_dirs)],
+        "project_root_name": resolved_root.name,
+        "repository": _repository_identity(resolved_root),
+        "completeness": completeness,
+        "summary": _summarize(findings, suppressed, files_analyzed),
+        "findings": _sort_findings(findings),
+        "suppressed": _sort_suppressed(suppressed),
+    }
+
+
 def format_markdown(payload: dict[str, Any]) -> str:
     mode = payload["mode"]
     comp = payload["completeness"]
@@ -3670,6 +4521,9 @@ def format_markdown(payload: dict[str, Any]) -> str:
         f"Advisory: {summary['advisory']} | Suppressed: {summary['suppressed']} | "
         f"Stale suppressions: {summary['stale_suppressions']} | Completeness: {comp_label}",
     ]
+    if mode == "bundle-scan":
+        bdirs = ", ".join(payload.get("bundle_dirs") or []) or "none"
+        lines.append(f"- Status: `{payload.get('status', 'scanned')}` | Bundle dirs: {bdirs}")
     if mode == "diff":
         lines.append(f"- Base: `{payload['base']}` | Head: `{payload['head']}`")
     if payload["findings"]:
@@ -3731,6 +4585,13 @@ def main() -> int:
     base_parser.add_argument("--paths", nargs="*")
     base_parser.add_argument("--format", choices=("json", "markdown"), default="json")
 
+    bundle_parser = subparsers.add_parser("bundle-scan")
+    bundle_parser.add_argument("--bundle-dir", action="append", default=None)
+    bundle_parser.add_argument("--auto", action="store_true")
+    bundle_parser.add_argument("--format", choices=("json", "markdown"), default="json")
+    bundle_parser.add_argument("--fail-on", choices=("high", "critical"))
+    bundle_parser.add_argument("--fail-on-incomplete", action="store_true")
+
     args = parser.parse_args()
     if args.command == "scan":
         payload = run_scan(args.project_root, paths=args.paths, baseline_path=args.baseline)
@@ -3742,6 +4603,12 @@ def main() -> int:
             paths=args.paths,
             baseline_path=args.baseline,
         )
+    elif args.command == "bundle-scan":
+        payload = run_bundle_scan(
+            args.project_root,
+            bundle_dirs=args.bundle_dir,
+            auto=args.auto,
+        )
     else:
         payload = run_baseline(args.project_root, output_path=args.output, paths=args.paths)
 
@@ -3750,7 +4617,7 @@ def main() -> int:
     else:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
 
-    if args.command in {"scan", "diff"}:
+    if args.command in {"scan", "diff", "bundle-scan"}:
         if _should_fail(payload["findings"], args.fail_on):
             return 1
         if args.fail_on_incomplete and payload["completeness"]["status"] != "complete":

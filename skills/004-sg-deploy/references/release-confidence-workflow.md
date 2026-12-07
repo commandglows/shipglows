@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-06"
+updated: "2026-12-07"
 status: active
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-release-confidence-workflow
@@ -76,6 +76,8 @@ Unless `skip-check` is present, run or route through:
 ```text
 /105-sg-check nofix
 ```
+
+When built client artifacts already exist (`dist/`, `build/web/`, `.output/public/`, `.vercel/output/static/`), also run read-only `python tools/security_pattern_probe.py --project-root <repo> bundle-scan --auto --fail-on high --format markdown` without triggering an unasked build solely to scan.
 
 Use `nofix` by default because deploy orchestration should not silently widen into an implementation pass.
 

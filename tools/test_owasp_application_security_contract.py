@@ -170,6 +170,59 @@ class OwaspApplicationSecurityContractTest(unittest.TestCase):
         ):
             self.assertIn(marker, checklist, marker)
 
+    def test_three_tier_gates_byok_and_two_account_isolation_contracts(self) -> None:
+        awareness_body = (ROOT / "skills/references/owasp-application-security-awareness.md").read_text(encoding="utf-8").split("\n---", 2)[-1]
+        checklist_body = (ROOT / "skills/references/owasp-stack-vulnerability-class-checklist.md").read_text(encoding="utf-8").split("\n---", 2)[-1]
+
+        for marker in (
+            "OSVC-013",
+            "BYOK",
+            "tools/pre_commit_security_gate.py",
+            "tools/pre_push_gate.py",
+            "bundle-scan",
+            "templates/two_account_isolation_test_playbook.md",
+        ):
+            self.assertIn(marker, checklist_body, marker)
+
+        for marker in (
+            "--fail-on-incomplete",
+            "completeness",
+            "[fp:<hash>]",
+            "--baseline",
+            "tools/pre_commit_security_gate.py",
+            "tools/pre_push_gate.py",
+            "bundle-scan",
+            "BYOK",
+            "templates/two_account_isolation_test_playbook.md",
+        ):
+            self.assertIn(marker, awareness_body, marker)
+
+        wiring = {
+            "skills/005-sg-ship/references/ship-execution-playbook.md": (
+                "tools/pre_commit_security_gate.py",
+                "tools/security_pattern_probe.py",
+            ),
+            "skills/004-sg-deploy/references/release-confidence-workflow.md": ("bundle-scan",),
+            "skills/103-sg-verify/references/verification-security-ui-runtime.md": (
+                "bundle-scan",
+                "templates/two_account_isolation_test_playbook.md",
+            ),
+            "skills/references/implementation-excellence-preflight.md": (
+                "BYOK",
+                "templates/two_account_isolation_test_playbook.md",
+            ),
+        }
+        for rel_path, markers in wiring.items():
+            text = (ROOT / rel_path).read_text(encoding="utf-8")
+            for marker in markers:
+                self.assertIn(marker, text, f"{rel_path}: missing {marker}")
+
+        playbook = ROOT / "templates/two_account_isolation_test_playbook.md"
+        self.assertTrue(playbook.is_file())
+        playbook_text = playbook.read_text(encoding="utf-8")
+        for stack_marker in ("Convex", "FastAPI", "Supabase / Postgres RLS"):
+            self.assertIn(stack_marker, playbook_text, stack_marker)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1219,6 +1219,7 @@ package binaries.
   tokens, cookies, signing keys, or private headers into reports.
 - Turso auth status may be checked through `turso auth whoami`; token files
   under `~/.config/turso` must not be read or printed by the runtime menu.
+- 3-tier mechanical Git and release gates (`tools/pre_commit_security_gate.py` on staged additions, `tools/pre_push_gate.py` on pushed files, and `tools/security_pattern_probe.py bundle-scan --auto` on existing built client artifacts) fail closed without exposing raw secrets and keep `SHIPGLOWS_PRECOMMIT_BYPASS_REASON` / `SHIPGLOWS_PREPUSH_BYPASS_REASON` explicit.
 
 ## Readwise / Reader
 
