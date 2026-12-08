@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -492,6 +493,52 @@ class PrePushGateTests(unittest.TestCase):
             self.assertLessEqual(gate._estimate_cmd_chars(cmd), gate.MAX_CLI_CMD_CHARS)
             formatted_rels.extend(cmd[4:])
         self.assertEqual(formatted_rels, sorted(expected_rels))
+
+    def test_astro_npm_subproject_under_pnpm_root_uses_npx(self) -> None:
+        repo = self.root / "hybrid_monorepo"
+        _init_git_repo(repo)
+        (repo / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+
+        npm_site = repo / "site"
+        npm_site.mkdir()
+        (npm_site / "package.json").write_text(
+            json.dumps(
+                {
+                    "name": "site",
+                    "packageManager": "npm@11.14.1",
+                    "dependencies": {"astro": "^7.4.7"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        (npm_site / "package-lock.json").write_text("{}\n", encoding="utf-8")
+
+        pnpm_site = repo / "docs-site"
+        pnpm_site.mkdir()
+        (pnpm_site / "package.json").write_text(
+            json.dumps({"name": "docs-site", "dependencies": {"astro": "^7.4.7"}}),
+            encoding="utf-8",
+        )
+
+        called: list[tuple[list[str], Path]] = []
+
+        def fake_runner(cmd: Sequence[str], cwd: Path) -> tuple[int, str, str]:
+            called.append((list(cmd), cwd.resolve()))
+            return (0, "", "")
+
+        rc, errs = gate.run_check(
+            repo,
+            explicit_changed_files=["site/src/pages/index.astro", "docs-site/src/pages/index.astro"],
+            runner=fake_runner,
+        )
+        self.assertEqual(rc, 0, errs)
+        self.assertEqual(
+            called,
+            [
+                (["pnpm", "exec", "astro", "sync"], pnpm_site.resolve()),
+                (["npx", "astro", "sync"], npm_site.resolve()),
+            ],
+        )
 
 
 if __name__ == "__main__":

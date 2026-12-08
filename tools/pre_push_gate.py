@@ -406,10 +406,28 @@ def _uses_typescript_7(pkg: dict) -> bool:
     return False
 
 
+def _package_manager_name(package_json_path: Path) -> str:
+    if not package_json_path.is_file():
+        return ""
+    try:
+        pkg = json.loads(package_json_path.read_text(encoding="utf-8", errors="replace"))
+    except json.JSONDecodeError:
+        return ""
+    pm = pkg.get("packageManager")
+    return pm.strip().lower() if isinstance(pm, str) else ""
+
+
 def _uses_pnpm(directory: Path, repo_root: Path) -> bool:
     cur = directory.resolve()
     root = repo_root.resolve()
     while True:
+        pm = _package_manager_name(cur / "package.json")
+        if pm.startswith("pnpm@"):
+            return True
+        if pm.startswith(("npm@", "yarn@", "bun@")):
+            return False
+        if (cur / "package-lock.json").is_file() or (cur / "npm-shrinkwrap.json").is_file():
+            return False
         if (cur / "pnpm-lock.yaml").is_file() or (cur / "pnpm-workspace.yaml").is_file():
             return True
         if cur == root or cur.parent == cur:
