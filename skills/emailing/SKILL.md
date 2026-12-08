@@ -51,6 +51,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - Use `100-sg-spec` when sequence work needs a durable contract before implementation.
 - Route upstream content/source work to `007-sg-content repurpose <source>`, `200-sg-redact`, or `007-sg-content` when the brief is not yet sequence-ready.
 - Route tone, clarity, conversion, and persuasion checks to `009-sg-marketing copy` or `009-sg-marketing copywriting` when review is the main ask.
+- Route manual 1-to-1 listicle, reactive PR / journalist (including Press Ranger Pro MCP), podcast, and warm/cold founder outreach (draft-only, human-sent) to `009-sg-marketing gtm` with `$SHIPGLOWS_ROOT/skills/references/editorial-pr-and-authority-outreach-playbook.md` or `$SHIPGLOWS_ROOT/skills/references/direct-acquisition-communities-and-paid-playbook.md`, keeping `202-sg-emailing` focused on opt-in sequences and lifecycle/transactional mail.
 
 ## Core Rules
 

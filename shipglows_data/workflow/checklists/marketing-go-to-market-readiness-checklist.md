@@ -1,10 +1,10 @@
 ---
 artifact: checklist
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-12-06"
+updated: "2026-12-08"
 status: draft
 source_skill: 001-sg-build
 scope: marketing-go-to-market-readiness
@@ -17,6 +17,8 @@ linked_systems:
   - shipglows_data/workflow/playbooks/marketing-go-to-market-readiness-playbook.md
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/pre-gtm-launch-readiness-gate.md
+  - skills/references/editorial-pr-and-authority-outreach-playbook.md
+  - skills/references/direct-acquisition-communities-and-paid-playbook.md
 depends_on: []
 supersedes: []
 evidence: ["Initial transversal marketing master"]
@@ -51,6 +53,7 @@ Avant lancement, campagne, repositionnement ou revue mensuelle/trimestrielle.
 ### Distribution, pré-GTM et preuve
 
 - [ ] `marketing-channels` — Product-Channel + Founder-Channel Fit évalués (dont micro-créateurs warm-up/DM/lien dédié et outils gratuits SEO/AEO) ; **1 canal principal** et un **plan 30 jours** sont arrêtés.
+- [ ] `marketing-outreach-guardrails` — Leviers activés alignés avec `editorial-pr-and-authority-outreach-playbook.md` et `direct-acquisition-communities-and-paid-playbook.md` : brouillons seuls (envoi, posts et budget humains), conformité `claim-register` / RGPD, fit marché FR vs EN hors communiqués `nofollow`, et fiches de test payantes avec plafond de dépense avant €1 dépensé.
 - [ ] `marketing-pre-gtm` — Paiement réel et livraison d’accès, smoke test client vierge, analytics funnel/consentement et observabilité Sentry sont validés (`pre-gtm: ready` ou dérogation opérateur explicite).
 - [ ] `marketing-proof` — Les témoignages, chiffres et claims ont une source ou une stratégie pilote explicite.
 - [ ] `marketing-funnel` — Le parcours découverte → activation → conversion est décrit et instrumenté.

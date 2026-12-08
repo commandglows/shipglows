@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.17.0"
+artifact_version: "1.18.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-06"
+updated: "2026-12-08"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -36,6 +36,8 @@ linked_systems:
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/pre-gtm-launch-readiness-gate.md
   - skills/references/pre-build-prototype-and-dogfooding-gate.md
+  - skills/references/editorial-pr-and-authority-outreach-playbook.md
+  - skills/references/direct-acquisition-communities-and-paid-playbook.md
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
   - README.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
@@ -66,6 +68,7 @@ evidence:
   - "Operator decision 2026-12-02: route natural-language adversarial code/commit/batch review requests to sg-engineering review (010-sg-technical audit + adversarial-code-review-playbook.md)."
   - "Operator request 2026-12-06: route natural-language code/test-suite cleanup and test pruning requests to sg-maintenance tidy [code|tests] (002-sg-maintain tidy + code-and-test-tidy-playbook.md)."
   - "Operator choices 2026-12-06 (1A + 2A + 3A): add Product-To-Growth Stage Compass plus pre-build prototype/real-copy, pre-GTM launch readiness, and growth/WIP-3 routing rows."
+  - "Operator choice O1 2026-12-08: add conditional editorial PR/outreach and direct/community/referral/paid acquisition playbook routing rows."
 next_review: "2026-08-17"
 next_step: "Review at next_review"
 ---
@@ -236,6 +239,8 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Pre-build offer validation or lightweight prototype with real copy (anti-Lorem) before engineering build | `009-sg-marketing` (`skills/references/offer-and-gtm-growth-doctrine.md`) + `006-sg-design` / `008-sg-customer` (`skills/references/pre-build-prototype-and-dogfooding-gate.md`) |
 | Pre-GTM / traffic launch readiness (real payment, clean-slate customer smoke test, funnel analytics, Sentry) | `004-sg-deploy` + `009-sg-marketing gtm` (`skills/references/pre-gtm-launch-readiness-gate.md`) |
 | Growth channel arbitration, micro-creators outreach, SEO/AEO free-tool assets, WIP-3 experiments, or Kill / Improve / Keep | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/offer-and-gtm-growth-doctrine.md`, bridging to `contentglows` MCP) or `011-sg-pilotage review` for periodic Kill / Improve / Keep reviews |
+| Listicle outreach, reactive PR (Press Ranger Pro MCP), podcasts, directories, on-site alternative pages, newsletters, or EN/FR newswire guardrails | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/editorial-pr-and-authority-outreach-playbook.md`; draft-only, human-sent) |
+| Ethical 1-to-1 DM/email prospecting, community launches/seeding, referral/affiliate loops, or paid test cards & landing readiness | `009-sg-marketing gtm` (`skills/references/direct-acquisition-communities-and-paid-playbook.md`; draft-only, human send/spend) |
 | One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing` gtm, copy or copywriting, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |

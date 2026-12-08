@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-06"
+updated: "2026-12-08"
 status: active
 source_skill: 009-sg-marketing
 scope: gtm-audit
@@ -18,6 +18,8 @@ linked_systems:
   - skills/references/source-intake-classification.md
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/pre-gtm-launch-readiness-gate.md
+  - skills/references/editorial-pr-and-authority-outreach-playbook.md
+  - skills/references/direct-acquisition-communities-and-paid-playbook.md
   - shipglows_data/technical/product-behavior-intelligence.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -49,6 +51,7 @@ Apply `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md` as th
 
 - For a page, read the target, navigation, homepage, pricing where relevant, and the page's funnel role. Grade positioning/differentiation, conversion architecture, trust/proof, objections, funnel alignment, analytics, market readiness, and documentation coherence.
 - For a project, map the positioning statement and every conversion path from traffic source through post-conversion. Audit awareness, consideration, conversion, and retention surfaces; evaluate **Product-Channel + Founder-Channel Fit** across the full channel spectrum (including micro-creators warm-up -> personalized DM -> dedicated tracked link and SEO/AEO free tools) to lock **1 primary channel** (+ 0–2 secondary) and a **30-day action plan**. Enforce **WIP-3** rapid experimentation with **Kill / Improve / Keep** reviews and **automate proven winners ONLY**: when ContentGlows manages the project and `contentglows` MCP is callable, inspect `get_channel_strategy`, `list_growth_experiments`, and `list_project_lessons` first and propose drafts via `propose_growth_experiment` (never duplicating a tracker in Markdown or bypassing human-only activation/verdicts); use `shipglows_data/business/gtm.md` only outside ContentGlows or for non-editorial tests. For first launch, pricing/payment changes, or before opening traffic, require `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md` (`pre-gtm: ready` vs `pre-gtm: incomplete (soft-blocked)`); then test trust architecture, analytics/events/UTMs, mobile/forms/payment where applicable, legal/support readiness, and launch-critical documentation coherence.
+- When operational acquisition or outreach is in scope for a project or campaign, load only the matching conditional playbook: `$SHIPGLOWS_ROOT/skills/references/editorial-pr-and-authority-outreach-playbook.md` (manual listicle/comparison outreach, reactive PR including Press Ranger Pro MCP, podcast guesting, curated directories/comparators, on-site alternative pages, niche newsletters, and EN/FR newswire guardrails) or `$SHIPGLOWS_ROOT/skills/references/direct-acquisition-communities-and-paid-playbook.md` (ethical 1-to-1 DM/email prospecting, value-first community seeding, post-activation referral/affiliate loops, and paid test cards with spend caps); keep all external outreach, community posts, and media spend draft-only and human-executed.
 - For `global`, select applicable commercial projects explicitly, run bounded project audits, then synthesize cross-project patterns. Do not infer every repository is in scope.
 
 Return A/B/C/D grades with exact evidence, affected surface, business consequence, proof gaps, and bounded owner route. The overall assessment must not average away a launch-critical claim or trust failure.

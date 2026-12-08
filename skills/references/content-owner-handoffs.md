@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-09"
-updated: "2026-12-06"
+updated: "2026-12-08"
 status: active
 source_skill: 009-sg-skill-build
 scope: content-owner-handoffs
@@ -18,6 +18,8 @@ linked_systems:
   - skills/007-sg-content/references/content-router.md
   - skills/007-sg-content/references/repurpose-playbook.md
   - skills/references/offer-and-gtm-growth-doctrine.md
+  - skills/references/editorial-pr-and-authority-outreach-playbook.md
+  - skills/references/direct-acquisition-communities-and-paid-playbook.md
 depends_on: []
 supersedes: []
 evidence:
@@ -52,6 +54,8 @@ This reference centralizes who owns the next step. Local skills may keep activat
 | Marketing, social-kit, campaign, store, or video visual assets (`shipglows_data/marketing/assets/`) | `006-sg-design assets` |
 | Audience email sequences | `202-sg-emailing` |
 | Operational social/editorial drafting, Audience Watch, WIP-3 growth experiments, channel strategy, and video timelines | `ContentGlows` (`contentglows` MCP per `skills/references/offer-and-gtm-growth-doctrine.md`; human-only activation/verdict/publishing in app) |
+| Listicle outreach, reactive PR (Press Ranger Pro MCP), podcasts, directories, on-site alternative pages, niche newsletters, and EN/FR newswire guardrails (draft-only, human-sent) | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/editorial-pr-and-authority-outreach-playbook.md`) |
+| Ethical 1-to-1 DM/email prospecting, community seeding, referral/affiliate loops, paid test cards & landing readiness (draft-only, human send/spend) | `009-sg-marketing gtm` (`skills/references/direct-acquisition-communities-and-paid-playbook.md`) |
 | Public browser proof | `108-sg-browser` |
 | Verification | `103-sg-verify` |
 | Ship | `005-sg-ship` |

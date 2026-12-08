@@ -1,10 +1,10 @@
 ---
 artifact: gtm_context
 metadata_schema_version: "1.0"
-artifact_version: "0.3.0"
+artifact_version: "0.4.0"
 project: "[project name]"
 created: "YYYY-MM-DD"
-updated: "YYYY-MM-DD"
+updated: "2026-12-08"
 status: draft
 source_skill: 300-sg-docs
 scope: gtm
@@ -69,7 +69,10 @@ next_step: "/sg-docs audit"
 
 ## Channels
 
-<!-- Product-Channel + Founder-Channel Fit: evaluate full spectrum (short/long-form, written, SEO/AEO via free tools, referrals, ads, communities, affiliates, partnerships, newsletter, email/DM outreach, micro-creators warm-up -> DM -> dedicated link). Rank top 3, select 1 primary channel (+ 0-2 secondary), and define the concrete 30-day action plan. -->
+<!-- Product-Channel + Founder-Channel Fit: evaluate full spectrum (short/long-form, written, SEO/AEO via free tools, referrals, ads, communities, affiliates, partnerships, newsletter, email/DM outreach, micro-creators warm-up -> DM -> dedicated link). Rank top 3, select 1 primary channel (+ 0-2 secondary), and define the concrete 30-day action plan.
+  Operational playbooks (load conditionally; draft-only / human send, post & spend):
+  - skills/references/editorial-pr-and-authority-outreach-playbook.md (listicles, reactive PR / Press Ranger Pro MCP, podcasts, directories/alternatives/newsletters, EN/FR newswire guardrails)
+  - skills/references/direct-acquisition-communities-and-paid-playbook.md (ethical 1-to-1 DM/email, community seeding, referral/affiliate loops, paid test cards & landing readiness) -->
 
 ## KPIs And Learning Signals
 

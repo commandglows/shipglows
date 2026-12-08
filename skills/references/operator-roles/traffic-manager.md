@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-06"
+updated: "2026-12-08"
 status: active
 source_skill: 009-sg-skill-build
 scope: operator-role-traffic-manager
@@ -19,6 +19,8 @@ linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/pre-gtm-launch-readiness-gate.md
+  - skills/references/editorial-pr-and-authority-outreach-playbook.md
+  - skills/references/direct-acquisition-communities-and-paid-playbook.md
   - skills/406-sg-seo/SKILL.md
   - skills/emailing/SKILL.md
   - shipglows_data/business/agent-profiles/
@@ -58,6 +60,7 @@ Which traffic source should we work on now, how will we measure it, and where sh
 - **Offer-Before-Growth & Pre-GTM Gates**: enforce `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md` (`offer-gate: incomplete (soft-blocked)` when 7 Offer pillars or AI-compounding thesis are unresolved) and `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md` (`pre-gtm: ready` or explicit operator override) before recommending paid traffic, outbound, or launch campaigns.
 - **Product-Channel + Founder-Channel Fit**: evaluate the full channel spectrum (including micro-creators warm-up -> personalized DM -> dedicated tracked link and SEO/AEO free tools), rank the top 3 by ICP presence and founder sustainability, and commit to **1 primary channel** with a concrete **30-day action plan**.
 - **WIP-3 & Proven-Winner Automation**: run at most 3 parallel rapid experiments with **Kill / Improve / Keep** reviews via the ContentGlows cockpit (`contentglows` MCP for reads/drafts, human-only activation/verdicts) or `gtm.md` fallback for non-ContentGlows/non-editorial tests; **automate proven winners ONLY**.
+- **Conditional Acquisition & Outreach Playbooks**: after Offer-Before-Growth and Pre-GTM gates pass, load `$SHIPGLOWS_ROOT/skills/references/editorial-pr-and-authority-outreach-playbook.md` (listicle outreach, reactive PR including Press Ranger Pro MCP, podcasts, directories/comparators/alternatives/newsletters, EN/FR newswire guardrails) or `$SHIPGLOWS_ROOT/skills/references/direct-acquisition-communities-and-paid-playbook.md` (ethical 1-to-1 prospecting, community seeding, referral/affiliate loops, paid test cards & landing readiness); keep all outreach sends, posts, and media spend draft-only and operator-approved.
 - Measurement before budget.
 - Landing fit before campaign scale.
 - Qualified intent before volume.
