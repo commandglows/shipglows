@@ -503,6 +503,34 @@ def _has_package_config(pkg_dir: Path, repo_root: Path) -> bool:
         cur = cur.parent
 
 
+MAX_CLI_CMD_CHARS = 6000
+
+
+def _estimate_cmd_chars(cmd: Sequence[str]) -> int:
+    return sum(len(arg) + 3 for arg in cmd)
+
+
+def _chunk_args_for_cmd(
+    base_cmd: Sequence[str], targets: Sequence[str], max_chars: int = MAX_CLI_CMD_CHARS
+) -> list[list[str]]:
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    base_len = _estimate_cmd_chars(base_cmd)
+    current_len = base_len
+    for target in targets:
+        item_len = len(target) + 3
+        if current and current_len + item_len > max_chars:
+            chunks.append(current)
+            current = [target]
+            current_len = base_len + item_len
+        else:
+            current.append(target)
+            current_len += item_len
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 def _check_flutter_dart_packages(
     repo_root: Path, changed_files: list[str], runner: CommandRunner
 ) -> list[str]:
@@ -554,7 +582,9 @@ def _check_flutter_dart_packages(
         elif fatal_infos:
             analyze_cmd.append("--fatal-infos")
         if not manifest_touched and existing_dart_rels:
-            analyze_cmd.extend(existing_dart_rels)
+            candidate_cmd = [*analyze_cmd, *existing_dart_rels]
+            if _estimate_cmd_chars(candidate_cmd) <= MAX_CLI_CMD_CHARS:
+                analyze_cmd = candidate_cmd
         rc, out, err = runner(analyze_cmd, pkg_dir)
         if rc != 0:
             detail = (out + "\n" + err).strip().splitlines()[-12:]
@@ -568,14 +598,16 @@ def _check_flutter_dart_packages(
                 if rel_to_pkg.startswith("lib/") or rel_to_pkg.startswith("test/")
             ]
             if dart_targets:
-                rc, out, err = runner(
-                    ["dart", "format", "--output=none", "--set-exit-if-changed", *dart_targets],
-                    pkg_dir,
-                )
-                if rc != 0:
-                    errors.append(
-                        f"dart format failed in {rel_pkg}: run `dart format {' '.join(dart_targets)}`"
+                format_base = ["dart", "format", "--output=none", "--set-exit-if-changed"]
+                for batch in _chunk_args_for_cmd(format_base, dart_targets):
+                    rc, out, err = runner(
+                        [*format_base, *batch],
+                        pkg_dir,
                     )
+                    if rc != 0:
+                        errors.append(
+                            f"dart format failed in {rel_pkg}: run `dart format {' '.join(batch)}`"
+                        )
     return errors
 
 

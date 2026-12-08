@@ -451,6 +451,48 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc, 0, errs)
         self.assertNotEqual(base_sha, fixed_sha)
 
+    def test_flutter_large_file_list_avoids_windows_cmdline_overflow(self) -> None:
+        repo = self.root / "big_flutter_repo"
+        _init_git_repo(repo)
+        (repo / ".github" / "workflows").mkdir(parents=True)
+        (repo / ".github" / "workflows" / "ci.yml").write_text(
+            "steps:\n  - run: flutter analyze\n  - run: dart format --output=none --set-exit-if-changed lib test\n",
+            encoding="utf-8",
+        )
+        pkg = repo / "app"
+        pkg.mkdir(parents=True)
+        (pkg / "pubspec.yaml").write_text(
+            "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8"
+        )
+        changed: list[str] = []
+        expected_rels: list[str] = []
+        for idx in range(130):
+            rel_in_pkg = f"lib/features/very_long_module_directory_{idx:03d}/screen_widget_{idx:03d}.dart"
+            target = pkg / rel_in_pkg
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("void f() {}\n", encoding="utf-8")
+            changed.append(f"app/{rel_in_pkg}")
+            expected_rels.append(rel_in_pkg)
+
+        called: list[list[str]] = []
+
+        def fake_runner(cmd: Sequence[str], cwd: Path) -> tuple[int, str, str]:
+            called.append(list(cmd))
+            return (0, "", "")
+
+        rc, errs = gate.run_check(repo, explicit_changed_files=changed, runner=fake_runner)
+        self.assertEqual(rc, 0, errs)
+        self.assertGreaterEqual(len(called), 3)
+        self.assertEqual(called[0], ["flutter", "analyze"])
+        format_calls = called[1:]
+        self.assertGreaterEqual(len(format_calls), 2)
+        formatted_rels: list[str] = []
+        for cmd in format_calls:
+            self.assertEqual(cmd[:4], ["dart", "format", "--output=none", "--set-exit-if-changed"])
+            self.assertLessEqual(gate._estimate_cmd_chars(cmd), gate.MAX_CLI_CMD_CHARS)
+            formatted_rels.extend(cmd[4:])
+        self.assertEqual(formatted_rels, sorted(expected_rels))
+
 
 if __name__ == "__main__":
     unittest.main()
