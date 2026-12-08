@@ -104,6 +104,22 @@ class FetchFallbackTests(unittest.TestCase):
         _, output, _ = self.run_fetch(["https://example.com/"], crawl_result("https://example.com/", "  "))
         self.assertEqual(output["pages"][0]["provider"], "firecrawl")
 
+    def test_no_paid_flag_stops_before_paid_providers(self):
+        result = crawl_result("https://example.com/", "Just a moment", status=403, success=False)
+        status, output, calls = self.run_fetch(["https://example.com/", "--no-paid"], result)
+        self.assertEqual(status, fetch.EXIT_ALL_FAILED)
+        self.assertFalse(any("firecrawl" in call.full_url for call in calls))
+        for provider in fetch.PAID_PROVIDERS:
+            self.assertEqual(attempt(output["pages"][0], provider)["reason"], fetch.PAID_SKIP_REASON)
+
+    def test_paid_env_off_stops_before_paid_providers(self):
+        result = crawl_result("https://example.com/", "Just a moment", status=403, success=False)
+        with patch.dict(os.environ, {fetch.PAID_ENV: "off"}):
+            status, output, calls = self.run_fetch(["https://example.com/"], result)
+        self.assertEqual(status, fetch.EXIT_ALL_FAILED)
+        self.assertFalse(any("firecrawl" in call.full_url for call in calls))
+        self.assertEqual(attempt(output["pages"][0], "firecrawl")["status"], "skipped")
+
     def test_max_chars_truncates(self):
         _, output, _ = self.run_fetch(["https://example.com/", "--max-chars", "3"], crawl_result("https://example.com/", "abcdef"))
         self.assertEqual(output["pages"][0]["markdown"], "abc")

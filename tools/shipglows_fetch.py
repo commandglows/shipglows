@@ -74,6 +74,10 @@ HTTP_ACCEPT = "text/html,application/xhtml+xml,application/rss+xml,application/a
 CRAWL4AI_MAX_BYTES = 64 * 1024 * 1024
 EXIT_ALL_FAILED = 3
 TIMEOUT_ENV = "SHIPGLOWS_FETCH_TIMEOUT"
+# Credit-billed providers; `--no-paid` or SHIPGLOWS_FETCH_PAID=off keeps the cascade on the free tiers only.
+PAID_ENV = "SHIPGLOWS_FETCH_PAID"
+PAID_PROVIDERS = ("alexandria", "deepseek", "firecrawl", "parallel")
+PAID_SKIP_REASON = f"paid provider disabled (--no-paid or {PAID_ENV}=off)"
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_MAX_CHARS = 40000
 
@@ -448,6 +452,9 @@ def fetch_one(url: str, args: argparse.Namespace, local: dict, opener=None) -> d
     """`local` maps each batched provider (alexandria, http, agent-browser, crawl4ai) to its precomputed {url: page or exception}."""
     attempts = []
     for provider in (PROVIDERS if args.provider == "auto" else (args.provider,)):
+        if getattr(args, "no_paid", False) and provider in PAID_PROVIDERS:
+            attempts.append({"provider": provider, "status": "skipped", "reason": PAID_SKIP_REASON})
+            continue
         try:
             if provider in local:
                 page = local[provider].get(url, ProviderSkipped("not attempted"))
@@ -488,6 +495,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("url", nargs="+", metavar="URL", help="public http(s) URL; up to ten")
     parser.add_argument("--provider", choices=("auto", *PROVIDERS), default="auto",
                         help="auto tries Alexandria (routed URLs), HTTP, agent-browser, Crawl4AI, DeepSeek, Firecrawl then Parallel (default); naming one disables fallback")
+    parser.add_argument("--no-paid", action="store_true",
+                        help=f"skip the credit-billed providers (Alexandria, DeepSeek, Firecrawl, Parallel); same as {PAID_ENV}=off")
     parser.add_argument("--full", action="store_true", help="whole page instead of the main content (Alexandria: whole record, README where offered)")
     parser.add_argument("--query", help="keep the passages relevant to this query (term filter over HTTP and agent-browser, Crawl4AI BM25, Parallel objective)")
     parser.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS,
@@ -528,6 +537,7 @@ def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
             raise ProviderError("--max-chars must be 0 or more.")
         urls = [normalize_public_url(url) for url in args.url]
         args.timeout = resolve_timeout(args.timeout, DEFAULT_TIMEOUT, TIMEOUT_ENV)
+        args.no_paid = args.no_paid or os.environ.get(PAID_ENV, "").strip().lower() == "off"
     except (ProviderError, argparse.ArgumentTypeError) as error:
         print(f"shipglows-fetch: {error}", file=sys.stderr)
         return 2
@@ -539,7 +549,7 @@ def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
         """URLs that none of the batched providers already run among `names` could read."""
         return [url for url in urls if all(isinstance(local[name].get(url, ProviderError("")), Exception)
                                            for name in names if name in local)]
-    if args.provider in ("auto", "alexandria"):
+    if args.provider in ("auto", "alexandria") and not args.no_paid:
         local["alexandria"] = alexandria_batch(urls, args, opener=opener)
     if args.provider in ("auto", "http"):
         # A routed record already answers its URL; plain HTTP reads the rest.
