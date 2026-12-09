@@ -1,0 +1,59 @@
+---
+artifact: exploration_report
+metadata_schema_version: "1.0"
+artifact_version: "1.0.0"
+project: "shipglows"
+created: "2026-12-09"
+updated: "2026-12-09"
+status: reviewed
+source_skill: sg-docs
+scope: "openrouter-dpa-privacy-2027-watch"
+owner: "Diane"
+confidence: high
+risk_level: medium
+security_impact: yes
+docs_impact: yes
+linked_systems:
+  - "shipglows_data/workflow/BACKLOG.md"
+depends_on: []
+supersedes: []
+evidence:
+  - "Mail OpenRouter Privacy Policy & DPA reçu le 2026-12-08 (ID 1a253403c1a608a1)."
+  - "Lecture directe le 2026-12-09 de https://openrouter.ai/privacy (Last Updated: December 2, 2026) et https://openrouter.ai/data-processing-agreement (Last Updated: December 2, 2026, effective January 10, 2027)."
+  - "Audit local du 2026-12-08 (git grep -i openrouter) : 0 usage sur claiire et nococaine ; 4 surfaces exposées (contentglows, replayglows, dreamglows/obsidian, shipglows_app)."
+next_review: "2027-01-05"
+next_step: "Auditer le routage ZDR, l'exclusion web search/plugins (section 2(d)(i)) et l'absence de données sensibles/biométriques sur les 4 surfaces avant le 10 janvier 2027."
+---
+
+# Veille conformité — OpenRouter Privacy Policy et DPA (applicable le 10/01/2027)
+
+Note de veille sécurité et conformité issue du tri Gmail (aucune modification applicative immédiate).
+
+## Périmètre vérifié dans nos dépôts (audit du 2026-12-08)
+
+- **Aucune exposition sur les surfaces sensibles grand public** : **0 usage** détecté dans `claiire` et `nococaine`.
+- **4 surfaces exposées à contrôler** :
+  - `contentglows` (lab / app / guards)
+  - `replayglows` (`backend/convex/openai.ts`, préférences, écrans)
+  - `dreamglows` (plugin Obsidian)
+  - `shipglows_app` (app / services / guards)
+
+## Changements clés vérifiés dans la documentation OpenRouter
+
+- **Date d'entrée en vigueur du DPA** : mise à jour publiée le 2 décembre 2026, **applicable le 10 janvier 2027**.
+- **Zero Data Retention (ZDR)** : OpenRouter ne conserve pas durablement les payloads API après achèvement de la requête et de la réponse (hors traitement transitoire en mémoire, tampon/cache de courte durée nécessaire au transport/sécurité et obligations légales).
+- **Exclusion explicite du ZDR (Section 2(d)(i))** : le Zero Data Retention **ne s'applique pas** aux fragments de payload transmis à une fonctionnalité de **recherche web, un plugin ou un outil**.
+- **Données sensibles / biométriques** : l'envoi d'images, audio ou vidéo contenant la voix ou le visage d'une personne vers un modèle réalisant un traitement biométrique relève des régimes de données sensibles/biométriques (RGPD UE/UK, CCPA, BIPA) sous la responsabilité du client.
+- **Fournisseurs de modèles en aval** : OpenRouter ne contrôle pas l'utilisation des inputs/outputs par les fournisseurs LLM tiers (y compris l'entraînement éventuel) ; le routage et les conditions fournisseur doivent être vérifiés côté client.
+
+## Action différée (échéance : avant le 10 janvier 2027)
+
+- Auditer `contentglows`, `replayglows`, `dreamglows` et `shipglows_app` pour confirmer :
+  1. Le routage ZDR actif là où requis ;
+  2. La désactivation ou l'encadrement strict des options de recherche web et plugins OpenRouter ;
+  3. L'absence de transmission de données personnelles sensibles ou biométriques sans base légale ni consentement.
+
+## Sources
+
+- `https://openrouter.ai/privacy`
+- `https://openrouter.ai/data-processing-agreement`
