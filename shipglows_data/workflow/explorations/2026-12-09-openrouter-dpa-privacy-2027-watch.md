@@ -1,7 +1,7 @@
 ---
 artifact: exploration_report
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: "shipglows"
 created: "2026-12-09"
 updated: "2026-12-09"
@@ -21,8 +21,10 @@ evidence:
   - "Mail OpenRouter Privacy Policy & DPA reçu le 2026-12-08 (ID 1a253403c1a608a1)."
   - "Lecture directe le 2026-12-09 de https://openrouter.ai/privacy (Last Updated: December 2, 2026) et https://openrouter.ai/data-processing-agreement (Last Updated: December 2, 2026, effective January 10, 2027)."
   - "Audit local du 2026-12-08 (git grep -i openrouter) : 0 usage sur claiire et nococaine ; 4 surfaces exposées (contentglows, replayglows, dreamglows/obsidian, shipglows_app)."
+  - "Mail Unlearn Radar Week 9 reçu le 2026-12-08 (ID 1a25643b461aa2da) : retrait API OpenAI GPT-5/o3 le 2026-12-11 et durcissement sécurité routeurs IA."
+  - "Audit local du 2026-12-09 (git grep texte sur 9 dépôts ShipGlows) : 0 appel en production sur gpt-5 ou o3 (uniquement exemples commentés et tests dans shipglows_app)."
 next_review: "2027-01-05"
-next_step: "Auditer le routage ZDR, l'exclusion web search/plugins (section 2(d)(i)) et l'absence de données sensibles/biométriques sur les 4 surfaces avant le 10 janvier 2027."
+next_step: "Auditer le routage ZDR, l'épinglage fournisseur (order, allow_fallbacks: false, data_collection: deny), l'exclusion web search/plugins (section 2(d)(i)), le filtrage de secrets avant sortie et l'absence de données sensibles/biométriques sur les 4 surfaces avant le 10 janvier 2027."
 ---
 
 # Veille conformité — OpenRouter Privacy Policy et DPA (applicable le 10/01/2027)
@@ -53,7 +55,22 @@ Note de veille sécurité et conformité issue du tri Gmail (aucune modification
   2. La désactivation ou l'encadrement strict des options de recherche web et plugins OpenRouter ;
   3. L'absence de transmission de données personnelles sensibles ou biométriques sans base légale ni consentement.
 
+## Complément durcissement routeurs LLM et retrait modèles (Unlearn Radar, 2026-12-08)
+
+- **Retrait API OpenAI `GPT-5` et `o3` le 11/12/2026** : audit local du 09/12/2026 propre en production sur l'ensemble des 9 dépôts inspectés (`contentglows`, `replayglows`, `dreamglows`, `shipglows_app`, `claiire`, `nococaine`, `communityglows`, `commandglows`, `shipglows`). Seuls des exemples commentés (`runner.env.example`), des motifs de métadonnées/routage et des tests dans `shipglows_app` (plus des fixtures) mentionnent ces noms. Point de vigilance : vérifier uniquement d'éventuels overrides manuels ou variables Doppler en cours d'exécution ; en cas de bascule, appliquer un logging comparatif avant coupure.
+- **Durcissement OpenRouter / routeurs IA** à contrôler lors de l'audit DPA avant le 10/01/2027 :
+  - Épinglage explicite des fournisseurs (`order`) et blocage des replis implicites (`allow_fallbacks: false`) pour éviter les routages vers des tiers non audités ;
+  - Refus de collecte (`data_collection: deny`) et activation effective de `zdr: true` (requêtes + réglages compte) ;
+  - Nettoyage/filtrage des secrets avant sortie du prompt (au-delà de Gitleaks, qui peut laisser passer certains mots de passe ou IP privées) ;
+  - Détection d'éventuelles lectures non autorisées par jetons canaris (ex. clés canaris AWS via `canarytokens.org`).
+
 ## Sources
 
 - `https://openrouter.ai/privacy`
 - `https://openrouter.ai/data-processing-agreement`
+- `https://unlearn.dev/radar`
+- `https://unlearn.dev/tldrs/how-to-swap-models-safely`
+- `https://unlearn.dev/tldrs/who-else-reads-your-prompts`
+- `https://unlearn.dev/blog/choose-who-gets-your-prompts-pin-your-providers`
+- `https://unlearn.dev/blog/plant-a-fake-key-in-your-agents-context-and-find-out-whos-reading`
+- `https://unlearn.dev/comparisons/send-everything-vs-scrub-secrets-before-the-prompt-leaves`
