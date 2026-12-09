@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-12-08"
+updated: "2026-12-09"
 status: active
 source_skill: 406-sg-seo
 scope: seo-ai-visibility-review
@@ -25,7 +25,7 @@ next_step: "/103-sg-verify compact monolithic skill references"
 
 # SEO AI Visibility Review
 
-Check whether intended AI crawlers can access server-rendered public content, robots policy, and useful `llms.txt`/full equivalents where appropriate. Review citation-ready structure, primary-source evidence, author/organization/schema truth, FAQ/HowTo only when semantically valid, consistent brand naming, and corroborating public docs. Do not promise crawlers, rankings, citations, or schema effects. When `mcp__hoverify__*` is discoverable, `audit_geo` is optional complementary evidence per `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md`. Fresh official sources govern OpenAI claims; current attributable sources govern market/AEO claims.
+Run `shipglows-seo-audit page <url>` (or `site <url>`) in read-only mode to measure deterministic raw-HTML-vs-rendered-JS text visibility, server-vs-JS JSON-LD, three-tier AI crawler rules in `robots.txt` (`training`, `search_retrieval`, `on_demand_fetch`) plus AI-bot HTTP probe WAF/Cloudflare conflicts, and `/llms.txt` availability without paid tools. Review citation-ready structure, primary-source evidence, author/organization/schema truth, FAQ/HowTo only when semantically valid, consistent brand naming, and corroborating public docs. Do not promise crawlers, rankings, citations, or schema effects. When `mcp__hoverify__*` is discoverable, `audit_geo` is optional complementary evidence per `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md`. Fresh official sources govern OpenAI claims; current attributable sources govern market/AEO claims.
 
 ## Free-Tool Acquisition Assets (SEO & AEO)
 

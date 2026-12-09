@@ -319,6 +319,30 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
             cli_args.extend(["--search-type", args["search_type"]])
         if "row_limit" in args:
             cli_args.extend(["--row-limit", str(args["row_limit"])])
+    elif op == "web.seo_audit_page":
+        if "browser" in args:
+            cli_args.extend(["--browser", args["browser"]])
+        if args.get("allow_local"):
+            cli_args.append("--allow-local")
+        if args.get("skip_site_files"):
+            cli_args.append("--skip-site-files")
+        if "timeout" in args:
+            cli_args.extend(["--timeout", str(args["timeout"])])
+        cli_args.extend(["--", args["url"]])
+    elif op == "web.seo_audit_site":
+        if "max_urls" in args:
+            cli_args.extend(["--max-urls", str(args["max_urls"])])
+        if "browser" in args:
+            cli_args.extend(["--browser", args["browser"]])
+        if args.get("allow_local"):
+            cli_args.append("--allow-local")
+        if "timeout" in args:
+            cli_args.extend(["--timeout", str(args["timeout"])])
+        if "max_seconds" in args:
+            cli_args.extend(["--max-seconds", str(args["max_seconds"])])
+        if "concurrency" in args:
+            cli_args.extend(["--concurrency", str(args["concurrency"])])
+        cli_args.extend(["--", args["url"]])
     return cli_args, None
 
 

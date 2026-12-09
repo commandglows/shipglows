@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.53.0"
+artifact_version: "1.54.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-06"
+updated: "2026-12-09"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -30,7 +30,9 @@ linked_systems:
   - cli/environment/schemas/shipglows-environment-v1.schema.json
   - tools/shipglows_gsc.py
   - tools/shipglows_serp.py
+  - tools/shipglows_seo_audit.py
   - shipglows_data/technical/google-search-console-cli.md
+  - shipglows_data/technical/seo-aeo-audit-cli.md
   - shipglows_data/technical/serpapi-google-serp-cli.md
   - shipglows_data/technical/parallel-web-search-cli.md
   - skills/references/agent-runtime-awareness.md
@@ -45,6 +47,7 @@ depends_on:
 supersedes: []
 evidence:
   - "2026-10-24: a commandglows_app profile session hid its VM service and DevTools URIs in flutter-launch while s status announced empty logs; the supervisor now records them and s status points to the live flutter.*.log files."
+  - "2026-12-09: Added tools/shipglows_seo_audit.py (cli/shipglows-seo-audit.sh, MCP web.seo_audit_page & web.seo_audit_site) for deterministic read-only technical SEO & AEO audits compatible with free plans."
   - "Windows runtime transaction replay 2026-09-02: payload-backed files are staged before activation, native launchers are generated inside the protected action, and the manifest commits only after every declared generated output exists."
   - "Native Windows focused-launcher replay 2026-09-04: `shipglows.cmd` enters the managed PowerShell runtime directly or through an explicit secure bootstrap route, and the compatibility form `shipglows update runtime` normalizes to the canonical updater without locking `s.exe`."
   - "Native Windows toolbox replay 2026-09-01: machine-owned mise configuration emits a windows-x64 lock policy and the installer refreshes mise.lock after exact-version convergence."
@@ -278,6 +281,8 @@ The standalone GSC reader is a ShipGlows-owned tool rather than part of the gene
 The SerpApi SERP reader is another standalone command, `tools/shipglows_serp.py`, launched by `cli/shipglows-serp.sh` and optionally exposed through the installer as `shipglows-serp`. It reads `SERPAPI_API_KEY` from the invoking process and does not share GSC OAuth profiles or query traffic/performance metrics. See `shipglows_data/technical/serpapi-google-serp-cli.md` for setup, quota boundaries, and localized-query semantics.
 
 Parallel's Search, Extract, Task, and Monitor client is `tools/shipglows_parallel.py`, launched by `cli/shipglows-parallel.sh` and optionally exposed as `shipglows-parallel`. It reads `PARALLEL_API_KEY` from the invoking process. Search discovers relevant pages and supports source filters; Extract reads explicit URLs and can return full-page markdown; Task runs multi-step research; Monitor manages recurring web-change watches. Search relevance is neither a Google SERP position nor Search Console performance data. See `shipglows_data/technical/parallel-web-search-cli.md` for commands and limits.
+
+The deterministic technical SEO & AEO audit CLI is `tools/shipglows_seo_audit.py` (with optional local Playwright helper `tools/shipglows_seo_audit_playwright.js`), launched by `cli/shipglows-seo-audit.sh` and exposed via MCP (`web.seo_audit_page`, `web.seo_audit_site`). It runs `GET`-only checks across `page` and bounded `site` (<=100 sitemap URLs) modes with SSRF redirect protection, zero paid dependencies, and graceful degradation when local Playwright/Chromium is unavailable. See `shipglows_data/technical/seo-aeo-audit-cli.md` for commands, scoring, and limits.
 
 ## Shared analytics agent CLI
 

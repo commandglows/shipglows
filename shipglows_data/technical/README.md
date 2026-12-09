@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.21.0"
+artifact_version: "1.22.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-06"
+updated: "2026-12-09"
 status: reviewed
 source_skill: sg-start
 scope: technical-docs-index
@@ -45,6 +45,7 @@ evidence:
   - "Hetzner project usage note reduced to public-safe logical runtime and managed-workspace roles; operational inventory now lives in the private operator repository."
   - "2026-12-05 Index completed for all 14 remaining shipglows_data/technical/*.md subsystem docs, AST graph schema 2.2 / zone memory, and 21 codebase-mcp tools."
   - "2026-12-06 Indexed cli-agent-contract.md, refreshed runtime-cli.md entry summary, and added all 18 external-platforms/*.md notes missing from the master technical table."
+  - "2026-12-09 Added seo-aeo-audit-cli.md for deterministic free-plan-compatible technical SEO & AEO audits (tools/shipglows_seo_audit.py)."
 next_review: "2027-06-06"
 next_step: "/sg-docs technical audit"
 ---
@@ -84,6 +85,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `agent-entry-reference.md` | Detail moved out of `AGENT.md`: per-task routes, context document catalog, and the web research environment; read one section with `doc_patch.py inspect --section` |
 | `operator-guides/README.md` | Operator-facing Markdown guides, launch cheatsheets, focus tags, OpenCode, or KiloCode usage |
 | `google-search-console-cli.md` | `tools/shipglows_gsc.py`, `cli/shipglows-gsc.sh`, OAuth setup, read-only GSC commands, and evidence limits |
+| `seo-aeo-audit-cli.md` | `tools/shipglows_seo_audit.py`, `tools/shipglows_seo_audit_playwright.js`, `cli/shipglows-seo-audit.sh`, free-plan-compatible SEO/AEO checks, SSRF protections, and MCP operations `web.seo_audit_page` / `web.seo_audit_site` |
 | `serpapi-google-serp-cli.md` | `tools/shipglows_serp.py`, `cli/shipglows-serp.sh`, environment-only API key handling, localized SERP queries, quota, and distinction from GSC metrics |
 | `parallel-web-search-cli.md` | `tools/shipglows_parallel.py`, `cli/shipglows-parallel.sh`, Parallel Search, Extract, Task, and Monitor APIs; environment-only key handling and limits |
 | `product-feedback-triage.md` | `tools/feedback_triage.py`, per-product `inbox`/`apply` triage of `@shipglows/feedback-convex` feedback, requests and votes through the declared Doppler scope; hidden roadmap items via the projection |

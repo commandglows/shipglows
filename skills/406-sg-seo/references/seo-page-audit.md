@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-08-03"
+updated: "2026-12-09"
 status: active
 source_skill: 406-sg-seo
 scope: seo-page-audit
@@ -22,4 +22,4 @@ next_step: "/103-sg-verify compact monolithic skill references"
 
 # SEO Page Audit
 
-Read the target, layout/head injection, SEO defaults and sitemap context. Assess title/description/robots/canonical/lang/hreflang, social cards, heading hierarchy, intent/content truth, media alt/dimensions/loading, page-level technical SEO, internal links, schema and SEO-impacting performance. Check indexed claims against current product/docs. Report scored findings with exact files/lines, evidence limits and proposed fixes; do not modify a project in audit mode.
+Read the target, layout/head injection, SEO defaults and sitemap context. When auditing a live, staging, or local URL (`--allow-local`), run `shipglows-seo-audit page <url>` in read-only mode to verify HTTP redirects, pixel-measured title/description, HTML + HTTP `Link` canonicals, robots/noindex, heading hierarchy, image `alt`, two-layer JSON-LD, and AI-vs-JS rendering parity. Assess intent/content truth, internal links, and SEO-impacting performance. Check indexed claims against current product/docs. Report scored findings with exact files/lines, evidence limits and proposed fixes; do not modify a project in audit mode.

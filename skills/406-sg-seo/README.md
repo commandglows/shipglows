@@ -4,7 +4,7 @@
 
 ## What It Does
 
-`406-sg-seo` reviews a single page or full site for technical SEO, on-page structure, metadata quality, internal linking, performance signals, and AI-era visibility such as `llms.txt`, schema, and crawler rules.
+`406-sg-seo` reviews a single page or full site for technical SEO, on-page structure, metadata quality, internal linking, performance signals, and AI-era visibility such as `llms.txt`, schema, JS-vs-HTML rendering parity, and crawler rules. It uses ShipGlows' free deterministic `shipglows-seo-audit` CLI for live technical and AEO evidence alongside codebase checks.
 
 It does not only ask whether the page can rank. It also checks whether search traffic would land on a truthful, current promise.
 
@@ -42,7 +42,7 @@ It does not only ask whether the page can rank. It also checks whether search tr
 
 ## Limits
 
-This skill audits the codebase and visible content. In monitoring mode it can fetch read-only Google Search Console evidence through the ShipGlows GSC CLI when a local OAuth profile is already authorized. It does not launch OAuth consent automatically, fetch backlink profiles, or claim live ranking positions; supplied exports remain the fallback when GSC access is unavailable.
+This skill audits the codebase, visible content, and live/local URLs via the free read-only `shipglows-seo-audit` CLI (`page` and bounded `site` sweeps up to 100 sitemap URLs). In monitoring mode it can fetch read-only Google Search Console evidence through the free ShipGlows GSC CLI when a local OAuth profile is already authorized; third-party tools like SEOcrawl MCP remain strictly optional and never required. It does not launch OAuth consent automatically, fetch backlink profiles, or claim live ranking positions; supplied exports remain the fallback when GSC access is unavailable.
 
 ## Related Skills
 

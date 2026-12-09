@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-11-15"
-updated: "2026-11-15"
+updated: "2026-12-09"
 status: active
 source_skill: 900-shipglows-core
 scope: client-measurement-clis
@@ -15,8 +15,11 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/406-sg-seo/references/gsc-evidence-workflow.md
+  - skills/406-sg-seo/references/seo-audit-protocol.md
   - cli/shipglows-gsc.sh
+  - cli/shipglows-seo-audit.sh
   - shipglows_data/technical/google-search-console-cli.md
+  - shipglows_data/technical/seo-aeo-audit-cli.md
 depends_on:
   - artifact: skills/references/canonical-paths.md
     artifact_version: "2.2.0"
@@ -24,6 +27,7 @@ depends_on:
 supersedes: []
 evidence:
   - "Operator decision 2026-11-15: client Search Console performance data is a framework-owned read path, not a third-party MCP or manual UI scrape."
+  - "Operator decision 2026-12-09: deterministic SEO/AEO page and bounded site audits (shipglows-seo-audit) are framework-owned, read-only, and 100% free-plan compatible; external platforms such as SEOcrawl MCP remain strictly optional."
 next_review: "2026-12-15"
 next_step: "/103-sg-verify client-measurement-clis"
 ---
@@ -34,7 +38,17 @@ ShipGlows-owned read-only CLIs supply live client measurement where OAuth or API
 
 ## Activation Rule
 
-When the operator asks for Google Search Console data, GSC metrics, Search Analytics, property performance, sitemaps status from GSC, or URL inspection via the API, route to public `sg-seo` (mode `monitoring` when the ask is read-only). Load `$SHIPGLOWS_ROOT/skills/406-sg-seo/references/gsc-evidence-workflow.md` before claiming data is unavailable or before proposing a browser UI, export scrape, or third-party GSC integration.
+When the operator asks for Google Search Console data, GSC metrics, Search Analytics, property performance, sitemaps status from GSC, or URL inspection via the API, route to public `sg-seo` (mode `monitoring` when the ask is read-only). Load `$SHIPGLOWS_ROOT/skills/406-sg-seo/references/gsc-evidence-workflow.md` before claiming data is unavailable or before proposing a browser UI, export scrape, or third-party GSC integration. For technical SEO and AEO checks across local, staging, or production URLs, default to the free native `shipglows-seo-audit` CLI (`skills/406-sg-seo/references/seo-audit-protocol.md`); never require paid SaaS tools or block free-plan operators.
+
+## Deterministic SEO & AEO Audit
+
+| Item | Value |
+| --- | --- |
+| Owner | `406-sg-seo` / public `sg-seo` |
+| Launcher | `$SHIPGLOWS_ROOT/cli/shipglows-seo-audit.sh` (installed alias: `shipglows-seo-audit`) |
+| Implementation | `tools/shipglows_seo_audit.py` |
+| Operator guide | `shipglows_data/technical/seo-aeo-audit-cli.md` |
+| Workflow | `skills/406-sg-seo/references/seo-audit-protocol.md` |
 
 ## Google Search Console
 
@@ -50,5 +64,7 @@ Never substitute SerpApi (`shipglows-serp`) or Parallel search for verified-prop
 
 ## Related Read Tools
 
+- `shipglows-seo-audit`: deterministic free technical SEO and AEO audit (`page` and bounded `site` sitemap sweeps up to 100 URLs, zero paid APIs).
 - `shipglows-serp`: one-shot localized Google SERP snapshot (SerpApi), not GSC.
 - `shipglows-parallel` / `shipglows-search`: web discovery and extract, not GSC performance.
+- Third-party SaaS connectors (e.g., SEOcrawl MCP): strictly optional when already connected by the operator; never required for audits and never substituted for verified GSC data.
