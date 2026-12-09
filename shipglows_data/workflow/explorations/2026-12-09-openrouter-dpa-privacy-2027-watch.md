@@ -1,7 +1,7 @@
 ---
 artifact: exploration_report
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: "shipglows"
 created: "2026-12-09"
 updated: "2026-12-09"
@@ -23,6 +23,7 @@ evidence:
   - "Audit local du 2026-12-08 (git grep -i openrouter) : 0 usage sur claiire et nococaine ; 4 surfaces exposées (contentglows, replayglows, dreamglows/obsidian, shipglows_app)."
   - "Mail Unlearn Radar Week 9 reçu le 2026-12-08 (ID 1a25643b461aa2da) : retrait API OpenAI GPT-5/o3 le 2026-12-11 et durcissement sécurité routeurs IA."
   - "Audit local du 2026-12-09 (git grep texte sur 9 dépôts ShipGlows) : 0 appel en production sur gpt-5 ou o3 (uniquement exemples commentés et tests dans shipglows_app)."
+  - "Mail Techmeme du 2026-11-23 (ID 1a205f3a868d20fb) : fuites ZDR confirmées sur OpenRouter (endpoints MiniMax/Novita/StreamLake/AtlasCloud, 579 requêtes) et Vercel (recherche HD Moore / 2M canaries)."
 next_review: "2027-01-05"
 next_step: "Auditer le routage ZDR, l'épinglage fournisseur (order, allow_fallbacks: false, data_collection: deny), l'exclusion web search/plugins (section 2(d)(i)), le filtrage de secrets avant sortie et l'absence de données sensibles/biométriques sur les 4 surfaces avant le 10 janvier 2027."
 ---
@@ -63,6 +64,7 @@ Note de veille sécurité et conformité issue du tri Gmail (aucune modification
   - Refus de collecte (`data_collection: deny`) et activation effective de `zdr: true` (requêtes + réglages compte) ;
   - Nettoyage/filtrage des secrets avant sortie du prompt (au-delà de Gitleaks, qui peut laisser passer certains mots de passe ou IP privées) ;
   - Détection d'éventuelles lectures non autorisées par jetons canaris (ex. clés canaris AWS via `canarytokens.org`).
+- **Preuve terrain de fuites ZDR (Ars Technica / HD Moore, 23/11/2026)** : des chercheurs ayant injecté 2M de canaris ont mis en évidence des fuites sur OpenRouter et Vercel malgré les flags ZDR actifs ; OpenRouter a dû retirer le label ZDR sur des endpoints MiniMax (`MiniMax`, `Novita`, `StreamLake`, `AtlasCloud`) après 579 requêtes potentiellement lues par un tiers entre le 23/09 et le 19/10 — confirmant que `zdr: true` seul ne suffit pas sans épinglage strict des fournisseurs, refus de fallback/collecte et filtrage préalable des secrets.
 
 ## Sources
 
@@ -74,3 +76,6 @@ Note de veille sécurité et conformité issue du tri Gmail (aucune modification
 - `https://unlearn.dev/blog/choose-who-gets-your-prompts-pin-your-providers`
 - `https://unlearn.dev/blog/plant-a-fake-key-in-your-agents-context-and-find-out-whos-reading`
 - `https://unlearn.dev/comparisons/send-everything-vs-scrub-secrets-before-the-prompt-leaves`
+- `https://arstechnica.com/security/2026/11/a-leaky-ai-supply-chain-is-exposing-secret-user-data-at-an-alarming-rate/`
+- `https://x.com/hdmoore/status/2123451306685661416`
+- `https://x.com/miaai_lab/status/2124054476893851731`
