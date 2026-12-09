@@ -1,7 +1,7 @@
 ---
 artifact: brand_context
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: "[project name]"
 created: "YYYY-MM-DD"
 updated: "YYYY-MM-DD"
@@ -57,6 +57,9 @@ next_step: "/sg-docs audit"
 
 <!-- Desired qualities, references, anti-references and accessibility constraints; avoid prescribing arbitrary implementation. -->
 
+- Visual identity authority: `shipglows_data/branding/visual-identity.md` (initialized from `templates/brand_visual_identity.md` for canonical token binding, measured color/contrast, cross-surface typography open-font fallback matrix, and logo Do/Don't rules).
+- Master brand assets and standalone HTML Brand Sheet: `shipglows_data/branding/assets/README.md` (initialized from `templates/brand_assets_index.md`).
+
 ## Touchpoint Behavior
 
 <!-- How brand choices appear in onboarding, core value, empty/error states, conversion and support. -->
@@ -64,3 +67,8 @@ next_step: "/sg-docs audit"
 ## Decisions, Hypotheses And Unknowns
 
 <!-- Make confirmed brand rules and unresolved choices independently visible. -->
+
+## Bundle And Shareability Boundary
+
+- Canonical `shipglows_data/branding/` bundle: `branding.md` (`brand_context`), `visual-identity.md` (`brand_visual_identity`), `assets/README.md` (`brand_assets_index`), plus optional leaves (`voice-and-tone.md`, `messaging-pillars.md`, `brand-rules.md`).
+- Internal governance boundary: `branding.md` contains internal strategy, positioning decisions, and claims boundaries; never export it verbatim as an external Brand Kit or press kit (follow the Shareable External Brand Kit Boundary in `skills/006-sg-design/references/brand-identity-playbook.md`).

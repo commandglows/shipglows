@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.1"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-10-20"
+updated: "2026-12-09"
 status: active
 source_skill: 006-sg-design
 scope: design-playground
@@ -36,6 +36,8 @@ next_step: "/103-sg-verify design playground"
 ## Activation
 
 Use for `sg-design playground [route-path]`; default route is `/design-system`. This mode scaffolds a versioned UI over an existing canonical design-token source. It must never seed or become a parallel token store.
+
+Boundary with brand kits: `playground` is strictly the interactive, production-gated technical token inspector. Standalone print-ready visual Brand Sheets, logo/Do-Don't guidelines, and opt-in public shareable Brand Kits belong to `sg-design identity` (`skills/006-sg-design/references/brand-identity-playbook.md`) and must not be merged into the technical playground.
 
 ## Pre-Checks
 

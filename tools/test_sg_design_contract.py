@@ -4,6 +4,8 @@
 from pathlib import Path
 import unittest
 
+from tools import shipglows_metadata_lint
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN_CONTRACT = ROOT / "skills" / "references" / "design-system-token-contract.md"
@@ -14,6 +16,11 @@ COMPONENT_AUDIT = ROOT / "skills" / "006-sg-design" / "references" / "component-
 A11Y_AUDIT = ROOT / "skills" / "006-sg-design" / "references" / "accessibility-audit-playbook.md"
 ANIMATION_PLAYBOOK = ROOT / "skills" / "006-sg-design" / "references" / "animation-playbook.md"
 IDENTITY_PLAYBOOK = ROOT / "skills" / "006-sg-design" / "references" / "brand-identity-playbook.md"
+PLAYGROUND_PLAYBOOK = ROOT / "skills" / "006-sg-design" / "references" / "design-playground-playbook.md"
+BRAND_CONTEXT_TEMPLATE = ROOT / "templates" / "brand_context.md"
+BRAND_VISUAL_TEMPLATE = ROOT / "templates" / "brand_visual_identity.md"
+BRAND_ASSETS_TEMPLATE = ROOT / "templates" / "brand_assets_index.md"
+METADATA_DOC = ROOT / "shipglows_data" / "technical" / "artifact-metadata-and-linter.md"
 LIFECYCLE_ROUTING = ROOT / "skills" / "006-sg-design" / "references" / "design-lifecycle-routing.md"
 PROOF_GUIDANCE = ROOT / "skills" / "006-sg-design" / "references" / "design-proof-and-reporting.md"
 INTERACTIVE_STATE = ROOT / "skills" / "references" / "interactive-state-transition-contract.md"
@@ -341,6 +348,79 @@ class DesignContractTests(unittest.TestCase):
             contents = normalized_text(document)
             self.assertIn(grammar, contents)
             self.assertIn("GSAP is optional", contents)
+
+    def test_brand_kit_standard_and_playground_separation(self) -> None:
+        identity = normalized_text(IDENTITY_PLAYBOOK)
+        playground = normalized_text(PLAYGROUND_PLAYBOOK)
+
+        for phrase in (
+            "## Canonical Brand Bundle And Visual Templates",
+            "templates/brand_context.md",
+            "templates/brand_visual_identity.md",
+            "templates/brand_assets_index.md",
+            "Cross-Surface Typography Matrix",
+            "Google Fonts or Fontsource",
+            "video, presentation slides, email, and PDF/print",
+            "## Visual Brand Sheet (Distinct From Technical Playground)",
+            "brand-sheet.html",
+            "@media print",
+            "opt-in on explicit operator request only",
+            "## Shareable External Brand Kit Boundary",
+            "Strictly excluded externally",
+            "IDENTITY-BRAND-SHEET-06",
+            "IDENTITY-TYPO-MATRIX-07",
+            "IDENTITY-SHAREABLE-BOUNDARY-08",
+        ):
+            self.assertIn(phrase, identity)
+
+        self.assertIn("Boundary with brand kits:", playground)
+        self.assertIn("production-gated technical token inspector", playground)
+        self.assertIn("brand-identity-playbook.md", playground)
+
+    def test_brand_templates_exist_and_lint_clean(self) -> None:
+        for path in (BRAND_CONTEXT_TEMPLATE, BRAND_VISUAL_TEMPLATE, BRAND_ASSETS_TEMPLATE):
+            self.assertTrue(path.is_file(), path)
+            fields, initial_errors = shipglows_metadata_lint.read_frontmatter(path)
+            errors = shipglows_metadata_lint.validate(path, fields, initial_errors)
+            self.assertEqual([], errors, f"{path}: {errors}")
+
+        brand_ctx = normalized_text(BRAND_CONTEXT_TEMPLATE)
+        self.assertIn("templates/brand_visual_identity.md", brand_ctx)
+        self.assertIn("templates/brand_assets_index.md", brand_ctx)
+        self.assertIn("## Bundle And Shareability Boundary", brand_ctx)
+
+        visual = normalized_text(BRAND_VISUAL_TEMPLATE)
+        for required in (
+            "artifact: brand_visual_identity",
+            "## Canonical Token Authority",
+            "## Color System And Measured Contrast",
+            "## Cross-Surface Typography Matrix",
+            "Open-Source / Free Equivalent (Google Fonts / Fontsource)",
+            "Non-Web Fallback (Video, Slides, Email, PDF)",
+            "## Logo, Marks And Misuse Rules (Do / Don't)",
+            "## Visual Brand Sheet And Shareable Kit",
+        ):
+            self.assertIn(required, visual)
+
+        assets = normalized_text(BRAND_ASSETS_TEMPLATE)
+        for required in (
+            "artifact: brand_assets_index",
+            "## Visual Brand Sheet",
+            "@media print",
+            "## Master Logos And Marks",
+            "## Local Fonts And Licenses",
+            "## Shareable External Brand Kit Boundary",
+        ):
+            self.assertIn(required, assets)
+
+        metadata_doc = normalized_text(METADATA_DOC)
+        for artifact, official_path in (
+            ("brand_visual_identity", "shipglows_data/branding/visual-identity.md"),
+            ("brand_assets_index", "shipglows_data/branding/assets/README.md"),
+        ):
+            self.assertIn(artifact, shipglows_metadata_lint.ARTIFACT_REQUIRED)
+            self.assertIn(official_path, shipglows_metadata_lint.OFFICIAL_ARTIFACT_PATHS)
+            self.assertIn(artifact, metadata_doc)
 
 
 if __name__ == "__main__":

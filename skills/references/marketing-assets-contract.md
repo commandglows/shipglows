@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-11-25"
-updated: "2026-11-25"
+updated: "2026-12-09"
 status: active
 source_skill: 900-shipglows-core
 scope: marketing-assets-contract
@@ -48,7 +48,7 @@ Define one canonical storage nomenclature, theme-fidelity gate, locale parity ru
 
 Keep three asset layers strictly distinct:
 
-1. **Evergreen brand foundations** (`shipglows_data/branding/assets/`): master logos, wordmarks, icons, local fonts, mascots/illustrations, and the brand sheet. Owned by `sg-design identity`.
+1. **Evergreen brand foundations** (`shipglows_data/branding/assets/`): master logos, wordmarks, icons, local fonts, mascots/illustrations, and the brand sheet (indexed via `templates/brand_assets_index.md`, paired with `shipglows_data/branding/visual-identity.md` via `templates/brand_visual_identity.md`, and respecting the standalone print-ready HTML Brand Sheet and shareable external Brand Kit boundary). Owned by `sg-design identity` (`skills/006-sg-design/references/brand-identity-playbook.md`).
 2. **Marketing and campaign assets** (`shipglows_data/marketing/assets/`): social profile kits, campaign visuals, store graphics, video packs, templates, and clean product source captures. Owned by `sg-design assets` (aligned with `sg-marketing` positioning/GTM and `sg-content` copy/claims).
 3. **Runtime delivery copies** (`site/public/...`, `app/assets/...`): production assets served by an app or site, derived from the canonical sources above.
 
