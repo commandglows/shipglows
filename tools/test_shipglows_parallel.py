@@ -8,7 +8,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from tools.shipglows_parallel import API_URL, API_ROOT, EXTRACT_API_URL, TIMEOUT_ENV, ParallelError, _NoRedirectHandler, main, normalize_domain, request_search, request_research, request_monitor
+from tools.shipglows_parallel import (
+    API_URL, API_ROOT, EU_API_URL, EU_EXTRACT_API_URL, EXTRACT_API_URL, REGION_ENV, TIMEOUT_ENV,
+    ParallelError, _NoRedirectHandler, main, normalize_domain, request_extract, request_search,
+    request_research, request_monitor,
+)
 
 
 class FakeResponse:
@@ -35,6 +39,7 @@ class ParallelCliTests(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
         os.environ.pop(TIMEOUT_ENV, None)
+        os.environ.pop(REGION_ENV, None)
         sleeper = patch("tools.shipglows_http._sleep")
         self.sleep = sleeper.start()
         self.addCleanup(sleeper.stop)
@@ -309,6 +314,73 @@ class ParallelCliTests(unittest.TestCase):
             status = main(["search", "--query", "coach bien-être"])
         self.assertEqual(status, 2)
         self.assertIn("PARALLEL_API_KEY", errors.getvalue())
+
+    def test_eu_search_routes_to_eu_endpoint_with_basic_mode(self):
+        result, captured = self.call(["search", "--query", "rgpd ia", "--eu"], response([
+            {"url": "https://example.eu/", "title": "EU", "excerpts": ["ok"]},
+        ]))
+        self.assertEqual(captured["request"].full_url, EU_API_URL)
+        self.assertEqual(json.loads(captured["request"].data), {"search_queries": ["rgpd ia"], "mode": "basic"})
+        self.assertEqual(result["region"], "eu")
+        self.assertEqual(result["mode"], "basic")
+
+    def test_eu_search_rejects_non_basic_mode_and_excess_max_results_before_network(self):
+        calls = []
+
+        def opener(*_args, **_kwargs):
+            calls.append(True)
+            return FakeResponse(response())
+
+        with self.assertRaisesRegex(ParallelError, "only supports --mode basic"):
+            request_search(main_args(["search", "--query", "rgpd ia", "--eu", "--mode", "fast"]), opener=opener)
+        with self.assertRaisesRegex(ParallelError, "at most 20 results"):
+            request_search(main_args(["search", "--query", "rgpd ia", "--eu", "--max-results", "21"]), opener=opener)
+        self.assertEqual(calls, [])
+
+    def test_eu_extract_routes_to_eu_endpoint(self):
+        captured = {}
+
+        def opener(request, timeout):
+            captured["request"] = request
+            return FakeResponse({"extract_id": "ext_eu", "results": [{"url": "https://example.fr/", "title": "Ok", "excerpts": ["x"]}], "errors": []})
+
+        result = request_extract(main_args(["extract", "--url", "https://example.fr/", "--eu"]), opener=opener)
+        self.assertEqual(captured["request"].full_url, EU_EXTRACT_API_URL)
+        self.assertEqual(result["region"], "eu")
+
+    def test_region_env_eu_routes_search_extract_and_blocks_research_monitor(self):
+        calls = []
+
+        def opener(request, timeout):
+            calls.append(request.full_url)
+            if request.full_url == EU_EXTRACT_API_URL:
+                return FakeResponse({"extract_id": "ext_env", "results": [], "errors": []})
+            return FakeResponse(response())
+
+        with patch.dict(os.environ, {REGION_ENV: "eu"}):
+            search_res = request_search(main_args(["search", "--query", "rgpd ia"]), opener=opener)
+            extract_res = request_extract(main_args(["extract", "--url", "https://example.fr/"]), opener=opener)
+            self.assertEqual(search_res["region"], "eu")
+            self.assertEqual(search_res["mode"], "basic")
+            self.assertEqual(extract_res["region"], "eu")
+            self.assertEqual(calls, [EU_API_URL, EU_EXTRACT_API_URL])
+            with self.assertRaisesRegex(ParallelError, "only supports search and extract"):
+                request_research(main_args(["research", "run", "--input", "Compare"]), opener=opener)
+            with self.assertRaisesRegex(ParallelError, "only supports search and extract"):
+                request_monitor(main_args(["monitor", "list"]), opener=opener)
+        self.assertEqual(len(calls), 2)
+
+    def test_invalid_region_env_fails_before_network(self):
+        calls = []
+
+        def opener(*_args, **_kwargs):
+            calls.append(True)
+            return FakeResponse(response())
+
+        with patch.dict(os.environ, {REGION_ENV: "ap"}):
+            with self.assertRaisesRegex(ParallelError, f"{REGION_ENV} must be 'us' or 'eu'"):
+                request_search(main_args(["search", "--query", "rgpd ia"]), opener=opener)
+        self.assertEqual(calls, [])
 
 
 def main_args(argv):

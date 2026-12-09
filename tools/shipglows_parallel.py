@@ -27,9 +27,15 @@ except ImportError:  # run as a script or imported from the tools directory
 API_URL = "https://api.parallel.ai/v1/search"
 EXTRACT_API_URL = "https://api.parallel.ai/v1/extract"
 API_ROOT = "https://api.parallel.ai/v1"
+EU_API_ROOT = "https://eu.parallel.ai/v1"
+EU_API_URL = "https://eu.parallel.ai/v1/search"
+EU_EXTRACT_API_URL = "https://eu.parallel.ai/v1/extract"
 MODES = ("turbo", "fast", "basic", "advanced")
 TASK_PROCESSORS = ("lite", "base", "core", "pro", "ultra", "lite-fast", "base-fast", "core-fast", "pro-fast", "ultra-fast")
 MONITOR_FREQUENCIES = ("1h", "1d", "1w")
+REGION_ENV = "SHIPGLOWS_PARALLEL_REGION"
+REGIONS = ("us", "eu")
+EU_MAX_SEARCH_RESULTS = 20
 MAX_EXTRACT_URLS = 20
 TIMEOUT_ENV = "SHIPGLOWS_PARALLEL_TIMEOUT"
 DEFAULT_TIMEOUT = 30.0
@@ -37,6 +43,18 @@ DEFAULT_TIMEOUT = 30.0
 
 class ParallelError(ProviderError):
     """An actionable Parallel error safe to display in the terminal."""
+
+
+def resolve_region(eu_flag: bool = False) -> str:
+    """Select 'us' or 'eu' strictly from the two hardcoded Parallel endpoints."""
+    if eu_flag:
+        return "eu"
+    raw = os.environ.get(REGION_ENV, "").strip().lower()
+    if not raw:
+        return "us"
+    if raw not in REGIONS:
+        raise ParallelError(f"{REGION_ENV} must be 'us' or 'eu'.")
+    return raw
 
 
 def normalize_domain(value: str) -> str:
@@ -118,6 +136,10 @@ def request_search(args: argparse.Namespace, opener=None) -> dict:
     api_key = os.environ.get("PARALLEL_API_KEY", "").strip()
     if not api_key:
         raise ParallelError("PARALLEL_API_KEY is not set; provide your key in the process environment.")
+    region = resolve_region(bool(getattr(args, "eu", False)))
+    mode = args.mode if args.mode is not None else ("basic" if region == "eu" else "fast")
+    if region == "eu" and mode != "basic":
+        raise ParallelError("Parallel EU endpoint (eu.parallel.ai) only supports --mode basic (Enterprise agreement required).")
     queries = [query.strip() for query in [*getattr(args, "terms", []), *(args.query or [])]]
     if not queries or any(not query for query in queries):
         raise ParallelError("At least one non-empty query is required (positional or --query).")
@@ -129,7 +151,7 @@ def request_search(args: argparse.Namespace, opener=None) -> dict:
     if len(objective) > 5000:
         raise ParallelError("Objective must be at most 5000 characters.")
 
-    payload = {"search_queries": queries, "mode": args.mode}
+    payload = {"search_queries": queries, "mode": mode}
     if objective:
         payload["objective"] = objective
     advanced = {}
@@ -147,6 +169,8 @@ def request_search(args: argparse.Namespace, opener=None) -> dict:
         raise ParallelError("--location must be a two-letter ISO country code.")
     if args.max_results is not None and args.max_results < 1:
         raise ParallelError("--max-results must be a positive integer.")
+    if region == "eu" and args.max_results is not None and args.max_results > EU_MAX_SEARCH_RESULTS:
+        raise ParallelError(f"Parallel EU search supports at most {EU_MAX_SEARCH_RESULTS} results per request.")
     if args.include_domain:
         source_policy["include_domains"] = args.include_domain
     if args.exclude_domain:
@@ -162,7 +186,7 @@ def request_search(args: argparse.Namespace, opener=None) -> dict:
     if advanced:
         payload["advanced_settings"] = advanced
     request = Request(
-        API_URL,
+        EU_API_URL if region == "eu" else API_URL,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Accept": "application/json", "Content-Type": "application/json", "x-api-key": api_key},
         method="POST",
@@ -178,10 +202,11 @@ def request_search(args: argparse.Namespace, opener=None) -> dict:
             results.append(result)
     return {
         "provider": "parallel",
+        "region": region,
         "search_id": data.get("search_id") if isinstance(data.get("search_id"), str) else None,
         "objective": objective or None,
         "search_queries": queries,
-        "mode": args.mode,
+        "mode": mode,
         "filters": {key: value for key, value in {
             "include_domains": args.include_domain, "exclude_domains": args.exclude_domain,
             "after_date": args.after_date, "location": args.location.upper() if args.location else None,
@@ -222,6 +247,7 @@ def request_extract(args: argparse.Namespace, opener=None) -> dict:
     api_key = os.environ.get("PARALLEL_API_KEY", "").strip()
     if not api_key:
         raise ParallelError("PARALLEL_API_KEY is not set; provide your key in the process environment.")
+    region = resolve_region(bool(getattr(args, "eu", False)))
     urls = [normalize_public_url(url) for url in args.url]
     if not urls or len(urls) > MAX_EXTRACT_URLS:
         raise ParallelError("Provide between 1 and 20 URLs per Extract request.")
@@ -236,7 +262,7 @@ def request_extract(args: argparse.Namespace, opener=None) -> dict:
     if args.full_content:
         payload["advanced_settings"] = {"full_content": True}
     request = Request(
-        EXTRACT_API_URL,
+        EU_EXTRACT_API_URL if region == "eu" else EXTRACT_API_URL,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Accept": "application/json", "Content-Type": "application/json", "x-api-key": api_key},
         method="POST",
@@ -259,6 +285,7 @@ def request_extract(args: argparse.Namespace, opener=None) -> dict:
     errors = data.get("errors")
     return {
         "provider": "parallel",
+        "region": region,
         "extract_id": data.get("extract_id") if isinstance(data.get("extract_id"), str) else None,
         "objective": objective or None,
         "full_content_requested": args.full_content,
@@ -273,6 +300,8 @@ def api_request(method: str, path: str, payload: dict | None = None, *, query: d
     api_key = os.environ.get("PARALLEL_API_KEY", "").strip()
     if not api_key:
         raise ParallelError("PARALLEL_API_KEY is not set; provide your key in the process environment.")
+    if resolve_region() == "eu":
+        raise ParallelError("Parallel EU endpoint (eu.parallel.ai) only supports search and extract, not research or monitor.")
     url = f"{API_ROOT}/{path.lstrip('/')}"
     if query:
         url += "?" + urlencode({key: value for key, value in query.items() if value is not None}, doseq=True)
@@ -366,7 +395,8 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("terms", nargs="*", metavar="QUERY", help="keyword query as a positional argument (same as --query)")
     search.add_argument("--query", action="append", help="keyword query; repeat up to five times (positional queries count too)")
     search.add_argument("--objective", help="optional natural-language research objective")
-    search.add_argument("--mode", choices=MODES, default="fast", help="search mode (default: fast)")
+    search.add_argument("--mode", choices=MODES, default=None, help="search mode (default: fast; basic with --eu)")
+    search.add_argument("--eu", action="store_true", help=f"route via eu.parallel.ai with zero retention (requires Enterprise agreement and --mode basic; or set {REGION_ENV}=eu)")
     search.add_argument("--domain", type=normalize_domain, help="mark exact-domain and subdomain results")
     policy = search.add_mutually_exclusive_group()
     policy.add_argument("--include-domain", action="append", type=normalize_domain, help="restrict sources to this domain; repeat up to ten times")
@@ -378,6 +408,7 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--url", action="append", required=True, type=normalize_public_url, help="public HTTP(S) URL; repeat up to 20 times")
     extract.add_argument("--objective", help="optional objective for focused excerpts")
     extract.add_argument("--full-content", action="store_true", help="request complete page markdown (may return large content)")
+    extract.add_argument("--eu", action="store_true", help=f"route via eu.parallel.ai with zero retention (requires Enterprise agreement; or set {REGION_ENV}=eu)")
     research = subparsers.add_parser("research", help="run or retrieve asynchronous Parallel deep research")
     research_sub = research.add_subparsers(dest="research_action", required=True)
     run = research_sub.add_parser("run", parents=[common], help="start a cited research task and return its run ID")
