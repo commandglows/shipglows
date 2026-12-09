@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-11-21"
+updated: "2026-12-09"
 status: active
 source_skill: 008-sg-customer
 scope: customer-audit-playbook
@@ -16,7 +16,9 @@ docs_impact: yes
 linked_systems: ["skills/008-sg-customer/SKILL.md"]
 depends_on: []
 supersedes: []
-evidence: ["Formalize sg-customer modes and playbooks spec"]
+evidence:
+  - "Formalize sg-customer modes and playbooks spec"
+  - "Operator choice O1 2026-12-09: focus periodic audit on UX practicality, comprehension, friction, trust, and recovery with an experience verdict; route composition alternatives to critique."
 next_step: "/103-sg-verify 008-sg-customer"
 ---
 
@@ -26,7 +28,11 @@ Use only for `008-sg-customer audit [scope]`: an existing customer journey, scre
 
 ## Audit Contract
 
-Report target user, first meaningful success, comprehension, usefulness, friction, trust, visible states, recovery, accessibility/device-fit, documentation/editorial status, and the smallest correct owner/proof route. If customer feedback or competitor claims are material, load source-intake classification and separate customer voice from verified fact.
+Report target user, primary task, immediate comprehension & mental model, cognitive load & choice clarity, first meaningful success, usefulness, friction, trust, visible states, recovery, accessibility/device-fit, doc/editorial status, and smallest owner/proof route. If customer feedback or competitor claims are material, load source-intake classification and separate customer voice from verified fact.
+
+## Verdict And Scope Boundary
+
+When invoked with a health-dimension scope (`experience: ...`) or asked for a `shipglows-verdict`, end with one `shipglows-verdict` block (`"dimension":"experience"`) per `$SHIPGLOWS_ROOT/skills/references/audit-verdict-contract.md`. Score only observed practicality, comprehension, friction, trust, or recovery barriers so periodic health stays stable; never downgrade a healthy screen for subjective layout taste. Route "is there a better way to display or compose this page/flow?" to `008-sg-customer critique`.
 
 ## Findings
 

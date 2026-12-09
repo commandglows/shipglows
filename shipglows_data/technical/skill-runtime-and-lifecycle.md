@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.57.0"
+artifact_version: "2.58.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-06"
+updated: "2026-12-09"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -542,7 +542,7 @@ Operator roles and named profiles do not add new primary artifact types:
 - `007-sg-content`: master content lifecycle (`CONTENT_MAP + editorial corpus -> owner content skills -> audits/docs -> validation -> 103-sg-verify -> 005-sg-ship`).
 - `skills/references/content-quality-rubric.md`: shared editorial scoring contract used by content owner skills and verification gates.
 - `006-sg-design`: master design lifecycle (`design intent -> specialist audit/token/animation/playground route -> spec-first implementation when needed -> checks/browser proof -> 103-sg-verify -> 005-sg-ship`).
-- `008-sg-customer`: one customer-experience owner with `audit`, `flow`, `onboarding`, and `recovery` modes (`first-success path -> setup order -> states/recovery -> docs impact -> proof or 001-sg-build`).
+- `008-sg-customer`: one customer-experience owner with `audit`, `critique`, `flow`, `onboarding`, and `recovery` modes (`first-success path -> setup order -> states/recovery -> docs impact -> proof or 001-sg-build`), plus the `experience` health dimension (`audit` stays stable on practicality/friction; `critique` compares 2–3 layout/flow alternatives on demand).
 - `600-sg-local-cloud-sync`: local-to-cloud data sync contract (`data inventory -> account association -> promotion/hydration -> merge/conflict/tombstones -> sync UX/security -> proof or 001-sg-build`).
 - `601-sg-product-entitlements`: product access lifecycle contract (`identity/provider/access separation -> ledger ownership -> backend gates/support -> sync/auth handoff or 001-sg-build`).
 - `006-sg-design`: sole public visual-design entrypoint; `identity`, `interface`, `system`, `playground`, explicit `audit ui|tokens|components|a11y`, `animation <audit|design|implement|tune> [scope]`, and `assets <social-kit|campaign|stores|video|audit|list> [scope]` modes keep brand identity, bounded UI composition, design-system authority, motion, and bilingual marketing assets under `shipglows_data/marketing/assets/` distinct. GSAP is optional after project-fit, current-doc, licensing, lifecycle, reduced-motion, and performance checks.
@@ -726,7 +726,7 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
 - Design and content skills use the shared Inspiration Gate only for eligible creative direction; they shortlist from `index.yaml`, require operator selection, record selected reference IDs, and never treat discovery as approval to imitate.
 - Content owner skills (`007-sg-content` including `repurpose`, `200-sg-redact`, `201-sg-enrich`, `009-sg-marketing copy|copywriting|gtm`, `406-sg-seo`) and `103-sg-verify` must use one shared rubric contract from `skills/references/content-quality-rubric.md`; recoverable score states (`needs retry`, `duplicate_in_progress`, `conflicting_score_state`, `stale_or_mismatched_score`) are never valid verification proof.
 - `006-sg-design` owns the public visual-design lifecycle; its identity, interface, system, playground, audit, `animation <audit|design|implement|tune> [scope]`, and `assets <social-kit|campaign|stores|video|audit|list> [scope]` modes keep their outcome boundaries while implementation, browser proof, verification, and shipping remain lifecycle gates. GSAP is optional rather than a public mode or implicit dependency.
-- `008-sg-customer` owns customer contracts through four exact modes: `audit`, `flow`, `onboarding`, and `recovery`; implementation, visual design, docs/content, browser proof, manual QA, and auth diagnosis still run through `001-sg-build`, `006-sg-design`, `300-sg-docs`/`007-sg-content`, `108-sg-browser`, `107-sg-test`, and `109-sg-auth-debug` when needed.
+- `008-sg-customer` owns customer contracts through five exact modes: `audit` (periodic `experience` practicality/friction health dimension), `critique` (on-demand 2–3 layout/composition/flow alternatives), `flow`, `onboarding`, and `recovery`; implementation, visual design, docs/content, browser proof, manual QA, and auth diagnosis still run through `001-sg-build`, `006-sg-design`, `300-sg-docs`/`007-sg-content`, `108-sg-browser`, `107-sg-test`, and `109-sg-auth-debug` when needed.
 - `900-shipglows-core build` owns internal DX-system maintenance orchestration. It routes skill/doctrine targets to skill maintenance, CLI/DevServer/TUI/installer targets to DX runtime maintenance, and multi-plane targets to system coherence; fuzzy material intent routes through exploration/spec readiness before mutation.
 - A release is not considered verified from push success, provider success, or a bare `200 OK` alone.
 - User-facing reports default to `report=user`: concise, outcome-first, matched to the user's active language, without file paths, file names, or technical file links unless the operator must act on the exact artifact. After approval, substantive chantiers open once with `✨ OBJECTIF`, `📐 PÉRIMÈTRE`, `🧪 PREUVES ATTENDUES`, `📖 DOCUMENTATION PRÉVUE`. Successful closure reports use `✨ RÉSULTAT`, `🧪 PREUVES`, `📖 DOCUMENTATION`, `📦 LIVRAISON`; compact evidence stays on one line separated by ` · `. Cards reuse already-required work: one meaningful proof may suffice, prose stays to one sentence per block, and no extra check, research, documentation, or content is created solely for reporting. Detailed `report=agent` handoff must be explicit.

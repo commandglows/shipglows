@@ -136,6 +136,29 @@ class AuditCadenceStatusTests(unittest.TestCase):
             result = calculate_audit_status(matrix, root / "missing.md", date(2026, 8, 21))
             self.assertTrue(all(item["state"] == "never-run" for item in result))
 
+    def test_canonical_matrix_tracks_experience_domain_by_alias_and_explicit_domain(self) -> None:
+        matrix = Path(__file__).resolve().parents[1] / "skills/references/audit-cadence-matrix.json"
+        with TemporaryDirectory() as tmp:
+            audit_log = Path(tmp) / "AUDIT_LOG.md"
+            audit_log.write_text(
+                "# Audit Log\n\n"
+                "audit: Experience practicality review | date: 2026-12-01 | overall: B | scope: app\n",
+                encoding="utf-8",
+            )
+            result = calculate_audit_status(matrix, audit_log, date(2026, 12, 9))
+            by_id = {item["id"]: item for item in result}
+            self.assertIn("experience", by_id)
+            self.assertEqual("2026-12-01", by_id["experience"]["last_audit"])
+            self.assertEqual("current", by_id["experience"]["state"])
+
+            audit_log.write_text(
+                "# Audit Log\n\n"
+                "audit: UX check | date: 2026-09-01 | domain: experience | overall: B\n",
+                encoding="utf-8",
+            )
+            overdue = {item["id"]: item for item in calculate_audit_status(matrix, audit_log, date(2026, 12, 9))}
+            self.assertEqual("overdue", overdue["experience"]["state"])
+
 
 if __name__ == "__main__":
     unittest.main()

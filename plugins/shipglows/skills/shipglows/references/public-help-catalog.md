@@ -58,7 +58,7 @@ while conflicts with `#local` fail closed.
 | --- | --- | --- |
 | Create | `sg-development` | Product behavior from intent to verified implementation |
 | Create | `sg-design` | Brand identities, interfaces, design systems, accessibility, visual audits, inspiration, and animation |
-| Create | `sg-experience` | Customer journeys, activation, trust, support, and recovery |
+| Create | `sg-experience` | Customer journeys, UX practicality, composition critiques, activation, trust, support, and recovery |
 | Quality | `sg-bug` | Reproduce, fix, retest, prove, and close a defect |
 | Quality | `sg-engineering` | Architecture, code quality, performance, dependencies, sync, access, and platform parity |
 | Quality | `sg-maintenance` | Existing-product upkeep, hygiene, and cleanup (`tidy`) |

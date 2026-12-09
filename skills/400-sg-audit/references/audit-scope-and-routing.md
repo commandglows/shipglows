@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-02"
+updated: "2026-12-09"
 status: active
 source_skill: 400-sg-audit
 scope: audit-scope-routing
@@ -38,6 +38,7 @@ Determine applicability from project structure, manifests, public surfaces, busi
 - performance/CWV/bundles/rendering/data/database: `010-sg-technical performance`
 - migration: `010-sg-technical migrate`
 - design/UI/system authority: `006-sg-design audit ui`
+- experience/UX practicality/comprehension/friction/recovery: `008-sg-customer audit <scope>` (on-demand layout/flow alternatives stay with `008-sg-customer critique <scope>`)
 - copy or GTM: matching `009-sg-marketing` audit playbook
 - SEO: `406-sg-seo audit` plus one target branch
 - translation/i18n: `407-sg-translate audit`
@@ -55,8 +56,11 @@ The ShipGlows app launches one owner per health dimension with the scope `<dimen
 | `tech` | `010-sg-technical` |
 | `content` | `009-sg-marketing` |
 | `design` | `006-sg-design audit ui` |
+| `experience` | `008-sg-customer audit project` |
 | `translation` | `407-sg-translate audit` |
 | `production` | `405-sg-prod` |
+
+On-demand composition/flow alternatives (`008-sg-customer critique`) never drive a periodic health verdict.
 
 A verdict always names the dimension of its scope. A global audit reports one verdict per selected cell only when each cell runs as its own launched audit.
 

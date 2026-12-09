@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-08-12"
+updated: "2026-12-09"
 status: active
 source_skill: 006-sg-design
 scope: design-audit
@@ -139,4 +139,4 @@ User mode is findings-first and concise. Agent/handoff mode may include the full
 
 ## Stop Conditions
 
-Stop when no auditable scope exists, a required contract/reference is missing with no safe fallback, or deep/global missions cannot be bounded. Do not turn an audit into redesign or implementation without the correct owner and lifecycle gate.
+Stop when no auditable scope exists, a required contract/reference is missing with no safe fallback, or deep/global missions cannot be bounded. Do not turn an audit into redesign or implementation without the correct owner and lifecycle gate. When the core question is not visual or component conformance but whether the page composition, information architecture, or task sequence is the best way to display and structure the user task, route to `sg-experience critique` (`008-sg-customer critique`) instead of stretching the design audit into speculative redesign.

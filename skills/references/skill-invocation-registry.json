@@ -150,6 +150,7 @@
             "runtime_skill": "008-sg-customer",
             "modes": [
               "audit",
+              "critique",
               "flow",
               "onboarding",
               "recovery"
@@ -4187,6 +4188,9 @@
       "kind": "modes",
       "modes": {
         "audit": {
+          "min_args": 1
+        },
+        "critique": {
           "min_args": 1
         },
         "flow": {

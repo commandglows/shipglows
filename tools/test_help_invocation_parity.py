@@ -42,6 +42,13 @@ class HelpInvocationParityTests(unittest.TestCase):
         self.assertEqual(check("sg-design audit nonsense #local")["status"], "invalid")
         self.assertEqual(check("shipglows blitz #local")["status"], "invalid")
 
+    def test_experience_audit_and_critique_modes_match_public_and_expert(self):
+        for prefix in ("sg-experience", "008-sg-customer"):
+            for tail in ("audit project", "critique dashboard", "flow checkout"):
+                self.assertEqual(check(f"{prefix} {tail}")["status"], "valid", f"{prefix} {tail}")
+            for bare in ("audit", "critique"):
+                self.assertEqual(check(f"{prefix} {bare}")["status"], "invalid", f"{prefix} {bare}")
+
 
 if __name__ == "__main__":
     unittest.main()

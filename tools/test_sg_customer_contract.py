@@ -18,6 +18,7 @@ PUBLIC_SKILL = PUBLIC_SITE / "src/content/skills/sg-customer.md" if PUBLIC_SITE 
 DISPATCHER = ROOT / "skills/008-sg-customer/SKILL.md"
 PLAYBOOKS = {
     "audit": "references/customer-audit-playbook.md",
+    "critique": "references/ux-critique-playbook.md",
     "flow": "references/customer-flow-playbook.md",
     "onboarding": "references/onboarding-playbook.md",
     "recovery": "references/customer-recovery-playbook.md",
@@ -45,7 +46,7 @@ def requires(text: str, *markers: str) -> None:
 
 def test_mode(mode: str, marker: str) -> None:
     text = read(DISPATCHER)
-    rows = re.findall(r"^\| `008-sg-customer (audit|flow|onboarding|recovery) \[[^`]+\]` \| `([^`]+)` \|", text, re.MULTILINE)
+    rows = re.findall(r"^\| `008-sg-customer (audit|critique|flow|onboarding|recovery) \[[^`]+\]` \| `([^`]+)` \|", text, re.MULTILINE)
     assert rows == list(PLAYBOOKS.items()), f"mode/playbook table drift: {rows}"
     assert rows.count((mode, marker)) == 1, f"{mode} must select exactly one primary playbook"
 
@@ -60,7 +61,30 @@ def main() -> None:
     requires(dispatcher, "Only onboarding may additionally load", "explicitly requested stepped overlay")
     assert "customer-audit-playbook.md" not in read(ROOT / "skills/008-sg-customer/references/onboarding-playbook.md")
     # CA 5: bare/invalid/mixed input asks among exactly these modes.
-    requires(dispatcher, "Bare `audit`, invalid input, and materially mixed requests", "`audit`, `flow`, `onboarding`, and `recovery`")
+    requires(dispatcher, "Bare `audit` or `critique`, invalid input, and materially mixed requests", "`audit`, `critique`, `flow`, `onboarding`, and `recovery`")
+    # CA 5b: O1 separation — practicality audit vs on-demand UX critique + leaf isolation.
+    audit_pb = read(ROOT / "skills/008-sg-customer/references/customer-audit-playbook.md")
+    critique_pb = read(ROOT / "skills/008-sg-customer/references/ux-critique-playbook.md")
+    design_audit_pb = read(ROOT / "skills/006-sg-design/references/design-audit-playbook.md")
+    requires(
+        audit_pb,
+        "immediate comprehension",
+        "cognitive load",
+        "shipglows-verdict",
+        '"dimension":"experience"',
+        "008-sg-customer critique",
+    )
+    assert "ux-critique-playbook.md" not in audit_pb, "audit playbook must not chain to sibling critique playbook"
+    requires(
+        critique_pb,
+        "Task-First Baseline",
+        "2–3 concrete composition or flow alternatives",
+        "Never label heuristic or reference-derived alternatives as `user-tested`",
+        "strictly read-only",
+        "006-sg-design interface",
+    )
+    assert "customer-audit-playbook.md" not in critique_pb, "critique playbook must not chain to sibling audit playbook"
+    requires(design_audit_pb, "sg-experience critique", "008-sg-customer critique")
     # CA 6: adjacent owners remain explicit.
     requires(dispatcher, "006-sg-design", "007-sg-content", "300-sg-docs", "107-sg-test", "108-sg-browser", "109-sg-auth-debug")
     # CA 7: trust/sensitive setup is non-negotiable.

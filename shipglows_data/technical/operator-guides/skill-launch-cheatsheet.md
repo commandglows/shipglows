@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.14.0"
+artifact_version: "2.15.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-06"
+updated: "2026-12-09"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: skill-launch-cheatsheet
@@ -38,6 +38,7 @@ evidence:
   - "Operator decision 2026-12-02: add shipglows review / revue and sg-engineering review for read-only adversarial commit/batch review plus natural-language routing."
   - "Operator request 2026-12-06: extend shipglows tidy (ménage) with Lane 5 code and test-suite pruning plus focused shipglows tidy code and shipglows tidy tests."
   - "Hardening 2026-12-06: wire deterministic security pattern probe (tools/security_pattern_probe.py) and upgraded OWASP Classes 1–22 into shipglows review, audits, and security maintenance."
+  - "Operator choice O1 2026-12-09: wire sg-experience audit into the experience health dimension (practicality, friction, comprehension, recovery) and add on-demand sg-experience critique comparing 2-3 concrete layout or flow alternatives."
 next_step: "/103-sg-verify public skill catalogue"
 ---
 
@@ -167,7 +168,7 @@ composable with every command unless that mode declares a conflict.
 | `shipglows` | default routing, `context`, `review`, `blitz`, `auto` |
 | `sg-development` | `default`, `feature`, `app`, `refactor` |
 | `sg-design` | `identity`, `interface`, `system`, `playground`, `audit`, `animation`, `redesign`, `migration`, `library`, `assets` |
-| `sg-experience` | `audit`, `flow`, `onboarding`, `recovery` |
+| `sg-experience` | `audit`, `critique`, `flow`, `onboarding`, `recovery` |
 | `sg-bug` | `default`, `reproduce`, `fix`, `retest`, `close` |
 | `sg-engineering` | `audit`, `review`, `architecture`, `deps`, `performance`, `migrate`, `github`, `sync`, `access`, `parity` |
 | `sg-maintenance` | `quick`, `tidy`, `full`, `security`, `deps`, `docs`, `audits`, `global`, `no-ship` |
@@ -236,6 +237,11 @@ performance, and proof gates.
 Marketing assets use `sg-design assets <social-kit|campaign|stores|video|audit|list> [scope]`
 under `shipglows_data/marketing/assets/` (FR/EN parity, theme-faithful tokens/fonts,
 Git LFS for heavy video/source binaries, excluding GitHub from the default social pack).
+
+UX practicality audits use `sg-experience audit <scope>` (periodic `experience`
+health dimension covering comprehension, cognitive load, friction, trust, and recovery),
+while on-demand layout/display/flow rethinking uses `sg-experience critique <scope>`
+to compare 2–3 concrete composition or flow alternatives against the current screen.
 
 ## Clarify Once, Then Deliver
 

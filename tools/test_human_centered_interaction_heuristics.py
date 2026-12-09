@@ -71,7 +71,7 @@ class HumanCenteredInteractionHeuristicsTests(unittest.TestCase):
 
     def test_public_mode_grammar_remains_unchanged(self) -> None:
         customer = normalized_text(CUSTOMER)
-        self.assertIn("<audit|flow|onboarding|recovery> <scope>", customer)
+        self.assertIn("<audit|critique|flow|onboarding|recovery> <scope>", customer)
         self.assertNotIn("heuristics [scope]", customer)
 
 

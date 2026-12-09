@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.18.0"
+artifact_version: "1.19.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-08"
+updated: "2026-12-09"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -69,6 +69,7 @@ evidence:
   - "Operator request 2026-12-06: route natural-language code/test-suite cleanup and test pruning requests to sg-maintenance tidy [code|tests] (002-sg-maintain tidy + code-and-test-tidy-playbook.md)."
   - "Operator choices 2026-12-06 (1A + 2A + 3A): add Product-To-Growth Stage Compass plus pre-build prototype/real-copy, pre-GTM launch readiness, and growth/WIP-3 routing rows."
   - "Operator choice O1 2026-12-08: add conditional editorial PR/outreach and direct/community/referral/paid acquisition playbook routing rows."
+  - "Operator choice O1 2026-12-09: separate experience practicality/friction audits (experience health dimension) from on-demand UX/composition critique comparing 2-3 layout or flow alternatives."
 next_review: "2026-08-17"
 next_step: "Review at next_review"
 ---
@@ -224,7 +225,8 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Content strategy, repurposing, drafting, enrichment, SEO/copy audit, editorial governance, content apply/publish | `007-sg-content` |
 | Source intake, pasted email/article/transcript/URL classification, project fit, useful angle, or owner-skill choice | Load `skills/references/source-intake-classification.md`, then route to the owner skill |
 | Design request, identity work, UI/UX work, redesign, design tokens, design playground, accessibility design, component design, visual proof, or token migration | `006-sg-design` |
-| End-user experience, UX/UI clarity, trust, friction, feature activation, onboarding, setup guidance, first-success path, permission/setup sequencing, or recoverable states | `008-sg-customer <audit|flow|onboarding|recovery> <target>`; ambiguous intent asks among the four modes |
+| End-user experience, UX/UI clarity, trust, friction, feature activation, onboarding, setup guidance, first-success path, permission/setup sequencing, or recoverable states | `008-sg-customer <audit|critique|flow|onboarding|recovery> <target>`; ambiguous intent asks among the five modes |
+| On-demand UX/UI practicality, page composition, information display, or flow-alternative critique (« meilleure façon d'afficher », « meilleure composition », « critique UX », « challenger ce flux ») | public `sg-experience critique <target>`; internal `008-sg-customer critique <target>` (read-only comparison of 2–3 concrete alternatives) |
 | Local-first data promotion, cloud hydration, account sync, merge/conflict policy, reinstall recovery, or sync/save UX state | public `sg-engineering sync`; internal engine `600-sg-local-cloud-sync` |
 | Product access, paid plans, premium gates, entitlement ledgers, provider events, activation codes, refunds/revokes, support access flows, or backend access gates | public `sg-engineering access`; internal engine `601-sg-product-entitlements` |
 | Cross-platform behavior or capability parity | public `sg-engineering parity`; internal engine `602-sg-platform-parity` |

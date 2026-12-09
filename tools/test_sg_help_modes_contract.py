@@ -55,7 +55,7 @@ class HelpModesContractTests(unittest.TestCase):
             "sg-design identity [scope] | interface [scope] | system [scope] | playground [route-path] | "
             "audit <ui|tokens|components|a11y> [scope] | "
             "animation <audit|design|implement|tune> [scope] | redesign [scope] | migration [scope] | library <add|retry|approve|list|status>",
-            "sg-experience <audit|flow|onboarding|recovery> <scope>",
+            "sg-experience <audit|critique|flow|onboarding|recovery> <scope>",
             "sg-engineering <audit|architecture|deps|performance|migrate|github|sync|access|parity|review|verify|test|browser> [target]",
             "sg-help [default|mode|modes|expert] [topic]",
             "shipglows <request> | init [context|agents|memory|resume]",

@@ -67,10 +67,18 @@
       "event_triggers": ["new visual surface", "design-system change", "major responsive change"]
     },
     {
+      "id": "experience",
+      "label": "User experience and practicality",
+      "max_age_days": 60,
+      "priority": 9,
+      "aliases": ["experience", "ux", "usability", "practicality", "customer-experience", "parcours"],
+      "event_triggers": ["major journey or flow change", "onboarding or navigation redesign", "new primary screen or workflow", "repeated user confusion or support friction"]
+    },
+    {
       "id": "seo",
       "label": "SEO and AI discoverability",
       "max_age_days": 30,
-      "priority": 9,
+      "priority": 10,
       "aliases": ["seo", "aeo", "discoverability", "indexability"],
       "event_triggers": ["public route change", "site migration", "indexing or sitemap change"]
     },
@@ -78,7 +86,7 @@
       "id": "gtm-funnel",
       "label": "GTM and funnel",
       "max_age_days": 30,
-      "priority": 10,
+      "priority": 11,
       "aliases": ["gtm", "funnel", "conversion", "go-to-market"],
       "event_triggers": ["offer change", "pricing change", "launch", "conversion-path change"]
     },
@@ -86,7 +94,7 @@
       "id": "copy-editorial",
       "label": "Copy and editorial quality",
       "max_age_days": 45,
-      "priority": 11,
+      "priority": 12,
       "aliases": ["copy", "editorial", "content"],
       "event_triggers": ["positioning change", "new public claim", "major public-content batch"]
     },
@@ -94,7 +102,7 @@
       "id": "translation",
       "label": "Translation parity",
       "max_age_days": 30,
-      "priority": 12,
+      "priority": 13,
       "aliases": ["translate", "translation", "locale", "traduction"],
       "event_triggers": ["source-locale content change", "new public locale", "localized-route change"]
     },
@@ -102,7 +110,7 @@
       "id": "documentation-claims",
       "label": "Documentation and claims",
       "max_age_days": 45,
-      "priority": 13,
+      "priority": 14,
       "aliases": ["docs", "documentation", "claims", "claim"],
       "event_triggers": ["behavior change", "public-promise change", "install or API change"]
     },
@@ -110,7 +118,7 @@
       "id": "recovery-release",
       "label": "Recovery and release",
       "max_age_days": 90,
-      "priority": 14,
+      "priority": 15,
       "aliases": ["recovery", "release", "backup", "deployment"],
       "event_triggers": ["hosting change", "release-process change", "backup or restore change", "production migration"]
     },
@@ -118,7 +126,7 @@
       "id": "workflow-tidy",
       "label": "Workflow docs tidy",
       "max_age_days": 60,
-      "priority": 15,
+      "priority": 16,
       "aliases": ["tidy", "menage", "workflow tidy", "docs tidy", "rangement"],
       "event_triggers": ["project_docs_tidy_audit.py --check reports due (removable backlog, removable material outweighing live work, or accumulated done tracker rows)", "major release or version closure", "batch closure of several chantiers"]
     }

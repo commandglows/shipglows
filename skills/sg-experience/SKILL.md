@@ -1,6 +1,6 @@
 ---
 name: sg-experience
-description: Improve customer journeys, onboarding, trust, and recovery.
+description: Improve customer journeys, UX practicality, composition critiques, onboarding, trust, and recovery.
 ---
 
 # sg-experience

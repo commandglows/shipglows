@@ -42,6 +42,12 @@ class AuditCompactionContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, corpus)
 
+    def test_scope_routing_maps_experience_health_dimension(self) -> None:
+        routing = (DIR / "audit-scope-and-routing.md").read_text(encoding="utf-8")
+        health_section = routing.split("## Health Dimensions", 1)[1].split("## Read-Only Cell Contract", 1)[0]
+        self.assertIn("| `experience` | `008-sg-customer audit project` |", health_section)
+        self.assertIn("008-sg-customer critique", routing)
+
 
 if __name__ == "__main__":
     unittest.main()

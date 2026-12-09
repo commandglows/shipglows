@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-10-14"
-updated: "2026-10-14"
+updated: "2026-12-09"
 status: active
 source_skill: 400-sg-audit
 scope: audit-verdict-contract
@@ -78,6 +78,8 @@ Map the audit report result to `status`:
   production outage: `critical`.
 - blocked, partial, or not enough evidence to conclude: `unknown`. Never report
   `healthy` for an audit that could not inspect its scope.
+
+For the `experience` dimension, `warning` and `critical` reflect observed practicality, comprehension, friction, trust, or recovery barriers — never open-ended composition or layout alternatives, which stay on-demand in UX critique so periodic scores remain stable.
 
 ## Safety
 

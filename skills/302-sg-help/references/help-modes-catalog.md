@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.9.0"
+artifact_version: "2.10.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-12-02"
+updated: "2026-12-09"
 status: active
 source_skill: 302-sg-help
 scope: help-modes-catalog
@@ -37,7 +37,7 @@ Return only the lines below for exact `302-sg-help mode`, `302-sg-help modes`, `
 
 `sg-development [default|feature|app|refactor|build|excellence] <goal>` — Build through verified implementation; `build` aliases construction and `excellence` reviews current-work quality (goal optional).
 `sg-design identity [scope] | interface [scope] | system [scope] | playground [route-path] | audit <ui|tokens|components|a11y> [scope] | animation <audit|design|implement|tune> [scope] | redesign [scope] | migration [scope] | library <add|retry|approve|list|status> ... | assets <social-kit|campaign|stores|video|audit|list> [scope]` — Brand identity, design systems, interfaces, accessibility, inspiration, motion, and marketing assets.
-`sg-experience <audit|flow|onboarding|recovery> <scope>` — Improve customer journeys, activation, trust, and recovery.
+`sg-experience <audit|critique|flow|onboarding|recovery> <scope>` — Improve customer journeys, UX practicality, composition critiques, activation, trust, and recovery.
 `sg-bug [default|reproduce|fix|retest|close] <defect-or-BUG-ID>` — Reproduce, repair, prove, and close product defects.
 `sg-engineering <audit|architecture|deps|performance|migrate|github|sync|access|parity|review|verify|test|browser> [target]` — Own technical quality and proof; `github [audit|reconcile|clean|branches|dependabot|fix]` selects Git work, `review` runs read-only adversarial commit/diff review, and `verify` requires a target.
 `sg-maintenance [quick|full|security|deps|docs|audits|global|hygiene|tidy] [scope] [no-ship]` — Default is full upkeep; `quick`/`global` inspect only, `hygiene` audits with separately authorized Git convergence, and `no-ship` suppresses delivery (also accepted alone).

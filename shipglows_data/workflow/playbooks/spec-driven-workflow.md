@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.32.0"
+artifact_version: "0.33.0"
 project: ShipGlows
 created: "2026-04-22"
-updated: "2026-12-05"
+updated: "2026-12-09"
 status: draft
 source_skill: 300-sg-docs
 scope: spec-driven-workflow
@@ -127,7 +127,7 @@ Skill launch cheatsheet:
 | Deploy-target recommendation for an app project | `004-sg-deploy <project or context>` | Uses the canonical advisory matrix in `skills/references/deploy-target-matrix.md`; ShipGlows advises, but final choice remains project-contextual. |
 | Bug-loop lifecycle | `003-sg-bug [BUG-ID, summary, or mode]` | no argument, `BUG-ID`, `--fix`, `--retest`, `--verify`, `--ship`, `--close`. |
 | Content management | `007-sg-content [goal, source, file, or mode]` | `plan`, `repurpose`, `draft`, `enrich`, `audit`, `seo`, `editorial`, `apply`, `ship`. |
-| Customer experience | `008-sg-customer <audit|flow|onboarding|recovery> <target>` | One customer owner with exact modes for audits, flow contracts, onboarding, recovery, docs impact, and proof routing. |
+| Customer experience | `008-sg-customer <audit|critique|flow|onboarding|recovery> <target>` | One customer owner with exact modes for practicality audits, UX/composition critiques, flow contracts, onboarding, recovery, docs impact, and proof routing. |
 | Local-to-cloud data sync | `600-sg-local-cloud-sync <project, feature, or data domains>` | Local data promotion, cloud hydration, merge/conflict policy, sync/save UX states, sensitive-data exclusions, and proof routing. |
 | Product entitlements and access gates | `601-sg-product-entitlements <project or feature>` | Entitlement ownership, provider events, activation codes, product-local mirrors, backend authorization gates, support flows, and sync handoffs. |
 | Internal ShipGlows DX system maintenance | `900-shipglows-core build <target>` | Skill/doctrine, CLI/DevServer/TUI runtime, installer, packaging, or cross-surface coherence target inside `shipglows`; `shipglows_app` remains separate. |
