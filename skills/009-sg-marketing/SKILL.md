@@ -1,41 +1,41 @@
 ---
 name: 009-sg-marketing
 description: "Research markets and produce GTM, positioning, copy, and copy audits."
-argument-hint: "<market|gtm|copy|copywriting> <target> | help"
+argument-hint: "<market|gtm|copy|copywriting> <target> | audit <gtm|copy|copywriting> <target> | help"
 ---
 
 # Marketing
 
 ## Canonical Paths
 
-Before resolving ShipGlows-owned files, load `$SHIPGLOWS_ROOT/skills/references/canonical-paths.md` (`$SHIPGLOWS_ROOT` defaults to `$HOME/.shipglows/runtime`). ShipGlows tools, shared references, local playbooks, templates, and workflow docs resolve from `$SHIPGLOWS_ROOT`; project artifacts resolve from the current project root.
+Load `$SHIPGLOWS_ROOT/skills/references/canonical-paths.md` (root defaults to `$HOME/.shipglows/runtime`). ShipGlows files resolve from `$SHIPGLOWS_ROOT`; project files from the current root.
 
 ## Public Métier Ownership
 
-Public label: `sg-marketing`. Load `$SHIPGLOWS_ROOT/skills/references/intent-to-outcome-autonomy.md` before clarification or mode selection. Resolve `project -> business/brand/product -> outcome -> surface -> work item`, ask only for missing operator-owned market or promise decisions, and carry the marketing outcome through evidence, recommendations, affected artifacts, validation, and closure.
+Public label: `sg-marketing`. Load `$SHIPGLOWS_ROOT/skills/references/intent-to-outcome-autonomy.md` first. Resolve `project -> business/brand/product -> outcome -> surface -> work item`, ask only for missing business/promise truth, and carry the outcome through validation and closure.
 
 ## Instruction Layering
 
-This `SKILL.md` is the compact activation contract. Before editing or expanding it, load `$SHIPGLOWS_ROOT/skills/references/skill-instruction-layering.md`. Keep detailed procedure, scoring, templates, and provider guidance in the selected local playbook.
+Before editing, load `$SHIPGLOWS_ROOT/skills/references/skill-instruction-layering.md`; keep procedure, scoring, and templates in the selected local playbook.
 
 ## Chantier Tracking
 
 Trace category: `conditionnel`.
 Process role: `source-de-chantier`.
 
-Before the final report, load `$SHIPGLOWS_ROOT/skills/references/chantier-tracking.md`. If attached to exactly one active spec, trace this run there; otherwise do not write a spec. Evaluate the standard `Chantier potentiel` threshold when findings imply non-trivial future work without a unique owner.
+Before the final report, load `$SHIPGLOWS_ROOT/skills/references/chantier-tracking.md`. Trace only on one unique active spec; evaluate `Chantier potentiel` for non-trivial future work.
 
 ## Report Modes
 
 Before the final report, load `$SHIPGLOWS_ROOT/skills/references/reporting-contract.md`.
 
-Default to `report=user`: concise, findings-first for audits and evidence limits, outcome-first for support runs, and in the user's active language. Use `report=agent`, `handoff`, `verbose`, or `full-report` only when detailed evidence is needed.
+Default `report=user` (active language, findings-first for audits); `report=agent`, `handoff`, `verbose`, or `full-report` for full evidence.
 
 ## Mission
 
 `009-sg-marketing` is the sole public marketing-audit and market-study entrypoint. It selects exactly one explicit mode and one bounded local playbook; it is not an editorial lifecycle, research, SEO, veille, email, drafting, or implementation master.
 
-It hands visual identity-system creation to `sg-design identity`, visual marketing/social asset production under `shipglows_data/marketing/assets/` to `sg-design assets`, and editorial expression to `sg-content`; those handoffs do not create a hidden fifth marketing mode.
+Route visual identity to `sg-design identity`, visual marketing/social assets (`shipglows_data/marketing/assets/`) to `sg-design assets`, and editorial expression to `sg-content`.
 
 Owned modes and handoff detail: `references/marketing-mode-routing.md#mission-ownership-handoffs`.
 
@@ -51,6 +51,7 @@ Parse `$ARGUMENTS` exactly:
 - `gtm <target>` -> load `references/gtm-audit-playbook.md`.
 - `copy <target>` -> load `references/copy-audit-playbook.md`.
 - `copywriting <target>` -> load `references/copywriting-audit-playbook.md`.
+- `audit <gtm|copy|copywriting> <target>` -> matching audit playbook; subtype required.
 - `help` -> list these modes and their examples; do not load a substantive playbook.
 
 Mode scope details: `references/marketing-mode-routing.md#mode-scope-details`.
@@ -73,6 +74,7 @@ Load only gates required by the selected mode:
 - `market`, `gtm`, and `copywriting`: load `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md` for Offer-Before-Growth, channel fit, micro-creators, and WIP-3/ContentGlows gates; `gtm` launch readiness also loads `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md`.
 - `gtm` outreach: load `editorial-pr-and-authority-outreach-playbook.md` or `direct-acquisition-communities-and-paid-playbook.md` under `$SHIPGLOWS_ROOT/skills/references/` only when in scope.
 - Any public-content, mapped-documentation, runtime-content, README, or public-doc change: load `$SHIPGLOWS_ROOT/skills/references/editorial-content-corpus.md` and/or `$SHIPGLOWS_ROOT/skills/references/technical-docs-corpus.md` as their gates require. Report the applicable Editorial, Claim Impact, and Documentation Update Plans.
+- Health-dimension scope (`content:`, `copywriting:`, `gtm:`) or verdict request: load `$SHIPGLOWS_ROOT/skills/references/audit-verdict-contract.md`.
 
 ## Boundaries And Reroutes
 
@@ -101,6 +103,6 @@ python3 tools/skill_budget_audit.py --skills-root skills --format markdown
 
 ## Rules
 
-- Keep one public identity, four explicit modes, and exactly one local playbook per substantive mode.
-- Do not add an `audit`, `strategy`, `research`, `SEO`, or `email` mode, compatibility aliases, or a second marketing lifecycle.
+- Keep one public identity, four substantive playbooks (`market`, `gtm`, `copy`, `copywriting`), and explicit `audit <gtm|copy|copywriting>` dispatch.
+- Do not add bare `audit` (without `<gtm|copy|copywriting>`), `strategy`, `research`, `SEO`, or `email` modes, compatibility aliases, or a second marketing lifecycle.
 - Do not use the retired `009-sg-skill-build` identity as an alias, fallback, or example; it is historical only.

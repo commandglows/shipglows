@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.10.0"
+artifact_version: "2.11.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-12-09"
+updated: "2026-12-10"
 status: active
 source_skill: 302-sg-help
 scope: help-modes-catalog
@@ -43,7 +43,7 @@ Return only the lines below for exact `302-sg-help mode`, `302-sg-help modes`, `
 `sg-maintenance [quick|full|security|deps|docs|audits|global|hygiene|tidy] [scope] [no-ship]` — Default is full upkeep; `quick`/`global` inspect only, `hygiene` audits with separately authorized Git convergence, and `no-ship` suppresses delivery (also accepted alone).
 `sg-release [default|preview|prod|verify|ship|deploy] [target]` — Prepare, deploy, and verify releases, with `ship` selecting Git delivery and `deploy` the deployment workflow.
 `sg-content <plan|capture|clean-transcript|repurpose|draft|enrich|audit|editorial|apply|ship|publish|emailing> [source-or-target]` — Prepare and deliver audience content; `tmux`/`capture-full-conversation` alias capture, while `repurpose` requires a source and accepts `verbatim`.
-`sg-marketing <market|gtm|copy|copywriting> <target>` — Define positioning, go-to-market strategy, messaging, and persuasive copy.
+`sg-marketing <market|gtm|copy|copywriting> <target> | audit <gtm|copy|copywriting> <target>` — Define positioning, go-to-market strategy, messaging, and copy or copywriting audits.
 `sg-seo <audit|launch|monitoring|fix> [target] | <page|project|global> [target]` — Audit, launch, monitor, and repair SEO; `page`/`project`/`global` select audit scope rather than a different workflow.
 `sg-docs <init|file|readme|api|components|auto|audit|update|metadata|migrate|migrate-layout|technical|editorial|duplicata|duplicates|tidy|add-project> [target]` — Maintain internal documentation; `auto` selects justified documentation work, not autonomous portfolio work.
 `sg-planning <tasks|backlog|priorities|prio|review|sessions|explore|spec|status|resume> [arguments]` — Organize or recover work context; `prio` aliases `priorities`, `explore` clarifies an idea, and `spec` prepares a substantial work specification.

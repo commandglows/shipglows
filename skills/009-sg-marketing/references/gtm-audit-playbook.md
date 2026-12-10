@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-08"
+updated: "2026-12-10"
 status: active
 source_skill: 009-sg-marketing
 scope: gtm-audit
@@ -35,7 +35,7 @@ next_step: "/103-sg-verify consolidate marketing skills under sg-marketing"
 
 # GTM Audit Playbook
 
-Use only for `009-sg-marketing gtm <page|funnel|project|global>`.
+Use only for `009-sg-marketing gtm <page|funnel|project|global>` or `009-sg-marketing audit gtm <page|funnel|project|global>`.
 
 ## Context, Proof, And Confidence
 
@@ -62,7 +62,7 @@ Fix only when explicitly requested or owned by the active chantier. Prioritize b
 
 Before an audit/task write, load `operational-record-format.md`, re-read the target immediately before editing, and update only the intended traffic-first record. Record audit findings in applicable project-local audit logs and follow-ups in the correct tracker; stop if the anchor remains ambiguous after one re-read.
 
-Report scope, a `Business metadata versions` section, positioning, funnel, page/funnel grades, trust, analytics, launch readiness, documentation coherence, proof gaps, confidence, findings, and the next real action. Evaluate `Chantier potentiel` for non-trivial product, pricing, funnel, analytics, or trust decisions.
+Report scope, a `Business metadata versions` section, positioning, funnel, page/funnel grades, trust, analytics, launch readiness, documentation coherence, proof gaps, confidence, findings, and the next real action. Evaluate `Chantier potentiel` for non-trivial product, pricing, funnel, analytics, or trust decisions. When invoked with a health-dimension scope (`gtm: ...`) or asked for a `shipglows-verdict`, end with one `shipglows-verdict` block (`"dimension":"gtm"`) per `$SHIPGLOWS_ROOT/skills/references/audit-verdict-contract.md`.
 
 ## Stops And Quality Bar
 

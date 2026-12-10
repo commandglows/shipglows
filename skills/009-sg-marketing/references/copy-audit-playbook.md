@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-05"
+updated: "2026-12-10"
 status: active
 source_skill: 009-sg-marketing
 scope: copy-audit
@@ -33,7 +33,7 @@ next_step: "/103-sg-verify consolidate marketing skills under sg-marketing"
 
 # Copy Audit Playbook
 
-Use only for `009-sg-marketing copy <page|file|project|global>`.
+Use only for `009-sg-marketing copy <page|file|project|global>` or `009-sg-marketing audit copy <page|file|project|global>`.
 
 ## Scope And Governance
 
@@ -65,7 +65,7 @@ Rewrite only when the user asks or an active chantier owns remediation. Preserve
 
 Before tracker writes, load `operational-record-format.md`, re-read the target immediately before mutation, and update only the intended traffic-first record. If an anchor is still ambiguous after one re-read, stop rather than rewriting shared state.
 
-Report scope, business metadata versions, grades, priority findings with exact surfaces and consequences, documentation/claim outcomes, confidence limits, selected inspiration IDs when any, and the next owner action. Evaluate `Chantier potentiel` for multi-page conversion, legal, trust, or positioning work.
+Report scope, business metadata versions, grades, priority findings with exact surfaces and consequences, documentation/claim outcomes, confidence limits, selected inspiration IDs when any, and the next owner action. Evaluate `Chantier potentiel` for multi-page conversion, legal, trust, or positioning work. When invoked with a health-dimension scope (`content: ...`) or asked for a `shipglows-verdict`, end with one `shipglows-verdict` block (`"dimension":"content"`) per `$SHIPGLOWS_ROOT/skills/references/audit-verdict-contract.md`.
 
 ## Stops And Quality Bar
 

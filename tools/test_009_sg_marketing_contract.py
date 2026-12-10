@@ -103,7 +103,7 @@ class MarketingContractTests(unittest.TestCase):
 
     def test_exact_public_grammar_and_owner_boundaries_remain(self) -> None:
         self.assertIn(
-            'argument-hint: "<market|gtm|copy|copywriting> <target> | help"',
+            'argument-hint: "<market|gtm|copy|copywriting> <target> | audit <gtm|copy|copywriting> <target> | help"',
             self.text,
         )
         self.assertIn("`007-sg-content` remains the editorial lifecycle owner", self.text)
@@ -280,6 +280,25 @@ class MarketingContractTests(unittest.TestCase):
         self.assertIn("historical `source_skill: 009-sg-skill-build` value is provenance", self.migration_evidence)
         self.assertIn("not a `009-sg-marketing` alias", self.migration_evidence)
         self.assertIn("No `skills/009-sg-skill-build/` directory", self.migration_evidence)
+
+    def test_explicit_audit_subcommands_and_verdict_dimensions(self) -> None:
+        routing = (
+            ROOT / "skills" / "009-sg-marketing" / "references" / "marketing-mode-routing.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("`audit <gtm|copy|copywriting> <target>`", self.text)
+        self.assertIn("`audit <gtm|copy|copywriting> <target>`", routing)
+        self.assertIn("Do not add bare `audit` (without `<gtm|copy|copywriting>`)", self.text)
+        self.assertIn("bare `audit` asks for a subtype", routing)
+        self.assertIn("audit-verdict-contract.md", self.text)
+        expected_verdicts = {
+            "copy": ("009-sg-marketing audit copy", '"dimension":"content"'),
+            "copywriting": ("009-sg-marketing audit copywriting", '"dimension":"copywriting"'),
+            "gtm": ("009-sg-marketing audit gtm", '"dimension":"gtm"'),
+        }
+        for mode, (invocation, verdict_dim) in expected_verdicts.items():
+            self.assertIn(invocation, self.playbooks[mode], mode)
+            self.assertIn(verdict_dim, self.playbooks[mode], mode)
+            self.assertIn("shipglows-verdict", self.playbooks[mode], mode)
 
 
 if __name__ == "__main__":

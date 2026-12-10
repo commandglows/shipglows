@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-09"
+updated: "2026-12-10"
 status: active
 source_skill: 400-sg-audit
 scope: audit-scope-routing
@@ -39,7 +39,9 @@ Determine applicability from project structure, manifests, public surfaces, busi
 - migration: `010-sg-technical migrate`
 - design/UI/system authority: `006-sg-design audit ui`
 - experience/UX practicality/comprehension/friction/recovery: `008-sg-customer audit <scope>` (on-demand layout/flow alternatives stay with `008-sg-customer critique <scope>`)
-- copy or GTM: matching `009-sg-marketing` audit playbook
+- copy clarity/microcopy/credibility: `009-sg-marketing audit copy <scope>` (shorthand: `009-sg-marketing copy <scope>`)
+- copywriting/offer persuasion/landing sequence: `009-sg-marketing audit copywriting <scope>` (shorthand: `009-sg-marketing copywriting <scope>`)
+- GTM/positioning/funnel/launch readiness: `009-sg-marketing audit gtm <scope>` (shorthand: `009-sg-marketing gtm <scope>`)
 - SEO: `406-sg-seo audit` plus one target branch
 - translation/i18n: `407-sg-translate audit`
 - live deployment/runtime truth: `405-sg-prod`
@@ -54,7 +56,9 @@ The ShipGlows app launches one owner per health dimension with the scope `<dimen
 | `performance` | `010-sg-technical performance` |
 | `security` | `010-sg-technical audit` |
 | `tech` | `010-sg-technical` |
-| `content` | `009-sg-marketing` |
+| `content` | `009-sg-marketing audit copy project` |
+| `copywriting` | `009-sg-marketing audit copywriting project` |
+| `gtm` | `009-sg-marketing audit gtm project` |
 | `design` | `006-sg-design audit ui` |
 | `experience` | `008-sg-customer audit project` |
 | `translation` | `407-sg-translate audit` |

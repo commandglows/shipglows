@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.10.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-12-09"
+updated: "2026-12-10"
 status: active
 source_skill: 302-sg-help
 scope: help-modes-expert-catalog
@@ -68,7 +68,7 @@ from the named public skill mode.
 `006-sg-design` — identity | interface | system | playground | audit | animation | redesign | migration | library | assets
 `007-sg-content` — plan | capture | tmux | capture-full-conversation | clean-transcript | repurpose | draft | enrich | audit | marketing | seo | editorial | apply | ship
 `008-sg-customer` — audit | critique | flow | onboarding | recovery
-`009-sg-marketing` — market | gtm | copy | copywriting | help
+`009-sg-marketing` — market | gtm | copy | copywriting | audit | help
 `010-sg-technical` — audit | architecture | deps | performance | migrate | github | sync | access | parity | help
 `011-sg-pilotage` — tasks | backlog | priorities | review | sessions
 `100-sg-spec` — default

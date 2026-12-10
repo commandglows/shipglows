@@ -49,6 +49,30 @@ class HelpInvocationParityTests(unittest.TestCase):
             for bare in ("audit", "critique"):
                 self.assertEqual(check(f"{prefix} {bare}")["status"], "invalid", f"{prefix} {bare}")
 
+    def test_marketing_audit_subcommands_match_public_and_expert(self):
+        for prefix in ("sg-marketing", "009-sg-marketing"):
+            for tail in (
+                "audit gtm project",
+                "audit copy homepage",
+                "audit copywriting homepage",
+                "copy homepage",
+                "copywriting homepage",
+                "gtm project",
+                "market crm",
+            ):
+                self.assertEqual(check(f"{prefix} {tail}")["status"], "valid", f"{prefix} {tail}")
+            for bad in (
+                "audit",
+                "audit homepage",
+                "audit nonsense homepage",
+                "audit copy",
+                "audit copywriting",
+                "audit gtm",
+                "copy",
+                "copywriting",
+            ):
+                self.assertEqual(check(f"{prefix} {bad}")["status"], "invalid", f"{prefix} {bad}")
+
 
 if __name__ == "__main__":
     unittest.main()

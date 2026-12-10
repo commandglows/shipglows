@@ -112,7 +112,7 @@ class AcquisitionOutreachPlaybooksContractTests(unittest.TestCase):
             "skills/009-sg-marketing/SKILL.md": (
                 "editorial-pr-and-authority-outreach-playbook.md",
                 "direct-acquisition-communities-and-paid-playbook.md",
-                'argument-hint: "<market|gtm|copy|copywriting> <target> | help"',
+                'argument-hint: "<market|gtm|copy|copywriting> <target> | audit <gtm|copy|copywriting> <target> | help"',
             ),
             "skills/009-sg-marketing/references/gtm-audit-playbook.md": (
                 "editorial-pr-and-authority-outreach-playbook.md",

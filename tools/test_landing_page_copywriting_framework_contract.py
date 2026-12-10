@@ -54,7 +54,7 @@ class LandingPageCopywritingFrameworkContractTests(unittest.TestCase):
         )
         self.assertEqual(public_modes, ["market", "gtm", "copy", "copywriting"])
         self.assertIn(
-            'argument-hint: "<market|gtm|copy|copywriting> <target> | help"',
+            'argument-hint: "<market|gtm|copy|copywriting> <target> | audit <gtm|copy|copywriting> <target> | help"',
             self.skill,
         )
 

@@ -48,6 +48,13 @@ class AuditCompactionContractTests(unittest.TestCase):
         self.assertIn("| `experience` | `008-sg-customer audit project` |", health_section)
         self.assertIn("008-sg-customer critique", routing)
 
+    def test_scope_routing_separates_content_copywriting_and_gtm_dimensions(self) -> None:
+        routing = (DIR / "audit-scope-and-routing.md").read_text(encoding="utf-8")
+        health_section = routing.split("## Health Dimensions", 1)[1].split("## Read-Only Cell Contract", 1)[0]
+        self.assertIn("| `content` | `009-sg-marketing audit copy project` |", health_section)
+        self.assertIn("| `copywriting` | `009-sg-marketing audit copywriting project` |", health_section)
+        self.assertIn("| `gtm` | `009-sg-marketing audit gtm project` |", health_section)
+
 
 if __name__ == "__main__":
     unittest.main()

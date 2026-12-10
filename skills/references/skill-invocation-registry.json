@@ -350,7 +350,8 @@
               "market",
               "gtm",
               "copy",
-              "copywriting"
+              "copywriting",
+              "audit"
             ],
             "internal_engines": [
               "203-sg-research",
@@ -4218,6 +4219,21 @@
         },
         "copywriting": {
           "min_args": 1
+        },
+        "audit": {
+          "min_args": 1,
+          "subcommand_required": true,
+          "subcommands": {
+            "gtm": {
+              "min_args": 1
+            },
+            "copy": {
+              "min_args": 1
+            },
+            "copywriting": {
+              "min_args": 1
+            }
+          }
         },
         "help": {
           "min_args": 0

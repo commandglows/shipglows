@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.15.0"
+artifact_version: "2.16.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-09"
+updated: "2026-12-10"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: skill-launch-cheatsheet
@@ -174,7 +174,7 @@ composable with every command unless that mode declares a conflict.
 | `sg-maintenance` | `quick`, `tidy`, `full`, `security`, `deps`, `docs`, `audits`, `global`, `no-ship` |
 | `sg-release` | `default`, `preview`, `prod`, `verify` |
 | `sg-content` | `plan`, `capture`, `repurpose`, `draft`, `enrich`, `audit`, `editorial`, `publish`, `emailing` |
-| `sg-marketing` | `market`, `gtm`, `copy`, `copywriting` |
+| `sg-marketing` | `market`, `gtm`, `copy`, `copywriting`, `audit <gtm|copy|copywriting>` |
 | `sg-seo` | `audit`, `launch`, `monitoring`, `fix`, `page`, `project`, `global` |
 | `sg-docs` | `init`, `file`, `readme`, `api`, `components`, `auto`, `audit`, `update`, `metadata`, `migrate`, `migrate-layout`, `technical`, `editorial`, `duplicata`, `duplicates`, `tidy`, `add-project` |
 | `sg-planning` | `tasks`, `backlog`, `priorities` (`prio`), `review`, `sessions` |
@@ -242,6 +242,12 @@ UX practicality audits use `sg-experience audit <scope>` (periodic `experience`
 health dimension covering comprehension, cognitive load, friction, trust, and recovery),
 while on-demand layout/display/flow rethinking uses `sg-experience critique <scope>`
 to compare 2–3 concrete composition or flow alternatives against the current screen.
+
+Marketing, copy, and persuasion audits use `sg-marketing audit <copy|copywriting|gtm> <target>`
+(or direct `sg-marketing <copy|copywriting|gtm> <target>`): `copy` covers clarity and
+microcopy (`content` dimension), `copywriting` covers buyer persuasion and landing sequence
+(`copywriting` dimension), and `gtm` covers positioning, funnel, and launch readiness (`gtm`
+dimension); bare `sg-marketing audit` requires selecting one of the three subtypes.
 
 ## Clarify Once, Then Deliver
 

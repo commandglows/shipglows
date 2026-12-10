@@ -99,10 +99,18 @@
       "event_triggers": ["positioning change", "new public claim", "major public-content batch"]
     },
     {
+      "id": "copywriting",
+      "label": "Copywriting and offer persuasion",
+      "max_age_days": 60,
+      "priority": 13,
+      "aliases": ["copywriting", "persuasion", "landing-copywriting", "offer-copy"],
+      "event_triggers": ["offer or pricing change", "landing or sales page redesign", "persona or positioning shift"]
+    },
+    {
       "id": "translation",
       "label": "Translation parity",
       "max_age_days": 30,
-      "priority": 13,
+      "priority": 14,
       "aliases": ["translate", "translation", "locale", "traduction"],
       "event_triggers": ["source-locale content change", "new public locale", "localized-route change"]
     },
@@ -110,7 +118,7 @@
       "id": "documentation-claims",
       "label": "Documentation and claims",
       "max_age_days": 45,
-      "priority": 14,
+      "priority": 15,
       "aliases": ["docs", "documentation", "claims", "claim"],
       "event_triggers": ["behavior change", "public-promise change", "install or API change"]
     },
@@ -118,7 +126,7 @@
       "id": "recovery-release",
       "label": "Recovery and release",
       "max_age_days": 90,
-      "priority": 15,
+      "priority": 16,
       "aliases": ["recovery", "release", "backup", "deployment"],
       "event_triggers": ["hosting change", "release-process change", "backup or restore change", "production migration"]
     },
@@ -126,7 +134,7 @@
       "id": "workflow-tidy",
       "label": "Workflow docs tidy",
       "max_age_days": 60,
-      "priority": 16,
+      "priority": 17,
       "aliases": ["tidy", "menage", "workflow tidy", "docs tidy", "rangement"],
       "event_triggers": ["project_docs_tidy_audit.py --check reports due (removable backlog, removable material outweighing live work, or accumulated done tracker rows)", "major release or version closure", "batch closure of several chantiers"]
     }

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-06"
+updated: "2026-12-10"
 status: active
 source_skill: 009-sg-marketing
 scope: copywriting-audit
@@ -38,7 +38,7 @@ next_step: "/103-sg-verify Reusable Landing-Page Copywriting Framework"
 
 # Copywriting Audit Playbook
 
-Use only for `009-sg-marketing copywriting <page|funnel|offer|project|global>`.
+Use only for `009-sg-marketing copywriting <page|funnel|offer|project|global>` or `009-sg-marketing audit copywriting <page|funnel|offer|project|global>`.
 
 ## Distinct Contract And Governance
 
@@ -80,7 +80,7 @@ When the user asks for persistent strategy artifacts, maintain `docs/copywriting
 
 Before traffic-first audit/task writes, load `operational-record-format.md`, re-read the target before writing, use the editorial roadmap for editorial/copywriting follow-up and execution tasks only for genuine implementation, and stop if an anchor remains ambiguous after one re-read.
 
-Report persona, funnel position and awareness, category grades, strategic recommendations and impact confidence, proof/docs gaps, governance-plan outcomes, and next action. Evaluate `Chantier potentiel` for material persona, positioning, legal, trust, pricing, or funnel decisions.
+Report persona, funnel position and awareness, category grades, strategic recommendations and impact confidence, proof/docs gaps, governance-plan outcomes, and next action. Evaluate `Chantier potentiel` for material persona, positioning, legal, trust, pricing, or funnel decisions. When invoked with a health-dimension scope (`copywriting: ...`) or asked for a `shipglows-verdict`, end with one `shipglows-verdict` block (`"dimension":"copywriting"`) per `$SHIPGLOWS_ROOT/skills/references/audit-verdict-contract.md`.
 
 ## Stops And Ethical Bar
 

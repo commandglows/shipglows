@@ -159,6 +159,23 @@ class AuditCadenceStatusTests(unittest.TestCase):
             overdue = {item["id"]: item for item in calculate_audit_status(matrix, audit_log, date(2026, 12, 9))}
             self.assertEqual("overdue", overdue["experience"]["state"])
 
+    def test_canonical_matrix_tracks_copywriting_distinctly_from_copy_and_gtm(self) -> None:
+        matrix = Path(__file__).resolve().parents[1] / "skills/references/audit-cadence-matrix.json"
+        with TemporaryDirectory() as tmp:
+            audit_log = Path(tmp) / "AUDIT_LOG.md"
+            audit_log.write_text(
+                "# Audit Log\n\n"
+                "audit: Landing persuasion check | date: 2026-12-02 | domain: copywriting | overall: B\n"
+                "audit: Copy clarity review | date: 2026-11-20 | domain: copy-editorial | overall: A\n",
+                encoding="utf-8",
+            )
+            result = calculate_audit_status(matrix, audit_log, date(2026, 12, 10))
+            by_id = {item["id"]: item for item in result}
+            self.assertIn("copywriting", by_id)
+            self.assertEqual("2026-12-02", by_id["copywriting"]["last_audit"])
+            self.assertEqual("2026-11-20", by_id["copy-editorial"]["last_audit"])
+            self.assertEqual("never-run", by_id["gtm-funnel"]["state"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.19.0"
+artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-09"
+updated: "2026-12-10"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -70,6 +70,7 @@ evidence:
   - "Operator choices 2026-12-06 (1A + 2A + 3A): add Product-To-Growth Stage Compass plus pre-build prototype/real-copy, pre-GTM launch readiness, and growth/WIP-3 routing rows."
   - "Operator choice O1 2026-12-08: add conditional editorial PR/outreach and direct/community/referral/paid acquisition playbook routing rows."
   - "Operator choice O1 2026-12-09: separate experience practicality/friction audits (experience health dimension) from on-demand UX/composition critique comparing 2-3 layout or flow alternatives."
+  - "Operator request 2026-12-10: add explicit sg-marketing audit <gtm|copy|copywriting> subcommands and route distinct content, copywriting, and gtm audit dimensions."
 next_review: "2026-08-17"
 next_step: "Review at next_review"
 ---
@@ -213,6 +214,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Build or change a user-facing feature and also think about end-user clarity, UX/UI friction, activation, beginner adoption, or first-success guidance | `001-sg-build` first; `001-sg-build` evaluates the post-implementation `008-sg-customer` gate |
 | Software feature, application behavior, code implementation, technical site implementation, or broad code-like goal without durable bug state | `001-sg-build` |
 | Business model, offer, market, positioning, message strategy, or verbal brand foundation | public `sg-marketing`; internal `009-sg-marketing` selects its bounded mode |
+| Copy audit, copywriting persuasion audit, or GTM audit (« copy audit », « audit copy », « audit copywriting », « audit GTM », « audit marketing ») | public `sg-marketing audit <copy|copywriting|gtm> <target>` (shorthand `sg-marketing <copy|copywriting|gtm> <target>`); bare « audit marketing » asks which subtype |
 | Brand identity, visual identity system, art direction, logo system, palette, typography, or cross-surface visual expression | public `sg-design identity`; internal `006-sg-design identity` |
 | Marketing, social profile kit (avatars, banners, OG), campaign visuals, store graphics, or video asset packs | public `sg-design assets`; internal `006-sg-design assets` |
 | Audience content, editorial expression, content site strategy, public documentation, or publication lifecycle | `007-sg-content` |
@@ -243,7 +245,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Growth channel arbitration, micro-creators outreach, SEO/AEO free-tool assets, WIP-3 experiments, or Kill / Improve / Keep | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/offer-and-gtm-growth-doctrine.md`, bridging to `contentglows` MCP) or `011-sg-pilotage review` for periodic Kill / Improve / Keep reviews |
 | Listicle outreach, reactive PR (Press Ranger Pro MCP), podcasts, directories, on-site alternative pages, newsletters, or EN/FR newswire guardrails | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/editorial-pr-and-authority-outreach-playbook.md`; draft-only, human-sent) |
 | Ethical 1-to-1 DM/email prospecting, community launches/seeding, referral/affiliate loops, or paid test cards & landing readiness | `009-sg-marketing gtm` (`skills/references/direct-acquisition-communities-and-paid-playbook.md`; draft-only, human send/spend) |
-| One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing` gtm, copy or copywriting, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
+| One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing audit <gtm|copy|copywriting>`, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |
 | Ambiguous material route | Ask one concise numbered routing question |
