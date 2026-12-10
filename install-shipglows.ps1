@@ -556,7 +556,9 @@ try {
         foreach ($cliFile in $cliFiles) {
             $cliSource = Join-Path $cliSourceRoot $cliFile
             if (-not (Test-Path -LiteralPath $cliSource -PathType Leaf)) { Fail "ShipGlows CLI file was not found in the archive: cli/$cliFile" }
-            Copy-Item -LiteralPath $cliSource -Destination (Join-Path $stagedCli $cliFile)
+            $cliDestination = Join-Path $stagedCli $cliFile
+            New-Item -ItemType Directory -Path (Split-Path -Parent $cliDestination) -Force | Out-Null
+            Copy-Item -LiteralPath $cliSource -Destination $cliDestination
         }
         # The private-data control plane is also exposed at the runtime root.
         Copy-Item -LiteralPath (Join-Path $stagedCli 'private_data.py') -Destination (Join-Path $payloadRoot 'private_data.py')
