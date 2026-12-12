@@ -342,6 +342,64 @@ ROOT = Path(__file__).resolve().parents[1]
 CAPABILITIES = ROOT / "shipglows_data" / "workflow" / "specs" / "capabilities"
 
 
+def dated(body: str, created: str = "2026-12-01") -> str:
+    return f'---\nartifact: spec\ncreated: "{created}"\n---\n\n# Spec: demo change\n\n{body}'
+
+
+class RequireDeltaTests(unittest.TestCase):
+    """Readiness gate: a change spec must declare its capability delta or `none, because ...`."""
+
+    def run_gate(self, text: str) -> int:
+        ws = Workspace(self)
+        ws.write_change(text)
+        self.ws = ws
+        return sdm.main([str(ws.spec), "--require-delta", "--date", DATE])
+
+    def test_spec_without_delta_section_is_refused(self) -> None:
+        text = dated("## Acceptance Criteria\n\n- [ ] AC 1: Given x, when y, then z.\n")
+        self.assertIn("## Capability Delta", " ".join(sdm.delta_declaration_errors(text)))
+        self.assertEqual(1, self.run_gate(text))
+
+    def test_spec_older_than_the_format_is_exempt(self) -> None:
+        text = dated("## Acceptance Criteria\n\n- [ ] AC 1: Given x, when y, then z.\n", created="2026-11-21")
+        self.assertEqual([], sdm.delta_declaration_errors(text))
+        self.assertEqual(0, self.run_gate(text))
+
+    def test_spec_without_created_date_is_not_exempt(self) -> None:
+        self.assertEqual(1, self.run_gate("# Spec\n\n## Acceptance Criteria\n\n- [ ] AC 1\n"))
+
+    def test_none_with_reason_passes_and_none_without_reason_is_refused(self) -> None:
+        section = "## Capability Delta\n\n- Capability: none{reason}\n\n## ADDED Requirements\n\nNone\n"
+        self.assertEqual(0, self.run_gate(dated(section.format(reason=", because documentation only."))))
+        self.assertEqual(1, self.run_gate(dated(section.format(reason=""))))
+        self.assertEqual(1, self.run_gate(dated(section.format(reason=", because"))))
+
+    def test_named_capability_without_requirement_is_refused(self) -> None:
+        body = change().split("# Spec: demo change\n\n", 1)[1]
+        errors = sdm.delta_declaration_errors(dated(body))
+        self.assertTrue(any("demo" in error and "requirement" in error for error in errors), errors)
+        self.assertEqual(1, self.run_gate(dated(body)))
+
+    def test_valid_delta_passes_without_writing_even_for_a_new_capability(self) -> None:
+        body = change(added=requirement("Import")).split("# Spec: demo change\n\n", 1)[1]
+        self.assertEqual(0, self.run_gate(dated(body)))
+        self.assertEqual([], list(self.ws.capabilities.glob("*.md")))
+
+    def test_delta_already_merged_at_closure_still_passes(self) -> None:
+        body = change(added=requirement("Import")).split("# Spec: demo change\n\n", 1)[1]
+        ws = Workspace(self)
+        ws.write_living(living("Export"))
+        ws.write_change(dated(body))
+        ws.merge()
+        merged = (ws.capabilities / "demo.md").read_text(encoding="utf-8")
+        self.assertEqual(0, sdm.main([str(ws.spec), "--require-delta", "--date", DATE]))
+        self.assertEqual(merged, (ws.capabilities / "demo.md").read_text(encoding="utf-8"))
+
+    def test_infeasible_merge_is_refused(self) -> None:
+        body = change(modified=requirement("Ghost")).split("# Spec: demo change\n\n", 1)[1]
+        self.assertEqual(1, self.run_gate(dated(body)))
+
+
 class RepositoryContractTests(unittest.TestCase):
     """The format is wired into the template, closure, verification, and seeded capabilities."""
 
@@ -396,6 +454,18 @@ class RepositoryContractTests(unittest.TestCase):
         reference = self.read("skills/references/capability-spec-delta.md")
         for marker in ("## ADDED Requirements", "## MODIFIED Requirements", "## REMOVED Requirements", "**Reason**"):
             self.assertIn(marker, reference)
+
+    def test_every_change_spec_since_the_format_declares_its_delta(self) -> None:
+        specs = sorted((ROOT / "shipglows_data" / "workflow" / "specs").glob("*.md"))
+        self.assertTrue(specs)
+        for path in specs:
+            self.assertEqual([], sdm.delta_declaration_errors(path.read_text(encoding="utf-8")), path.name)
+
+    def test_readiness_runs_the_require_delta_gate(self) -> None:
+        baseline = self.read("skills/101-sg-ready/references/readiness-baseline.md")
+        for marker in ("spec_delta_merge.py", "--require-delta", "not ready"):
+            self.assertIn(marker, baseline)
+        self.assertIn("--require-delta", self.read("skills/references/capability-spec-delta.md"))
 
 
 if __name__ == "__main__":

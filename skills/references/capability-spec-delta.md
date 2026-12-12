@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-11-22"
-updated: "2026-11-22"
+updated: "2026-12-12"
 status: active
 source_skill: 100-sg-spec
 scope: capability-spec-delta
@@ -17,6 +17,7 @@ linked_systems:
   - templates/spec.md
   - tools/spec_delta_merge.py
   - skills/references/closure-archive-guard.md
+  - skills/101-sg-ready/references/readiness-baseline.md
   - skills/104-sg-end/references/closure-bookkeeping-playbook.md
   - skills/103-sg-verify/references/living-spec-conformance.md
   - shipglows_data/workflow/specs/capabilities/
@@ -24,6 +25,7 @@ depends_on: []
 supersedes: []
 evidence:
   - "Operator decision 2026-11-22: keep OpenSpec's delta specs and living specs as a format, without reintroducing the OpenSpec tool removed on 2026-03-23."
+  - "Operator approval 2026-12-12: readiness runs --require-delta so a spec cannot become ready without declaring its delta."
 next_review: "2027-02-22"
 next_step: none
 ---
@@ -75,6 +77,10 @@ The <actor/system> SHALL <observable obligation>.
 ## Living Spec
 
 `# Capability: <domain>`, `## Purpose`, `## Requirements` (requirement blocks only), then `## Change History` (`Date | Change spec | Operation | Requirement | Reason`). Choose a stable behavior domain (`auth-session`, `billing-trial`), never a chantier name. Seed a capability only from behavior proven in force; never bulk-rewrite old change specs into capabilities.
+
+## Required At Readiness
+
+`101-sg-ready` runs `spec_delta_merge.py <spec> --require-delta`, which writes nothing. It refuses a spec created on or after 2026-11-22 that has no `## Capability Delta`, states `none` without `because <reason>`, names a capability without any requirement, or carries a delta that could not merge (a new capability from `ADDED` only is accepted, as is a delta already merged at closure). A refusal means `not ready`.
 
 ## Merge At Closure
 

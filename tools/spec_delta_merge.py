@@ -18,6 +18,11 @@ Usage:
     python tools/spec_delta_merge.py <change-spec.md> [--check] [--create]
                                      [--capabilities-dir DIR] [--date YYYY-MM-DD]
     python tools/spec_delta_merge.py --validate <capability.md|capabilities dir> [...]
+    python tools/spec_delta_merge.py <change-spec.md> --require-delta
+
+``--require-delta`` is the readiness gate: it writes nothing and refuses a change
+spec created on or after 2026-11-22 that neither declares a delta with at least
+one requirement nor states ``- Capability: none, because <reason>``.
 
 Exit codes: 0 merged / valid / no delta, 1 refused, 2 usage error.
 """
@@ -52,6 +57,9 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 VERSION = re.compile(r'^(artifact_version:\s*)(["\']?)(\d+)\.(\d+)\.(\d+)(["\']?)\s*$')
 UPDATED = re.compile(r'^(updated:\s*)(["\']?)\d{4}-\d{2}-\d{2}(["\']?)\s*$')
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+CREATED = re.compile(r'^created:\s*["\']?(\d{4}-\d{2}-\d{2})')
+BECAUSE = re.compile(r"\bbecause\s+\S", re.IGNORECASE)
+DELTA_REQUIRED_SINCE = "2026-11-22"
 
 
 class DeltaError(Exception):
@@ -234,6 +242,60 @@ def parse_change_spec(text: str) -> list[CapabilityDelta]:
     return [delta for delta in deltas if delta.operations()]
 
 
+def _created(lines: list[str]) -> str | None:
+    """The frontmatter ``created`` date of a governed artifact, when it has one."""
+    if not lines or lines[0].strip() != "---":
+        return None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        match = CREATED.match(line)
+        if match:
+            return match.group(1)
+    return None
+
+
+def delta_declaration_errors(text: str) -> list[str]:
+    """Readiness errors of a change spec that does not declare its capability delta.
+
+    A spec created before ``DELTA_REQUIRED_SINCE`` predates the format and is exempt.
+    Any other spec declares a capability with at least one requirement, or
+    ``- Capability: none, because <reason>``.
+    """
+    lines = text.replace("\r\n", "\n").split("\n")
+    created = _created(lines)
+    if created and created < DELTA_REQUIRED_SINCE:
+        return []
+    declared = [(start, end) for heading, start, end in _sections(lines) if heading == CAPABILITY_HEADING]
+    if not declared:
+        return [
+            "the spec has no '## Capability Delta' section; name the capability it changes "
+            "or write '- Capability: none, because <reason>'"
+        ]
+    errors: list[str] = []
+    named: list[str] = []
+    for start, end in declared:
+        match = next((found for found in (CAPABILITY_LINE.match(line) for line in lines[start:end]) if found), None)
+        if match is None:
+            continue
+        name = match.group(1).rstrip(".;")
+        if name.casefold() != "none":
+            named.append(name)
+        elif not BECAUSE.search(match.group(2)):
+            errors.append("'Capability: none' needs its reason: '- Capability: none, because <reason>'")
+    try:
+        with_requirements = {delta.capability for delta in parse_change_spec(text)}
+    except DeltaError as error:
+        return errors + error.errors
+    for name in dict.fromkeys(named):
+        if name not in with_requirements:
+            errors.append(
+                f"capability '{name}' is named but its delta lists no requirement; write the ADDED, MODIFIED or "
+                "REMOVED requirements, or '- Capability: none, because <reason>'"
+            )
+    return errors
+
+
 def parse_capability(text: str) -> CapabilityDocument:
     """Parse a living capability spec. Raises DeltaError when '## Requirements' is missing."""
     lines = text.replace("\r\n", "\n").split("\n")
@@ -404,6 +466,22 @@ def merge_capability(living_text: str, delta: CapabilityDelta, *, change: str, d
     return render_capability(merged)
 
 
+def already_merged(spec_path: Path, capabilities_dir: Path | None = None) -> bool:
+    """True when every capability delta of ``spec_path`` is recorded in its living spec's Change History."""
+    spec_path = Path(spec_path)
+    capabilities_dir = Path(capabilities_dir) if capabilities_dir else spec_path.parent / "capabilities"
+    deltas = parse_change_spec(spec_path.read_text(encoding="utf-8"))
+    marker = f"| {_cell(spec_path.stem)} |"
+    for delta in deltas:
+        target = capabilities_dir / f"{delta.capability}.md"
+        if not target.is_file():
+            return False
+        tail = parse_capability(target.read_text(encoding="utf-8")).tail
+        if not any(marker in row for row in _history_rows(tail)):
+            return False
+    return bool(deltas)
+
+
 def merge_change_spec(
     spec_path: Path,
     capabilities_dir: Path | None = None,
@@ -463,6 +541,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--validate", action="store_true", help="validate living capability specs; merge nothing")
     parser.add_argument("--check", action="store_true", help="validate the merge without writing")
     parser.add_argument("--create", action="store_true", help="allow an ADDED delta to create a new capability spec")
+    parser.add_argument(
+        "--require-delta",
+        action="store_true",
+        help="readiness gate: refuse a spec that declares no capability delta; writes nothing",
+    )
     parser.add_argument("--capabilities-dir", type=Path, help="default: <change spec dir>/capabilities")
     parser.add_argument("--date", help="merge date YYYY-MM-DD (default: today, UTC)")
     args = parser.parse_args(argv)
@@ -496,8 +579,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"REFUSED: change spec not found: {spec}", file=sys.stderr)
         return 1
     date = args.date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    check, create = args.check or args.require_delta, args.create or args.require_delta
+    if args.require_delta:
+        errors = delta_declaration_errors(spec.read_text(encoding="utf-8"))
+        if errors:
+            for line in errors:
+                print(f"REFUSED: {line}", file=sys.stderr)
+            print("Nothing was written.", file=sys.stderr)
+            return 1
+        if already_merged(spec, args.capabilities_dir):
+            print("capability delta already merged into its living spec")
+            return 0
     try:
-        result = merge_change_spec(spec, args.capabilities_dir, date=date, check=args.check, create=args.create)
+        result = merge_change_spec(spec, args.capabilities_dir, date=date, check=check, create=create)
     except DeltaError as error:
         for line in error.errors:
             print(f"REFUSED: {line}", file=sys.stderr)
@@ -506,7 +600,7 @@ def main(argv: list[str] | None = None) -> int:
     if not result.operations:
         print("no capability delta: nothing to merge")
         return 0
-    verb = "would apply" if args.check else "applied"
+    verb = "would apply" if check else "applied"
     for capability, operation, name in result.operations:
         print(f"{verb} {operation} {capability}: {name}")
     for path in result.written:

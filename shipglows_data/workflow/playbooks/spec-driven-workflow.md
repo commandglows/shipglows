@@ -439,7 +439,7 @@ A chantier spec describes one change. Reading the current behavior of a feature 
 - change spec: `shipglows_data/workflow/specs/<slug>.md`, the contract and run history of one chantier;
 - living spec: `shipglows_data/workflow/specs/capabilities/<domain>.md`, the requirements in force for one behavior domain, with a `Change History` naming the change specs that shaped it.
 
-The change spec carries its delta in the template blocks `## Capability Delta`, `## ADDED Requirements`, `## MODIFIED Requirements`, and `## REMOVED Requirements`. Every requirement is written `### Requirement: <name>` with a SHALL/MUST statement and at least one `#### Scenario:` using `- **WHEN** ...` and `- **THEN** ...` bullets. Acceptance criteria (`AC n`) remain the proof of the change; requirements are what stays true afterwards. A change without capability behavior writes `- Capability: none, because ...`.
+The change spec carries its delta in the template blocks `## Capability Delta`, `## ADDED Requirements`, `## MODIFIED Requirements`, and `## REMOVED Requirements`. Every requirement is written `### Requirement: <name>` with a SHALL/MUST statement and at least one `#### Scenario:` using `- **WHEN** ...` and `- **THEN** ...` bullets. Acceptance criteria (`AC n`) remain the proof of the change; requirements are what stays true afterwards. A change without capability behavior writes `- Capability: none, because ...`. Readiness enforces the declaration: `101-sg-ready` runs `python3 tools/spec_delta_merge.py <spec> --require-delta` (writes nothing) and reports `not ready` when a spec created on or after 2026-11-22 declares neither a delta with a requirement nor `none, because <reason>`.
 
 Lifecycle:
 

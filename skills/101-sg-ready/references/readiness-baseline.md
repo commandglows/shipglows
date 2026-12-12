@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-12"
 status: active
 source_skill: 101-sg-ready
 scope: readiness-baseline
@@ -15,10 +15,12 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/101-sg-ready/SKILL.md
+  - tools/spec_delta_merge.py
 depends_on: []
 supersedes: []
 evidence:
   - "Wave 6 extracted the always-run readiness baseline."
+  - "Operator approval 2026-12-12: readiness refuses a spec that declares no capability delta, after one of three specs written since 2026-11-22 omitted it."
 next_step: none
 ---
 
@@ -27,6 +29,10 @@ next_step: none
 ## Structure and metadata
 
 Require governed spec metadata and the canonical behavioral, scope, task, proof, risk, consequence, documentation, execution, history, and flow sections. Critical placeholders, `TBD`, unresolved open questions, stale required dependencies, or a pre-existing unsupported `ready` status fail.
+
+## Capability delta
+
+Run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/spec_delta_merge.py" <spec> --require-delta`; it writes nothing. A refusal is `not ready`: the spec names the capability it changes with at least one valid requirement, or states `- Capability: none, because <reason>`, and its delta must be mergeable into the living spec. Route the missing or invalid delta to `100-sg-spec`; never add it during readiness. A spec created before 2026-11-22 is exempt.
 
 ## User-story fit
 
