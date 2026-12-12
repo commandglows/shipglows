@@ -39,6 +39,12 @@ class BrowserCompactionContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, SKILL)
 
+    def test_bulk_browser_work_uses_the_cli_lane(self) -> None:
+        self.assertIn("shipglows-browse", SKILL)
+        runtime = (ROOT / "skills" / "references" / "playwright-mcp-runtime.md").read_text(encoding="utf-8")
+        for marker in ("shipglows-browse", "paging", "interactive", "never blocks the MCP lane"):
+            self.assertIn(marker, runtime)
+
     def test_read_only_production_and_redaction_are_activation_critical(self) -> None:
         for marker in (
             "Default is read-only",

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-09-05"
+updated: "2026-12-12"
 status: active
 source_skill: 202-sg-emailing
 scope: postmark-agent-integration
@@ -18,6 +18,7 @@ depends_on: []
 supersedes: []
 evidence:
   - "Approved Core plan: central identity, consent, access and email agent training, September 5, 2026."
+  - "Operator decision 2026-12-12: Postmark MCP is a per-project read and diagnostic lane; sends never go through it (forced tracking); templates use postmark-cli."
 next_review: "2026-10-05"
 next_step: Revalidate project configuration and current official provider behavior before integration.
 ---
@@ -28,6 +29,33 @@ Use for Postmark setup, API adapters, delivery diagnosis or provider operations.
 Inspect the current callable tools and project binding first. A documented
 integration does not prove a connected account, an approved sender or live mail.
 Preserve declared credentials and environments; never ask for a token in chat.
+
+## Agent tooling
+
+Pick the tool per task; nothing is installed or activated globally. Activate
+the MCP only per project on explicit request (Claude `.mcp.json`, project Codex
+config), launched through the project's declared `doppler run` so the token
+never lands in a config file.
+
+- Diagnostics and reads use the official MCP `@activecampaign/postmark-mcp` at
+  an exact pinned version, never the unscoped `postmark-mcp` package (a known
+  malicious impostor). Its read tools (`diagnoseDelivery`,
+  `searchOutboundMessages`, `getMessageDetails`, `searchBounces`,
+  `getBounceDump`, `listSuppressions`, `getDeliveryStats`, `getServerInfo`,
+  `listWebhooks`, `listTemplates`, `getTemplate`, `validateTemplate`) answer
+  delivery questions in fewer calls than the raw API; no CLI covers them.
+- Never send mail through the MCP: its send tools force open and click tracking
+  on every message, which the central pattern disables. Product mail goes
+  through the app's outbox adapter below. Deny the send and mutating tools in
+  agent permissions (`mcp__postmark__sendEmail`, `sendEmailWithTemplate`,
+  `sendBatch`, `sendBatchWithTemplate`, `createTemplate`, `editTemplate`,
+  `deleteTemplate`, `activateBounce`, `createSuppressions`,
+  `deleteSuppressions`, `createWebhook`, `deleteWebhook`, each with the
+  `mcp__postmark__` prefix). Those changes need bounded approval.
+- The server token cannot be sub-scoped: use one per environment, preferably a
+  Sandbox server for agent diagnostics, never the account token.
+- Templates live in the repository through `postmark-cli templates pull|push`
+  against an explicit server; a push is a provider mutation needing approval.
 
 ## Configuration contract
 
@@ -119,6 +147,9 @@ Provider acceptance, delivery and inbox rendering are separate report fields.
 - [Sandbox Server](https://postmarkapp.com/developer/user-guide/sandbox-mode/server-sandbox-mode)
 - [Unsubscribe headers](https://postmarkapp.com/support/article/1299-how-to-include-a-list-unsubscribe-header)
 - [Custom unsubscribe](https://postmarkapp.com/support/article/managing-your-own-unsubscribe-process)
+- Checked 2026-12-12: [Postmark MCP](https://github.com/ActiveCampaign/postmark-mcp),
+  [Postmark CLI](https://github.com/ActiveCampaign/postmark-cli),
+  [agent auth](https://postmarkapp.com/auth.md)
 
 Refresh provider-sensitive details before actual setup or changed API behavior.
 These sources support provider facts; central ownership and approval rules are

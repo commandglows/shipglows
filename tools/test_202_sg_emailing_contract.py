@@ -19,6 +19,19 @@ def routing_row(standard: str, email_type: str) -> str:
 
 
 class EmailingContractTests(unittest.TestCase):
+    def test_postmark_agent_tooling_is_read_first_and_never_sends_through_mcp(self) -> None:
+        playbook = (REFERENCES / "postmark-agent-integration-playbook.md").read_text(encoding="utf-8")
+        for marker in (
+            "@activecampaign/postmark-mcp",
+            "never the unscoped `postmark-mcp`",
+            "Never send mail through the MCP",
+            "open and click tracking",
+            "diagnoseDelivery",
+            "mcp__postmark__sendEmail",
+            "postmark-cli",
+        ):
+            self.assertIn(marker, playbook)
+
     def test_provider_standard_is_discoverable_from_the_owner(self) -> None:
         skill = SKILL.read_text(encoding="utf-8")
         self.assertIn("postmark-first-platform-standard.md", skill)

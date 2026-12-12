@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-05-02"
-updated: "2026-08-14"
+updated: "2026-12-12"
 status: active
 source_skill: 106-sg-fix
 scope: playwright-mcp-runtime
@@ -29,6 +29,7 @@ evidence:
   - "Fixed config points Playwright MCP to local Playwright Chromium with --executable-path."
   - "108-sg-browser added as the generic non-auth consumer of browser evidence."
   - "The 2026-08-14 Codex runtime exposed Playwright only through a deferred tool catalog, proving that visible-list-only discovery creates false negatives."
+  - "Operator decision 2026-12-12: bulk or repetitive browser work takes the shipglows-browse CLI lane; interactive proof keeps the MCP lane (unlearn.dev MCP vs CLI comparison, 2026-10-15)."
 next_review: "2026-06-02"
 next_step: "none"
 ---
@@ -45,6 +46,18 @@ proof. The optional upstream `playwright-interactive` skill is an advanced lane
 for Electron or complex persistent Playwright programs only when its skill and
 REPL runtime are both callable. Its absence or failure never makes a working
 Playwright MCP unavailable and never blocks the default web QA lane.
+
+Choose the lane per task. The Playwright MCP, or the host's shared browser
+preview, stays the lane for interactive single-objective proof the operator
+may watch. Repetitive or bulk browser work (paging through results, filtering
+or sorting lists, multi-step form fills, multi-route screenshot sweeps) uses
+the framework CLI `shipglows-browse` (agent-browser with an isolated throwaway
+session and capped output): chain its commands in one terminal call and keep
+only the needed output. A measured comparison (unlearn.dev, 2026-10-15, Sonnet
+5.5) found the CLI lane 1.5 to 2.4 times cheaper in tokens on such tasks with
+equal accuracy. The same read-only, redaction and approval gates apply; auth
+sessions stay with `109-sg-auth-debug` and extensions with `s extension-lab`.
+An unavailable `shipglows-browse` never blocks the MCP lane.
 
 On Linux ARM64, never let Playwright MCP launch with the bare default config that can fall through to Google Chrome stable.
 
