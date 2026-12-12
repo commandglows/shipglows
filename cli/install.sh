@@ -1222,157 +1222,30 @@ configure_statusline() {
     fi
 }
 
-# Context7 MCP — official current library docs, installed globally for Claude Code.
-configure_context7_mcp() {
+# Claude Code reads MCP servers only from ~/.claude.json and a project's root
+# .mcp.json; settings.json has no mcpServers key. Earlier installs wrote inert
+# entries there, so retire the ShipGlows-owned names and keep everything else.
+# Stack MCPs (Vercel, Supabase, Clerk, Convex) belong in a project's .mcp.json on
+# explicit request, like native Windows project activation; their CLIs stay the
+# default agent path on Unix.
+retire_claude_settings_mcp_servers() {
     local target_home="$1"
     local settings_file="$target_home/.claude/settings.json"
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        jq '
-            .mcpServers.context7 = {
-                "command": "npx",
-                "args": ["-y", "@upstash/context7-mcp@latest"]
-            }
-        ' "$settings_file" > "${settings_file}.tmp" \
-            && mv "${settings_file}.tmp" "$settings_file"
-    fi
-}
-
-# Vercel MCP — remote MCP for Vercel deployments, logs, and toolbar.
-configure_vercel_mcp() {
-    local target_home="$1"
-    local settings_file="$target_home/.claude/settings.json"
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        jq '
-            .mcpServers.vercel = {
-                "url": "https://mcp.vercel.com"
-            }
-        ' "$settings_file" > "${settings_file}.tmp" \
-            && mv "${settings_file}.tmp" "$settings_file"
-    fi
-}
-
-# Convex MCP — stdio MCP for Convex projects and deployments.
-configure_convex_mcp() {
-    local target_home="$1"
-    local settings_file="$target_home/.claude/settings.json"
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        jq '
-            .mcpServers.convex = {
-                "command": "npx",
-                "args": ["-y", "convex@latest", "mcp", "start"]
-            }
-        ' "$settings_file" > "${settings_file}.tmp" \
-            && mv "${settings_file}.tmp" "$settings_file"
-    fi
-}
-
-# Clerk MCP — remote MCP for Clerk SDK patterns and implementation guides.
-configure_clerk_mcp() {
-    local target_home="$1"
-    local settings_file="$target_home/.claude/settings.json"
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        jq '
-            .mcpServers.clerk = {
-                "url": "https://mcp.clerk.com/mcp"
-            }
-        ' "$settings_file" > "${settings_file}.tmp" \
-            && mv "${settings_file}.tmp" "$settings_file"
-    fi
-}
-
-# Supabase MCP — remote MCP for project state, SQL, logs, and schema-aware assistance.
-configure_supabase_mcp() {
-    local target_home="$1"
-    local settings_file="$target_home/.claude/settings.json"
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        jq '
-            .mcpServers.supabase = {
-                "url": "https://mcp.supabase.com/mcp"
-            }
-        ' "$settings_file" > "${settings_file}.tmp" \
-            && mv "${settings_file}.tmp" "$settings_file"
-    fi
-}
-
-# DataForSEO MCP — stdio MCP for SEO data APIs. Enabled only when credentials
-# are available in the install environment.
-configure_dataforseo_mcp() {
-    local target_home="$1"
-    local settings_file="$target_home/.claude/settings.json"
-    local doppler_project="${SHIPGLOWS_DATAFORSEO_DOPPLER_PROJECT:-contentflow_app}"
-    local doppler_config="${SHIPGLOWS_DATAFORSEO_DOPPLER_CONFIG:-prd}"
-    local enabled="${SHIPGLOWS_ENABLE_DATAFORSEO_MCP:-0}"
-    local enabled_for_jq="false"
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        if command -v doppler >/dev/null 2>&1; then
-            [ "$enabled" = "1" ] && enabled_for_jq="true"
-
-            jq --arg project "$doppler_project" --arg config "$doppler_config" --argjson enabled "$enabled_for_jq" '
-                .mcpServers.dataforseo = {
-                    "command": "doppler",
-                    "args": [
-                        "run",
-                        "--project", $project,
-                        "--config", $config,
-                        "--",
-                        "bash",
-                        "-lc",
-                        "export DATAFORSEO_USERNAME=\"${DATAFORSEO_USERNAME:-${DATAFORSEO_LOGIN:-}}\"; exec npx -y dataforseo-mcp-server"
-                    ]
-                }
-                | .disabledMcpServers = if $enabled then
-                    ((.disabledMcpServers // []) - ["dataforseo"])
-                  else
-                    ((.disabledMcpServers // []) + ["dataforseo"] | unique)
-                  end
-            ' "$settings_file" > "${settings_file}.tmp" \
-                && mv "${settings_file}.tmp" "$settings_file"
-        else
-            jq '
-            .mcpServers.dataforseo = {
-                "command": "npx",
-                "args": ["-y", "dataforseo-mcp-server"]
-            }
-            ' "$settings_file" > "${settings_file}.tmp" \
-                && mv "${settings_file}.tmp" "$settings_file"
-
-            if [ "$enabled" != "1" ] || [ -z "${DATAFORSEO_USERNAME:-${DATAFORSEO_LOGIN:-}}" ] || [ -z "${DATAFORSEO_PASSWORD:-}" ]; then
-                jq '
-                    .disabledMcpServers = ((.disabledMcpServers // []) + ["dataforseo"] | unique)
-                ' "$settings_file" > "${settings_file}.tmp" \
-                    && mv "${settings_file}.tmp" "$settings_file"
-            else
-                jq '
-                    .disabledMcpServers = ((.disabledMcpServers // []) - ["dataforseo"])
-                ' "$settings_file" > "${settings_file}.tmp" \
-                    && mv "${settings_file}.tmp" "$settings_file"
-            fi
-        fi
-    fi
+    [ -f "$settings_file" ] || return 0
+    command -v jq >/dev/null 2>&1 || return 0
+    jq '
+        ["context7", "vercel", "convex", "clerk", "supabase", "dataforseo", "playwright"] as $owned
+        | if (.mcpServers | type) == "object" then
+            .mcpServers |= with_entries(select(.key as $k | $owned | index($k) | not))
+            | if .mcpServers == {} then del(.mcpServers) else . end
+          else . end
+        | if (.disabledMcpServers | type) == "array" then
+            .disabledMcpServers -= ["dataforseo"]
+            | if .disabledMcpServers == [] then del(.disabledMcpServers) else . end
+          else . end
+    ' "$settings_file" > "${settings_file}.tmp" \
+        && mv "${settings_file}.tmp" "$settings_file" \
+        || rm -f "${settings_file}.tmp"
 }
 
 playwright_mcp_executable_path() {
@@ -1461,29 +1334,6 @@ install_playwright_chromium_for_user() {
         return 1
     fi
     success "Playwright Chromium installé pour $username: $executable_path"
-}
-
-# Playwright MCP — uses the local Playwright Chromium on ARM where Chrome stable
-# is not available as /opt/google/chrome/chrome.
-configure_playwright_mcp() {
-    local target_home="$1"
-    local settings_file="$target_home/.claude/settings.json"
-    local args_json
-
-    mkdir -p "$target_home/.claude"
-    if [ ! -f "$settings_file" ]; then
-        echo '{}' > "$settings_file"
-    fi
-    if command -v jq >/dev/null 2>&1; then
-        args_json="$(playwright_mcp_args_json "$target_home")"
-        jq --argjson args "$args_json" '
-            .mcpServers.playwright = {
-                "command": "npx",
-                "args": $args
-            }
-        ' "$settings_file" > "${settings_file}.tmp" \
-            && mv "${settings_file}.tmp" "$settings_file"
-    fi
 }
 
 # Codex TUI defaults — idempotent and non-destructive
@@ -2664,15 +2514,9 @@ setup_user() {
 
     if [ "${SHIPGLOWS_INSTALL_AI_RUNTIME:-1}" = "1" ]; then
         configure_statusline "$user_home"
-        configure_context7_mcp "$user_home"
-        configure_vercel_mcp "$user_home"
-        configure_convex_mcp "$user_home"
-        configure_clerk_mcp "$user_home"
-        configure_supabase_mcp "$user_home"
-        configure_dataforseo_mcp "$user_home"
+        retire_claude_settings_mcp_servers "$user_home"
         if install_playwright_chromium_for_user "$user_home" "$username"; then
             playwright_ready=1
-            configure_playwright_mcp "$user_home"
         else
             setup_failed=1
             warning "Playwright MCP n'est pas configuré pour $username car Chromium est indisponible."

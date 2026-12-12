@@ -154,10 +154,19 @@ The current `shipglows update` command invokes full installer convergence; its `
 - `configure_command_wrappers`: installs real global wrappers for `shipglows` and `sg`, plus helper command symlinks such as `shipglows-turso-login` and `shipglows-turso-ssh`.
 - `setup_user`: per-user configuration for eligible users. Targets default to the invoking sudo user (or root); additional users are opt-in with `SHIPGLOWS_INSTALL_USERS_MODE=user-list` plus a space-separated `SHIPGLOWS_INSTALL_USERS` list, and unknown or ineligible names are reported as rejected.
 - `resolve_install_components`: interactive or env-driven selector for user-space agents (`claude`, `codex`, `opencode`, `kilocode`), ShipGlows runtime config, and TUI.
-- `configure_*_mcp`: Claude/Codex MCP provider setup. Codex MCP entries are
+- `configure_codex_*_mcp`: Codex MCP provider setup. Codex MCP entries are
   registered disabled by default and enabled per session by the ShipGlows
   launcher, except Playwright MCP, which stays globally enabled as the default
   browser-proof lane.
+- `retire_claude_settings_mcp_servers`: the Unix installer registers no global
+  Claude Code MCP. Claude Code reads MCP servers only from `~/.claude.json` and
+  a project's root `.mcp.json`; `settings.json` has no `mcpServers` key. The
+  function removes only the ShipGlows-owned names (`context7`, `vercel`,
+  `convex`, `clerk`, `supabase`, `dataforseo`, `playwright`) and the matching
+  `disabledMcpServers` entry that earlier installs wrote there, preserving every
+  other key. Stack MCPs belong in a project's `.mcp.json` on explicit request,
+  as native Windows activates them per project; installed CLIs stay the default
+  agent path. Regression: `bash tests/cli/claude-mcp-settings-retirement.sh`.
 - `configure_skills`: delegates skill symlink check/repair to `tools/shipglows_sync_skills.sh`.
 - `configure_aliases`, `configure_data`: user workflow setup.
 

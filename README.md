@@ -741,17 +741,17 @@ The install is idempotent, preserves existing user custom settings, and keeps
 ShipGlows-managed config wrapped in its own markers so user edits outside those
 blocks remain unchanged.
 
-It also registers the default MCP set used by ShipGlows. For Codex, these MCP
-entries are written with `enabled = false` by default so a plain `codex`
-launch stays lightweight:
+It also registers the default Codex MCP set in `~/.codex/config.toml`:
+`context7`, `vercel`, `convex`, `clerk`, `supabase` and `dataforseo` are written
+with `enabled = false` so a plain `codex` launch stays lightweight, while
+`playwright` stays enabled as the browser-proof lane.
 
-- `context7` in `~/.claude/settings.json` and `~/.codex/config.toml`
-- `vercel` in `~/.claude/settings.json` and `~/.codex/config.toml`
-- `convex` in `~/.claude/settings.json` and `~/.codex/config.toml`
-- `clerk` in `~/.claude/settings.json` and `~/.codex/config.toml`
-- `supabase` in `~/.claude/settings.json` and `~/.codex/config.toml`
-- `playwright` in `~/.claude/settings.json` and `~/.codex/config.toml`
-- `dataforseo` in `~/.claude/settings.json` and `~/.codex/config.toml`
+The Unix installer registers no global Claude Code MCP: Claude Code reads MCP
+servers only from `~/.claude.json` and a project's root `.mcp.json`, never from
+`settings.json`. Re-running the installer removes the inert ShipGlows entries
+earlier versions wrote to `~/.claude/settings.json`. The installed CLIs
+(`vercel`, `supabase`, `clerk`, `convex`, `gh`) remain the default agent path;
+add a stack MCP to a project's `.mcp.json` only on explicit request.
 
 Use the ShipGlows Codex launcher when a session needs MCPs:
 
