@@ -1,18 +1,22 @@
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import os
+import pathlib
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
+import tools.shipglows_parallel as parallel
+from tools.shipglows_http import MAX_RESPONSE_BYTES, _NoRedirectHandler
 from tools.shipglows_parallel import (
-    API_URL, API_ROOT, EU_API_URL, EU_EXTRACT_API_URL, EXTRACT_API_URL, REGION_ENV, TIMEOUT_ENV,
-    ParallelError, _NoRedirectHandler, main, normalize_domain, request_extract, request_search,
-    request_research, request_monitor,
+    API_URL, EU_API_URL, EU_EXTRACT_API_URL, REGION_ENV, TIMEOUT_ENV,
+    ParallelError, normalize_domain, request_extract, request_search,
 )
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class FakeResponse:
@@ -126,59 +130,6 @@ class ParallelCliTests(unittest.TestCase):
             },
         })
 
-    def test_task_run_create_status_and_result_use_documented_endpoints(self):
-        captured = []
-
-        def opener(request, timeout):
-            captured.append(request)
-            if request.get_method() == "POST":
-                return FakeResponse({"run_id": "trun_1234567890abcdef", "status": "queued"})
-            return FakeResponse({"run_id": "trun_1234567890abcdef", "status": "completed", "output": {"content": "report", "basis": []}})
-
-        created = request_research(main_args([
-            "research", "run", "--input", "Compare competitor content", "--processor", "pro",
-            "--include-domain", "example.com",
-        ]), opener)
-        self.assertEqual(created["run_id"], "trun_1234567890abcdef")
-        self.assertEqual(captured[0].full_url, f"{API_ROOT}/tasks/runs")
-        self.assertEqual(captured[0].get_method(), "POST")
-        self.assertEqual(json.loads(captured[0].data), {
-            "input": "Compare competitor content", "processor": "pro",
-            "task_spec": {"output_schema": {"type": "text"}},
-            "source_policy": {"include_domains": ["example.com"]},
-        })
-        status = request_research(main_args(["research", "status", "--run-id", "trun_1234567890abcdef"]), opener)
-        result = request_research(main_args(["research", "result", "--run-id", "trun_1234567890abcdef"]), opener)
-        self.assertEqual(captured[1].full_url, f"{API_ROOT}/tasks/runs/trun_1234567890abcdef")
-        self.assertEqual(captured[2].full_url, f"{API_ROOT}/tasks/runs/trun_1234567890abcdef/result")
-        self.assertEqual(status["status"], "completed")
-        self.assertEqual(result["output"]["content"], "report")
-
-    def test_monitor_create_list_events_and_confirmed_cancel(self):
-        captured = []
-
-        def opener(request, timeout):
-            captured.append(request)
-            return FakeResponse({"monitor_id": "monitor_1234567890abcdef", "status": "active", "events": []})
-
-        request_monitor(main_args([
-            "monitor", "create", "--query", "Product launches", "--frequency", "1d",
-            "--include-domain", "example.com", "--webhook", "https://hooks.example.com/parallel",
-        ]), opener)
-        request_monitor(main_args(["monitor", "list", "--limit", "10"]), opener)
-        request_monitor(main_args(["monitor", "events", "--monitor-id", "monitor_1234567890abcdef", "--event-group-id", "group_123"]), opener)
-        request_monitor(main_args(["monitor", "cancel", "--monitor-id", "monitor_1234567890abcdef", "--confirm"]), opener)
-        self.assertEqual(captured[0].full_url, f"{API_ROOT}/monitors")
-        self.assertEqual(json.loads(captured[0].data), {
-            "type": "event_stream", "frequency": "1d", "processor": "lite",
-            "settings": {"query": "Product launches", "advanced_settings": {"source_policy": {"include_domains": ["example.com"]}}},
-            "webhook": {"url": "https://hooks.example.com/parallel", "event_types": ["monitor.event.detected"]},
-        })
-        self.assertEqual(captured[1].full_url, f"{API_ROOT}/monitors?limit=10&status=active")
-        self.assertEqual(captured[2].full_url, f"{API_ROOT}/monitors/monitor_1234567890abcdef/events?limit=100&event_group_id=group_123")
-        self.assertEqual(captured[3].full_url, f"{API_ROOT}/monitors/monitor_1234567890abcdef/cancel")
-        self.assertEqual(captured[3].get_method(), "POST")
-
     def test_missing_key_fails_before_network(self):
         calls = []
 
@@ -201,9 +152,20 @@ class ParallelCliTests(unittest.TestCase):
         with self.assertRaisesRegex(ParallelError, "5000 characters"):
             self.call(["search", "--query", "test words", "--objective", "x" * 5001], response())
 
-    def test_invalid_domain_is_rejected_by_parser(self):
-        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            main(["search", "--query", "coach bien-être", "--domain", "claiire.fr/path"])
+    def test_invalid_domain_is_rejected(self):
+        with self.assertRaises(argparse.ArgumentTypeError):
+            normalize_domain("claiire.fr/path")
+
+    def test_no_command_line_entry_point_or_task_monitor_surface(self):
+        # Parallel is only reachable through the shipglows-search / shipglows-fetch cascades:
+        # a direct command would let an agent stop on HTTP 402 instead of falling back.
+        for name in ("main", "build_parser", "request_research", "request_monitor"):
+            self.assertFalse(hasattr(parallel, name), name)
+        self.assertFalse((REPO_ROOT / "cli" / "shipglows-parallel.sh").exists())
+        for installer in ("cli/install.sh", "cli/windows/install-devserver.ps1"):
+            text = (REPO_ROOT / installer).read_text(encoding="utf-8")
+            self.assertNotIn("shipglows-parallel.sh", text, installer)
+            self.assertNotIn("'parallel'", text, installer)
 
     def test_redirects_are_not_followed_with_api_key_header(self):
         handler = _NoRedirectHandler()
@@ -266,15 +228,6 @@ class ParallelCliTests(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.sleep.assert_not_called()
 
-    def test_resource_creating_posts_are_not_retried(self):
-        opener, calls = self.flaky([TimeoutError("timed out")] * 3)
-        with self.assertRaisesRegex(ParallelError, "after 1 attempt;"):
-            request_research(main_args(["research", "run", "--input", "Compare content"]), opener)
-        self.assertEqual(len(calls), 1)
-        opener, calls = self.flaky([TimeoutError("timed out")])
-        request_research(main_args(["research", "status", "--run-id", "trun_1234567890abcdef"]), opener)
-        self.assertEqual(len(calls), 2)
-
     def test_timeout_flag_and_environment_override(self):
         opener, calls = self.flaky([])
         request_search(main_args(["search", "coach bien-être", "--timeout", "12.5"]), opener)
@@ -298,22 +251,8 @@ class ParallelCliTests(unittest.TestCase):
             self.call(["search", "--query", "coach bien-être"], {"results": None})
 
     def test_oversized_response_fails(self):
-        from tools.shipglows_parallel import MAX_RESPONSE_BYTES
-
         with self.assertRaisesRegex(ParallelError, "4 MiB"):
             self.call(["search", "--query", "coach bien-être"], b" " * (MAX_RESPONSE_BYTES + 1))
-
-    def test_cli_json_success_and_error_exit(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            status = main(["search", "--query", "coach bien-être"], opener=lambda *_a, **_k: FakeResponse(response()))
-        self.assertEqual(status, 0)
-        self.assertEqual(json.loads(output.getvalue())["provider"], "parallel")
-        errors = io.StringIO()
-        with patch.dict(os.environ, {"PARALLEL_API_KEY": ""}), redirect_stderr(errors):
-            status = main(["search", "--query", "coach bien-être"])
-        self.assertEqual(status, 2)
-        self.assertIn("PARALLEL_API_KEY", errors.getvalue())
 
     def test_eu_search_routes_to_eu_endpoint_with_basic_mode(self):
         result, captured = self.call(["search", "--query", "rgpd ia", "--eu"], response([
@@ -348,7 +287,7 @@ class ParallelCliTests(unittest.TestCase):
         self.assertEqual(captured["request"].full_url, EU_EXTRACT_API_URL)
         self.assertEqual(result["region"], "eu")
 
-    def test_region_env_eu_routes_search_extract_and_blocks_research_monitor(self):
+    def test_region_env_eu_routes_search_and_extract(self):
         calls = []
 
         def opener(request, timeout):
@@ -364,10 +303,6 @@ class ParallelCliTests(unittest.TestCase):
             self.assertEqual(search_res["mode"], "basic")
             self.assertEqual(extract_res["region"], "eu")
             self.assertEqual(calls, [EU_API_URL, EU_EXTRACT_API_URL])
-            with self.assertRaisesRegex(ParallelError, "only supports search and extract"):
-                request_research(main_args(["research", "run", "--input", "Compare"]), opener=opener)
-            with self.assertRaisesRegex(ParallelError, "only supports search and extract"):
-                request_monitor(main_args(["monitor", "list"]), opener=opener)
         self.assertEqual(len(calls), 2)
 
     def test_invalid_region_env_fails_before_network(self):
@@ -384,9 +319,29 @@ class ParallelCliTests(unittest.TestCase):
 
 
 def main_args(argv):
-    from tools.shipglows_parallel import build_parser
-
-    return build_parser().parse_args(argv)
+    """Build the argument namespace the cascades pass to the Parallel library functions."""
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest="command", required=True)
+    search = sub.add_parser("search")
+    search.add_argument("terms", nargs="*")
+    search.add_argument("--query", action="append")
+    search.add_argument("--objective")
+    search.add_argument("--mode", default=None)
+    search.add_argument("--eu", action="store_true")
+    search.add_argument("--domain", type=normalize_domain)
+    search.add_argument("--include-domain", action="append", type=normalize_domain)
+    search.add_argument("--exclude-domain", action="append", type=normalize_domain)
+    search.add_argument("--after-date")
+    search.add_argument("--location")
+    search.add_argument("--max-results", type=int)
+    search.add_argument("--timeout", type=float)
+    extract = sub.add_parser("extract")
+    extract.add_argument("--url", action="append", required=True)
+    extract.add_argument("--objective")
+    extract.add_argument("--full-content", action="store_true")
+    extract.add_argument("--eu", action="store_true")
+    extract.add_argument("--timeout", type=float)
+    return parser.parse_args(argv)
 
 
 if __name__ == "__main__":

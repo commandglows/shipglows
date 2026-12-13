@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-03"
+updated: "2026-12-13"
 status: active
 source_skill: 900-shipglows-core
 scope: web-research-fallback
@@ -29,6 +29,7 @@ depends_on: []
 supersedes: []
 evidence:
   - "Operator decision 2026-10-20: a provider out of credits must never stop research; fall through Firecrawl, Parallel, then native search."
+  - "Operator decision 2026-12-13: the direct `shipglows-parallel` command is removed, Task and Monitor included, because an agent stopped on its HTTP 402 instead of using the cascade."
 next_review: "2027-01-20"
 next_step: "Add further providers to shipglows-search only with an operator decision."
 ---
@@ -74,8 +75,9 @@ provider. Failure reasons name the error type, its cause and the attempt count.
 - Structured sources (Firecrawl Alexandria, ≈ 640 providers): `shipglows-alexandria find --query "..."` (or `--url`, `--provider ... --detail`) lists tools for free; `shipglows-alexandria run <provider> <capability> --options '{...}'` executes one within the credit cap (`--max-credits` for a pricier tool, justified). Free indexes: `shipglows-alexandria papers "<question>"` / `paper <id> --query "..."` (biomedical and arXiv literature, full-text passages) and `shipglows-alexandria gov "<question>"` (US federal and state law). Research runs use them before scraping (`skills/203-sg-research/references/research-execution-playbook.md`, Phase 1b). Use `--provider http` on `shipglows-fetch` when the raw page text is needed instead of the record. Details: `local/scraping/README.md`.
 - `shipglows-browse <agent-browser command>` drives a real browser (snapshot, click, fill,
   screenshot, a11y) with safe defaults (or Kernel cloud via `-p kernel` / `SHIPGLOWS_BROWSE_PROVIDER=kernel|auto` with `KERNEL_API_KEY` in Doppler `dotfiles/dev`); it does not replace `s extension-lab` for extensions.
-- `shipglows-parallel` stays the tool for Task research and Monitor;
-  `shipglows-search` covers search only.
+- No single-provider command exists: `shipglows-parallel` was retired on
+  2026-12-13. Parallel is reached only as the last link of `shipglows-search`
+  and `shipglows-fetch`.
 - `shipglows-scraping status` shows whether the free local stack runs;
   `shipglows-scraping up` starts it (`local/scraping/README.md`).
 - Relevance order from any provider is not a Google SERP position.

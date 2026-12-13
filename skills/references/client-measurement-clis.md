@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-11-15"
-updated: "2026-12-09"
+updated: "2026-12-13"
 status: active
 source_skill: 900-shipglows-core
 scope: client-measurement-clis
@@ -66,5 +66,5 @@ Never substitute SerpApi (`shipglows-serp`) or Parallel search for verified-prop
 
 - `shipglows-seo-audit`: deterministic free technical SEO and AEO audit (`page` and bounded `site` sitemap sweeps up to 100 URLs, zero paid APIs).
 - `shipglows-serp`: one-shot localized Google SERP snapshot (SerpApi), not GSC.
-- `shipglows-parallel` / `shipglows-search`: web discovery and extract, not GSC performance.
+- `shipglows-search` / `shipglows-fetch`: web discovery and page reading with provider fallback, not GSC performance.
 - Third-party SaaS connectors (e.g., SEOcrawl MCP): strictly optional when already connected by the operator; never required for audits and never substituted for verified GSC data.

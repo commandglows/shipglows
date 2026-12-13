@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.22.0"
+artifact_version: "1.23.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-09"
+updated: "2026-12-13"
 status: reviewed
 source_skill: sg-start
 scope: technical-docs-index
@@ -87,7 +87,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `google-search-console-cli.md` | `tools/shipglows_gsc.py`, `cli/shipglows-gsc.sh`, OAuth setup, read-only GSC commands, and evidence limits |
 | `seo-aeo-audit-cli.md` | `tools/shipglows_seo_audit.py`, `tools/shipglows_seo_audit_playwright.js`, `cli/shipglows-seo-audit.sh`, free-plan-compatible SEO/AEO checks, SSRF protections, and MCP operations `web.seo_audit_page` / `web.seo_audit_site` |
 | `serpapi-google-serp-cli.md` | `tools/shipglows_serp.py`, `cli/shipglows-serp.sh`, environment-only API key handling, localized SERP queries, quota, and distinction from GSC metrics |
-| `parallel-web-search-cli.md` | `tools/shipglows_parallel.py`, `cli/shipglows-parallel.sh`, Parallel Search, Extract, Task, and Monitor APIs; environment-only key handling and limits |
+| `parallel-web-search-cli.md` | `tools/shipglows_parallel.py`, the Parallel Search and Extract provider library behind `shipglows-search` and `shipglows-fetch` (no command of its own); environment-only key handling and limits |
 | `product-feedback-triage.md` | `tools/feedback_triage.py`, per-product `inbox`/`apply` triage of `@shipglows/feedback-convex` feedback, requests and votes through the declared Doppler scope; hidden roadmap items via the projection |
 | `product-updates-projection.md` | `tools/product_updates.py`, `.shipglows.product-updates.json`, automatic projection of public context events into site updates and roadmap, `pending`/`publish` review gate |
 | `readwise-cli.md` | `shipglows readwise`, official Reader/highlights commands, maintained dynamic-port OAuth, Doppler NONE, setup and authentication proof limits |

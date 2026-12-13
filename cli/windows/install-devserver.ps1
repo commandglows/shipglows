@@ -441,12 +441,14 @@ function Install-SgWebResearchCommands {
         Write-SgInstallerWarning "Web research commands skipped: no ShipGlows checkout at $toolsDir."
         return
     }
-    foreach ($tool in @('search','parallel','fetch','browse','scraping','alexandria','seo-audit')) {
+    # Retired: the direct Parallel command bypassed the provider cascade of shipglows-search.
+    Remove-Item -LiteralPath (Join-Path $runtimeDir 'shipglows-parallel.cmd') -Force -ErrorAction SilentlyContinue
+    foreach ($tool in @('search','fetch','browse','scraping','alexandria','seo-audit')) {
         $script = Join-Path $toolsDir ("shipglows_" + $tool.Replace('-', '_') + ".py")
         if (-not (Test-Path -LiteralPath $script -PathType Leaf)) { continue }
         Set-SgLauncherContent (Join-Path $runtimeDir "shipglows-$tool.cmd") "@echo off`r`npython `"$script`" %*`r`nexit /b %errorlevel%`r`n"
     }
-    Write-Host 'Web research commands installed: shipglows-search, shipglows-parallel, shipglows-fetch, shipglows-browse, shipglows-scraping, shipglows-alexandria, shipglows-seo-audit' -ForegroundColor Green
+    Write-Host 'Web research commands installed: shipglows-search, shipglows-fetch, shipglows-browse, shipglows-scraping, shipglows-alexandria, shipglows-seo-audit' -ForegroundColor Green
     if (-not (Get-Command agent-browser -CommandType Application -ErrorAction SilentlyContinue)) {
         Write-Host 'agent-browser not found: run `npm i -g agent-browser` (sufficient for Kernel cloud via SHIPGLOWS_BROWSE_PROVIDER=kernel and KERNEL_API_KEY; add `agent-browser install` (~200 MB) only for local Chrome) to enable shipglows-browse and the shipglows-fetch browser tier.' -ForegroundColor Yellow
     }
