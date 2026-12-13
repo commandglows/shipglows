@@ -1384,12 +1384,34 @@ function Write-SgCommandFailure([System.Management.Automation.ErrorRecord]$Recor
     }
 }
 
+# PowerShell completes parameter names by prefix, so `-Target android` silently binds -TargetUrl.
+# Lab-only parameters are refused elsewhere instead of being ignored by the action.
+$script:SgLabOnlyParameters = [ordered]@{
+    TargetUrl = @('extension-lab')
+    ClickSelector = @('extension-lab','obsidian-lab')
+    VisualSelector = @('extension-lab','obsidian-lab')
+    Screenshot = @('extension-lab','obsidian-lab')
+    Headless = @('extension-lab','obsidian-lab')
+    InteractionCommand = @('obsidian-lab')
+}
+function Assert-SgActionParameters([string]$ActionName, [string[]]$BoundNames) {
+    foreach ($name in @($BoundNames)) {
+        if (-not $script:SgLabOnlyParameters.Contains($name)) { continue }
+        $allowed = @($script:SgLabOnlyParameters[$name])
+        if ($ActionName -notin $allowed) {
+            $hint = if ($name -eq 'TargetUrl') { ' To stop or restart one Tauri target, use -TauriDevice windows|android.' } else { '' }
+            throw "-$name only applies to s $($allowed -join ' / s '), not s $ActionName (PowerShell may have completed a shorter name such as -Target).$hint"
+        }
+    }
+}
+
 function Write-SgDevServerEnvelopeResult([string]$OperationAction, [object]$Data, [string[]]$NextActions = @(), [string[]]$OperatorActions = @()) {
     $cmdId = "devserver.$($OperationAction.Replace('-', '_'))"
     Write-SgEnvelope (ConvertTo-SgSuccessEnvelope $cmdId $Data $NextActions $OperatorActions)
 }
 
 try {
+    Assert-SgActionParameters $Action @($PSBoundParameters.Keys)
     switch ($Action) {
         'menu' { Invoke-Menu }
         'dashboard' {

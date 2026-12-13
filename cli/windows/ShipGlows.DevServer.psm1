@@ -1,4 +1,4 @@
-Set-StrictMode -Version Latest
+﻿Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot 'ShipGlows.FlutterConfiguration.ps1')
 
@@ -3840,7 +3840,12 @@ function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$
                     return [pscustomobject]@{ Ready=$false; AppId=$null; Error=(Get-SgStartupFailure $ErrorLogPath 'Tauri dev server stopped during startup.') }
                 }
                 # The frontend is up long before the Rust/Gradle build installs the app on the phone.
-                if ($TauriAndroid -and -not (Test-SgTauriAndroidAppRunning $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId)) {
+                # Running is not enough: the copy must be this build, so a readable install stamp has to change.
+                $androidCurrentBuild = {
+                    $stamp = Get-SgAndroidPackageInstallStamp $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId
+                    -not ($stamp -and $stamp -eq [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp'))
+                }
+                if ($TauriAndroid -and -not ((Test-SgTauriAndroidAppRunning $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -and (& $androidCurrentBuild))) {
                     # Once the new build is installed, an app that never runs crashed at launch: fail
                     # quickly instead of waiting for the long build deadline.
                     if (-not $androidInstalledAt -and (Get-SgAndroidPackageInstallStamp $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -ne [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp')) { $androidInstalledAt = Get-Date }
@@ -4743,8 +4748,27 @@ function Get-SgAndroidDeviceName([scriptblock]$Runner, [string]$Adb, [string]$Se
     return ''
 }
 
+# Tauri (cargo-mobile2) waits for init.svc.bootanim=stopped before installing on an emulator, with
+# no deadline. An AVD resumed from a quick-boot snapshot never ran the boot animation, so that
+# property stays empty: the APK builds and is never installed. Refuse that state up front.
+function Assert-SgTauriEmulatorBootReady([scriptblock]$Runner, [string]$Adb, [string]$Serial) {
+    if ($Serial -notmatch '^emulator-') { return }
+    $read = {
+        param([string]$Property)
+        $result = & $Runner $Adb @('-s',$Serial,'shell','getprop',$Property)
+        if ($result -and [int]$result.ExitCode -eq 0) { return ([string]$result.Output).Trim() }
+        return $null
+    }
+    $booted = & $read 'sys.boot_completed'
+    $bootAnimation = & $read 'init.svc.bootanim'
+    if ($booted -eq '1' -and $null -ne $bootAnimation -and $bootAnimation -ne 'stopped') {
+        throw "$Serial resumed from a quick-boot snapshot: Tauri would build the app and wait forever before installing it (init.svc.bootanim is '$bootAnimation', not 'stopped'). Cold-boot the emulator (Android Studio > Device Manager > Cold Boot Now, or emulator -avd <name> -no-snapshot-load), then retry."
+    }
+}
+
 # Tauri selects its Android target by device name, so the adb serial is resolved to that
-# name. Physical devices are preferred; emulators are never launched here.
+# name. With several devices the serial must be given: a wireless phone reconnects on its
+# own and would otherwise be picked over the emulator. Emulators are never launched here.
 function Resolve-SgTauriAndroidDevice([string]$RequestedSerial = '', [scriptblock]$Runner = $null) {
     if ($RequestedSerial -and $RequestedSerial -notmatch '^[A-Za-z0-9._:-]{1,128}$') { throw 'Invalid requested Tauri Android device serial.' }
     if (-not $Runner) { $Runner = { param($File,$Arguments) Invoke-SgFlutterAndroidTool $File $Arguments 30 } }
@@ -4756,10 +4780,11 @@ function Resolve-SgTauriAndroidDevice([string]$RequestedSerial = '', [scriptbloc
         if ($serials -cnotcontains $RequestedSerial) { throw "Requested Android device is not connected or not authorized: $RequestedSerial" }
         $serial = $RequestedSerial
     } else {
-        $physical = @($serials | Where-Object { $_ -notmatch '^emulator-' } | Sort-Object)
-        $serial = if ($physical.Count -gt 0) { $physical[0] } else { @($serials | Sort-Object) | Select-Object -First 1 }
+        if ($serials.Count -gt 1) { throw "Several Android devices are connected ($((@($serials | Sort-Object)) -join ', ')); choose one with -TauriDeviceId <serial>." }
+        $serial = @($serials) | Select-Object -First 1
         if (-not $serial) { throw 'No authorized Android device is connected. Enable USB debugging, accept the prompt on the phone, then retry.' }
     }
+    Assert-SgTauriEmulatorBootReady $Runner $adb $serial
     # With a single device Tauri picks it without a name; otherwise the name must be readable
     # and unique, or Tauri could build for another device than the one adb reverse targets.
     $name = ''
