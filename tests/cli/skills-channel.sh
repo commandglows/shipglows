@@ -121,7 +121,7 @@ state="$(run_skills status --json | python3 -c 'import json,sys; print(json.load
 test "$state" = "none"
 test -f "$HOME_FIXTURE/.agents/skills/personal-skill/SKILL.md"
 test ! -e "$HOME_FIXTURE/.config/shipglows/linked-skill-root.json"
-! grep -Fq 'ShipGlows linked skill root' "$HOME_FIXTURE/.bashrc"
+! grep -Fq 'ShipGlows linked skill root' "$HOME_FIXTURE/.bashrc" || { echo 'unlink must remove the linked skill root block from .bashrc' >&2; exit 1; }
 test ! -e "$HOME_FIXTURE/.local/bin/shipglows"
 test ! -e "$HOME_FIXTURE/.local/bin/sg"
 

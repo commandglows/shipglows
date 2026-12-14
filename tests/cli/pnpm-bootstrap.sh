@@ -16,7 +16,7 @@ grep -Fq -- '--global-dir "$SHIPGLOWS_SYSTEM_PNPM_GLOBAL_DIR"' "$INSTALLER"
 grep -Fq -- '--global-bin-dir "$SHIPGLOWS_SYSTEM_PNPM_HOME"' "$INSTALLER"
 grep -Fq 'expose_pnpm_global_cli pm2 || exit 1' "$INSTALLER"
 grep -Fq 'exec "$cli_path" "\$@"' "$INSTALLER"
-! grep -Fq 'PNPM_HOME="/usr/local/share/pnpm"' "$INSTALLER"
+! grep -Fq 'PNPM_HOME="/usr/local/share/pnpm"' "$INSTALLER" || { echo 'the installer must not pin PNPM_HOME to /usr/local/share/pnpm' >&2; exit 1; }
 grep -Fq 'managed_pnpm_cli_works pm2 --version' "$INSTALLER"
 grep -Fq 'managed_pnpm_cli_works vercel --version' "$INSTALLER"
 grep -Fq 'pnpm add -g --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code' "$INSTALLER"
