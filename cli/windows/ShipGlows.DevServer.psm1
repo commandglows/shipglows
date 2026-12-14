@@ -5874,21 +5874,9 @@ function Unregister-SgProject([object]$Config, [string]$ProjectPath) {
     $path = ConvertTo-SgCanonicalPath $ProjectPath -AllowMissing
     $entry = (Read-SgRegistry $Config).projects | Where-Object { $_.path -eq $path } | Select-Object -First 1
     if (-not $entry) { throw "Project is not registered: $path" }
-    $missing = -not (Test-Path -LiteralPath $path -PathType Container)
-    if (-not $missing -and -not (Test-SgProjectCatalogEntry $entry)) {
-        $rootPath = if ($entry.PSObject.Properties['rootPath'] -and $entry.rootPath) { ConvertTo-SgCanonicalPath ([string]$entry.rootPath) } else { '' }
-        $underPrunedDirectory = $false
-        if ($rootPath) {
-            # Both paths are canonical: a prefix test keeps this module free of
-            # the .NET relative-path API, which Windows PowerShell 5.1 lacks.
-            $rootPrefix = $rootPath.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
-            if ($path.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-                $relativePath = $path.Substring($rootPrefix.Length)
-                $underPrunedDirectory = @($relativePath -split '[\\/]+' | Where-Object { $script:SgPruneDirs.Contains($_) }).Count -gt 0
-            }
-        }
-        if (-not $underPrunedDirectory) { Clear-SgProjectCatalogCache $Config; throw "Project surface no longer matches its registered manifest: $path" }
-    }
+    # A stale surface is exactly what `s refresh` lists as missing: it is removed
+    # without a manifest check; the live-session safeguard below still applies.
+    $missing = Test-SgProjectSurfaceMissing $entry
     $liveTargets = @(Get-SgLiveSessions $entry | ForEach-Object { [string]$_.target })
     if ($liveTargets.Count -gt 0) { throw "Project is still running: $($entry.name) [$($liveTargets -join ', ')]. Stop it before unregistering." }
     # Ports are reserved by registry entries, so removing the entry releases its port.
