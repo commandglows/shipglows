@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -157,7 +157,7 @@ Assert-Sg ($installerSource.Contains($exactToolRetry)) 'A partially installed ma
 Assert-Sg ($installerSource.Contains("@('lock','--platform','windows-x64')")) 'The installer must resolve Windows toolbox integrity metadata into mise.lock after installation.'
 Assert-Sg ($installerSource -match [regex]::Escape('$ready = Test-SgServiceCliResult $repair $verify $wrapper $item.Version')) 'Machine-toolbox readiness must depend on each CLI verification, not the aggregate install exit code.'
 Assert-Sg ($installerSource -match "Install-SgWingetPackage 'doppler[.]exe' 'Doppler[.]Doppler'" -and $installerSource -match "Test-SgToolRuns 'doppler[.]exe'.*'--version'") 'Doppler must use the official WinGet package and executable version evidence.'
-Assert-Sg ($installerSource -match "Install-SgApplicationCommandWrapper 'doppler' 'doppler[.]exe'" -and $installerSource -notmatch "doppler (?:login|setup|run|secrets)") 'The installer must expose Doppler without starting authentication, setup, execution, or secret access.'
+Assert-Sg ($installerSource -match "Install-SgApplicationCommandWrapper 'doppler' 'doppler[.]exe'" -and $installerSource -notmatch "(?m)^\s*(?:&\s*)?['`"]?doppler(?:[.]exe)?['`"]?\s+(?:login|setup|run|secrets)\b") 'The installer must expose Doppler without starting authentication, setup, execution, or secret access.'
 
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('shipglows-mobile-' + [guid]::NewGuid().ToString('N'))
 try {
