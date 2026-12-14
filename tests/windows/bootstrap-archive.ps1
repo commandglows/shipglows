@@ -25,12 +25,19 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not export the exact tested revision.' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+    # Full mode extracts what the archive's own runtime manifest declares, plus
+    # shipglows-version.json: derive the expected inventory from that manifest.
+    $manifestEntry = $zip.GetEntry('shipglows-test/cli/windows/ShipGlows.RuntimeFiles.json')
+    if ($null -eq $manifestEntry) { throw 'The exported revision has no runtime manifest.' }
+    $manifestReader = [IO.StreamReader]::new($manifestEntry.Open())
+    try { $runtimeManifest = $manifestReader.ReadToEnd() | ConvertFrom-Json } finally { $manifestReader.Dispose() }
+    $expectedFullCount = @($runtimeManifest.windows).Count + @($runtimeManifest.environment).Count + @($runtimeManifest.cli).Count + 1
 
     foreach ($fullMode in @($false, $true)) {
         $destination = Join-Path $fixture $(if ($fullMode) { 'full' } else { 'local' })
         New-Item -ItemType Directory -Path $destination | Out-Null
         $entries = @(Extract-ShipglowsWindowsFiles -ArchivePath $archive -DestinationPath $destination -FullMode $fullMode)
-        $expectedCount = if ($fullMode) { 46 } else { 2 }
+        $expectedCount = if ($fullMode) { $expectedFullCount } else { 2 }
         if ($entries.Count -ne $expectedCount) { throw "Unexpected extraction inventory: $($entries.Count), expected $expectedCount." }
         $files = @(Get-ChildItem -LiteralPath $destination -Recurse -File)
         if ($files.Count -ne $entries.Count) { throw 'Extraction wrote files outside its returned inventory.' }
