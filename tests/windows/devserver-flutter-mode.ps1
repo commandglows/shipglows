@@ -9,11 +9,11 @@ function Expect-Sg([scriptblock]$Action, [string]$Message) { $blocked=$false; tr
 # Entry point and backend wrapper expose the bounded parameter.
 $entrypoint = Get-Content -Raw (Join-Path $root 'cli\windows\shipglows-devserver.ps1')
 Assert-Sg ($entrypoint -match "\[ValidateSet\('','debug','profile'\)\]\[string\]\`$FlutterMode") 'shipglows-devserver.ps1 must declare -FlutterMode debug|profile.'
-Assert-Sg ($entrypoint -match '-FlutterMode \$FlutterMode -Restart') 'The start action must forward -FlutterMode to Start-SgProject.'
+Assert-Sg ($entrypoint -match 'Start-SgProject [^\r\n]*-FlutterMode \$FlutterMode\b') 'The start action must forward -FlutterMode to Start-SgProject.'
 Assert-Sg ($entrypoint -match '\[-FlutterMode debug\|profile\]') 's h must document -FlutterMode.'
 Assert-Sg ($entrypoint -notmatch "'release'") 'The CLI must never offer a release run mode.'
 $backend = Get-Content -Raw (Join-Path $root 'cli\windows\ShipGlows.Backend.ps1')
-Assert-Sg ($backend -match "\[ValidateSet\('','debug','profile'\)\]\[string\]\`$FlutterMode" -and $backend -match '-FlutterMode \$FlutterMode -Restart') 'Start-SgProject must accept and forward -FlutterMode.'
+Assert-Sg ($backend -match "\[ValidateSet\('','debug','profile'\)\]\[string\]\`$FlutterMode" -and $backend -match '-FlutterMode \$FlutterMode\b') 'Start-SgProject must accept and forward -FlutterMode.'
 
 Import-Module (Join-Path $root 'cli\windows\ShipGlows.DevServer.psm1') -Force -DisableNameChecking
 
@@ -96,8 +96,12 @@ $hotReload = (New-SgFlutterMachineRequestJson 6 'app.restart' 'app-1').Substring
 Assert-Sg ($hotReload.params.fullRestart -eq $false -and $hotReload.params.debounce -eq $true) 'Debug reload must remain a debounced hot reload.'
 $supervisorSource = Get-Content -Raw $supervisorPath
 Assert-Sg ($supervisorSource -match "\`$Mode -ne 'profile' -and \(Test-Path -LiteralPath \`$lib") 'Profile sessions must not start the source watcher.'
-Assert-Sg ($supervisorSource -match "if\(\`$command\.Method -eq 'reload'\)\{if\(\`$Mode -eq 'profile'\)\{throw 'Restart is not supported in profile mode\.'\}") 'The supervisor must refuse reload in profile mode before touching Flutter.'
-Assert-Sg ($supervisorSource -cnotmatch 'fullRestart=\$true|\$FullRestart') 'No managed command may request a Flutter full restart.'
+Assert-Sg ($supervisorSource -match "if\(\`$command\.Method -in @\('reload','restart'\)\)\{if\(\`$Mode -eq 'profile'\)\{throw 'Restart is not supported in profile mode\.'\}") 'The supervisor must refuse reload in profile mode before touching Flutter.'
+# A full restart is only the explicit `s reload -Full` (supervisor method 'restart'); the watcher never asks for one.
+Assert-Sg ($supervisorSource -cnotmatch 'fullRestart=\$true') 'No managed command may hard-code a Flutter full restart.'
+Assert-Sg ($supervisorSource -cmatch "\`$full=\`$command\.Method -eq 'restart'") 'A Flutter full restart must come only from the explicit restart command.'
+$restartRequests = [regex]::Matches($supervisorSource, 'Invoke-SgFlutterReloadRequest [^\r\n;]*')
+Assert-Sg (@($restartRequests | Where-Object { $_.Value -cmatch '-FullRestart' -and $_.Value -cnotmatch '-FullRestart:\$full\b' }).Count -eq 0) 'Only the explicit restart command may forward -FullRestart.'
 Assert-Sg ($supervisorSource -match "\[ValidateSet\('debug','profile'\)\]\[string\]\`$Mode = 'debug'") 'The supervisor must bound -Mode to debug|profile.'
 $devServerModule = Get-Content -Raw (Join-Path $root 'cli\windows\ShipGlows.DevServer.psm1')
 Assert-Sg ($devServerModule -match "flutterMode.*?eq 'profile'.*?Flutter profile sessions support neither hot reload nor hot restart.*?s restart -ProjectPath") 's reload must refuse a profile session with the s restart alternative before any IPC.'

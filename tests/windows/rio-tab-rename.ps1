@@ -58,7 +58,10 @@ $bootstrapText = [IO.File]::ReadAllText($bootstrap)
 Assert-Sg ($installerText.Contains("'shipglows.ps1'")) 'The runtime installer does not copy shipglows.ps1.'
 Assert-Sg ($installerText.Contains("'shipglows.cmd'")) 'The runtime installer does not own the shipglows.cmd wrapper.'
 Assert-Sg ($installerText.Contains('[IO.Path]::GetFullPath($shipglowsScript)')) 'The installer does not recognize its exact companion script during collision checks.'
-Assert-Sg ($bootstrapText.Contains("'shipglows.ps1'")) 'The bootstrap payload does not include shipglows.ps1.'
-Assert-Sg ($bootstrapText.Contains("'bin/shipglows.ps1'")) 'The bootstrap manifest does not own the active command script.'
+# The bootstrap reads its payload from the runtime manifest instead of restating file names.
+$runtimeManifest = [IO.File]::ReadAllText((Join-Path $repoRoot 'cli\windows\ShipGlows.RuntimeFiles.json')) | ConvertFrom-Json
+Assert-Sg (@($runtimeManifest.windows) -contains 'shipglows.ps1') 'The bootstrap payload does not include shipglows.ps1.'
+Assert-Sg (@($runtimeManifest.bin) -contains 'shipglows.ps1') 'The bootstrap manifest does not own the active command script.'
+Assert-Sg ($bootstrapText.Contains('@($binFiles | ForEach-Object { "bin/$_" })')) 'The bootstrap does not own the manifest bin files.'
 
 Write-Host 'Rio tab rename contract passed.'

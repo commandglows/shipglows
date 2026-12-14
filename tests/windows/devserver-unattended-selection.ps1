@@ -59,7 +59,7 @@ try {
         if (-not $function) { throw "The DevServer entrypoint does not define $name." }
         . ([scriptblock]::Create($function.Extent.Text))
     }
-    if (-not $source.Contains("'stop' { if (`$ProjectPath) { [void](Stop-SgProject `$config `$ProjectPath -Target (Get-SgRequestedTarget)) } else { `$entry = Get-SgStopSelection;")) { throw 'Stop without -ProjectPath does not go through Get-SgStopSelection.' }
+    if ($source -notmatch "(?s)'stop' \{\s*if \(\`$ProjectPath\) \{.*?\}\s*else \{\s*\`$entry = Get-SgStopSelection\b") { throw 'Stop without -ProjectPath does not go through Get-SgStopSelection.' }
 
     $config = [pscustomobject]@{}
     $choiceUiAvailable = $true
