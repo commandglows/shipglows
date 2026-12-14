@@ -2543,6 +2543,87 @@ function Get-SgProjectCatalogForDisplay([object]$Config) {
     return @(Get-SgProjectCatalog $Config)
 }
 
+function Get-SgCliProjectCatalogPath([object]$Config) {
+    # Same override as the Linux CLI (cli/config.sh).
+    if ($env:SHIPGLOWS_CLI_PROJECT_CATALOG_FILE) { return [IO.Path]::GetFullPath($env:SHIPGLOWS_CLI_PROJECT_CATALOG_FILE) }
+    return Join-Path ([IO.Path]::GetFullPath([string]$Config.RuntimeDirectory)) 'cli-project-catalog.v1.json'
+}
+
+function ConvertTo-SgCliProjectPreviewSlug([string]$FolderName, [Collections.Generic.HashSet[string]]$UsedSlugs) {
+    $reserved = @('app','api','runner','www')
+    $base = ([regex]::Replace($FolderName.ToLowerInvariant(), '[^a-z0-9]+', '-')).Trim('-')
+    if ($base.Length -lt 2) { $base = "prj-$(if ($base) { $base } else { 'repo' })" }
+    if ($base.Length -gt 55) { $base = $base.Substring(0, 55).TrimEnd('-') }
+    if ($base -in $reserved) { $base = "$base-local" }
+    $candidate = $base
+    $suffix = 2
+    while ($UsedSlugs.Contains($candidate) -or $candidate -in $reserved) { $candidate = "$base-$suffix"; $suffix++ }
+    [void]$UsedSlugs.Add($candidate)
+    return $candidate
+}
+
+# Publishes shipglows.cli-project-catalog.v1, the catalogue the Linux CLI writes
+# with refresh_cli_project_catalog (cli/lib.sh), for local consumers such as the
+# ShipGlows app runner. A project is a top-level Git checkout of the workspace.
+# Identifiers hash the lowercased folder name, not the path as on Linux: they
+# continue the identifiers the app runner issued before the CLI owned this file,
+# so existing local conversations stay attached to their project.
+function Write-SgCliProjectCatalog([object]$Config, [int]$MaxProjects = 256, [int]$MaxBytes = 1048576) {
+    $workspace = [IO.Path]::GetFullPath([string]$Config.Workspace).TrimEnd('\','/')
+    $path = Get-SgCliProjectCatalogPath $Config
+    $names = New-Object 'System.Collections.Generic.List[string]'
+    if ([IO.Directory]::Exists($workspace)) {
+        foreach ($directory in [IO.Directory]::EnumerateDirectories($workspace)) {
+            $name = [IO.Path]::GetFileName($directory)
+            if ($name.StartsWith('.') -or $name -eq 'node_modules') { continue }
+            $git = [IO.Path]::Combine($directory, '.git')
+            if (-not ([IO.Directory]::Exists($git) -or [IO.File]::Exists($git))) { continue }
+            if ($name.Length -gt 255 -or $name -match '[\u0000-\u001f|]') { continue }
+            [void]$names.Add($name)
+        }
+    }
+    $names.Sort([StringComparer]::InvariantCulture)
+    if ($MaxProjects -lt 1 -or $names.Count -gt $MaxProjects) { throw 'CLI project catalogue exceeds its project limit.' }
+
+    $usedSlugs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $projects = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($name in $names) {
+        $hash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("shipglows-local-dev:$($name.ToLowerInvariant())"))
+        [void]$projects.Add([ordered]@{
+            id = 'prj_' + [Convert]::ToHexString($hash).ToLowerInvariant().Substring(0, 32)
+            displayName = $name
+            previewSlug = ConvertTo-SgCliProjectPreviewSlug $name $usedSlugs
+            status = 'stopped'
+            source = 'github'
+            cwd = [IO.Path]::Combine($workspace, $name)
+            port = $null
+            tmuxSession = $null
+        })
+    }
+    $sorted = [object[]]$projects.ToArray()
+    [Array]::Sort($sorted, [Comparison[object]]{ param($left, $right) [string]::CompareOrdinal([string]$left.id, [string]$right.id) })
+    for ($index = 1; $index -lt $sorted.Count; $index++) {
+        if ($sorted[$index].id -ceq $sorted[$index - 1].id) { throw 'CLI project catalogue has a duplicate project identifier.' }
+    }
+    $catalog = [ordered]@{
+        schemaVersion = 'shipglows.cli-project-catalog.v1'
+        generatedAt = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", [Globalization.CultureInfo]::InvariantCulture)
+        projects = $sorted
+    }
+    $json = (ConvertTo-Json -InputObject $catalog -Depth 4) + "`n"
+    if ([Text.Encoding]::UTF8.GetByteCount($json) -gt $MaxBytes) { throw 'CLI project catalogue exceeds its size limit.' }
+
+    Ensure-SgDirectory (Split-Path -Parent $path)
+    $temporary = "$path.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [IO.File]::WriteAllText($temporary, $json, [Text.UTF8Encoding]::new($false))
+        [IO.File]::Move($temporary, $path, $true)
+    } finally {
+        Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+    }
+    return $path
+}
+
 function New-SgProjectChoiceMap([object[]]$Items) {
     $map = @{}
     foreach ($item in @($Items)) {
@@ -5930,4 +6011,4 @@ function Write-SgEnvelope([object]$Envelope) {
 }
 
 Export-ModuleMember -Function Get-SgRegistryLockState,Get-SgRuntimeProcessReport,Get-SgPortExclusionReport,ConvertFrom-SgDynamicPortOutput,Get-SgDynamicPortRange,Get-SgDynamicPortOverlap,Stop-SgProcessTree,Get-SgEntryDevice,Get-SgEntrySessions,Get-SgEntrySession,Get-SgLiveSessions,Get-SgSessionView,Select-SgPrimarySession,Format-SgSessionStatusLines,Get-SgSessionLogFiles,Get-SgSessionPortLabel,Get-SgSessionMutexName,Invoke-SgNamedMutex,Get-SgDefaultSessionTarget,Write-SgInfo,Write-SgWarn,Write-SgError,Ensure-SgDirectory,ConvertTo-SgCanonicalPath,Get-SgDevConfig,Complete-SgManagedProcessExit,Get-SgCliCapabilityRecords,Write-SgCliCapabilitySnapshot,Read-SgCliCapabilitySnapshot,Get-SgProjectKind,Get-SgProjectExperience,Format-SgProjectStatus,Get-SgProjectDescriptor,Get-SgProjectDescriptors,Get-SgRuntimeSettings,Get-SgObsidianPluginDescriptor,Get-SgObsidianBratArtifactReport,Wait-SgObsidianPluginReady,Sync-SgObsidianPluginArtifacts,Invoke-SgObsidianPluginLab,Resolve-SgObsidianVault,Get-SgBrowserExtensionDescriptor,Get-SgManagedPlaywrightModulePath,Invoke-SgBrowserExtensionLab,Get-SgFlutterAndroidDevices,Resolve-SgFlutterAndroidDevice,Assert-SgFlutterAndroidJdk,Assert-SgFlutterAndroidSdk,Get-SgFlutterEndedStatus,Get-SgFlutterAndroidApplicationId,Wait-SgFlutterAndroidAppStopped,Read-SgRegistry,Reconcile-SgRegistry,Register-SgProject,Sync-SgRegisteredProjectEnvironments,Start-SgProject,Stop-SgProject,Open-SgProject,Invoke-SgFlutterSupervisorCommand,Invoke-SgFlutterProjectReload,Install-SgDevShortcut,Get-SgGitCheckoutInfo,Unregister-SgProject,Unregister-SgMissingProjects,Get-SgMissingProjects,Test-SgProjectSurfaceMissing,Show-SgDashboard,Test-SgGitUrl,Test-SgProjectPath,ConvertTo-SgGitHubRepositoryIdentity,Get-SgInstalledGitHubRepositoryIdentities,Select-SgGitHubCloneCandidates,Get-SgFreePort,Test-SgPortAvailable,Reserve-SgProjectPort,Set-SgReservationState,Release-SgProjectPort,Get-SgRunnableIdentity,Get-SgCanonicalSurfaceName,Get-SgDisplayName,Add-SgDiscoveredMetadata,Sync-SgDiscoveredProjectMetadata,Get-SgOwnedFlutterListenerPids,Stop-SgOwnedFlutterListener,Get-SgOwnedFlutterBrowserPids,Stop-SgOwnedFlutterBrowser,Rotate-SgLogFile,Get-SgProjectEnvironmentPath,Write-SgProjectEnvironment,Get-SgProjectEnvironment,Remove-SgLegacyProjectServerState,Get-SgWorkspaceProjectCandidates,Get-SgProjectCatalog,Get-SgProjectCatalogForDisplay,Clear-SgProjectCatalogCache,Resolve-SgProjectCatalogEntry,New-SgProjectChoiceMap
-Export-ModuleMember -Function Clear-SgProjectCatalogMemoryCache,Test-SgProjectCatalogRefreshRequired,Test-SgInteractiveConsole,Resolve-SgWorkingDirectoryProject,Set-SgStructuredOutput,Protect-SgDiagnosticText,Protect-SgSecretValue,Get-SgDevServerErrorCode,Resolve-SgSysexitCode,ConvertTo-SgSuccessEnvelope,ConvertTo-SgErrorEnvelope,Write-SgEnvelope
+Export-ModuleMember -Function Get-SgCliProjectCatalogPath,Write-SgCliProjectCatalog,Clear-SgProjectCatalogMemoryCache,Test-SgProjectCatalogRefreshRequired,Test-SgInteractiveConsole,Resolve-SgWorkingDirectoryProject,Set-SgStructuredOutput,Protect-SgDiagnosticText,Protect-SgSecretValue,Get-SgDevServerErrorCode,Resolve-SgSysexitCode,ConvertTo-SgSuccessEnvelope,ConvertTo-SgErrorEnvelope,Write-SgEnvelope

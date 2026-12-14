@@ -248,6 +248,7 @@ function Show-SgShortcutHelp {
     Write-Host '  s doctor [-Json]  List managed PowerShell processes and the registry lock; offer to stop orphans after confirmation'
     Write-Host '  s unlock          Name the registry lock holder and stop it after confirmation'
     Write-Host '  s capabilities    Print the closed CLI capability snapshot as JSON'
+    Write-Host '  s project-catalog [-Json]  Publish the workspace Git checkouts as cli-project-catalog.v1.json and print its path'
     Write-Host '  s disk [-Json]    Show free space, cache sizes and the cleanup plan (read-only)'
     Write-Host '  s disk clean      Apply the plan after confirmation: stop dev sessions running 24h+, remove ignored build outputs of projects idle 14+ days,'
     Write-Host '                    remove Gradle versions no registered project pins, prune npm/uv/pnpm caches over budget (or under disk pressure)' -ForegroundColor DarkGray
@@ -374,7 +375,7 @@ function Resolve-SgExtensionSurfacePath([string]$Path, [string]$Browser) {
 }
 
 function Resolve-SgAction([string]$RequestedAction, [string[]]$RemainingPath) {
-    $namedActions = @('menu','dashboard','status','start','reload','stop','restart','register','unregister','clone','logs','open','extension-inspect','extension-lab','obsidian-lab','stop-all','refresh','navigate','auth','capabilities','update','update-status','tools-status','tools-update','refresh-update-status','doctor','unlock','disk','disk-clean','disk-schedule','help','exit')
+    $namedActions = @('menu','dashboard','status','start','reload','stop','restart','register','unregister','clone','logs','open','extension-inspect','extension-lab','obsidian-lab','stop-all','refresh','navigate','auth','capabilities','project-catalog','update','update-status','tools-status','tools-update','refresh-update-status','doctor','unlock','disk','disk-clean','disk-schedule','help','exit')
     if (@($RemainingPath).Count -eq 0 -and $RequestedAction -in $namedActions) { return $RequestedAction }
 
     $tokens = @($RequestedAction) + @($RemainingPath)
@@ -1578,6 +1579,12 @@ try {
             $capSnapshot = Read-SgCliCapabilitySnapshot $config
             if ($Envelope) { Write-SgDevServerEnvelopeResult 'capabilities' $capSnapshot }
             else { $capSnapshot | ConvertTo-Json -Depth 5 -Compress }
+        }
+        'project-catalog' {
+            $catalogPath = Write-SgCliProjectCatalog $config
+            if ($Envelope) { Write-SgDevServerEnvelopeResult 'project-catalog' ([ordered]@{ path = $catalogPath }) }
+            elseif ($Json) { [Console]::Out.Write([IO.File]::ReadAllText($catalogPath)) }
+            else { [Console]::Out.WriteLine($catalogPath) }
         }
         'update' { Invoke-SgUpdate }
         'update-status' {

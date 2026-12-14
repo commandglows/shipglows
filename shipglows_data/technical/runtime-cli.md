@@ -421,6 +421,20 @@ runtime-awareness contract; they do not start the CLI. The Windows inventory
 uses the same 30 identifiers and marks unsupported Windows behaviors with the
 stable `unsupportedWindows` reason code.
 
+The native Windows CLI also publishes the Linux project catalogue schema
+`shipglows.cli-project-catalog.v1`, which backs its `project.catalog.read`
+capability. `s project-catalog` writes
+`%LOCALAPPDATA%\ShipGlows\DevServer\cli-project-catalog.v1.json` (or the
+absolute `SHIPGLOWS_CLI_PROJECT_CATALOG_FILE` override) atomically and prints
+its path; `-Json` prints the catalogue. A Windows project is a top-level Git
+checkout of the workspace, published as `stopped` / `github` without port or
+tmux session. Its identifier is `prj_` plus the first 32 hex characters of
+SHA-256 over `shipglows-local-dev:<lowercased folder name>`, whereas Linux
+hashes the canonical path and keeps the previous identifier of a path: the
+Windows rule continues the identifiers the ShipGlows app runner issued before
+the CLI owned this file. The app runner launcher calls this command instead of
+scanning the workspace (`tests/windows/devserver-cli-project-catalog.ps1`).
+
 The Linux registry stores five fields:
 
 `name|status|port|environment_root|launch_path`

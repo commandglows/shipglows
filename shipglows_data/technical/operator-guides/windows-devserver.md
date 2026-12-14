@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.41.0"
+artifact_version: "1.42.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-12-06"
+updated: "2026-12-14"
 status: reviewed
 source_skill: 300-sg-docs
 scope: windows-devserver-operator-guide
@@ -576,6 +576,14 @@ compatible PowerShell 5.1/Core et indépendant de la locale. Un index corrompu,
 incompatible ou lié à un autre workspace est refusé et reconstruit atomiquement
 avant usage. Le registre reste la seule
 autorité pour le statut live, le port, les journaux et l'identité du processus.
+
+`s project-catalog` publie en plus la liste des dépôts Git du workspace (un
+dossier de premier niveau contenant `.git`) au format partagé avec Linux
+`shipglows.cli-project-catalog.v1`, dans
+`%LOCALAPPDATA%\ShipGlows\DevServer\cli-project-catalog.v1.json`, puis affiche
+ce chemin (`-Json` affiche le contenu). Le serveur local de l'app ShipGlows lit
+ce fichier au lieu de parcourir lui-même le workspace : la CLI est la seule
+source de la liste des projets locaux.
 
 Les commandes d'aide et de sortie évitent le chargement complet du DevServer.
 Les modules d'authentification et les outils GitHub/update sont chargés seulement

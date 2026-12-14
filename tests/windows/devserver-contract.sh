@@ -84,6 +84,7 @@ for regression in \
   devserver-metadata-sync.ps1 \
   devserver-dependency-setup.ps1 \
   devserver-project-catalog.ps1 \
+  devserver-cli-project-catalog.ps1 \
   github-clone-filter.ps1 \
   devserver-start-detach.ps1 \
   devserver-start-state.ps1 \
