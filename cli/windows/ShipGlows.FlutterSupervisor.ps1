@@ -161,7 +161,7 @@ function Complete-SgFlutterDebounce([object]$State) { $State.Pending=$false; $St
 
 function New-SgFlutterChangeWatcher([string]$Path) {
     $root=[IO.Path]::GetFullPath($Path);$snapshot=@{}
-    foreach($file in [IO.Directory]::EnumerateFiles($root,'*.dart',[IO.SearchOption]::AllDirectories)){try{$info=Get-Item -LiteralPath $file -Force -ErrorAction Stop;$snapshot[$info.FullName]=('{0}:{1}'-f $info.LastWriteTimeUtc.Ticks,$info.Length)}catch{}}
+    foreach($info in ([IO.DirectoryInfo]::new($root)).EnumerateFiles('*.dart',[IO.SearchOption]::AllDirectories)){$snapshot[$info.FullName]=('{0}:{1}'-f $info.LastWriteTimeUtc.Ticks,$info.Length)}
     $watcher=[pscustomobject]@{Root=$root;Snapshot=$snapshot;Pending=(New-Object 'Collections.Generic.Queue[string]')}
     $watcher|Add-Member ScriptMethod Dispose {}
     return $watcher
@@ -169,8 +169,10 @@ function New-SgFlutterChangeWatcher([string]$Path) {
 
 function Pump-SgFlutterChanges([object]$Watcher,[object]$DebounceState,[int]$MaxChanges=64) {
     $count=0;$limit=[Math]::Max(1,$MaxChanges);$next=@{}
-    try{$files=@([IO.Directory]::EnumerateFiles([string]$Watcher.Root,'*.dart',[IO.SearchOption]::AllDirectories))}catch{return 0}
-    foreach($file in $files){try{$info=Get-Item -LiteralPath $file -Force -ErrorAction Stop;$signature=('{0}:{1}'-f $info.LastWriteTimeUtc.Ticks,$info.Length);$next[$info.FullName]=$signature;if(-not$Watcher.Snapshot.ContainsKey($info.FullName)-or$Watcher.Snapshot[$info.FullName]-ne$signature){$Watcher.Pending.Enqueue($info.FullName)}}catch{}}
+    # The loop polls every 100 ms: the FileInfo the enumeration already returns
+    # costs ~50x less than a Get-Item per file, which kept a core busy.
+    try{$files=@(([IO.DirectoryInfo]::new([string]$Watcher.Root)).EnumerateFiles('*.dart',[IO.SearchOption]::AllDirectories))}catch{return 0}
+    foreach($info in $files){$signature=('{0}:{1}'-f $info.LastWriteTimeUtc.Ticks,$info.Length);$next[$info.FullName]=$signature;if(-not$Watcher.Snapshot.ContainsKey($info.FullName)-or$Watcher.Snapshot[$info.FullName]-ne$signature){$Watcher.Pending.Enqueue($info.FullName)}}
     foreach($old in @($Watcher.Snapshot.Keys)){if(-not$next.ContainsKey($old)){$Watcher.Pending.Enqueue([string]$old)}}
     $Watcher.Snapshot=$next
     while($count-lt$limit-and$Watcher.Pending.Count-gt0){[void]$Watcher.Pending.Dequeue();Register-SgFlutterChange $DebounceState ([datetime]::UtcNow);$count++}
