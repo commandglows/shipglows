@@ -3716,6 +3716,19 @@ function Test-SgStartupGraceActive([object]$Entry, [int]$GraceSeconds = 1800) {
 }
 
 function Test-SgHttpReady([int]$Port) {
+    # Windows takes about 2 s to refuse a loopback connect to a closed port (SYN retries), and this probe
+    # runs for every live web session on each status read: a port nobody listens on answers at once.
+    try {
+        # One reconciliation pass reads the listener table once for all its sessions.
+        $passCache = $script:SgReconcileProbeCache
+        $ports = if ($passCache -is [hashtable] -and $passCache.ContainsKey('listening-ports')) { $passCache['listening-ports'] } else { $null }
+        if ($null -eq $ports) {
+            $ports = [Collections.Generic.HashSet[int]]::new()
+            foreach ($listener in [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()) { [void]$ports.Add($listener.Port) }
+            if ($passCache -is [hashtable]) { $passCache['listening-ports'] = $ports }
+        }
+        if (-not $ports.Contains($Port)) { return $false }
+    } catch { }
     try {
         Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port" -TimeoutSec 2 -ErrorAction Stop | Out-Null
         return $true
@@ -5756,7 +5769,8 @@ function Unregister-SgProject([object]$Config, [string]$ProjectPath) {
     $path = ConvertTo-SgCanonicalPath $ProjectPath -AllowMissing
     $entry = (Read-SgRegistry $Config).projects | Where-Object { $_.path -eq $path } | Select-Object -First 1
     if (-not $entry) { throw "Project is not registered: $path" }
-    if ((Test-Path -LiteralPath $path -PathType Container) -and -not (Test-SgProjectCatalogEntry $entry)) {
+    $missing = -not (Test-Path -LiteralPath $path -PathType Container)
+    if (-not $missing -and -not (Test-SgProjectCatalogEntry $entry)) {
         $rootPath = if ($entry.PSObject.Properties['rootPath'] -and $entry.rootPath) { ConvertTo-SgCanonicalPath ([string]$entry.rootPath) } else { '' }
         $underPrunedDirectory = $false
         if ($rootPath) {
