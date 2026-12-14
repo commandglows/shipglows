@@ -5879,9 +5879,13 @@ function Unregister-SgProject([object]$Config, [string]$ProjectPath) {
         $rootPath = if ($entry.PSObject.Properties['rootPath'] -and $entry.rootPath) { ConvertTo-SgCanonicalPath ([string]$entry.rootPath) } else { '' }
         $underPrunedDirectory = $false
         if ($rootPath) {
-            $relativePath = [IO.Path]::GetRelativePath($rootPath, $path)
-            $insideRoot = -not [IO.Path]::IsPathRooted($relativePath) -and $relativePath -ne '..' -and -not $relativePath.StartsWith("..$([IO.Path]::DirectorySeparatorChar)") -and -not $relativePath.StartsWith("..$([IO.Path]::AltDirectorySeparatorChar)")
-            if ($insideRoot) { $underPrunedDirectory = @($relativePath -split '[\\/]+' | Where-Object { $script:SgPruneDirs.Contains($_) }).Count -gt 0 }
+            # Both paths are canonical: a prefix test keeps this module free of
+            # the .NET relative-path API, which Windows PowerShell 5.1 lacks.
+            $rootPrefix = $rootPath.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+            if ($path.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $relativePath = $path.Substring($rootPrefix.Length)
+                $underPrunedDirectory = @($relativePath -split '[\\/]+' | Where-Object { $script:SgPruneDirs.Contains($_) }).Count -gt 0
+            }
         }
         if (-not $underPrunedDirectory) { Clear-SgProjectCatalogCache $Config; throw "Project surface no longer matches its registered manifest: $path" }
     }
