@@ -400,6 +400,78 @@ class RequireDeltaTests(unittest.TestCase):
         self.assertEqual(1, self.run_gate(dated(body)))
 
 
+CLOSURE = (
+    "\n## Skill Run History\n\n"
+    "| Date | Skill | Model | Result | Notes |\n"
+    "|------|-------|-------|--------|-------|\n"
+    "| 2026-12-10 | 104-sg-end | model | closed | done |\n"
+)
+
+
+class AuditTests(unittest.TestCase):
+    """Periodic health check of a project's specs directory (`--audit`)."""
+
+    def setUp(self) -> None:
+        self.ws = Workspace(self)
+        self.ws.write_living(living("Export"))
+
+    def audit(self) -> int:
+        return sdm.main(["--audit", str(self.ws.specs)])
+
+    def delta_spec(self, tail: str = "") -> str:
+        body = change(added=requirement("Import")).split("# Spec: demo change\n\n", 1)[1]
+        return dated(body) + tail
+
+    def test_healthy_directory_passes(self) -> None:
+        self.ws.write_change(self.delta_spec())
+        self.assertEqual(([], 1, 1), sdm.audit_specs(self.ws.specs))
+        self.assertEqual(0, self.audit())
+
+    def test_missing_directory_is_nothing_to_audit(self) -> None:
+        self.assertEqual(0, sdm.main(["--audit", str(self.ws.specs / "absent")]))
+
+    def test_invalid_living_spec_is_a_finding(self) -> None:
+        self.ws.write_living("# Capability: demo\n\nno sections\n")
+        findings, _, _ = sdm.audit_specs(self.ws.specs)
+        self.assertTrue(any(item.startswith("capabilities/demo.md:") for item in findings), findings)
+        self.assertEqual(1, self.audit())
+
+    def test_recent_spec_without_delta_is_a_finding(self) -> None:
+        self.ws.write_change(dated("## Acceptance Criteria\n\n- [ ] AC 1\n"))
+        findings, _, _ = sdm.audit_specs(self.ws.specs)
+        self.assertTrue(any("demo-change.md" in item and "## Capability Delta" in item for item in findings), findings)
+        self.assertEqual(1, self.audit())
+
+    def test_closed_spec_with_unmerged_delta_is_a_finding_until_merged(self) -> None:
+        for closure in (CLOSURE, ""):
+            text = self.delta_spec(closure)
+            if not closure:
+                text = text.replace("artifact: spec\n", "artifact: spec\ndelivery: closed\n")
+            self.ws.write_living(living("Export"))
+            self.ws.write_change(text)
+            findings, _, _ = sdm.audit_specs(self.ws.specs)
+            self.assertTrue(any("closed" in item and "not merged" in item for item in findings), findings)
+            self.assertEqual(1, self.audit())
+            self.ws.merge()
+            self.assertEqual(([], 1, 1), sdm.audit_specs(self.ws.specs))
+
+    def test_open_spec_with_unmerged_delta_is_normal(self) -> None:
+        self.ws.write_change(self.delta_spec())
+        self.assertEqual(0, self.audit())
+
+    def test_audit_never_writes(self) -> None:
+        self.ws.write_change(self.delta_spec(CLOSURE))
+        before = {path: path.read_bytes() for path in self.ws.specs.rglob("*.md")}
+        self.audit()
+        self.assertEqual(before, {path: path.read_bytes() for path in self.ws.specs.rglob("*.md")})
+
+    def test_closure_evidence_matches_the_tidy_inventory(self) -> None:
+        from tools import project_docs_tidy_audit as tidy
+
+        self.assertEqual(tidy.CLOSURE_ROW.pattern, sdm.CLOSURE_ROW.pattern)
+        self.assertEqual(tidy.CLOSURE_ROW.flags, sdm.CLOSURE_ROW.flags)
+
+
 class RepositoryContractTests(unittest.TestCase):
     """The format is wired into the template, closure, verification, and seeded capabilities."""
 
@@ -466,6 +538,20 @@ class RepositoryContractTests(unittest.TestCase):
         for marker in ("spec_delta_merge.py", "--require-delta", "not ready"):
             self.assertIn(marker, baseline)
         self.assertIn("--require-delta", self.read("skills/references/capability-spec-delta.md"))
+
+    def test_repository_specs_pass_the_audit(self) -> None:
+        self.assertEqual([], sdm.audit_specs(ROOT / "shipglows_data" / "workflow" / "specs")[0])
+
+    def test_maintenance_and_docs_run_the_audit(self) -> None:
+        command = "spec_delta_merge.py\" --audit shipglows_data/workflow/specs"
+        for relative in (
+            "skills/002-sg-maintain/references/maintenance-playbooks.md",
+            "skills/300-sg-docs/references/governance-playbooks.md",
+            "skills/references/capability-spec-delta.md",
+        ):
+            self.assertIn(command, self.read(relative), relative)
+        tidy = self.read("skills/300-sg-docs/references/governance-playbooks.md").split("## TIDY MODE", 1)[1]
+        self.assertIn("not merged", tidy.split("## AUDIT MODE", 1)[0])
 
 
 if __name__ == "__main__":

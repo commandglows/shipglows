@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-10-20"
+updated: "2026-12-14"
 status: active
 source_skill: 300-sg-docs
 scope: 300-sg-docs-governance-playbooks
@@ -18,6 +18,8 @@ linked_systems:
   - skills/300-sg-docs/references/core-governance.md
   - shipglows_data/technical/
   - shipglows_data/editorial/
+  - tools/spec_delta_merge.py
+  - skills/references/capability-spec-delta.md
 depends_on: []
 supersedes: []
 evidence:
@@ -45,7 +47,7 @@ Inventory candidates by theme then surface. Classify each set as `merge-to-share
 
 Keep a project's workflow corpus light enough that agents and the operator read only live material, without losing a decision. Git history is the only archive: tidy distills what still matters into canonical docs, then deletes. It never creates archive folders, archive indexes, or moved copies.
 
-1. **Inventory.** Run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/project_docs_tidy_audit.py" .` It classifies `shipglows_data/workflow/` work artifacts as `open`, `recent`, `delivered`, `retired`, `dormant`, `archived` (legacy `archives/` trees), `living` (capability specs under `specs/capabilities/`, never removable), `pinned` (removable but read by a test), or `untracked`, lists each item's inbound references outside the workflow corpus, and counts open and done tracker rows. Bugs whose `bug_status` is not closed stay `open`. Templates, playbooks, and checklists are out of scope. `--check` answers only whether a tidy is operationally due: removable backlog, removable material outweighing live work, or accumulated done tracker rows. Closure, next-outcome selection, and maintenance call it so tidy follows project activity; the 60-day `workflow-tidy` cadence is only a backstop.
+1. **Inventory.** Run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/project_docs_tidy_audit.py" .` It classifies `shipglows_data/workflow/` work artifacts as `open`, `recent`, `delivered`, `retired`, `dormant`, `archived` (legacy `archives/` trees), `living` (capability specs under `specs/capabilities/`, never removable), `pinned` (removable but read by a test), or `untracked`, lists each item's inbound references outside the workflow corpus, and counts open and done tracker rows. Bugs whose `bug_status` is not closed stay `open`. Templates, playbooks, and checklists are out of scope. `--check` answers only whether a tidy is operationally due: removable backlog, removable material outweighing live work, or accumulated done tracker rows. Closure, next-outcome selection, and maintenance call it so tidy follows project activity; the 60-day `workflow-tidy` cadence is only a backstop. Also run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/spec_delta_merge.py" --audit shipglows_data/workflow/specs`: a `delivered` spec it reports as closed with a delta not merged is never deleted or merged away until `104-sg-end` merges that delta into its living spec; report its other findings in the packet with their owner route from `skills/references/capability-spec-delta.md`.
 2. **Triage each candidate**, reading it before deciding, in the order of the value triage of `skills/references/dead-code-obsolescence-audit.md`: `open` and `recent` stay. For `delivered`, `retired`, and `archived` items, `reconnect` or `merge` any durable decision, behavior rule, or constraint not yet in its canonical surface (technical, product, business, editorial docs) under the Migration Preservation Rule, then `delete`; a `retired` item first confirms its successor carries the truth. `dormant` items are an operator decision per item: resume (stays), supersede into a live item, or delete as abandoned with a one-line reason. A dormant item that is still useful becomes one `TASKS.md` row linking it, and the tidy continues; tidy never starts a session, agent, or chantier per item, and still ends on one consolidated question. Conversations, conversation audits, verbatim extracts, and repurpose packs are kept as raw material for public content: before deleting one, run the `007-sg-content` repurpose check and record whether it should become, or feed, site or blog content (article, illustration, section of an existing page). A `yes` becomes one editorial roadmap row linking it, and the file stays until that content ships. `untracked` items are never deleted: the operator commits or explicitly discards them first. Unresolved ownership or truth stops that item, not the run. When a class holds more than about twenty items, triage by family (kind, class, age, status): read every item with live inbound references plus at least three per family, state the sampling in the packet, and move any item that contradicts its family verdict to individual review. `pinned` items stay; report them as test-coupling debt and fix the test (frozen fixture under `tools/`, or skip when the artifact is absent), never by deleting the test.
 3. **Trackers.** Delete done rows from `TASKS.md` and append-only logs once their durable outcome lives in a canonical doc or the changelog; keep headers, legends, open rows, and the latest `workflow-tidy` audit record.
 4. **Links.** Before deleting, find inbound references to each item (`git grep` on its path and slug) in live docs, specs, trackers, and code; repoint them to the canonical target or remove them, including `depends_on` edges.
@@ -55,7 +57,7 @@ Keep a project's workflow corpus light enough that agents and the operator read 
 
 ## AUDIT MODE
 
-Compare documentation and doc-like surfaces against code and current contracts. Check missing coverage, metadata, bug-model docs, language, dependencies/freshness, and user-risk surfaces such as install, auth, billing, migration, API, and troubleshooting. Audits are read-only unless the request also authorizes update.
+Compare documentation and doc-like surfaces against code and current contracts. Check missing coverage, metadata, bug-model docs, language, dependencies/freshness, and user-risk surfaces such as install, auth, billing, migration, API, and troubleshooting. Audits are read-only unless the request also authorizes update. When `shipglows_data/workflow/specs/` exists, run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/spec_delta_merge.py" --audit shipglows_data/workflow/specs` and report each `FINDING` with its owner route from `skills/references/capability-spec-delta.md`; never repair a living spec by hand to clear one.
 
 ## UPDATE MODE
 

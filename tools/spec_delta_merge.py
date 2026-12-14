@@ -19,12 +19,18 @@ Usage:
                                      [--capabilities-dir DIR] [--date YYYY-MM-DD]
     python tools/spec_delta_merge.py --validate <capability.md|capabilities dir> [...]
     python tools/spec_delta_merge.py <change-spec.md> --require-delta
+    python tools/spec_delta_merge.py --audit <specs dir>
 
 ``--require-delta`` is the readiness gate: it writes nothing and refuses a change
 spec created on or after 2026-11-22 that neither declares a delta with at least
 one requirement nor states ``- Capability: none, because <reason>``.
 
-Exit codes: 0 merged / valid / no delta, 1 refused, 2 usage error.
+``--audit`` is the periodic health check of a project's specs directory; it
+writes nothing. It reports every invalid living spec, every change spec that
+fails ``--require-delta``'s declaration rule, and every closed change spec whose
+delta was never merged into its living spec.
+
+Exit codes: 0 merged / valid / no delta / audit clean, 1 refused or audit findings, 2 usage error.
 """
 
 from __future__ import annotations
@@ -60,6 +66,12 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CREATED = re.compile(r'^created:\s*["\']?(\d{4}-\d{2}-\d{2})')
 BECAUSE = re.compile(r"\bbecause\s+\S", re.IGNORECASE)
 DELTA_REQUIRED_SINCE = "2026-11-22"
+# Closure evidence, kept identical to tools/project_docs_tidy_audit.py (a test compares them).
+CLOSURE_ROW = re.compile(
+    r"^\|[^|\n]*\|\s*(?:104-sg-end|005-sg-ship|sg-release|sg-end)[^|\n]*\|(?:[^|\n]*\|){1,3}\s*(closed|shipped)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+DELIVERY_CLOSED = re.compile(r'^delivery:\s*["\']?closed["\']?\s*$', re.IGNORECASE)
 
 
 class DeltaError(Exception):
@@ -242,17 +254,24 @@ def parse_change_spec(text: str) -> list[CapabilityDelta]:
     return [delta for delta in deltas if delta.operations()]
 
 
+def _frontmatter(lines: list[str]) -> list[str]:
+    if not lines or lines[0].strip() != "---":
+        return []
+    for index, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            return lines[1:index]
+    return []
+
+
 def _created(lines: list[str]) -> str | None:
     """The frontmatter ``created`` date of a governed artifact, when it has one."""
-    if not lines or lines[0].strip() != "---":
-        return None
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        match = CREATED.match(line)
-        if match:
-            return match.group(1)
-    return None
+    return next((match.group(1) for match in map(CREATED.match, _frontmatter(lines)) if match), None)
+
+
+def is_closed(text: str) -> bool:
+    """True when a change spec carries closure evidence: ``delivery: closed`` or a closed/shipped closure row."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    return any(DELIVERY_CLOSED.match(line) for line in _frontmatter(lines)) or bool(CLOSURE_ROW.search(text))
 
 
 def delta_declaration_errors(text: str) -> list[str]:
@@ -482,6 +501,36 @@ def already_merged(spec_path: Path, capabilities_dir: Path | None = None) -> boo
     return bool(deltas)
 
 
+def audit_specs(specs_dir: Path) -> tuple[list[str], int, int]:
+    """Read-only health check of a specs directory: (findings, living specs seen, change specs seen)."""
+    specs_dir = Path(specs_dir)
+    capabilities_dir = specs_dir / "capabilities"
+    findings: list[str] = []
+    living = sorted(capabilities_dir.glob("*.md"))
+    for path in living:
+        findings.extend(
+            f"capabilities/{path.name}: {error}" for error in validate_capability_text(path.read_text(encoding="utf-8"))
+        )
+    changes = sorted(path for path in specs_dir.glob("*.md") if path.is_file())
+    for path in changes:
+        text = path.read_text(encoding="utf-8")
+        errors = delta_declaration_errors(text)
+        findings.extend(f"{path.name}: {error}" for error in errors)
+        if errors or not is_closed(text):
+            continue
+        try:
+            deltas = parse_change_spec(text)
+        except DeltaError:
+            continue
+        if deltas and not already_merged(path, capabilities_dir):
+            names = ", ".join(f"capabilities/{delta.capability}.md" for delta in deltas)
+            findings.append(
+                f"{path.name}: closed but its capability delta is not merged into {names}; "
+                "merge it at closure or reopen the closure"
+            )
+    return findings, len(living), len(changes)
+
+
 def merge_change_spec(
     spec_path: Path,
     capabilities_dir: Path | None = None,
@@ -548,7 +597,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--capabilities-dir", type=Path, help="default: <change spec dir>/capabilities")
     parser.add_argument("--date", help="merge date YYYY-MM-DD (default: today, UTC)")
+    parser.add_argument("--audit", action="store_true", help="health check of a specs directory; writes nothing")
     args = parser.parse_args(argv)
+    if args.audit:
+        if len(args.paths) != 1:
+            parser.error("--audit takes exactly one specs directory")
+        specs_dir = args.paths[0]
+        if not specs_dir.is_dir():
+            print(f"no specs directory at {specs_dir}: nothing to audit")
+            return 0
+        findings, living, changes = audit_specs(specs_dir)
+        for line in findings:
+            print(f"FINDING {line}", file=sys.stderr)
+        if findings:
+            print(f"spec audit: {len(findings)} finding(s). Nothing was written.", file=sys.stderr)
+            return 1
+        print(f"spec audit clean: {living} living spec(s), {changes} change spec(s)")
+        return 0
     if args.validate:
         failed = False
         paths = [

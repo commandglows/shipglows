@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-11-22"
 updated: "2026-12-12"
@@ -18,6 +18,8 @@ linked_systems:
   - tools/spec_delta_merge.py
   - skills/references/closure-archive-guard.md
   - skills/101-sg-ready/references/readiness-baseline.md
+  - skills/002-sg-maintain/references/maintenance-playbooks.md
+  - skills/300-sg-docs/references/governance-playbooks.md
   - skills/104-sg-end/references/closure-bookkeeping-playbook.md
   - skills/103-sg-verify/references/living-spec-conformance.md
   - shipglows_data/workflow/specs/capabilities/
@@ -26,6 +28,7 @@ supersedes: []
 evidence:
   - "Operator decision 2026-11-22: keep OpenSpec's delta specs and living specs as a format, without reintroducing the OpenSpec tool removed on 2026-03-23."
   - "Operator approval 2026-12-12: readiness runs --require-delta so a spec cannot become ready without declaring its delta."
+  - "Operator approval 2026-12-14: maintenance and docs run --audit so specs stay in order outside the chantier path, in every project."
 next_review: "2027-02-22"
 next_step: none
 ---
@@ -81,6 +84,14 @@ The <actor/system> SHALL <observable obligation>.
 ## Required At Readiness
 
 `101-sg-ready` runs `spec_delta_merge.py <spec> --require-delta`, which writes nothing. It refuses a spec created on or after 2026-11-22 that has no `## Capability Delta`, states `none` without `because <reason>`, names a capability without any requirement, or carries a delta that could not merge (a new capability from `ADDED` only is accepted, as is a delta already merged at closure). A refusal means `not ready`.
+
+## Periodic Audit
+
+Maintenance hygiene and tidy, and the docs audit and tidy modes, run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/spec_delta_merge.py" --audit shipglows_data/workflow/specs`. It writes nothing and exits non-zero with one `FINDING` line per problem:
+
+- an invalid living spec: correct it through a change spec, never by a silent hand edit;
+- a change spec created on or after 2026-11-22 that fails the readiness declaration rule: route to `100-sg-spec`;
+- a closed change spec whose delta is not merged: route to `104-sg-end`, which merges it or reopens the closure. Tidy never deletes that spec first.
 
 ## Merge At Closure
 
