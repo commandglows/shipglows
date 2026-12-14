@@ -71,7 +71,8 @@ function Assert-Throws([scriptblock]$Action, [string]$Pattern, [string]$Label) {
 } ${function:Assert-Throws}
 
 # The action guard lives in the entrypoint: load just its table and function from the script AST.
-$ast = [System.Management.Automation.Language.Parser]::ParseFile($entrypoint, [ref]$null, [ref]$null)
+$cliBody = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cli\windows\ShipGlows.DevServerCli.ps1'))
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($cliBody, [ref]$null, [ref]$null)
 $table = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$script:SgLabOnlyParameters' }, $false) | Select-Object -First 1
 $guard = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-SgActionParameters' }, $false) | Select-Object -First 1
 if (-not $table -or -not $guard) { throw 'the entrypoint lost its lab-only parameter guard' }
@@ -82,7 +83,10 @@ Assert-SgActionParameters 'extension-lab' @('ProjectPath','TargetUrl','Screensho
 Assert-SgActionParameters 'obsidian-lab' @('InteractionCommand','ClickSelector')
 Assert-SgActionParameters 'stop' @('ProjectPath','TauriDevice')
 # The call sits before the action switch, so nothing runs with a misbound parameter.
+# The full CLI body sees the entry's bound parameters through the variable the entry hands over.
 $entrySource = Get-Content -LiteralPath $entrypoint -Raw
-if ($entrySource -notmatch "try \{\r?\n\s+Assert-SgActionParameters \`$Action @\(\`$PSBoundParameters\.Keys\)\r?\n\s+switch \(\`$Action\)") { throw 'the guard no longer runs before the action switch' }
+if ($entrySource -notmatch '(?m)^\$SgEntrypointBoundParameters = \$PSBoundParameters\r?$') { throw 'the entry no longer hands its bound parameters to the CLI body' }
+$cliSource = Get-Content -LiteralPath $cliBody -Raw
+if ($cliSource -notmatch "try \{\r?\n\s+Assert-SgActionParameters \`$Action @\(\`$SgEntrypointBoundParameters\.Keys\)\r?\n\s+switch \(\`$Action\)") { throw 'the guard no longer runs before the action switch' }
 
 Write-Host 'Tauri Android target regression passed.'

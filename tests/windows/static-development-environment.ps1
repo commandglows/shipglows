@@ -104,7 +104,7 @@ try {
     if ($descriptor.RootPath -ne $monorepo -or $descriptor.LaunchPath -ne $nestedApp -or $descriptor.Kind -ne 'astro') { throw 'Native nested application discovery is invalid.' }
 
     $windowsModule = Get-Content -LiteralPath $modulePath -Raw
-    $windowsLauncher = Get-Content -LiteralPath (Join-Path $root 'cli\windows\shipglows-devserver.ps1') -Raw
+    $windowsLauncher = (Get-Content -LiteralPath (Join-Path $root 'cli\windows\shipglows-devserver.ps1') -Raw) + (Get-Content -LiteralPath (Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1') -Raw)
     if (($windowsModule + $windowsLauncher) -match '(?i)flox|\.flox|Get-SgFloxVariables|UsesFloxManifest|InsideFloxProject') { throw 'Windows backend still contains Flox-specific behavior.' }
 
     Write-Host 'Static Windows development environment regression: OK'

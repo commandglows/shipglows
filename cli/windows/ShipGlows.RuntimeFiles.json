@@ -36,6 +36,7 @@
     "ShipGlows.PowerShellBootstrap.ps1",
     "ShipGlows.WslTurso.psm1",
     "shipglows-environment-provider.ps1",
+    "ShipGlows.DevServerCli.ps1",
     "shipglows-devserver.ps1",
     "shipglows.ps1",
     "install-devserver.ps1"
@@ -63,6 +64,7 @@
     "ShipGlows.PowerShellRuntime.psm1",
     "ShipGlows.PowerShellRuntime.json",
     "ShipGlows.PowerShellBootstrap.ps1",
+    "ShipGlows.DevServerCli.ps1",
     "shipglows-devserver.ps1",
     "shipglows.ps1"
   ],

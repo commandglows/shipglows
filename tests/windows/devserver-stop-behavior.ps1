@@ -56,7 +56,7 @@ try {
     if(($stopOrder-join',')-ne'500,100,900'){throw "Process tree stop was not child-first: $($stopOrder-join',')"}
     if(@($stopOrder|Sort-Object -Unique).Count-ne$stopOrder.Count){throw 'Process tree stop terminated a duplicated or cyclic PID more than once.'}
     if(700-in$stopOrder-or800-in$stopOrder-or666-in$stopOrder){throw 'Process tree stop overreached into an orphan, missing parent, or unrelated process.'}
-    $entrypoint = Get-Content -Raw ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cli\windows\shipglows-devserver.ps1')))
+    $entrypoint = Get-Content -Raw ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cli\windows\ShipGlows.DevServerCli.ps1')))
     # The stop result is captured (for -Envelope), never written to the pipeline.
     if ($entrypoint -notmatch "'stop' \{\s*if \(\`$ProjectPath\) \{\s*\`$stopped = \[bool\]\(Stop-SgProject \`$config \`$ProjectPath -Target \(Get-SgRequestedTarget\)\)") { throw 'Direct stop does not suppress the internal Boolean result.' }
     if (-not $entrypoint.Contains('function Invoke-SgRequiredStart') -or -not $entrypoint.Contains("`$result.status -eq 'error'") -or -not $entrypoint.Contains('throw $reason')) { throw 'One-shot startup errors are not converted into a non-zero CLI failure.' }

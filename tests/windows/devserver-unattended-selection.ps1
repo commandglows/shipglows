@@ -5,7 +5,7 @@ Set-StrictMode -Version Latest
 # -ProjectPath must never open the Gum/fzf/Read-Host picker: it resolves the project from
 # the working directory, or fails fast naming the running projects and the -ProjectPath form.
 $modulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cli\windows\ShipGlows.DevServer.psm1'))
-$entrypointPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cli\windows\shipglows-devserver.ps1'))
+$entrypointPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cli\windows\ShipGlows.DevServerCli.ps1'))
 Import-Module $modulePath -Force -DisableNameChecking
 try {
     foreach ($name in @('Test-SgInteractiveConsole','Resolve-SgWorkingDirectoryProject')) {

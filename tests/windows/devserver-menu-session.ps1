@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $tokens = $null; $errors = $null
-$ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'cli\windows\shipglows-devserver.ps1'), [ref]$tokens, [ref]$errors)
+$ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'), [ref]$tokens, [ref]$errors)
 if ($errors) { throw ($errors | Out-String) }
 function Get-TestFunction([string]$Name) {
     $node = $ast.Find({ param($item) $item -is [Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -eq $Name }, $true)

@@ -16,7 +16,7 @@ foreach ($name in @('Resolve-LocalCheckoutSource','Save-ShipglowsSourceArchive')
 }
 function Fail([string]$Message) { throw $Message }
 
-$updateScript = [IO.File]::ReadAllText((Join-Path $root 'cli\windows\shipglows-devserver.ps1'))
+$updateScript = [IO.File]::ReadAllText((Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'))
 if ($updateScript -notmatch [regex]::Escape("'-SourceCheckout',`$source.Root")) { throw 'The linked update channel does not install from its checkout.' }
 
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('shipglows-local-checkout-' + [guid]::NewGuid().ToString('N'))

@@ -7,7 +7,7 @@ function Assert-Sg([bool]$Condition, [string]$Message) { if (-not $Condition) { 
 function Expect-Sg([scriptblock]$Action, [string]$Message) { $blocked=$false; try { & $Action | Out-Null } catch { $blocked=$true }; Assert-Sg $blocked $Message }
 
 # Entry point and backend wrapper expose the bounded parameter.
-$entrypoint = Get-Content -Raw (Join-Path $root 'cli\windows\shipglows-devserver.ps1')
+$entrypoint = (Get-Content -Raw (Join-Path $root 'cli\windows\shipglows-devserver.ps1')) + (Get-Content -Raw (Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'))
 Assert-Sg ($entrypoint -match "\[ValidateSet\('','debug','profile'\)\]\[string\]\`$FlutterMode") 'shipglows-devserver.ps1 must declare -FlutterMode debug|profile.'
 Assert-Sg ($entrypoint -match 'Start-SgProject [^\r\n]*-FlutterMode \$FlutterMode\b') 'The start action must forward -FlutterMode to Start-SgProject.'
 Assert-Sg ($entrypoint -match '\[-FlutterMode debug\|profile\]') 's h must document -FlutterMode.'

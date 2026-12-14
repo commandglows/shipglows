@@ -12,17 +12,31 @@ Set-StrictMode -Version Latest
 
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $entrypoint = Join-Path $root 'cli\windows\shipglows-devserver.ps1'
+$cliBody = Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'
 $bootstrap = Join-Path $root 'cli\windows\ShipGlows.PowerShellBootstrap.ps1'
 $refresher = Join-Path $root 'cli\windows\ShipGlows.ProjectCatalogRefresh.ps1'
 $modulePath = Join-Path $root 'cli\windows\ShipGlows.DevServer.psm1'
-$source = [IO.File]::ReadAllText($entrypoint)
+$entrySource = [IO.File]::ReadAllText($entrypoint)
+$source = $entrySource + "`r`n" + [IO.File]::ReadAllText($cliBody)
 $moduleSource = [IO.File]::ReadAllText($modulePath)
 $bootstrapSource = [IO.File]::ReadAllText($bootstrap)
 
 if (-not (Test-Path -LiteralPath $refresher -PathType Leaf)) { throw 'The detached project-catalog refresher is missing.' }
 $refresherSource = [IO.File]::ReadAllText($refresher)
 
-if ($source -notmatch [regex]::Escape('if (Test-SgImmediateAction $Action $ShortcutPath)')) { throw 'The CLI immediate-action fast path is missing.' }
+if ($entrySource -notmatch [regex]::Escape('if (Test-SgImmediateAction $Action $ShortcutPath)')) { throw 'The CLI immediate-action fast path is missing.' }
+# `s h` and `s x` stay cheap: the entry handles them before it parses the full
+# CLI body, and nothing on their path autoloads a PowerShell module.
+$fastPathIndex = $entrySource.IndexOf('if (Test-SgImmediateAction $Action $ShortcutPath)')
+$bodyLoadIndex = $entrySource.IndexOf("Join-Path `$PSScriptRoot 'ShipGlows.DevServerCli.ps1'")
+if ($bodyLoadIndex -lt 0 -or $bodyLoadIndex -lt $fastPathIndex) { throw 'The entry does not load ShipGlows.DevServerCli.ps1 after its immediate actions.' }
+if ($entrySource -match 'function Invoke-Menu' -or $entrySource -match '(?m)^Import-Module ') { throw 'The entry still carries the full CLI instead of ShipGlows.DevServerCli.ps1.' }
+$entryAst = [Management.Automation.Language.Parser]::ParseInput($entrySource, [ref]$null, [ref]$null)
+$hotPath = @($entryAst.EndBlock.Statements | Where-Object { $_.Extent.StartOffset -lt $fastPathIndex -and $_ -isnot [Management.Automation.Language.IfStatementAst] -and $_ -isnot [Management.Automation.Language.FunctionDefinitionAst] })
+$hotPath += $entryAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Show-SgShortcutHelp' }, $true)
+foreach ($autoloading in @('Get-Process','Join-Path','Write-Host')) {
+    if (@($hotPath | Where-Object { $_.Extent.Text -match ('\b' + $autoloading + '\b') }).Count) { throw "The s h path calls $autoloading, which autoloads a PowerShell module." }
+}
 if ($bootstrapSource -notmatch [regex]::Escape('Resolve-SgManagedPowerShellForLaunch')) { throw 'The CLI launcher does not use the integrity-bound fast runtime resolution.' }
 $menuSource = [regex]::Match($source,'(?s)function Invoke-Menu\s*\{(.*?)\r?\n\}\r?\n\r?\ntry \{')
 if (-not $menuSource.Success) { throw 'The interactive menu contract could not be isolated.' }

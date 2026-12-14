@@ -55,7 +55,7 @@ try {
     }
     Assert-Sg ($environment -match '(?m)^- Chrome profile boundary: .+\r?\n- Live status authority:') 'The Chrome profile boundary and live-status authority are not separate environment lines.'
 
-    $frontend = [IO.File]::ReadAllText($frontendPath)
+    $frontend = [IO.File]::ReadAllText($frontendPath) + "`n" + [IO.File]::ReadAllText((Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'))
     Assert-Sg ($frontend -match "'status'") 'The Windows CLI has no project status action.'
     Assert-Sg ($frontend -match 'Open / load project') 'The Windows menu still implies that every project opens as a website.'
     foreach ($expected in @('Web project','Flutter app','Chrome extension','s start -ProjectPath','s open -ProjectPath','s status -ProjectPath','s stop -ProjectPath')) {
