@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "policy": "Single source for the ShipGlows app Cockpit: health dimension, in display order, to the audit cadence domains it covers (audit-cadence-matrix.json) and the audit invocation the app launches with the scope `<id>: <audit_invocation>`. The table in 400-sg-audit/references/audit-scope-and-routing.md mirrors it; tools/test_health_dimensions_contract.py enforces both.",
+  "dimensions": [
+    { "id": "seo", "audit_invocation": "406-sg-seo audit", "cadence_domains": ["seo"] },
+    { "id": "performance", "audit_invocation": "010-sg-technical performance", "cadence_domains": ["performance"] },
+    { "id": "security", "audit_invocation": "010-sg-technical audit", "cadence_domains": ["security"] },
+    { "id": "tech", "audit_invocation": "010-sg-technical", "cadence_domains": ["code", "dependencies", "reliability"] },
+    { "id": "content", "audit_invocation": "009-sg-marketing audit copy project", "cadence_domains": ["copy-editorial"] },
+    { "id": "copywriting", "audit_invocation": "009-sg-marketing audit copywriting project", "cadence_domains": ["copywriting"] },
+    { "id": "gtm", "audit_invocation": "009-sg-marketing audit gtm project", "cadence_domains": ["gtm-funnel"] },
+    { "id": "design", "audit_invocation": "006-sg-design audit ui", "cadence_domains": ["design"] },
+    { "id": "experience", "audit_invocation": "008-sg-customer audit project", "cadence_domains": ["experience"] },
+    { "id": "translation", "audit_invocation": "407-sg-translate audit", "cadence_domains": ["translation"] },
+    { "id": "production", "audit_invocation": "405-sg-prod", "cadence_domains": ["recovery-release"] }
+  ],
+  "cadence_domains_without_dimension": ["privacy-data", "accessibility", "documentation-claims", "workflow-tidy"]
+}

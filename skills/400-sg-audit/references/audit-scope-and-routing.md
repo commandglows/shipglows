@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-10"
+updated: "2026-12-14"
 status: active
 source_skill: 400-sg-audit
 scope: audit-scope-routing
@@ -48,7 +48,7 @@ Determine applicability from project structure, manifests, public surfaces, busi
 
 ## Health Dimensions
 
-The ShipGlows app launches one owner per health dimension with the scope `<dimension>: <owner>` and records the run's `shipglows-verdict` block (`skills/references/audit-verdict-contract.md`):
+The ShipGlows app launches one owner per health dimension with the scope `<dimension>: <owner>` and records the run's `shipglows-verdict` block (`skills/references/audit-verdict-contract.md`). The app reads this table from `skills/references/health-dimensions.json`; change both together:
 
 | Dimension | Owner launched by the app |
 | --- | --- |
