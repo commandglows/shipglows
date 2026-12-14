@@ -116,6 +116,36 @@ try {
     $emptyRaw = [IO.File]::ReadAllText((Write-SgCliProjectCatalog $emptyConfig))
     Assert-Sg ($emptyRaw -match '"projects":\s*\[\s*\]') 'An empty catalogue did not serialize projects as an empty array.'
 
+    # Like Linux, a checkout keeps the identifier and slug it was already published
+    # with: a folder added later never takes the slug of an existing project.
+    $loser = @('a-b','a_b' | Where-Object { $slugByName[$_] -ceq 'a-b-2' })[0]
+    $winner = @('a-b','a_b' | Where-Object { $_ -cne $loser })[0]
+    $stableConfig = $config | Select-Object *
+    $stableConfig.Workspace = Join-Path $fixture 'stable-workspace'
+    $stableConfig.RuntimeDirectory = Join-Path $fixture 'stable-runtime'
+    New-Repository (Join-Path $stableConfig.Workspace $loser)
+    New-Repository (Join-Path $stableConfig.Workspace 'kept')
+    $stablePath = Write-SgCliProjectCatalog $stableConfig
+    $first = [IO.File]::ReadAllText($stablePath) | ConvertFrom-Json
+    Assert-Sg ((@($first.projects | Where-Object displayName -ceq $loser)[0]).previewSlug -ceq 'a-b') 'The only checkout did not get the plain slug.'
+    $pinned = $first
+    (@($pinned.projects | Where-Object displayName -ceq 'kept')[0]).id = 'prj_' + ('0123456789abcdef' * 2)
+    [IO.File]::WriteAllText($stablePath, ($pinned | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+    New-Repository (Join-Path $stableConfig.Workspace $winner)
+    $second = [IO.File]::ReadAllText((Write-SgCliProjectCatalog $stableConfig)) | ConvertFrom-Json
+    $secondSlug = @{}; $secondId = @{}
+    foreach ($project in @($second.projects)) { $secondSlug[[string]$project.displayName] = [string]$project.previewSlug; $secondId[[string]$project.displayName] = [string]$project.id }
+    Assert-Sg ($secondSlug[$loser] -ceq 'a-b') 'An existing checkout lost its preview slug to a folder added later.'
+    Assert-Sg ($secondSlug[$winner] -ceq 'a-b-2') 'The folder added later did not get the next free slug.'
+    Assert-Sg ($secondId['kept'] -ceq ('prj_' + ('0123456789abcdef' * 2))) 'An existing checkout did not keep its published identifier.'
+    Assert-Sg ($secondId[$winner] -ceq (Get-ExpectedId $winner)) 'A new checkout did not get the stable local identifier.'
+    Assert-Sg ((@($second.projects.id) -join '|') -ceq (@($second.projects.id | Sort-Object { $_ }) -join '|')) 'Projects are not sorted by id after reuse.'
+
+    # An unreadable previous catalogue is ignored rather than blocking the refresh.
+    [IO.File]::WriteAllText($stablePath, '{ not json', [Text.UTF8Encoding]::new($false))
+    $third = [IO.File]::ReadAllText((Write-SgCliProjectCatalog $stableConfig)) | ConvertFrom-Json
+    Assert-Sg (@($third.projects).Count -eq 3) 'A corrupt previous catalogue blocked the refresh.'
+
     # The official command is wired in the CLI and documented in its help.
     $entrySource = [IO.File]::ReadAllText((Join-Path $root 'cli\windows\shipglows-devserver.ps1'))
     $cliBodyPath = Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'

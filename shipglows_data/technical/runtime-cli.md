@@ -429,12 +429,27 @@ capability. `s project-catalog` writes
 absolute `SHIPGLOWS_CLI_PROJECT_CATALOG_FILE` override) atomically and prints
 its path; `-Json` prints the catalogue. A Windows project is a top-level Git
 checkout of the workspace, published as `stopped` / `github` without port or
-tmux session. Its identifier is `prj_` plus the first 32 hex characters of
-SHA-256 over `shipglows-local-dev:<lowercased folder name>`, whereas Linux
-hashes the canonical path and keeps the previous identifier of a path: the
-Windows rule continues the identifiers the ShipGlows app runner issued before
-the CLI owned this file. The app runner launcher calls this command instead of
-scanning the workspace (`tests/windows/devserver-cli-project-catalog.ps1`).
+tmux session. The app runner launcher calls this command instead of scanning
+the workspace (`tests/windows/devserver-cli-project-catalog.ps1`).
+
+Linux exposes the same command: `shipglows project-catalog` refreshes
+`$SHIPGLOWS_STATE_DIR/cli-project-catalog.v1.json` and prints its path, and
+`--json` prints the catalogue (`tests/cli/project-catalog-command.sh`). Both
+platforms share the schema, the file override, and the stability rule: a path
+already published keeps its identifier and preview slug, so a project added
+later never renames an existing one. Two differences are deliberate:
+
+- **What is listed.** Linux lists running PM2 and Flutter sessions plus
+  registered projects, with their status, port, and tmux session. Windows lists
+  the top-level Git checkouts of the workspace, always `stopped`.
+- **Identifier of a new path.** Linux uses `prj_` plus the first 32 hex
+  characters of SHA-256 over the canonical path (registered projects carry a
+  random `prj_` identifier). Windows hashes
+  `shipglows-local-dev:<lowercased folder name>`, which continues the
+  identifiers the ShipGlows app runner issued before the CLI owned this file.
+  Identifiers are therefore local to one machine and are never compared across
+  platforms; neither formula changes, because conversations are attached to
+  the published identifiers.
 
 The Linux registry stores five fields:
 

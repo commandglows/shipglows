@@ -2585,14 +2585,38 @@ function Write-SgCliProjectCatalog([object]$Config, [int]$MaxProjects = 256, [in
     $names.Sort([StringComparer]::InvariantCulture)
     if ($MaxProjects -lt 1 -or $names.Count -gt $MaxProjects) { throw 'CLI project catalogue exceeds its project limit.' }
 
+    # Like the Linux catalogue, a checkout keeps the identifier and slug it was
+    # already published with, so a folder added later never renames a project.
+    $previous = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+    try {
+        if ([IO.File]::Exists($path)) {
+            $published = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+            if ($published.schemaVersion -ceq 'shipglows.cli-project-catalog.v1') {
+                foreach ($entry in @($published.projects)) {
+                    if ([string]$entry.id -cmatch '^prj_[a-f0-9]{32}$' -and [string]$entry.previewSlug -cmatch '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' -and [string]$entry.previewSlug -notin @('app','api','runner','www') -and $entry.cwd) {
+                        $previous[[string]$entry.cwd] = $entry
+                    }
+                }
+            }
+        }
+    } catch { $previous.Clear() }
+
     $usedSlugs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $usedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $kept = @{}
+    foreach ($name in $names) {
+        $entry = $null
+        if ($previous.TryGetValue([IO.Path]::Combine($workspace, $name), [ref]$entry) -and $usedSlugs.Add([string]$entry.previewSlug)) {
+            if ($usedIds.Add([string]$entry.id)) { $kept[$name] = $entry } else { [void]$usedSlugs.Remove([string]$entry.previewSlug) }
+        }
+    }
     $projects = New-Object 'System.Collections.Generic.List[object]'
     foreach ($name in $names) {
         $hash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("shipglows-local-dev:$($name.ToLowerInvariant())"))
         [void]$projects.Add([ordered]@{
-            id = 'prj_' + [Convert]::ToHexString($hash).ToLowerInvariant().Substring(0, 32)
+            id = if ($kept.ContainsKey($name)) { [string]$kept[$name].id } else { 'prj_' + [Convert]::ToHexString($hash).ToLowerInvariant().Substring(0, 32) }
             displayName = $name
-            previewSlug = ConvertTo-SgCliProjectPreviewSlug $name $usedSlugs
+            previewSlug = if ($kept.ContainsKey($name)) { [string]$kept[$name].previewSlug } else { ConvertTo-SgCliProjectPreviewSlug $name $usedSlugs }
             status = 'stopped'
             source = 'github'
             cwd = [IO.Path]::Combine($workspace, $name)

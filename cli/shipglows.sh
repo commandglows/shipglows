@@ -98,6 +98,27 @@ if [ "${1:-}" = "project" ]; then
     exec python3 "$SCRIPT_DIR/project_control.py" "$@"
 fi
 
+# Publishes shipglows.cli-project-catalog.v1 and prints its path, like
+# `s project-catalog` on Windows. Local consumers (the ShipGlows app runner)
+# call it instead of listing projects themselves.
+if [ "${1:-}" = "project-catalog" ]; then
+    if [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != "--json" ]; }; then
+        echo "Usage: shipglows project-catalog [--json]" >&2
+        exit 2
+    fi
+    source "$SCRIPT_DIR/lib.sh"
+    if ! refresh_cli_project_catalog; then
+        echo "ShipGlows could not publish the project catalogue." >&2
+        exit 1
+    fi
+    if [ "${2:-}" = "--json" ]; then
+        cat "$SHIPGLOWS_CLI_PROJECT_CATALOG_FILE"
+    else
+        printf '%s\n' "$SHIPGLOWS_CLI_PROJECT_CATALOG_FILE"
+    fi
+    exit 0
+fi
+
 # Readwise is independent from the DevServer and its prerequisites.
 if [ "${1:-}" = "readwise" ]; then
     shift
