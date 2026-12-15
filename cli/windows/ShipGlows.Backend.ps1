@@ -167,6 +167,22 @@ function Test-SgBackendReplaceable($Existing, [int]$Port) {
     return Test-SgBackendListenerOwned $Existing.process $Port
 }
 
+# The supervisor starts the declared command inside the backend's Windows Job: a process of that executable
+# in the Job proves the command runs. The ShipGlows launch chain before it is not the backend's start time.
+function Test-SgBackendCommandStarted($Process, [string]$Executable) {
+    if (-not $Process -or -not $Process.PSObject.Properties['jobName']) { return $false }
+    $name = [IO.Path]::GetFileNameWithoutExtension($Executable)
+    foreach ($candidate in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) {
+        try { if (Test-SgProcessInManagedJob ([string]$Process.jobName) $candidate.Id) { return $true } } finally { $candidate.Dispose() }
+    }
+    return $false
+}
+
+# Bound on the launch chain (detached wrapper, supervisor start, module import) before the declared command
+# runs: about 3 s idle, 24-35 s with 32 CPU-bound processes on 16 cores, 49-76 s (once over 120 s) when
+# concurrent test suites ran on top of them. The same bound as the declared timeout maximum.
+$script:SgBackendLaunchTimeoutSeconds = 120
+
 function Wait-SgBackendPortReleased([int]$Port, [double]$TimeoutSeconds = 15) {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     while (-not (Test-SgPortAvailable $Port)) {
@@ -224,9 +240,16 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
                 $created = $true
             }
         }
-        $deadline = [DateTime]::UtcNow.AddSeconds($manifest.readiness.timeoutSeconds)
+        # The declared readiness timeout starts when the declared command runs, not when its supervisor is
+        # launched; the launch chain before it has its own bound.
+        $deadline = if ($created) { $null } else { [DateTime]::UtcNow.AddSeconds($manifest.readiness.timeoutSeconds) }
+        $launchDeadline = [DateTime]::UtcNow.AddSeconds($script:SgBackendLaunchTimeoutSeconds)
         do {
             if ($state.process -and -not (Test-SgProcessIdentity $state.process)) { throw 'Backend exited before readiness; application session preserved.' }
+            if ($null -eq $deadline) {
+                if (Test-SgBackendCommandStarted $state.process $manifest.command.executable) { $deadline = [DateTime]::UtcNow.AddSeconds($manifest.readiness.timeoutSeconds) }
+                elseif ([DateTime]::UtcNow -ge $launchDeadline) { throw "The backend supervisor did not start the declared command within $($script:SgBackendLaunchTimeoutSeconds) seconds; application session preserved." }
+            }
             if (Test-SgBackendReady $manifest.readiness) {
                 if ($state.process -and -not (Test-SgBackendListenerOwned $state.process ([uri]$manifest.readiness.url).Port)) { throw 'Backend listener ownership is unverified; existing session preserved.' }
                 $state.status='ready'; $state.checkedAtUtc=[DateTime]::UtcNow.ToString('o')
@@ -234,7 +257,7 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
                 return $state
             }
             Start-Sleep -Milliseconds 200
-        } while ([DateTime]::UtcNow -lt $deadline)
+        } while ($null -eq $deadline -or [DateTime]::UtcNow -lt $deadline)
         throw 'Backend readiness failed; application session preserved.'
     } catch {
         if ($created) { Stop-SgBackend $state }

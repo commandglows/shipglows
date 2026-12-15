@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.44.0"
+artifact_version: "1.45.0"
 project: ShipGlows
 created: "2026-08-11"
 updated: "2026-12-15"
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-15 vers 04:18–04:30, `tests/windows/devserver-backend.ps1` a échoué sur « Backend readiness failed » sans préfixe de remplacement, poste très chargé. Mesure : la commande du backend local ne démarrait que 24 à 35 s après le lancement de son superviseur (32 processus saturant 16 cœurs ; environ 3 s au repos), la chaîne de lancement ShipGlows consommant les 15 s du délai déclaré ; ni faux port libre ni arrêt d'un backend sain par le superviseur observés. Le délai déclaré part désormais du démarrage de l'exécutable déclaré dans le Job, la chaîne de lancement ayant sa propre borne de 120 s ; preuve `tests/windows/devserver-backend.ps1`."
   - "Le 2026-12-15, la session windows de shipglows_app/app (lancée vers 01:49) gardait `backend.status=ready` alors que le superviseur du backend s'était terminé sans rien écrire : seuls restaient le lanceur du Job, `start-local-runner.mjs --in-doppler` et `src/main.ts` (port 3210), orphelins de leur premier runner et du `doppler run` intermédiaire. Le superviseur lisait la copie de surface d'une seule session (statut et pid) et concluait à l'absence de l'application sur un seul échantillon négatif, puis ne tuait que l'arbre de son enfant, qu'une branche dont l'intermédiaire est terminé quitte. Il juge maintenant l'application par sessions de cible, sur trois constats consécutifs, et s'arrête toujours avec tout son Job en l'enregistrant ; preuve `tests/windows/devserver-backend-supervision.ps1`."
   - "Le 2026-12-15 vers 01:40, `s restart` de shipglows_app/app a refusé de relancer son backend local (« Backend port is occupied by an unverified or different backend ») : `scripts/start-local-runner.mjs` avait changé depuis le lancement, donc l'empreinte aussi, et l'ancien backend tenait encore le port 3210. L'arbre de processus y était rompu (le `doppler run` intermédiaire terminé) : un restart relance désormais ce backend lui-même quand il est vérifié comme celui de la surface, l'appartenance du listener au Job enregistré faisant foi ; preuve `tests/windows/devserver-backend-recipe-restart.ps1`."
   - "Le 2026-12-05 (commit ef4a1879), le DevServer Windows gère les serveurs Node simples (Express, Fastify…) déclarés via un bloc `server` dans `.shipglows.node.json` (`script` + `readiness` HTTP, priorité du `PORT` attribué et couverture `tests/windows/devserver-node-server.ps1`)."
@@ -154,6 +155,13 @@ jonction ni lien symbolique. Leur contenu et l'exécutable résolu participent �
 l'empreinte. Les dépendances sont vérifiées, jamais installées par ce contrat.
 Ne placer aucun secret dans le manifeste, les arguments ou les URL : la recette est
 publique et son payload de lancement est conservé dans le répertoire runtime.
+
+Pour un backend local lancé par ShipGlows, `timeoutSeconds` part du démarrage de
+l'exécutable déclaré dans son Job Windows, pas du lancement du superviseur : la
+chaîne de lancement (lanceur détaché, superviseur, chargement du module ; environ
+3 s au repos, jusqu'à 76 s mesurées sur un poste saturé) a sa propre borne de 120 s,
+au-delà de laquelle le lancement échoue (« The backend supervisor did not start the
+declared command »).
 
 Le backend local démarre caché dans un Job Windows supervisé, devient prêt avant
 le lancement de l'application et s'arrête avec elle. La perte de son processus ou

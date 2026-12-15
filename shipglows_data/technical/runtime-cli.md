@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.59.0"
+artifact_version: "1.60.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-15"
@@ -47,6 +47,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "2026-12-15: tests/windows/devserver-backend.ps1 failed with an unprefixed \"Backend readiness failed\" on a loaded machine. Measured: the local backend command itself started 24-35 s after its supervisor launch with 32 CPU-bound processes on 16 cores (about 3 s idle), so the ShipGlows launch chain consumed the 15 s readiness timeout; no false supervisor kill and no false free port were observed. The declared timeout now starts when the declared executable runs inside the backend Job, the launch chain having its own 120 s bound; proof in tests/windows/devserver-backend.ps1 (supervisor delayed 8 s, timeout 6 s)."
   - "2026-12-15: the shipglows_app/app windows session kept backend.status=ready after its BackendSupervisor exited silently, leaving the runner --in-doppler and src/main.ts orphaned in the Job. The supervisor read the surface-level session copy, trusted one negative identity sample and killed only its child's tree; it now uses per-target live sessions with three consecutive confirmations, records its cause and status, and terminates its whole Job; proof tests/windows/devserver-backend-supervision.ps1."
   - "2026-12-15: s restart of shipglows_app/app refused its changed local backend (fingerprint drift, old backend still on port 3210). Initialize-SgBackend now replaces a verified own backend (identity, jobName, listener in that Job or in its tree; the real tree was broken by an exited doppler run) and still refuses any other port holder; proof tests/windows/devserver-backend-recipe-restart.ps1."
   - "2026-10-24: a commandglows_app profile session hid its VM service and DevTools URIs in flutter-launch while s status announced empty logs; the supervisor now records them and s status points to the live flutter.*.log files."
@@ -188,7 +189,13 @@ or stop the external backend. The confirmation that follows a successful start
 (`Wait-SgBackendReady`) probes again until the manifest `timeoutSeconds`, allowing
 answers up to 8 s each, so a slow network or a short Wi-Fi reconnection at sign-in
 does not stop a healthy application ("Backend lost readiness during application
-startup"); polling probes stay capped at 3 s. Proof:
+startup"); polling probes stay capped at 3 s. For a launched local backend, the
+manifest `timeoutSeconds` starts when the declared executable runs inside the backend
+Job (`Test-SgBackendCommandStarted`), not when `Initialize-SgBackend` launches the
+supervisor: the launch chain (detached wrapper, supervisor, module import; about 3 s
+idle, up to 76 s measured on a saturated machine) has its own 120 s bound, after which
+the launch fails with "The backend supervisor did not start the declared command".
+Proof:
 `tests/windows/devserver-backend-readiness.ps1`. Registry `backend` stores `mode`, `provider`,
 `fingerprint`, `status`, `checkedAtUtc`, `instanceId` and the optional process identity.
 The fingerprint covers the manifest, declared dependency file contents and resolved

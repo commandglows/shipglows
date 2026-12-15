@@ -117,6 +117,26 @@ try {
     }
     [void](Stop-SgProject $config $surface)
     if (-not (Test-SgPortAvailable $backendPort)) { throw 'Local backend listener survived explicit stop.' }
+    # The declared readiness timeout belongs to the backend command: a slow ShipGlows launch chain (wrapper,
+    # supervisor start, module import; 24-35 s measured on a saturated CPU) must not consume it. The supervisor
+    # is delayed in its own process, longer than the whole timeout, before it starts the command.
+    $slow=[ordered]@{}; foreach ($key in $local.Keys) { $slow[$key]=$local[$key] }; $slow.readiness=@{url="http://127.0.0.1:$backendPort/";statusCode=200;timeoutSeconds=6}; Write-Manifest $slow
+    & $module {
+        $script:SgTestOriginalDetached=${function:Start-SgDetachedProcess}
+        function script:Start-SgDetachedProcess {
+            param([string]$FilePath,[string[]]$ArgumentList,[string]$WorkingDirectory,[string]$RedirectStandardOutput,[string]$RedirectStandardError,[hashtable]$EnvironmentVariables,[string]$SecretTokenPath='')
+            if ($ArgumentList.Count -eq 6 -and $ArgumentList[3] -like '*ShipGlows.BackendSupervisor.ps1*') {
+                $ArgumentList=@('-NoProfile','-NonInteractive','-Command',('"Start-Sleep -Seconds 8; & '''+$ArgumentList[3].Trim('"')+''' -PayloadPath '''+$ArgumentList[5].Trim('"')+'''"'))
+            }
+            & $script:SgTestOriginalDetached $FilePath $ArgumentList $WorkingDirectory $RedirectStandardOutput $RedirectStandardError $EnvironmentVariables $SecretTokenPath
+        }
+    }
+    try {
+        $running=Start-SgProject $config $surface
+        if ($running.status -ne 'running' -or -not $running.backend.process) { throw 'Slow supervisor launch did not produce a running session.' }
+    } finally { & $module { Set-Item function:script:Start-SgDetachedProcess $script:SgTestOriginalDetached } }
+    [void](Stop-SgProject $config $surface)
+    Write-Manifest $local
     Assert-Throws {
         & $module {
             param($Config,$Surface)
