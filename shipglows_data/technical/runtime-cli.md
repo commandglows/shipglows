@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.56.0"
+artifact_version: "1.57.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-14"
+updated: "2026-12-15"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -932,7 +932,11 @@ the recompile, and the CLI 40 s; meanwhile its loop handles no other command, so
 or from the source watcher, is recorded in `flutter.reload.log` (time, id, source,
 kind, outcome, duration, reason), copied to `reload.log` beside the durable session
 logs: watcher failures print nothing, and `flutter.stdout.log` has no timestamps. An
-accepted reload clears the previous reload failure from the supervisor state. `s open` restarts that managed Flutter session with visible
+accepted reload clears the previous reload failure from the supervisor state. The source
+watcher subscribes to Windows file-change events on `lib/` through `Register-ObjectEvent`
+(Dart files, plus folder creations, deletions and renames, which may carry Dart files) and
+the supervisor loop reads that queue synchronously every 100 ms: an idle session never walks
+the tree, and an event-buffer overflow counts as one change. `s open` restarts that managed Flutter session with visible
 Chrome while preserving debug/hot-reload support. The advanced
 `SHIPGLOWS_FLUTTER_DEVICE=web-server` policy retains the manual Dart Debug
 browser workflow. A bounded per-launch supervisor retains Flutter machine stdin

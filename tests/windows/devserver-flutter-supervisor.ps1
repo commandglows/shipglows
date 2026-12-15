@@ -111,10 +111,20 @@ try {
     $dartFile=Join-Path $nested 'main.dart';[IO.File]::WriteAllText($dartFile,'void main() {}')
     $deadline=(Get-Date).AddSeconds(3);do{$detected=Pump-SgFlutterChanges $watcher $watchState 32;if($detected-gt0){break};Start-Sleep -Milliseconds 20}while((Get-Date)-lt$deadline)
     if($detected-lt1-or-not$watchState.Pending){throw 'Synchronous Flutter watcher did not detect a nested Dart change.'}
-    1..20|ForEach-Object{[IO.File]::WriteAllText((Join-Path $nested ("f$_.dart")),'void f() {}')}
+    1..20|ForEach-Object{[IO.File]::WriteAllText((Join-Path $nested ("f$_.dart")),'void f() {}')};Start-Sleep -Milliseconds 300 # change events arrive asynchronously
     $floodClock=[Diagnostics.Stopwatch]::StartNew();$count=Pump-SgFlutterChanges $watcher $watchState 8;$floodClock.Stop()
     if($count-ne8-or$floodClock.ElapsedMilliseconds-gt1000){throw 'Flutter watcher pump was not bounded and fair.'}
     if(-not(Test-SgFlutterDebounceReady $watchState ([datetime]::UtcNow.AddSeconds(1)))){throw 'Detected Dart change did not become reload-ready.'}
+    # The supervisor pumps every 100 ms for the whole session: an idle pump must not walk the tree.
+    $bulkDir=Join-Path $watchRoot 'bulk';New-Item -ItemType Directory -Path $bulkDir -Force|Out-Null;1..1500|ForEach-Object{[IO.File]::WriteAllText((Join-Path $bulkDir ("b$_.dart")),'')}
+    $settle=(Get-Date).AddSeconds(5);do{Start-Sleep -Milliseconds 200}while((Pump-SgFlutterChanges $watcher $watchState 100000)-gt0-and(Get-Date)-lt$settle)
+    $idleClock=[Diagnostics.Stopwatch]::StartNew();1..20|ForEach-Object{$idle=Pump-SgFlutterChanges $watcher $watchState 64;if($idle-ne0){throw 'An idle Flutter watcher reported a change.'}};$idleClock.Stop()
+    if($idleClock.Elapsed.TotalMilliseconds/20-gt10){throw ("An idle Flutter watcher pump costs {0:N1} ms: it must not walk the source tree." -f ($idleClock.Elapsed.TotalMilliseconds/20))}
+    [IO.File]::WriteAllText((Join-Path $nested 'notes.txt'),'x');Start-Sleep -Milliseconds 300
+    if((Pump-SgFlutterChanges $watcher $watchState 64)-ne0){throw 'A non-Dart change asked for a Flutter reload.'}
+    Remove-Item -LiteralPath $bulkDir -Recurse -Force
+    $deadline=(Get-Date).AddSeconds(3);do{$detected=Pump-SgFlutterChanges $watcher $watchState 64;if($detected-gt0){break};Start-Sleep -Milliseconds 20}while((Get-Date)-lt$deadline)
+    if($detected-lt1){throw 'Deleting a folder of Dart files was not detected.'}
     $reloadScript=Join-Path $watchRoot 'reload-fixture.ps1';[IO.File]::WriteAllText($reloadScript,'$line=[Console]::In.ReadLine();if(-not$line.StartsWith(''['')-or-not$line.EndsWith('']'')){exit 9};$request=$line.Substring(1,$line.Length-2)|ConvertFrom-Json;if($request.method-ne''app.restart''){exit 9};[Console]::Out.WriteLine(''[{"id":88,"result":{"code":0}}]'');Start-Sleep -Milliseconds 200')
     $reload=New-Object Diagnostics.Process;$reload.StartInfo.FileName=$testPowerShell;$reload.StartInfo.Arguments="-NoProfile -File `"$reloadScript`"";$reload.StartInfo.UseShellExecute=$false;$reload.StartInfo.RedirectStandardInput=$true;$reload.StartInfo.RedirectStandardOutput=$true;$reload.StartInfo.RedirectStandardError=$true
     try{[void]$reload.Start();$reloadPump=New-SgFlutterStreamPump $reload;$roq=New-Object 'Collections.Concurrent.ConcurrentQueue[string]';$req=New-Object 'Collections.Concurrent.ConcurrentQueue[string]';$reloadState=New-SgFlutterProtocolState;Send-SgFlutterMachineRequest $reload 88 'app.restart' 'app-watch';[void](Wait-SgFlutterMachineResponse $reload $reloadPump $roq $req $reloadState (Join-Path $watchRoot 'reload.log') 88 3);if($reloadState.LastResponseId-ne88-or-not$reloadState.LastResponseOk){throw 'Watcher-triggered app.restart response was not correlated.'}}finally{if(-not$reload.HasExited){$reload.Kill();$reload.WaitForExit()};$reload.Dispose()}
@@ -149,7 +159,7 @@ Start-Sleep -Milliseconds 200
     if($reloadRecords[0].id-ne201-or$reloadRecords[0].source-ne'watcher'-or$reloadRecords[0].kind-ne'reload'-or$reloadRecords[0].outcome-ne'failed'-or$reloadRecords[0].detail-notmatch'received 1/2'-or-not$reloadRecords[0].sentAtUtc){throw 'A failed watcher reload was not logged with its source.'}
     if($reloadRecords[1].id-ne202-or$reloadRecords[1].source-ne'cli'-or$reloadRecords[1].kind-ne'restart'-or$reloadRecords[1].outcome-ne'ok'-or$reloadRecords[1].elapsedMs-lt10000){throw 'An accepted CLI restart was not logged with its source and duration.'}
     Write-SgFlutterReloadLog (Join-Path $watchRoot 'missing-directory\flutter.reload.log') 'now' 1 'cli' 'reload' 'ok' 0 ''
-} finally { if($watcher){$watcher.Dispose()};Remove-Item -LiteralPath $watchRoot -Recurse -Force -ErrorAction SilentlyContinue }
+} finally { if($watcher){$watcher.Dispose();if(@(Get-EventSubscriber|Where-Object{$_.SourceIdentifier -like 'ShipGlowsFlutterWatch-*'}).Count-gt0){throw 'A disposed Flutter watcher left an event subscription.'}};Remove-Item -LiteralPath $watchRoot -Recurse -Force -ErrorAction SilentlyContinue }
 
 $state = New-SgFlutterProtocolState
 Update-SgFlutterProtocolState $state '{"event":"app.start","params":{"appId":"app-1"}}'

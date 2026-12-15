@@ -159,22 +159,42 @@ function Register-SgFlutterChange([object]$State, [datetime]$AtUtc) { $State.Pen
 function Test-SgFlutterDebounceReady([object]$State, [datetime]$AtUtc) { return [bool]($State.Pending -and $State.LastChangeUtc -and ($AtUtc.ToUniversalTime() - $State.LastChangeUtc).TotalMilliseconds -ge [int]$State.QuietMilliseconds) }
 function Complete-SgFlutterDebounce([object]$State) { $State.Pending=$false; $State.LastChangeUtc=$null }
 
+# Windows reports source changes as events: an idle session costs nothing, where
+# polling lib/ every 100 ms kept a core busy. The events are queued by
+# Register-ObjectEvent and read synchronously by the supervisor loop, because a
+# scriptblock handler would run on a thread without a runspace.
 function New-SgFlutterChangeWatcher([string]$Path) {
-    $root=[IO.Path]::GetFullPath($Path);$snapshot=@{}
-    foreach($info in ([IO.DirectoryInfo]::new($root)).EnumerateFiles('*.dart',[IO.SearchOption]::AllDirectories)){$snapshot[$info.FullName]=('{0}:{1}'-f $info.LastWriteTimeUtc.Ticks,$info.Length)}
-    $watcher=[pscustomobject]@{Root=$root;Snapshot=$snapshot;Pending=(New-Object 'Collections.Generic.Queue[string]')}
-    $watcher|Add-Member ScriptMethod Dispose {}
+    $root=[IO.Path]::GetFullPath($Path);$prefix='ShipGlowsFlutterWatch-{0}-' -f [guid]::NewGuid().ToString('N')
+    $fsw=[IO.FileSystemWatcher]::new($root);$fsw.IncludeSubdirectories=$true;$fsw.InternalBufferSize=65536
+    $fsw.NotifyFilter=[IO.NotifyFilters]::FileName -bor [IO.NotifyFilters]::DirectoryName -bor [IO.NotifyFilters]::LastWrite -bor [IO.NotifyFilters]::Size
+    $sources=@(foreach($eventName in @('Changed','Created','Deleted','Renamed','Error')){$id=$prefix+$eventName;Register-ObjectEvent -InputObject $fsw -EventName $eventName -SourceIdentifier $id|Out-Null;$id})
+    $fsw.EnableRaisingEvents=$true
+    $watcher=[pscustomobject]@{Root=$root;Prefix=$prefix;Sources=$sources;FileSystemWatcher=$fsw;Pending=(New-Object 'Collections.Generic.Queue[string]')}
+    $watcher|Add-Member ScriptMethod Dispose {$this.FileSystemWatcher.EnableRaisingEvents=$false;foreach($id in $this.Sources){Unregister-Event -SourceIdentifier $id -ErrorAction SilentlyContinue;Get-Event -SourceIdentifier $id -ErrorAction SilentlyContinue|Remove-Event -ErrorAction SilentlyContinue};$this.FileSystemWatcher.Dispose()}
     return $watcher
 }
 
+# A Dart file counts in every change; an extensionless path is a folder that may
+# have taken Dart files with it; a lost-events error counts as one change.
+function Test-SgFlutterWatchedChange([object]$QueuedEvent) {
+    $change=$QueuedEvent.SourceEventArgs
+    if($change -is [IO.ErrorEventArgs]){return $true}
+    $paths=@([string]$change.FullPath);if($change -is [IO.RenamedEventArgs]){$paths+=[string]$change.OldFullPath}
+    foreach($candidate in $paths){
+        $extension=[IO.Path]::GetExtension($candidate)
+        if($extension -eq '.dart'){return $true}
+        if($change.ChangeType -ne [IO.WatcherChangeTypes]::Changed -and -not $extension){return $true}
+    }
+    return $false
+}
+
 function Pump-SgFlutterChanges([object]$Watcher,[object]$DebounceState,[int]$MaxChanges=64) {
-    $count=0;$limit=[Math]::Max(1,$MaxChanges);$next=@{}
-    # The loop polls every 100 ms: the FileInfo the enumeration already returns
-    # costs ~50x less than a Get-Item per file, which kept a core busy.
-    try{$files=@(([IO.DirectoryInfo]::new([string]$Watcher.Root)).EnumerateFiles('*.dart',[IO.SearchOption]::AllDirectories))}catch{return 0}
-    foreach($info in $files){$signature=('{0}:{1}'-f $info.LastWriteTimeUtc.Ticks,$info.Length);$next[$info.FullName]=$signature;if(-not$Watcher.Snapshot.ContainsKey($info.FullName)-or$Watcher.Snapshot[$info.FullName]-ne$signature){$Watcher.Pending.Enqueue($info.FullName)}}
-    foreach($old in @($Watcher.Snapshot.Keys)){if(-not$next.ContainsKey($old)){$Watcher.Pending.Enqueue([string]$old)}}
-    $Watcher.Snapshot=$next
+    $count=0;$limit=[Math]::Max(1,$MaxChanges)
+    if($ExecutionContext.Events.ReceivedEvents.Count -eq 0 -and $Watcher.Pending.Count -eq 0){return 0}
+    foreach($queued in @(Get-Event|Where-Object{$_.SourceIdentifier.StartsWith([string]$Watcher.Prefix)})){
+        if(Test-SgFlutterWatchedChange $queued){$Watcher.Pending.Enqueue([string]$queued.SourceEventArgs.FullPath)}
+        Remove-Event -EventIdentifier $queued.EventIdentifier -ErrorAction SilentlyContinue
+    }
     while($count-lt$limit-and$Watcher.Pending.Count-gt0){[void]$Watcher.Pending.Dequeue();Register-SgFlutterChange $DebounceState ([datetime]::UtcNow);$count++}
     return $count
 }
