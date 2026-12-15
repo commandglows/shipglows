@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-14"
+updated: "2026-12-15"
 status: active
 source_skill: 400-sg-audit
 scope: audit-scope-routing
@@ -55,14 +55,19 @@ The ShipGlows app launches one owner per health dimension with the scope `<dimen
 | `seo` | `406-sg-seo audit` |
 | `performance` | `010-sg-technical performance` |
 | `security` | `010-sg-technical audit` |
-| `tech` | `010-sg-technical` |
+| `privacy` | `010-sg-technical audit privacy` |
+| `tech` | `010-sg-technical deps` |
 | `content` | `009-sg-marketing audit copy project` |
 | `copywriting` | `009-sg-marketing audit copywriting project` |
 | `gtm` | `009-sg-marketing audit gtm project` |
 | `design` | `006-sg-design audit ui` |
+| `accessibility` | `006-sg-design audit a11y` |
 | `experience` | `008-sg-customer audit project` |
 | `translation` | `407-sg-translate audit` |
+| `documentation` | `300-sg-docs audit` |
 | `production` | `405-sg-prod` |
+
+`security` covers code, tests, and security; `tech` is the dependency audit. Workflow docs tidy (`300-sg-docs tidy`) deletes files and is never a health dimension.
 
 On-demand composition/flow alternatives (`008-sg-customer critique`) never drive a periodic health verdict.
 

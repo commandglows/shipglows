@@ -26,14 +26,13 @@ ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 INVOCATION_PATTERN = re.compile(r"^[0-9]{3}-[a-z0-9]+(?:-[a-z0-9]+)*(?: [a-z0-9]+(?:-[a-z0-9]+)*){0,5}$")
 MAX_DIMENSIONS = 32
 
-# Invocations the invocation grammar cannot accept today. Each entry is a known,
-# reported divergence: the test fails when one is fixed (remove it here) and when
-# a new one appears (fix the table or the grammar).
-KNOWN_INVOCATION_GAPS = {
-    "tech": "missing_mode",  # bare `010-sg-technical`: the grammar requires a mode
-    "seo": "missing_schema",  # `406-sg-seo` has no invocation schema yet
-    "production": "missing_schema",  # `405-sg-prod` has no invocation schema yet
-}
+# Invocations the invocation grammar cannot accept. Empty since 2026-12-15: every
+# published invocation is checked. A new entry must be a reported divergence.
+KNOWN_INVOCATION_GAPS: dict[str, str] = {}
+
+# Health audits are launched from the Cockpit without a human at the keyboard:
+# an owner mode that deletes or rewrites project files is never published here.
+MUTATING_INVOCATION_PREFIXES = ("300-sg-docs tidy", "002-sg-maintain tidy", "000-shipglows tidy")
 
 
 def load_table() -> dict:
@@ -85,6 +84,19 @@ class HealthDimensionsContractTests(unittest.TestCase):
         self.assertEqual(len(mapped), len(set(mapped)), "a cadence domain feeds one dimension only")
         self.assertEqual(set(), set(mapped) & set(without))
         self.assertEqual(set(matrix_ids), set(mapped) | set(without))
+
+    def test_no_published_invocation_is_a_mutating_mode(self) -> None:
+        for item in load_table()["dimensions"]:
+            self.assertFalse(item["audit_invocation"].startswith(MUTATING_INVOCATION_PREFIXES), item["id"])
+
+    def test_decided_dimensions_are_published(self) -> None:
+        by_id = {item["id"]: item for item in load_table()["dimensions"]}
+        self.assertEqual("010-sg-technical deps", by_id["tech"]["audit_invocation"])
+        self.assertEqual(["dependencies"], by_id["tech"]["cadence_domains"])
+        self.assertEqual(["privacy-data"], by_id["privacy"]["cadence_domains"])
+        self.assertEqual("006-sg-design audit a11y", by_id["accessibility"]["audit_invocation"])
+        self.assertEqual("300-sg-docs audit", by_id["documentation"]["audit_invocation"])
+        self.assertEqual(["workflow-tidy"], load_table()["cadence_domains_without_dimension"])
 
     def test_invocations_follow_the_grammar_except_known_gaps(self) -> None:
         gaps = {}

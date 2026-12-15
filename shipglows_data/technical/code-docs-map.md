@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "3.60.0"
+artifact_version: "3.61.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-14"
+updated: "2026-12-15"
 status: reviewed
 source_skill: 102-sg-start
 scope: code-docs-map
@@ -23,6 +23,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "Health dimensions 2026-12-15: `tech` now launches `010-sg-technical deps`, added `privacy`, `accessibility` and `documentation` dimensions, and gave `405-sg-prod` / `406-sg-seo` a freeform invocation schema so every published audit invocation is grammar-checked; workflow tidy stays out because it deletes files."
   - "Published the machine-readable Cockpit health-dimension table (`skills/references/health-dimensions.json`: dimension -> cadence domains -> audit invocation), mirrored by the `400-sg-audit` routing table and read by the ShipGlows app runner, with `tools/test_health_dimensions_contract.py` on 2026-12-14."
   - "Added explicit `sg-marketing audit <gtm|copy|copywriting>` dispatch and distinct `content`/`copywriting`/`gtm` audit dimensions across `009-sg-marketing`, `400-sg-audit`, `audit-cadence-matrix.json`, `audit-verdict-contract.md`, router, help catalogs, and contracts on 2026-12-10."
   - "Added deterministic free-plan-compatible SEO & AEO audit CLI (`tools/shipglows_seo_audit.py`, `tools/shipglows_seo_audit_playwright.js`, `tools/test_shipglows_seo_audit.py`, `cli/shipglows-seo-audit.sh`, MCP `web.seo_audit_page` / `web.seo_audit_site`), installer wiring, and `406-sg-seo` / measurement docs on 2026-12-09."

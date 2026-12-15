@@ -4,15 +4,18 @@
   "dimensions": [
     { "id": "seo", "audit_invocation": "406-sg-seo audit", "cadence_domains": ["seo"] },
     { "id": "performance", "audit_invocation": "010-sg-technical performance", "cadence_domains": ["performance"] },
-    { "id": "security", "audit_invocation": "010-sg-technical audit", "cadence_domains": ["security"] },
-    { "id": "tech", "audit_invocation": "010-sg-technical", "cadence_domains": ["code", "dependencies", "reliability"] },
+    { "id": "security", "audit_invocation": "010-sg-technical audit", "cadence_domains": ["security", "code", "reliability"] },
+    { "id": "privacy", "audit_invocation": "010-sg-technical audit privacy", "cadence_domains": ["privacy-data"] },
+    { "id": "tech", "audit_invocation": "010-sg-technical deps", "cadence_domains": ["dependencies"] },
     { "id": "content", "audit_invocation": "009-sg-marketing audit copy project", "cadence_domains": ["copy-editorial"] },
     { "id": "copywriting", "audit_invocation": "009-sg-marketing audit copywriting project", "cadence_domains": ["copywriting"] },
     { "id": "gtm", "audit_invocation": "009-sg-marketing audit gtm project", "cadence_domains": ["gtm-funnel"] },
     { "id": "design", "audit_invocation": "006-sg-design audit ui", "cadence_domains": ["design"] },
+    { "id": "accessibility", "audit_invocation": "006-sg-design audit a11y", "cadence_domains": ["accessibility"] },
     { "id": "experience", "audit_invocation": "008-sg-customer audit project", "cadence_domains": ["experience"] },
     { "id": "translation", "audit_invocation": "407-sg-translate audit", "cadence_domains": ["translation"] },
+    { "id": "documentation", "audit_invocation": "300-sg-docs audit", "cadence_domains": ["documentation-claims"] },
     { "id": "production", "audit_invocation": "405-sg-prod", "cadence_domains": ["recovery-release"] }
   ],
-  "cadence_domains_without_dimension": ["privacy-data", "accessibility", "documentation-claims", "workflow-tidy"]
+  "cadence_domains_without_dimension": ["workflow-tidy"]
 }

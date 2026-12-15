@@ -4346,6 +4346,14 @@
       "kind": "freeform",
       "min_args": 0
     },
+    "405-sg-prod": {
+      "kind": "freeform",
+      "min_args": 0
+    },
+    "406-sg-seo": {
+      "kind": "freeform",
+      "min_args": 0
+    },
     "407-sg-translate": {
       "kind": "freeform",
       "min_args": 0
