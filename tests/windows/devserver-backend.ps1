@@ -105,8 +105,14 @@ try {
     $children=@(Get-NetTCPConnection -State Listen -LocalPort $backendPort | Select-Object -ExpandProperty OwningProcess -Unique)
     if ($children.Count -ne 1) { throw 'Could not identify unique backend fixture child.' }
     Stop-Process -Id $children[0] -Force
-    $deadline=[DateTime]::UtcNow.AddSeconds(20)
-    do { Start-Sleep -Milliseconds 250; $stored=@((Read-SgRegistry $config).projects)[0] } while ($stored.status -ne 'error' -and [DateTime]::UtcNow -lt $deadline)
+    # The supervisor records the loss, stops the application, then ends its whole Job: the launcher's exit is the
+    # observed completion (12-19 s measured on a loaded host, against a few seconds idle). The guard only bounds a hang.
+    $hangGuard=[Diagnostics.Stopwatch]::StartNew()
+    while (& $module {param($Process) Test-SgProcessIdentity $Process} $running.backend.process) {
+        if ($hangGuard.Elapsed.TotalSeconds -gt 600) { throw 'Backend supervisor hung after the backend loss: its Job is still alive after 600 s.' }
+        Start-Sleep -Milliseconds 250
+    }
+    $stored=@((Read-SgRegistry $config).projects)[0]
     if ($stored.status -ne 'error' -or $stored.backend.status -ne 'error' -or (& $module {param($Entry) Test-SgProcessIdentity $Entry} $running)) { throw 'Backend loss did not stop the app and persist an error.' }
     Write-Manifest $local
     $running=Start-SgProject $config $surface
