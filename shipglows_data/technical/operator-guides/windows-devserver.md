@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.45.0"
+artifact_version: "1.46.0"
 project: ShipGlows
 created: "2026-08-11"
 updated: "2026-12-15"
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-15, le contrat `tests/windows/devserver-contract.sh` échouait sur un poste saturé (démarrage nu de pwsh 1,8 à 4 s contre 153 à 261 ms sur les runners hébergés) dans cinq cas de budget de temps, sans défaut de comportement : `start-detach` restait `reserved` parce que `npm ci` dépassait à lui seul l'échéance unique de 90 s (PID vu à 38–86 s, arrêt 24–37 s), une sonde de port isolée prenait ~1,9 s, l'import du module dans un job dépassait 30 s, la première réconciliation compilait le module (~1,2 s à froid). Les tests attendent désormais une condition avec un garde-fou et `devserver-cli-performance.ps1` met ses budgets à l'échelle de la vitesse de démarrage mesurée."
   - "Le 2026-12-15 vers 04:18–04:30, `tests/windows/devserver-backend.ps1` a échoué sur « Backend readiness failed » sans préfixe de remplacement, poste très chargé. Mesure : la commande du backend local ne démarrait que 24 à 35 s après le lancement de son superviseur (32 processus saturant 16 cœurs ; environ 3 s au repos), la chaîne de lancement ShipGlows consommant les 15 s du délai déclaré ; ni faux port libre ni arrêt d'un backend sain par le superviseur observés. Le délai déclaré part désormais du démarrage de l'exécutable déclaré dans le Job, la chaîne de lancement ayant sa propre borne de 120 s ; preuve `tests/windows/devserver-backend.ps1`."
   - "Le 2026-12-15, la session windows de shipglows_app/app (lancée vers 01:49) gardait `backend.status=ready` alors que le superviseur du backend s'était terminé sans rien écrire : seuls restaient le lanceur du Job, `start-local-runner.mjs --in-doppler` et `src/main.ts` (port 3210), orphelins de leur premier runner et du `doppler run` intermédiaire. Le superviseur lisait la copie de surface d'une seule session (statut et pid) et concluait à l'absence de l'application sur un seul échantillon négatif, puis ne tuait que l'arbre de son enfant, qu'une branche dont l'intermédiaire est terminé quitte. Il juge maintenant l'application par sessions de cible, sur trois constats consécutifs, et s'arrête toujours avec tout son Job en l'enregistrant ; preuve `tests/windows/devserver-backend-supervision.ps1`."
   - "Le 2026-12-15 vers 01:40, `s restart` de shipglows_app/app a refusé de relancer son backend local (« Backend port is occupied by an unverified or different backend ») : `scripts/start-local-runner.mjs` avait changé depuis le lancement, donc l'empreinte aussi, et l'ancien backend tenait encore le port 3210. L'arbre de processus y était rompu (le `doppler run` intermédiaire terminé) : un restart relance désormais ce backend lui-même quand il est vérifié comme celui de la surface, l'appartenance du listener au Job enregistré faisant foi ; preuve `tests/windows/devserver-backend-recipe-restart.ps1`."
@@ -644,6 +645,21 @@ depuis la réservation reste le repli, notamment pour les anciens registres sans
 propriétaire. Le propriétaire est effacé avec le jeton après succès, échec ou arrêt.
 La fixture `tests/windows/devserver-install-reservation.ps1` reproduit cette
 concurrence entre processus avec un bail antidaté, sans installation npm réelle.
+
+Un démarrage peut donc rester longtemps `reserved` sans PID : c'est l'installation
+des dépendances qui tourne, et elle n'a pas de budget propre (seul le verrou
+partagé d'installation est borné à 900 s). Sur un poste chargé, un `npm ci` trivial
+de 3 s au repos a dépassé 70 s ; le budget de readiness web (300 s par défaut) ne
+commence qu'après le lancement.
+
+Le contrat `tests/windows/devserver-contract.sh` doit rester vert sur un poste de
+travail chargé. Un test y prouve une propriété par une condition observée, avec un
+garde-fou contre le blocage (pipes de capture fermés après la sortie de la CLI,
+aucune sonde de port après celle qui a constaté l'échéance, extinction après
+`stop`), ou met un budget calibré à l'échelle de la vitesse mesurée de l'hôte :
+`devserver-cli-performance.ps1` multiplie ses budgets par
+max(1, médiane du démarrage nu de pwsh / 260 ms), les runners hébergés gardant
+exactement les budgets calibrés. Une échéance murale seule n'y prouve rien.
 
 Lors de l'enregistrement, un port valide déjà présent dans `ENVIRONMENT.md` est
 hydraté directement dans le registre s'il n'appartient à aucune autre surface ;
