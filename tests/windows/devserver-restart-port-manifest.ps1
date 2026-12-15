@@ -17,17 +17,22 @@ try {
     $module = Get-Module ShipGlows.DevServer
 
     # --- 1. Port release wait ---
-    # A listener that goes away after ~1.5 s: the wait must return true, after the release and not before.
+    # A listener released ~1.5 s after the wait begins: the wait must return true, after the release and not before.
+    # The holder releases on request, never on its own clock: on a loaded host a fixed hold elapsed
+    # before the parent's first probe, so the held port was already free when checked.
     $port = New-FreePort
-    $ready = Join-Path $fixture 'holder.ready'
-    $holder = Start-Job { param($p,$r) $l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$p); $l.Start(); Set-Content -LiteralPath $r -Value 'ready'; Start-Sleep -Milliseconds 4000; $l.Stop() } -ArgumentList $port,$ready
+    $ready = Join-Path $fixture 'holder.ready'; $release = Join-Path $fixture 'holder.release'
+    $holder = Start-Job { param($p,$r,$q) $l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$p); $l.Start(); Set-Content -LiteralPath $r -Value 'ready'; $deadline=[DateTime]::UtcNow.AddSeconds(300); while (-not (Test-Path -LiteralPath $q) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 1500; $l.Stop() } -ArgumentList $port,$ready,$release
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    while (-not (Test-Path -LiteralPath $ready)) { if ($sw.ElapsedMilliseconds -gt 30000) { throw "Holder job never took the port: $(Receive-Job $holder -ErrorAction SilentlyContinue 2>&1)" }; Start-Sleep -Milliseconds 50 }
-    $sw.Restart()
+    while (-not (Test-Path -LiteralPath $ready)) { if ($holder.State -in @('Failed','Completed','Stopped') -or $sw.Elapsed.TotalSeconds -gt 240) { throw "Holder job never took the port: $(Receive-Job $holder -ErrorAction SilentlyContinue 2>&1)" }; Start-Sleep -Milliseconds 50 }
     if (& $module { param($p) Test-SgPortAllocatable $p } $port) { throw 'The held port was reported allocatable.' }
+    # Hang guard for the loaded-host case; the property is true after a release that cannot precede the request by design.
+    & $module { $script:SgPortReleaseTimeoutMs = 120000 }
+    Set-Content -LiteralPath $release -Value 'release'
+    $sw.Restart()
     $released = & $module { param($p) Wait-SgPortReleased $p } $port
     if (-not $released) { throw 'Wait-SgPortReleased did not observe the release of a port freed after ~1.5 s.' }
-    if ($sw.ElapsedMilliseconds -lt 300) { throw 'Wait-SgPortReleased returned before the port was released.' }
+    if ($sw.ElapsedMilliseconds -lt 1200) { throw "Wait-SgPortReleased returned before the port was released ($($sw.ElapsedMilliseconds) ms)." }
     $holder | Wait-Job | Remove-Job -Force
 
     # A port that stays held is never reported free: bounded wait, then false, and the reservation keeps its error with the holder.
