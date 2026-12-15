@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-15"
 status: active
 source_skill: 405-sg-prod
 scope: prod-runtime-diagnostics
@@ -24,6 +24,8 @@ next_step: "/103-sg-verify prod runtime diagnostics"
 # Production Runtime Diagnostics
 
 Collect provider build logs through pagination until stable or a bounded ceiling (normally 5,000 lines or 10 calls). Mark incomplete collection explicitly; never conclude a root cause from a truncated tail. Filter errors, file positions, warnings, deprecations, and missing-environment signals, then report the first causal error with a small redacted context and classification.
+
+For a verified production target, honor standing read-only authorization without asking again, including use of the declared Doppler production configuration. Confirm the operation has no side effects, limit data to the task and redact sensitive output. Without authorization, ask first. Read access never authorizes writes, pushes or deployments.
 
 Use Sentry only from issue/event/monitor/alert pointers supplied or already visible. Match release/environment when possible. A Monitor proves detection; an Alert proves routing. Do not imply dashboard access. Without a pointer, use bounded PM2 logs or Doppler configuration/presence checks where available; report secret names only when necessary and never values.
 

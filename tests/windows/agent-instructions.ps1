@@ -48,7 +48,7 @@ try {
         Assert-Sg ($content -match '\.shipglows\.flutter\.json' -and $content -match '\.shipglows\.backend\.json' -and $content -match 'registry status is authoritative') "Managed session and config authority missing in $path"
         Assert-Sg ($content -match 'never hand-run servers or `--release`') "Managed dev session boundary missing in $path"
         Assert-Sg ($content -match 'never bypass broken auth' -and $content -match 'infer login from build success') "Auth safety boundary missing in $path"
-        Assert-Sg ($content -match 'reveal/download Doppler secrets' -and $content -match 'production scope requires explicit approval') "Doppler secret/production boundary missing in $path"
+        Assert-Sg ($content -match 'reveal/download Doppler secrets' -and $content -match 'strictly read-only production checks on a verified target, honor standing operator authorization without asking again' -and $content -match 'Read access never authorizes writes, Git push or deployment' -and $content -notmatch 'production scope requires explicit approval') "Doppler secret/production boundary missing in $path"
         Assert-Sg ($content -match 'Content-only changes \(articles, docs, Markdown, copy\) are never proved by builds, lint, or tests') "Content-only no-build rule missing in $path"
         Assert-Sg ($content -match 'Lint, analyze, type checks, schema checks and tests run without asking' -and $content -match 'Local builds are authorized' -and $content -match 'Git push, CI triggers and release/production publications remain operator-gated') "Check-versus-build-versus-push policy missing in $path"
         Assert-Sg ($content -match 'Load the dedicated ShipGlows skill/reference on demand') "On-demand skill loading guidance missing in $path"

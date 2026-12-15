@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-08-26"
-updated: "2026-08-26"
+updated: "2026-12-15"
 status: reviewed
 source_skill: sg-docs
 scope: external-platform-doppler
@@ -62,7 +62,7 @@ Use `fresh-docs checked` only after identifying the current CLI/version, credent
 - Local operator login uses `doppler login`; on Windows the provider stores the CLI token in the OS keychain. ShipGlows never retrieves it with `doppler configure get token --plain`.
 - Agents may use `doppler run -- <project-declared command>` only when the project and current dev/staging scope are explicit. The child command must already be authorized; Doppler is not a generic command-authorization bypass.
 - Agents must not print, list with values, download, copy, persist, or echo secrets. Use injection into the intended child process and keep diagnostics value-free.
-- Never infer dev, staging, or production from a filename, current directory, token, or previous conversation. Production use requires explicit authority and exact target evidence.
+- Never infer dev, staging, or production from a filename, current directory, token, or previous conversation. Verify the exact production target. Explicit standing permission for read-only production diagnostics covers the declared Doppler scope without another prompt. If the operation may change state or expose secrets, it is outside this permission.
 - Service tokens belong to one project/config with least privilege and an appropriate lifetime. Prefer provider integrations or OIDC identities for CI when supported; never place tokens in command arguments, Git, docs, logs, or conversations.
 - The official Doppler MCP can read and modify secrets. CLI flags and read-only mode reduce accidental operations but do not replace token permissions; it is excluded from ordinary ShipGlows agent setup and SaaS capabilities.
 
@@ -96,7 +96,7 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File tests/windows/mo
 python tools/shipglows_metadata_lint.py shipglows_data/technical/external-platforms/doppler.md
 ```
 
-Real installation, login, project setup, dev/staging execution, CI identity, or production proof always requires separate authorization on the exact environment.
+Real installation, login, project setup, dev/staging execution, CI identity, or production proof requires authorization for the exact environment. Standing read-only permission suffices for non-mutating production checks only.
 
 ## Reader Checklist
 
