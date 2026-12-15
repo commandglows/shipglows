@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.43.0"
+artifact_version: "1.44.0"
 project: ShipGlows
 created: "2026-08-11"
 updated: "2026-12-15"
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-15, la session windows de shipglows_app/app (lancée vers 01:49) gardait `backend.status=ready` alors que le superviseur du backend s'était terminé sans rien écrire : seuls restaient le lanceur du Job, `start-local-runner.mjs --in-doppler` et `src/main.ts` (port 3210), orphelins de leur premier runner et du `doppler run` intermédiaire. Le superviseur lisait la copie de surface d'une seule session (statut et pid) et concluait à l'absence de l'application sur un seul échantillon négatif, puis ne tuait que l'arbre de son enfant, qu'une branche dont l'intermédiaire est terminé quitte. Il juge maintenant l'application par sessions de cible, sur trois constats consécutifs, et s'arrête toujours avec tout son Job en l'enregistrant ; preuve `tests/windows/devserver-backend-supervision.ps1`."
   - "Le 2026-12-15 vers 01:40, `s restart` de shipglows_app/app a refusé de relancer son backend local (« Backend port is occupied by an unverified or different backend ») : `scripts/start-local-runner.mjs` avait changé depuis le lancement, donc l'empreinte aussi, et l'ancien backend tenait encore le port 3210. L'arbre de processus y était rompu (le `doppler run` intermédiaire terminé) : un restart relance désormais ce backend lui-même quand il est vérifié comme celui de la surface, l'appartenance du listener au Job enregistré faisant foi ; preuve `tests/windows/devserver-backend-recipe-restart.ps1`."
   - "Le 2026-12-05 (commit ef4a1879), le DevServer Windows gère les serveurs Node simples (Express, Fastify…) déclarés via un bloc `server` dans `.shipglows.node.json` (`script` + `readiness` HTTP, priorité du `PORT` attribué et couverture `tests/windows/devserver-node-server.ps1`)."
   - "Le 2026-11-07 sur claiire, `s start -FlutterDevice android` a échoué une fois (« Flutter could not enumerate Android devices ») alors que l'émulateur tournait, puis a réussi sans autre changement. La cause reste inconnue, car le message confondait dépassement de temps et code de sortie. `flutter devices --machine` a pris 17 s puis 8,7 s sur le poste chargé, contre 0,1 s pour `adb devices` ; le choix de l'appareil passe depuis par adb, et l'échec de Flutter dit ce qui s'est passé."
@@ -160,6 +161,16 @@ de sa disponibilité arrête l'application et enregistre une erreur. Un port dé
 occupé n'est jamais adopté sans identité de processus et empreinte correspondantes.
 Si le superviseur lui-même est tué, la prochaine réconciliation signale la session
 en erreur ; l'arrêt explicite de l'application reste disponible.
+Le superviseur juge l'application par ses sessions de cible (n'importe quelle cible
+vivante garde le backend), jamais par la copie de surface, et ne libère le backend
+qu'après trois constats négatifs consécutifs : une requête de processus qui échoue
+sous charge ne l'arrête plus. Quand il s'arrête (application partie, backend
+remplacé, perte de disponibilité, échecs répétés de supervision), il note la cause
+dans le `stderr.log` du lancement (`backend-launch\<instanceId>\`), enregistre
+`backend.status` (`stopped`, ou `error` avec l'erreur de session) puis termine tout
+son Job Windows, dont les processus qu'un lanceur intermédiaire terminé a rendus
+orphelins. Il ne termine que le Job dont il prouve être membre ; sinon il retombe sur
+l'arbre de son enfant.
 Quand la recette, une dépendance déclarée ou l'exécutable change, l'empreinte change :
 `s start` ou `s restart` relance alors le backend local lui-même, à condition que le
 processus qui tient le port soit vérifié comme le backend de cette surface (identité

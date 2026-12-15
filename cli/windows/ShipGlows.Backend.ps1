@@ -216,6 +216,8 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
                 $owner=[pscustomobject]@{pid=$PID;startTimeUtc=$ownerSnapshot.StartTimeUtc;executablePath=$ownerSnapshot.ExecutablePath;commandSignature=''}
                 [IO.File]::WriteAllText($payload,([pscustomobject]@{Config=$Config;ProjectPath=$Plan.ProjectPath;InstanceId=$state.instanceId;Executable=$Plan.Executable;Arguments=$manifest.command.arguments;Readiness=$manifest.readiness;Owner=$owner} | ConvertTo-Json -Depth 20))
                 $process = Start-SgDetachedProcess (Resolve-SgPowerShellExecutable) @('-NoProfile','-NonInteractive','-File',('"'+(Join-Path $PSScriptRoot 'ShipGlows.BackendSupervisor.ps1')+'"'),'-PayloadPath',('"'+$payload+'"')) $Plan.ProjectPath (Join-Path $directory 'stdout.log') (Join-Path $directory 'stderr.log') @{}
+                # The supervisor ends with its whole Job; it proves its own membership before using this name.
+                [IO.File]::WriteAllText((Join-Path $directory 'job-name'), [string]$process.JobName)
                 $snapshot = Get-SgProcessSnapshot $process.Id
                 if (-not $snapshot) { throw 'Backend supervisor exited during startup.' }
                 $state.process = [pscustomobject]@{pid=$process.Id;startTimeUtc=$snapshot.StartTimeUtc;executablePath=$snapshot.ExecutablePath;commandSignature=$process.CommandSignature;jobName=$process.JobName}

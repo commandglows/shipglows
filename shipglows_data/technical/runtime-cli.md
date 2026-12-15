@@ -1,7 +1,7 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.58.0"
+artifact_version: "1.59.0"
 project: ShipGlows
 created: "2026-05-01"
 updated: "2026-12-15"
@@ -47,6 +47,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "2026-12-15: the shipglows_app/app windows session kept backend.status=ready after its BackendSupervisor exited silently, leaving the runner --in-doppler and src/main.ts orphaned in the Job. The supervisor read the surface-level session copy, trusted one negative identity sample and killed only its child's tree; it now uses per-target live sessions with three consecutive confirmations, records its cause and status, and terminates its whole Job; proof tests/windows/devserver-backend-supervision.ps1."
   - "2026-12-15: s restart of shipglows_app/app refused its changed local backend (fingerprint drift, old backend still on port 3210). Initialize-SgBackend now replaces a verified own backend (identity, jobName, listener in that Job or in its tree; the real tree was broken by an exited doppler run) and still refuses any other port holder; proof tests/windows/devserver-backend-recipe-restart.ps1."
   - "2026-10-24: a commandglows_app profile session hid its VM service and DevTools URIs in flutter-launch while s status announced empty logs; the supervisor now records them and s status points to the live flutter.*.log files."
   - "2026-12-09: Added tools/shipglows_seo_audit.py (cli/shipglows-seo-audit.sh, MCP web.seo_audit_page & web.seo_audit_site) for deterministic read-only technical SEO & AEO audits compatible with free plans."
@@ -171,7 +172,18 @@ migrates a surface. Focused proof: `tests/windows/devserver-multi-target.ps1`.
 
 `ShipGlows.BackendSupervisor.ps1` owns the declared local command within the detached
 Windows Job and checks readiness after the application is attached. Loss of local
-readiness stops the application and records an error. Remote checks never launch
+readiness stops the application and records an error. Application liveness comes
+from the surface's per-target sessions (`Get-SgLiveSessions`), never from the
+surface-level mirror, and the backend is released only after three consecutive
+negative observations (no live target, instance no longer recorded, launcher gone
+before registration). Every supervisor exit writes its cause to the launch
+`stderr.log`, records `backend.status` (`stopped`, or `error` with the session
+error after loss or 30 consecutive failed checks), then terminates the whole Job
+whose name `Initialize-SgBackend` writes to `backend-launch\<instanceId>\job-name`,
+after proving its own membership (`Test-SgProcessInManagedJob`); without that proof
+it falls back to killing its child's tree. `Process.Kill($true)` alone misses
+descendants whose intermediate (`doppler run`) exited. Proof:
+`tests/windows/devserver-backend-supervision.ps1`. Remote checks never launch
 or stop the external backend. The confirmation that follows a successful start
 (`Wait-SgBackendReady`) probes again until the manifest `timeoutSeconds`, allowing
 answers up to 8 s each, so a slow network or a short Wi-Fi reconnection at sign-in
