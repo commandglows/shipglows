@@ -30,6 +30,7 @@ from cli.environment.mise_backend import (  # noqa: E402
 )
 
 
+ISOLATION_HANG_GUARD_SECONDS = 120
 LOCK_CHECKSUM = "f" * 64  # Synthetic fixture evidence; never reported as an official Node checksum.
 
 
@@ -185,7 +186,10 @@ with tempfile.TemporaryDirectory() as directory:
                 ),
                 project,
                 {"MISE_SAFE": "1"},
-                5,
+                # Hang guard only: this request proves environment isolation,
+                # and timeout handling is proved by the FakeRunner case below.
+                # A cold Python child on a loaded Windows host has exceeded 5 s.
+                ISOLATION_HANG_GUARD_SECONDS,
             )
         )
     finally:
@@ -197,7 +201,7 @@ with tempfile.TemporaryDirectory() as directory:
             os.environ.pop("SHIPGLOWS_SECRET_CANARY", None)
         else:
             os.environ["SHIPGLOWS_SECRET_CANARY"] = inherited_secret_canary
-    assert isolation_result.returncode == 0 and not isolation_result.timed_out
+    assert isolation_result.returncode == 0 and not isolation_result.timed_out, isolation_result
     child_lines = isolation_result.stdout.splitlines()
     assert json.loads(child_lines[0]) == {"MISE_SAFE": "1"}
     assert child_lines[1] == os.environ.get("PATH", "")

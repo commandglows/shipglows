@@ -28,17 +28,21 @@ try {
             } | Out-Null
         } $Config $Project
         Set-Content -LiteralPath $Ready -Value $reservation.Token
-        $deadline = [DateTime]::UtcNow.AddSeconds(45)
+        # Hang guard only: the parent resumes as soon as its assertions are done.
+        $deadline = [DateTime]::UtcNow.AddSeconds(300)
         while (-not (Test-Path -LiteralPath $Resume)) {
             if ([DateTime]::UtcNow -gt $deadline) { throw 'Fixture setup wait timed out.' }
             Start-Sleep -Milliseconds 100
         }
         Set-SgReservationState $Config $Project $reservation.Token 'starting'
     } -ArgumentList $modulePath,$config,$project,$ready,$resume
-    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    # The job is a fresh PowerShell process that imports the whole module before it
+    # reserves; on a loaded host that alone has exceeded 30 s. Wait for its readiness
+    # signal while the job is alive; the deadline is only a hang guard.
+    $readyWatch = [Diagnostics.Stopwatch]::StartNew()
     while (-not (Test-Path -LiteralPath $ready)) {
-        if ($job.State -eq 'Failed') { Receive-Job $job -ErrorAction Stop }
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'Fixture reservation was not ready.' }
+        if ($job.State -in @('Failed','Completed','Stopped')) { Receive-Job $job -ErrorAction Stop; throw "Fixture reservation job ended ($($job.State)) before it was ready." }
+        if ($readyWatch.Elapsed.TotalSeconds -gt 240) { throw "Fixture reservation was not ready after $([int]$readyWatch.Elapsed.TotalSeconds) s (job $($job.State))." }
         Start-Sleep -Milliseconds 100
     }
     $token = (Get-Content -LiteralPath $ready -Raw).Trim()
@@ -49,7 +53,7 @@ try {
     $session = Get-SgEntrySession @((Read-SgRegistry $config).projects)[0] 'web-server'
     if ($session.reservationToken -ne $token) { throw 'Another target erased the active installation reservation.' }
     Set-Content -LiteralPath $resume -Value 'continue'
-    $job | Wait-Job -Timeout 15 | Out-Null
+    $job | Wait-Job -Timeout 120 | Out-Null
     if ($job.State -ne 'Completed') { Receive-Job $job -ErrorAction Stop; throw 'Installation could not commit its reservation.' }
     Receive-Job $job -ErrorAction Stop
     # With the owner gone, the expired reservation becomes reclaimable.

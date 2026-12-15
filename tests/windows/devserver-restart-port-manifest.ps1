@@ -34,10 +34,30 @@ try {
     $port = New-FreePort
     $held = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port); $held.Start(); $listeners.Add($held)
     & $module { $script:SgPortReleaseTimeoutMs = 700 }
-    $sw.Restart()
-    $stillHeld = & $module { param($p) Wait-SgPortReleased $p } $port
-    if ($stillHeld) { throw 'A port still held by a listener was reported released.' }
-    if ($sw.ElapsedMilliseconds -lt 600 -or $sw.ElapsedMilliseconds -gt 4000) { throw "The port wait was not bounded by its timeout ($($sw.ElapsedMilliseconds) ms)." }
+    # One availability probe (excluded ranges, Get-NetTCPConnection, loopback connect, bind)
+    # has taken seconds on a loaded host, so wall time alone cannot prove the bound. Record
+    # each probe instead: none may start once the deadline has passed and the wait must
+    # return as soon as the first probe ending past the deadline still finds the port held.
+    $probeTrace = & $module {
+        param($p)
+        $realProbe = ${function:Test-SgPortAllocatable}
+        $probes = New-Object System.Collections.Generic.List[object]
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Set-Item -Path Function:\script:Test-SgPortAllocatable -Value { param([int]$Port) $start = $clock.Elapsed.TotalMilliseconds; $result = & $realProbe $Port; $probes.Add([pscustomobject]@{ Start = $start; End = $clock.Elapsed.TotalMilliseconds; Result = [bool]$result }); return $result }.GetNewClosure()
+        try { $released = Wait-SgPortReleased $p }
+        finally { Set-Item -Path Function:\script:Test-SgPortAllocatable -Value $realProbe }
+        [pscustomobject]@{ Released = $released; Returned = $clock.Elapsed.TotalMilliseconds; Probes = $probes.ToArray(); TimeoutMs = $script:SgPortReleaseTimeoutMs; IntervalMs = $script:SgPortReleaseIntervalMs }
+    } $port
+    $traceText = @($probeTrace.Probes | ForEach-Object { '{0:N0}-{1:N0}' -f $_.Start, $_.End }) -join ','
+    if ($probeTrace.Released -or @($probeTrace.Probes | Where-Object Result).Count) { throw 'A port still held by a listener was reported released.' }
+    if ($probeTrace.Returned -lt $probeTrace.TimeoutMs - 100) { throw "The port wait gave up before its timeout ($([int]$probeTrace.Returned) ms; probes $traceText)." }
+    # The recorder clock starts just before the wait's own deadline clock: allow that skew.
+    $pastDeadline = $probeTrace.TimeoutMs + 50
+    $lastProbe = @($probeTrace.Probes)[-1]
+    if ($lastProbe.End -lt $probeTrace.TimeoutMs) { throw "The port wait returned before a probe observed its timeout (probes $traceText ms)." }
+    if (@($probeTrace.Probes | Where-Object { $_.End -ge $pastDeadline }).Count -gt 1) { throw "The port wait kept probing after a probe observed its timeout (probes $traceText ms)." }
+    if (@($probeTrace.Probes | Where-Object { $_.Start -ge $pastDeadline }).Count -gt 1) { throw "The port wait started more than one probe after its timeout (probes $traceText ms)." }
+    if ($probeTrace.Returned - $lastProbe.End -gt 1000) { throw "The port wait did not return after its last probe ($([int]$probeTrace.Returned) ms; probes $traceText)." }
 
     $runtime = Join-Path $fixture 'runtime'; $one = Join-Path $fixture 'one'
     New-Item -ItemType Directory -Path $runtime,$one -Force | Out-Null
