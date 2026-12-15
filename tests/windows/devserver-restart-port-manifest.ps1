@@ -75,6 +75,17 @@ try {
     & $module { $script:SgPortReleaseTimeoutMs = 10000 }
 
     # --- 2. Manifest read ---
+    # Delayed writers run on in-process threads: a Start-Job is a fresh PowerShell process whose
+    # start alone exceeded the 2.5 s read window on a loaded host, so the file was never completed in time.
+    if (-not ('SgDelayedFileAction' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Threading.Tasks;
+public static class SgDelayedFileAction {
+    public static Task WriteLater(string path, string text, int delayMs) { return Task.Run(async () => { await Task.Delay(delayMs); File.WriteAllText(path, text); }); }
+    public static Task DisposeLater(IDisposable handle, int delayMs) { return Task.Run(async () => { await Task.Delay(delayMs); handle.Dispose(); }); }
+}
+'@
+    }
     & $module { $script:SgManifestReadTimeoutMs = 2500 }
     $manifestPath = Join-Path $fixture 'manifest.json'
     $valid = '{"manifest_version":3,"name":"ext","version":"1.0.0"}'
@@ -88,22 +99,22 @@ try {
     } finally { $writer.Dispose() }
 
     # Exclusive lock released after ~800 ms: the read retries and succeeds.
-    $locker = Start-Job { param($f) $s=[IO.File]::Open($f,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None); Start-Sleep -Milliseconds 800; $s.Dispose() } -ArgumentList $manifestPath
-    Start-Sleep -Milliseconds 300
+    $lock = [IO.File]::Open($manifestPath,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    $locker = [SgDelayedFileAction]::DisposeLater($lock, 800)
     $manifest = & $module { param($f) Read-SgBrowserExtensionManifest $f } $manifestPath
-    $locker | Wait-Job | Remove-Job -Force
+    [void]$locker.Wait(60000)
     if ($manifest.version -ne '1.0.0') { throw 'A locked manifest was not retried until released.' }
 
     # Empty then truncated JSON completed ~700 ms later: the read retries and succeeds.
     Set-Content -LiteralPath $manifestPath -Value '{"manifest_version":3,"na' -Encoding UTF8 -NoNewline
-    $completer = Start-Job { param($f,$v) Start-Sleep -Milliseconds 700; Set-Content -LiteralPath $f -Value $v -Encoding UTF8 -NoNewline } -ArgumentList $manifestPath,$valid
+    $completer = [SgDelayedFileAction]::WriteLater($manifestPath, $valid, 700)
     $manifest = & $module { param($f) Read-SgBrowserExtensionManifest $f } $manifestPath
-    $completer | Wait-Job | Remove-Job -Force
+    [void]$completer.Wait(60000)
     if ($manifest.name -ne 'ext') { throw 'A truncated manifest was not retried until complete.' }
     Set-Content -LiteralPath $manifestPath -Value '' -Encoding UTF8 -NoNewline
-    $completer = Start-Job { param($f,$v) Start-Sleep -Milliseconds 700; Set-Content -LiteralPath $f -Value $v -Encoding UTF8 -NoNewline } -ArgumentList $manifestPath,$valid
+    $completer = [SgDelayedFileAction]::WriteLater($manifestPath, $valid, 700)
     $manifest = & $module { param($f) Read-SgBrowserExtensionManifest $f } $manifestPath
-    $completer | Wait-Job | Remove-Job -Force
+    [void]$completer.Wait(60000)
     if ($manifest.name -ne 'ext') { throw 'An empty manifest was not retried until written.' }
 
     # Still invalid after the delay: reported as invalid; existing checks keep working.
