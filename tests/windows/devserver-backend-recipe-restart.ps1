@@ -27,6 +27,11 @@ function Wait-Listening([int]$Port) {
     while ((Test-SgPortAvailable $Port) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
     if (Test-SgPortAvailable $Port) { throw "Fixture listener on port $Port did not start." }
 }
+function Wait-SgTestPortFree([int]$Port) {
+    $deadline=[DateTime]::UtcNow.AddSeconds(15)
+    while (-not (Test-SgPortAvailable $Port) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+    if (-not (Test-SgPortAvailable $Port)) { throw "Fixture port $Port was not released." }
+}
 try {
     New-Item -ItemType Directory -Path $surface,$runtime,(Join-Path $runtime 'logs') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $surface 'package.json') -Value '{"devDependencies":{"vite":"latest"},"scripts":{"dev":"vite"}}'
@@ -91,6 +96,34 @@ try {
     $jobless=$forged | Select-Object *; $jobless.process=$forged.process | Select-Object pid,startTimeUtc,executablePath,commandSignature
     Assert-Throws { & $module {param($Config,$Plan,$Existing) Initialize-SgBackend $Config $Plan $Existing} $config $plan $jobless } 'port is occupied'
     if ($unknown.HasExited -or $decoy.HasExited) { throw 'Refused backend replacement killed an unverified process.' }
+    foreach ($process in $strangers) { if (-not $process.HasExited) { $process.Kill($true) } }
+    Wait-SgTestPortFree $backendPort
+
+    # 4. A backend whose launcher re-executes itself (runner -> doppler run -> runner): an intermediate process
+    #    exits, so the listener no longer descends from the supervisor, yet it still belongs to the recorded
+    #    Windows Job. That listener is the surface's own backend and is relaunched on a recipe change.
+    Set-Content -LiteralPath (Join-Path $surface 'backend.py') -Value @'
+import subprocess, sys, time
+if sys.argv[1] == 'middle':
+    subprocess.Popen([sys.executable, '-m', 'http.server', sys.argv[2], '--bind', '127.0.0.1'])
+    time.sleep(20)
+    sys.exit(0)
+subprocess.Popen([sys.executable, __file__, 'middle', sys.argv[1]]).wait()
+while True:
+    time.sleep(1)
+'@
+    $local.command.arguments=@('backend.py',[string]$backendPort); $local.dependencies=@('package.json','backend.py'); Write-Manifest $local
+    $running=Start-SgProject $config $surface
+    if ($running.status -ne 'running') { throw 'Re-executing backend fixture did not start.' }
+    # The intermediate exits after launch-time ownership was proved through the intact tree.
+    $deadline=[DateTime]::UtcNow.AddSeconds(60)
+    while ((& $module {param($Process,$Port) Test-SgBackendListenerOwned $Process $Port} $running.backend.process $backendPort) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Seconds 1 }
+    if (& $module {param($Process,$Port) Test-SgBackendListenerOwned $Process $Port} $running.backend.process $backendPort) { throw 'Fixture listener still descends from the supervisor; the exited-intermediate case is not reproduced.' }
+    if (-not (& $module {param($Readiness) Test-SgBackendReady $Readiness} $local.readiness)) { throw 'Re-executing backend fixture stopped serving after its intermediate exited.' }
+    Add-Content -LiteralPath (Join-Path $surface 'backend.py') -Value '# recipe change'
+    $relaunched=Start-SgProject $config $surface -Restart
+    if ($relaunched.status -ne 'running' -or $relaunched.backend.instanceId -eq $running.backend.instanceId) { throw 'A Job-owned backend with an exited intermediate process was not relaunched.' }
+    if (& $module {param($Process) Test-SgProcessIdentity $Process} $running.backend.process) { throw 'Previous Job-owned backend survived its replacement.' }
     Write-Host 'Backend recipe change: verified relaunch on restart, unknown and foreign port holders refused: OK'
 } catch { $bodyError=$_ } finally {
     foreach ($process in $strangers) { if (-not $process.HasExited) { $process.Kill($true) }; $process.Dispose() }

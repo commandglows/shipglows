@@ -125,11 +125,45 @@ function Test-SgBackendListenerOwned($Process, [int]$Port) {
     return $true
 }
 
-# Only the backend this surface recorded may be replaced: its supervisor identity, its managed Windows Job
-# and a process tree that owns every listener on the port. Anything else holding the port is never stopped.
+# A process enters a Windows Job only by being started inside it: membership of the recorded job proves the
+# process belongs to that backend even after an intermediate launcher (doppler run, a re-executing runner) exits.
+function Test-SgProcessInManagedJob([string]$JobName, [int]$ProcessId) {
+    if ($JobName -notmatch '^Local\\ShipGlows-[a-f0-9]{32}$' -or $ProcessId -le 0) { return $false }
+    if (-not ('ShipGlowsJobMembership' -as [type])) {
+        Add-Type -Language CSharp -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ShipGlowsJobMembership {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr OpenJobObject(uint access, bool inherit, string name);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    public static bool Contains(string name, int processId) {
+        IntPtr job = OpenJobObject(0x0004, false, name);
+        if (job == IntPtr.Zero) return false;
+        try {
+            IntPtr process = OpenProcess(0x1000, false, processId);
+            if (process == IntPtr.Zero) return false;
+            try { bool member; return IsProcessInJob(process, job, out member) && member; } finally { CloseHandle(process); }
+        } finally { CloseHandle(job); }
+    }
+}
+'@
+    }
+    return [ShipGlowsJobMembership]::Contains($JobName, $ProcessId)
+}
+
+# Only the backend this surface recorded may be replaced: its verified process identity, its managed Windows Job,
+# and every listener on the port either inside that Job or descending from the recorded process. Anything else
+# holding the port is never stopped.
 function Test-SgBackendReplaceable($Existing, [int]$Port) {
     if ($null -eq $Existing -or $Existing.mode -ne 'local' -or -not $Existing.process) { return $false }
     if (-not $Existing.process.PSObject.Properties['jobName'] -or [string]$Existing.process.jobName -notmatch '^Local\\ShipGlows-[a-f0-9]{32}$') { return $false }
+    if (-not (Test-SgProcessIdentity $Existing.process)) { return $false }
+    $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)
+    if ($listeners.Count -eq 0) { return $false }
+    $outsideJob = @($listeners | Where-Object { -not (Test-SgProcessInManagedJob ([string]$Existing.process.jobName) $_) })
+    if ($outsideJob.Count -eq 0) { return $true }
     return Test-SgBackendListenerOwned $Existing.process $Port
 }
 

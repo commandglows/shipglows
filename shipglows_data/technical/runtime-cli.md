@@ -47,7 +47,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
-  - "2026-12-15: s restart of shipglows_app/app refused its changed local backend (fingerprint drift, old backend still on port 3210). Initialize-SgBackend now replaces a verified own backend (identity, jobName, listener tree) and still refuses any other port holder; proof tests/windows/devserver-backend-recipe-restart.ps1."
+  - "2026-12-15: s restart of shipglows_app/app refused its changed local backend (fingerprint drift, old backend still on port 3210). Initialize-SgBackend now replaces a verified own backend (identity, jobName, listener in that Job or in its tree; the real tree was broken by an exited doppler run) and still refuses any other port holder; proof tests/windows/devserver-backend-recipe-restart.ps1."
   - "2026-10-24: a commandglows_app profile session hid its VM service and DevTools URIs in flutter-launch while s status announced empty logs; the supervisor now records them and s status points to the live flutter.*.log files."
   - "2026-12-09: Added tools/shipglows_seo_audit.py (cli/shipglows-seo-audit.sh, MCP web.seo_audit_page & web.seo_audit_site) for deterministic read-only technical SEO & AEO audits compatible with free plans."
   - "Windows runtime transaction replay 2026-09-02: payload-backed files are staged before activation, native launchers are generated inside the protected action, and the manifest commits only after every declared generated output exists."
@@ -184,8 +184,10 @@ executable contents/path. PowerShell 7.5+ registry reads retain timestamp string
 preserve reservation and process identity comparisons across host versions.
 
 A changed fingerprint relaunches the local backend when its port is held by the
-surface's own recorded backend (`Test-SgBackendReplaceable`: supervisor identity, a
-valid `jobName`, and every port listener descending from the supervisor). The old
+surface's own recorded backend (`Test-SgBackendReplaceable`: recorded process identity,
+a valid `jobName`, and every port listener inside that Windows Job (`IsProcessInJob`) or
+descending from the recorded process; Job membership survives an exited intermediate
+launcher such as `doppler run`). The old
 backend is stopped, the port must be released within 15 s, the new one starts with
 the new fingerprint and the operator is told the backend was relaunched because its
 recipe changed. Any other port holder keeps the refusal and is never stopped, and

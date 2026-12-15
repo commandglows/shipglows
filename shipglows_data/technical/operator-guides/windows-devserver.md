@@ -23,7 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
-  - "Le 2026-12-15 vers 01:40, `s restart` de shipglows_app/app a refusé de relancer son backend local (« Backend port is occupied by an unverified or different backend ») : `scripts/start-local-runner.mjs` avait changé depuis le lancement, donc l'empreinte aussi, et l'ancien backend tenait encore le port 3210. Un restart relance désormais ce backend lui-même quand il est vérifié comme celui de la surface ; preuve `tests/windows/devserver-backend-recipe-restart.ps1`."
+  - "Le 2026-12-15 vers 01:40, `s restart` de shipglows_app/app a refusé de relancer son backend local (« Backend port is occupied by an unverified or different backend ») : `scripts/start-local-runner.mjs` avait changé depuis le lancement, donc l'empreinte aussi, et l'ancien backend tenait encore le port 3210. L'arbre de processus y était rompu (le `doppler run` intermédiaire terminé) : un restart relance désormais ce backend lui-même quand il est vérifié comme celui de la surface, l'appartenance du listener au Job enregistré faisant foi ; preuve `tests/windows/devserver-backend-recipe-restart.ps1`."
   - "Le 2026-12-05 (commit ef4a1879), le DevServer Windows gère les serveurs Node simples (Express, Fastify…) déclarés via un bloc `server` dans `.shipglows.node.json` (`script` + `readiness` HTTP, priorité du `PORT` attribué et couverture `tests/windows/devserver-node-server.ps1`)."
   - "Le 2026-11-07 sur claiire, `s start -FlutterDevice android` a échoué une fois (« Flutter could not enumerate Android devices ») alors que l'émulateur tournait, puis a réussi sans autre changement. La cause reste inconnue, car le message confondait dépassement de temps et code de sortie. `flutter devices --machine` a pris 17 s puis 8,7 s sur le poste chargé, contre 0,1 s pour `adb devices` ; le choix de l'appareil passe depuis par adb, et l'échec de Flutter dit ce qui s'est passé."
   - "Le 2026-11-06, un `s restart` de claiire/app a échoué après l'arrêt de la session (« Registry lock stayed busy for 15 s ») : un `s status` d'une autre session tenait le verrou depuis 34 s, pendant un `s update` qui chargeait le poste. L'app est restée arrêtée. La cause de cette tenue longue n'a pas été établie (0,5 à 4 s mesurées ensuite) ; le démarrage attend désormais 120 s."
@@ -163,8 +163,10 @@ en erreur ; l'arrêt explicite de l'application reste disponible.
 Quand la recette, une dépendance déclarée ou l'exécutable change, l'empreinte change :
 `s start` ou `s restart` relance alors le backend local lui-même, à condition que le
 processus qui tient le port soit vérifié comme le backend de cette surface (identité
-du superviseur enregistrée, Job Windows `jobName` du registre, et chaque processus à
-l'écoute sur le port descendant de ce superviseur). L'ancien backend est arrêté, la
+du processus enregistré, Job Windows `jobName` du registre, et chaque processus à
+l'écoute sur le port membre de ce Job ou descendant du processus enregistré). L'appartenance
+au Job reste valable quand un lanceur intermédiaire s'est terminé (`doppler run`, runner
+qui se relance lui-même), cas où l'arbre de processus est rompu. L'ancien backend est arrêté, la
 CLI attend la libération du port (15 s au plus), lance le nouveau avec la nouvelle
 empreinte et annonce « Local backend relaunched because its recipe or dependencies
 changed ». La cible, le mode et l'environnement de la session sont conservés. Si le
