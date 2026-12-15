@@ -124,6 +124,18 @@ Note: **GitHub is excluded** from the default social profile pack unless a proje
 | `youtube-thumb` | `1280×720` (16:9) | Max 3–5 words, high contrast; keep bottom-right timestamp corner clear |
 | `carousel-slide` | `1080×1350` (4:5) | Numbered slide series (`slide-01`..`slide-NN`) |
 
+### Product explainer — software posts and carousels
+
+Default for a request to demonstrate or promote software features unless the brief specifies a different creative direction. A single card works as a standalone post, and several cards can form a carousel.
+
+1. Match one verified benefit to one useful action and a real, anonymized project screenshot in the target language. If missing, acquire a clean capture within scope or identify the exact screen needed. Never synthesize UI or reuse another project's screenshot.
+2. Compose a portrait 1080 × 1350 PNG. Use a small brand signature, a short benefit headline (about 100 px, two lines), one concrete sentence (about 53 px, two lines) and a large close-up below it. Shorten text before shrinking type. Keep every card independent, without required numbering, cover, CTA or side notes.
+3. Crop the actual control or list. For a grid or Focus view, preserve pane positions and magnify headers as needed. For a shortcut, pair large key names with the matching settings crop. Product evidence stays intact, with any annotation outside the UI. Match the project's own palette, fonts and mark.
+4. Inspect the exported PNG at 320 × 400 and 360 × 450. At 320 px aim for a 30 px title and 16 px explanation. The action and result must be clear without reading tiny webpage content. Check each locale for clipping and correct the crop. Keep separate landscape designs for desktop when useful.
+5. In ContentGlows use Carousel Studio's Product explainer and the `carousel-deck` skill for capture selection, framing and PNG preview. Keep source IDs and crop settings with the draft. Export PNGs for individual posts or a swipe series. Only produce a PDF on request.
+
+Validated example in the CommunityGlows repository, commit `bf06f971`, under `shipglows_data/marketing/assets/campaigns/2026-12-product-explainers/portrait/`. The example is optional visual guidance and supplies no assets to other projects.
+
 ### Pack 3 — Stores & Launch Directories (`stores/`)
 
 - **Google Play:** icon `512×512`, feature graphic `1024×500`, phone/tablet screenshots.

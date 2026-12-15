@@ -39,6 +39,8 @@ Route visual identity to `sg-design identity`, visual marketing/social assets (`
 
 Owned modes and handoff detail: `references/marketing-mode-routing.md#mission-ownership-handoffs`.
 
+For software promotion through product visuals, pass one verified benefit, the action that demonstrates it and the matching screenshot to `sg-design assets campaign`. Use the mobile product explainer recipe in `skills/references/marketing-assets-contract.md`.
+
 ## Mode Detection
 
 Before parsing an explicit invocation, load `$SHIPGLOWS_ROOT/skills/references/skill-invocation-preflight.md`; invalid or ambiguous preflight never activates this skill.

@@ -53,6 +53,10 @@ Load `$SHIPGLOWS_ROOT/skills/references/marketing-assets-contract.md` alongside 
 - `stores`: generate or refresh store/directory visual packs under `stores/`.
 - `video`: author FR/EN scripts, storyboards, `.srt` captions, thumbnails, and register LFS-tracked video exports under `videos/`.
 
+## Software product explainers
+
+For software promotion, feature explainers and screenshot-led posts, use the product explainer recipe in the shared marketing assets contract. Use `campaign` for posts and carousels. Apply the requested surface dimensions for store listings. Treat a validated mobile composition as the reference for the next generation.
+
 ## Execution Workflow
 
 1. **Theme & Truth Preflight (Mandatory):**
