@@ -125,6 +125,23 @@ function Test-SgBackendListenerOwned($Process, [int]$Port) {
     return $true
 }
 
+# Only the backend this surface recorded may be replaced: its supervisor identity, its managed Windows Job
+# and a process tree that owns every listener on the port. Anything else holding the port is never stopped.
+function Test-SgBackendReplaceable($Existing, [int]$Port) {
+    if ($null -eq $Existing -or $Existing.mode -ne 'local' -or -not $Existing.process) { return $false }
+    if (-not $Existing.process.PSObject.Properties['jobName'] -or [string]$Existing.process.jobName -notmatch '^Local\\ShipGlows-[a-f0-9]{32}$') { return $false }
+    return Test-SgBackendListenerOwned $Existing.process $Port
+}
+
+function Wait-SgBackendPortReleased([int]$Port, [double]$TimeoutSeconds = 15) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while (-not (Test-SgPortAvailable $Port)) {
+        if ([DateTime]::UtcNow -ge $deadline) { return $false }
+        Start-Sleep -Milliseconds 200
+    }
+    return $true
+}
+
 function Get-SgProjectBackendMutexName([object]$Config, [string]$ProjectPath) {
     return 'Local\ShipGlowsBackend-' + (Get-SgBackendDigest ($Config.RegistryPath + $ProjectPath.ToLowerInvariant()))
 }
@@ -141,14 +158,22 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
     $manifest = $Plan.Manifest
     $state = [pscustomobject]@{ mode=$manifest.mode; provider=$manifest.provider; fingerprint=$Plan.Fingerprint; status='ready'; checkedAtUtc=$null; instanceId=[guid]::NewGuid().ToString('N'); process=$null }
     if ($manifest.mode -eq 'none') { $state.status='not-required'; $state.checkedAtUtc=[DateTime]::UtcNow.ToString('o'); return $state }
-    $created = $false
+    $created = $false; $replaced = $false
     try {
         if ($manifest.mode -eq 'local') {
             if ($Existing -and $Existing.fingerprint -eq $Plan.Fingerprint -and $Existing.process -and (Test-SgProcessIdentity $Existing.process)) {
                 $state = $Existing
             } else {
                 $uri = [uri]$manifest.readiness.url
-                if (-not (Test-SgPortAvailable $uri.Port)) { throw 'Backend port is occupied by an unverified or different backend; existing session preserved.' }
+                if (-not (Test-SgPortAvailable $uri.Port)) {
+                    # The fingerprint differs (recipe, dependency or executable changed): relaunch only this
+                    # surface's own verified backend, after its port is free.
+                    if (($Existing -and $Existing.fingerprint -eq $Plan.Fingerprint) -or -not (Test-SgBackendReplaceable $Existing $uri.Port)) { throw 'Backend port is occupied by an unverified or different backend; existing session preserved.' }
+                    Write-SgInfo "The local backend recipe or its dependencies changed; stopping the previous backend on port $($uri.Port) to relaunch it."
+                    Stop-SgBackend $Existing
+                    $replaced = $true
+                    if (-not (Wait-SgBackendPortReleased $uri.Port)) { throw "Backend port $($uri.Port) was not released after the previous backend stopped." }
+                }
                 $directory = Join-Path $Config.RuntimeDirectory ("backend-launch\" + $state.instanceId)
                 Ensure-SgDirectory $directory
                 $payload = Join-Path $directory 'launch.json'
@@ -168,12 +193,18 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
             if ($state.process -and -not (Test-SgProcessIdentity $state.process)) { throw 'Backend exited before readiness; application session preserved.' }
             if (Test-SgBackendReady $manifest.readiness) {
                 if ($state.process -and -not (Test-SgBackendListenerOwned $state.process ([uri]$manifest.readiness.url).Port)) { throw 'Backend listener ownership is unverified; existing session preserved.' }
-                $state.status='ready'; $state.checkedAtUtc=[DateTime]::UtcNow.ToString('o'); return $state
+                $state.status='ready'; $state.checkedAtUtc=[DateTime]::UtcNow.ToString('o')
+                if ($replaced) { Write-SgInfo "Local backend relaunched because its recipe or dependencies changed (port $(([uri]$manifest.readiness.url).Port))." }
+                return $state
             }
             Start-Sleep -Milliseconds 200
         } while ([DateTime]::UtcNow -lt $deadline)
         throw 'Backend readiness failed; application session preserved.'
-    } catch { if ($created) { Stop-SgBackend $state }; throw }
+    } catch {
+        if ($created) { Stop-SgBackend $state }
+        if ($replaced) { throw "The previous backend was stopped because its recipe changed, but the new backend did not start: $($_.Exception.Message)" }
+        throw
+    }
 }
 
 # A start or restart may already have stopped the session it replaces: a busy registry then delays
@@ -309,15 +340,16 @@ function Start-SgProjectSingle([object]$Config, [string]$ProjectPath, [int]$Requ
         if ($existing -and -not (Test-SgProjectCatalogEntry $existing)) { throw 'Project surface no longer matches its registered manifest; backend was not launched.' }
         if ($existing -and $existing.PSObject.Properties['backend']) { $oldBackend=$existing.backend }
         $plan = Read-SgBackendManifest $path
-        $backend = Initialize-SgBackend $Config $plan $oldBackend
         # The targets of one surface share its backend: a changed backend restarts the requested target only
-        # when no other target still runs on the previous one.
+        # when no other target still runs on the previous one. This is decided before the previous backend
+        # can be replaced.
         $liveTargets = @(if ($existing) { Get-SgLiveSessions $existing | ForEach-Object { [string]$_.target } })
-        if ($liveTargets.Count -gt 0 -and (-not $oldBackend -or $oldBackend.fingerprint -ne $backend.fingerprint)) {
+        if ($liveTargets.Count -gt 0 -and (-not $oldBackend -or $oldBackend.fingerprint -ne $plan.Fingerprint)) {
             $others = @($liveTargets | Where-Object { $_ -ne $target })
             if ($others.Count -gt 0) { throw "The backend configuration changed while the $($others -join ', ') target(s) run on the previous backend. Run s stop -ProjectPath `"$path`", then start again." }
             $Restart=$true
         }
+        $backend = Initialize-SgBackend $Config $plan $oldBackend
         # A local backend's supervisor watches the application state, so its launch stays ordered with that
         # supervisor under the project lock. Other backends release it and let targets start side by side.
         if ($backend.mode -ne 'local') { $mutex.ReleaseMutex(); $locked = $false }

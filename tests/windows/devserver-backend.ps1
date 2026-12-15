@@ -96,8 +96,10 @@ try {
     Add-Content -LiteralPath (Join-Path $surface 'package.json') -Value ' '
     $planAfter=& $module {param($Path) Read-SgBackendManifest $Path} $surface
     if ($planBefore.Fingerprint -eq $planAfter.Fingerprint) { throw 'Dependency mutation did not invalidate backend fingerprint.' }
-    Assert-Throws { Start-SgProject $config $surface -Restart } 'port is occupied'
-    if (-not (& $module {param($Entry) Test-SgProcessIdentity $Entry} $running)) { throw 'Changed backend destroyed existing session.' }
+    # A changed recipe relaunches the verified backend; refusals are covered by devserver-backend-recipe-restart.ps1.
+    $previous=$running.backend
+    $running=Start-SgProject $config $surface -Restart
+    if ($running.status -ne 'running' -or $running.backend.instanceId -eq $previous.instanceId -or (& $module {param($Process) Test-SgProcessIdentity $Process} $previous.process)) { throw 'Changed backend recipe was not relaunched on restart.' }
 
     # Kill only the child HTTP server, leaving its supervisor to enforce the invariant.
     $children=@(Get-NetTCPConnection -State Listen -LocalPort $backendPort | Select-Object -ExpandProperty OwningProcess -Unique)
