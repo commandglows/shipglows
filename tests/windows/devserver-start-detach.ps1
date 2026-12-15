@@ -80,11 +80,20 @@ http.createServer((_request, response) => response.end('ready')).listen(port, '1
     $wmiReturnSeconds=$null
     $childLogSeconds=$null
     $readySeconds=$null
-    # Setup includes npm ci. Match the manager's readiness budget; the separate
-    # five-second return/stream-close assertions below still prove detachment.
-    $readyDeadline=(Get-Date).AddSeconds(90)
+    # The CLI reserves the port, runs npm ci (status stays 'reserved', no PID yet),
+    # then launches and waits for readiness. npm ci has no manager budget and, on a
+    # loaded host, a CLI still inside it has outlived a single 90 s deadline
+    # (measured 2026-12-15: ~3 s isolated, >70 s under concurrent load). Each phase
+    # gets its own hang guard: setup while the CLI is alive and still 'reserved',
+    # then the manager's own 300 s web readiness budget from the first non-reserved
+    # state. The five-second return/stream-close assertions below still prove detachment.
+    $setupGuardSeconds=300
+    $readinessBudgetSeconds=300
+    $readyDeadline=(Get-Date).AddSeconds($setupGuardSeconds)
+    $launchSeenSeconds=$null
     do {
         if(Test-Path -LiteralPath $registryPath -PathType Leaf){try{$entry=@((Get-Content -LiteralPath $registryPath -Raw|ConvertFrom-Json).projects)|Select-Object -First 1}catch{}}
+        if($entry-and$null-eq$launchSeenSeconds-and[string]$entry.status-notin@('','stopped','reserved')){$launchSeenSeconds=$clock.Elapsed.TotalSeconds;$readyDeadline=(Get-Date).AddSeconds($readinessBudgetSeconds)}
         if($entry-and[int]$entry.pid-gt0-and$null-eq$wmiReturnSeconds){$wmiReturnSeconds=$clock.Elapsed.TotalSeconds}
         if($entry-and$entry.logPath-and$null-eq$childLogSeconds-and(Test-Path -LiteralPath $entry.logPath -PathType Leaf)){try{if((Get-Content -LiteralPath $entry.logPath -Raw)-match'sg-detach-fixture'){$childLogSeconds=$clock.Elapsed.TotalSeconds}}catch{}}
         try{$response=Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port" -TimeoutSec 1;$httpReady=$response.StatusCode-eq200}catch{}
@@ -101,9 +110,13 @@ http.createServer((_request, response) => response.end('ready')).listen(port, '1
         $cliOutput=if($startProcess.HasExited-and$stdoutTask.IsCompleted){$stdoutTask.Result}else{''}
         $exitCode=if($startProcess.HasExited){$startProcess.ExitCode}else{-1}
         $registryStatus=if($entry-and$entry.PSObject.Properties['status']){[string]$entry.status}else{'missing'}
-        throw "Source CLI did not reach running/HTTP readiness (exited=$($startProcess.HasExited), exitCode=$exitCode, registryStatus=$registryStatus, setup=$setupTail, launch=$launchTail, stdout=$cliOutput, stderr=$cliError)."
+        throw "Source CLI did not reach running/HTTP readiness (elapsed=$([int]$clock.Elapsed.TotalSeconds)s, launchSeen=${launchSeenSeconds}s, exited=$($startProcess.HasExited), exitCode=$exitCode, registryStatus=$registryStatus, setup=$setupTail, launch=$launchTail, stdout=$cliOutput, stderr=$cliError)."
     }
-    $returned=$startProcess.WaitForExit(5000)
+    # After readiness the CLI still records the session and reports; on a loaded host that
+    # tail has outlived 5 s. Detachment is proved by the capture pipes closing within 5 s of
+    # the CLI's own exit: a detached server holding an inherited handle keeps them open forever.
+    $returned=$startProcess.WaitForExit(120000)
+    $cliExitSeconds=$clock.Elapsed.TotalSeconds
     $streamsClosed=[Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdoutTask,$stderrTask),5000)
     $clock.Stop()
     if(-not$returned-or-not$streamsClosed){
@@ -135,7 +148,8 @@ http.createServer((_request, response) => response.end('ready')).listen(port, '1
     try {
         $restartOut=$rejectedRestart.StandardOutput.ReadToEndAsync()
         $restartErr=$rejectedRestart.StandardError.ReadToEndAsync()
-        if (-not $rejectedRestart.WaitForExit(20000)) { throw 'Invalid backend restart did not return promptly.' }
+        # Hang guard: the property is rejection before any stop, checked below.
+        if (-not $rejectedRestart.WaitForExit(120000)) { $rejectedRestart.Kill($true); throw 'Invalid backend restart did not return.' }
         if ($rejectedRestart.ExitCode -eq 0 -or ($restartOut.Result+$restartErr.Result) -notmatch 'Backend declaration required') { throw 'CLI restart accepted an absent backend declaration.' }
         if (-not (Get-Process -Id ([int]$entry.pid) -ErrorAction SilentlyContinue) -or (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port" -TimeoutSec 3).StatusCode -ne 200) { throw 'CLI restart stopped the existing session before backend validation.' }
     } finally { $rejectedRestart.Dispose(); [IO.File]::WriteAllText($backendManifest,$savedManifest) }
@@ -169,8 +183,13 @@ http.createServer((_request, response) => response.end('ready')).listen(port, '1
         (Get-SgLaunchSpec 'C:\fixture' 'flutter-web' 3000 $false 'C:\profile' 'chrome' '' 'C:\launch' 'flutter-identity').FilePath
     }
     if($flutterShell-ne'C:\Program Files\PowerShell\7\pwsh.exe'){throw 'Flutter launch did not use the PS7-aware PowerShell resolver.'}
+    # A stop is a fresh CLI process (PowerShell start, module import, CIM-backed ownership
+    # probes, up to 8 s of extinction wait): it has exceeded 15 s on a loaded host. The
+    # property under test is the extinction proven below, so this is only a hang guard.
+    $stopClock=[Diagnostics.Stopwatch]::StartNew()
     $stopProcess=New-SgCliProcess 'stop' $false
-    if(-not$stopProcess.WaitForExit(15000)){$stopProcess.Kill();throw 'Managed stop timed out.'}
+    if(-not$stopProcess.WaitForExit(120000)){$stopProcess.Kill($true);throw 'Managed stop timed out.'}
+    $stopSeconds=$stopClock.Elapsed.TotalSeconds
     if($stopProcess.ExitCode-ne0){throw "Managed stop failed with exit code $($stopProcess.ExitCode)."}
     $stopProcess.Dispose()
     $extinctionDeadline=(Get-Date).AddSeconds(5)
@@ -184,15 +203,18 @@ http.createServer((_request, response) => response.end('ready')).listen(port, '1
     $stoppedEntry=@((Get-Content -LiteralPath $registryPath -Raw|ConvertFrom-Json).projects)|Select-Object -First 1
     if($stoppedEntry.status-ne'stopped'-or[int]$stoppedEntry.pid-ne0){throw 'Registry was not marked stopped after proven extinction.'}
     Remove-Module ShipGlows.DevServer -Force
-    Write-Host ("Windows DevServer detached npm-to-Node source CLI: OK wmi={0:N2}s child={1:N2}s ready={2:N2}s" -f $wmiReturnSeconds,$childLogSeconds,$readySeconds)
+    Write-Host ("Windows DevServer detached npm-to-Node source CLI: OK wmi={0:N2}s child={1:N2}s ready={2:N2}s cliExit={3:N2}s stop={4:N2}s" -f $wmiReturnSeconds,$childLogSeconds,$readySeconds,$cliExitSeconds,$stopSeconds)
 } finally {
     # Stop the initiating CLI before cleanup so a timed-out setup cannot create
     # a new detached process after the fixture's stop command has returned.
-    if($startProcess-and-not$startProcess.HasExited){$startProcess.Kill();[void]$startProcess.WaitForExit(5000)}
+    # The whole tree: a CLI killed inside npm ci must not leave its npm/node children behind.
+    if($startProcess-and-not$startProcess.HasExited){$startProcess.Kill($true);[void]$startProcess.WaitForExit(5000)}
     try {
         if($port-gt0-and(Test-Path -LiteralPath $surface -PathType Container)){
             $stopProcess=New-SgCliProcess 'stop' $false
-            if(-not$stopProcess.WaitForExit(10000)){$stopProcess.Kill()}
+            # Cleanup only: a stop killed half-way leaves the wrapper, its exit watcher and the
+            # detached listener running for good (seen 2026-12-15), so give it a long guard.
+            if(-not$stopProcess.WaitForExit(60000)){$stopProcess.Kill($true)}
             $stopProcess.Dispose()
         }
     } catch {}
