@@ -118,7 +118,7 @@ context priming -> `301-sg-context`; cross-project state -> `308-sg-status`; pau
 Pass original instruction, arguments, scope, authority, active language and explicit report mode
 to one owner and continue. Lifecycle words ("finish", "check", "ship") route to the earliest
 unresolved gate: open verification precedes closure or ship. Onboarding/first-success intent goes
-through `sg-development`. Before routing questions load `question-contract.md`; ask one numbered
+through `sg-development`. Before routing questions load `question-contract.md`; ask one
 question only for material operator-owned truth changing route or safety, never discoverable paths.
 
 ## Stop Conditions

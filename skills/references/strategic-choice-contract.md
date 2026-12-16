@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-13"
-updated: "2026-11-21"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: operator-facing-strategic-choices
@@ -44,6 +44,8 @@ Apply it to material choices in mutation plans, user questions, unfinished or bl
 
 ## Material Choice Shape
 
+Evaluate the criteria internally. Show only the practical difference and recommendation in one integrated T3 Code prompt per decision. Use chat only when the prompt is unavailable.
+
 When credible options lead to materially different futures, each primary option is a distinct business direction, not a task or internal step. Explain proportionally:
 
 - the business or product outcome sought;
@@ -60,7 +62,7 @@ Do not expose commands, files, packages, skills, lifecycle phases, agent topolog
 
 Short labels (`Questionner`, `Approfondir`, `Réorienter`) are allowed; their value lies in the guided follow-up after selection, so the label need not carry the full brief.
 
-- After `Questionner`, ask one focused decision brief or a compact sequence of inseparable questions that reveals missing business truth, tests assumptions, or separates credible directions; explain why the answer matters and recommend a default when evidence supports one.
+- After `Questionner`, ask one focused decision brief that reveals missing business truth, tests assumptions, or separates credible directions; explain why the answer matters and recommend a default when evidence supports one.
 - After `Approfondir`, examine evidence-backed opportunities, risks, assumptions, and lessons in the delivered result, then recommend the most valuable deeper question or extension. Do not silently reopen the completed chantier.
 - After `Réorienter`, proactively offer two or three concrete business or product directions with their outcome, horizon, and material trade-off; the agent must not ask the operator to invent the next direction from a blank page.
 - After any control, continue guiding until a concrete direction is selected or the operator pauses or cancels. Selecting a control never grants approval for mutation.

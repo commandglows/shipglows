@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-11-21"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-closure
@@ -29,6 +29,10 @@ next_step: none
 Select directly only when claiming closed, complete, done, resolved, or shipped.
 The reporting owner has already selected the independent documentation and editorial
 reflection authorities. Apply their results; this leaf loads no sibling.
+
+By default, give the outcome, meaningful verification and any material limits in plain language. Keep requirement tracking, documentation, editorial and changelog checks internal unless relevant to the user.
+
+## Only for an explicitly requested structured report
 
 For every successful closure report, render this stable card after the header. Keep the two header lines adjacent. Then render every section as one complete line containing its icon, translated label, colon when the section contains prose, and content; insert exactly one blank line between sections. Keep proof items, statuses, scopes, and reasons compact on their section line and separate them with ` · `.
 

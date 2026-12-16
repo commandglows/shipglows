@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-10-14"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-blocked-and-audit
@@ -39,8 +39,7 @@ Concise does not mean vague. State the blocking gate, redacted concrete evidence
 ## Unfinished Chantier Choice
 
 Continue a safely executable authorized unit without asking permission. If an
-operator decision, missing authority or requested steering is needed, end the message
-with a numbered, plain-language choice block. Apply the strategic-choice contract
+operator decision, missing authority or requested steering is needed, ask one plain-language question in the integrated T3 Code prompt, without repeating options in chat. If unavailable, ask in chat. Apply the strategic-choice contract
 already selected by the reporting owner; offer two or three genuine choices and recommend
 the strongest responsible business direction. Choices must never expose skill names,
 slash commands, lifecycle labels, internal owners, or agent topology.

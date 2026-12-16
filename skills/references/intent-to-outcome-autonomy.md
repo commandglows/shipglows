@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.6.1"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-08-24"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: intent-to-outcome-autonomy
@@ -70,7 +70,7 @@ Discoverable paths, commands, tests, and mechanics are agent decisions. Treat sp
 
 Ask only when an operator-owned decision changes behavior, promise, scope, security, cost, privacy/permissions, external effects, or acceptance.
 
-- Ask one numbered decision at a time; recommend the strongest professional default.
+- Ask one decision at a time; recommend the strongest professional default.
 - Re-evaluate; never front-load a generic questionnaire.
 - Stop when a fresh capable agent can execute and prove safely.
 

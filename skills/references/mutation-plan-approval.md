@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-08-13"
-updated: "2026-12-06"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: universal-mutation-plan-approval
@@ -74,6 +74,10 @@ This authority is only for the supplied links and their minimal factual rows. If
 
 First evaluate the direct-authority exceptions above. Only when none applies, evaluate the fast path. Use it for an agent-proposed bounded action or an almost-clear operator intent when every criterion below is established; if one criterion is missing, uncertain, or false, use the full plan.
 
+## Approval interface
+
+Use one integrated T3 Code prompt at a time for choices and approval. Explain the practical effect and recommendation. Never repeat the prompt in chat. If unavailable, ask one short question in chat. A choice of direction alone is not consent to execute. Always wait for explicit plan approval on large projects.
+
 ## Fast validation
 
 Use `🧭 VALIDATION RAPIDE` only when the mutation is:
@@ -98,7 +102,11 @@ A reply consisting only of `v` (case-insensitive, ignoring surrounding whitespac
 
 ## Full plan
 
-For every mutation that is not fast-eligible, present a compact user-facing block that opens exactly in this shape:
+Default to a few plain sentences covering the outcome, scope, order of priorities, material effects and verification. Keep the technical plan internal. Ask for explicit approval through the approval interface above. A priority reminder does not require restating an unchanged plan.
+
+### Only for an explicitly requested structured plan
+
+Use this layout:
 
 ```text
 🧭 PLAN À VALIDER (<local|spec>) : <short plan name>
@@ -112,7 +120,9 @@ Use `(spec)` only when exactly one ready spec owns the proposed mutation; otherw
 - `🔨 **Actions**`
 - `✅ **Preuves**`
 
-Before composing `📌 **Choix**`, load `skills/references/strategic-choice-contract.md`. End with two or three numbered choices adapted to the actual decision the operator can make now. Material alternatives express business directions and their consequences; routine low-impact approval remains proportional. Short `Questionner` or `Réorienter` labels are valid only because selecting them triggers the contract's active guided follow-up. The choices must not be a fixed menu copied into every context. Exactly one choice may grant approval; every other choice must clearly withhold approval or request a different outcome.
+### Decision for either format
+
+Before composing the decision (structured label `📌 **Choix**`), load `skills/references/strategic-choice-contract.md`. Offer clear choices in the prompt adapted to the actual decision the operator can make now. Material alternatives express business directions and their consequences; routine low-impact approval remains proportional. Short `Questionner` or `Réorienter` labels are valid only because selecting them triggers the contract's active guided follow-up. The choices must not be a fixed menu copied into every context. Exactly one choice may grant approval; every other choice must clearly withhold approval or request a different outcome.
 
 Wait for explicit approval given after that plan, such as `validé`, `vas-y`, `applique ce plan`, or an equally unambiguous confirmation. The initial imperative request does not count as approval for a chantier or for another action outside its clear bounded-request authority.
 

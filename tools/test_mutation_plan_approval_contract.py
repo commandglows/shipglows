@@ -30,7 +30,10 @@ class MutationPlanApprovalContractTests(unittest.TestCase):
         ):
             self.assertIn(expected, self.text)
 
-    def test_required_sections_keep_visual_hierarchy(self) -> None:
+    def test_structured_sections_are_opt_in(self) -> None:
+        self.assertIn("Default to a few plain sentences", self.text)
+        self.assertIn("Only for an explicitly requested structured plan", self.text)
+        self.assertIn("one integrated T3 Code prompt at a time", self.text)
         for expected in (
             "🎯 **Objectif**",
             "📂 **Périmètre**",
@@ -42,7 +45,7 @@ class MutationPlanApprovalContractTests(unittest.TestCase):
 
     def test_choices_are_contextual_and_unambiguous(self) -> None:
         for expected in (
-            "two or three numbered choices",
+            "Offer clear choices in the prompt",
             "adapted to the actual decision",
             "Exactly one choice may grant approval",
             "must not be a fixed menu",

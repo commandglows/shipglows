@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.22.0"
 project: ShipGlows
 created: "2026-05-03"
-updated: "2026-11-21"
+updated: "2026-12-16"
 status: active
 source_skill: 001-sg-build
 scope: skill-reporting-contract
@@ -84,37 +84,43 @@ Default `report=user`: outcome, current proof, material limits, next action; act
 
 ## User Mode
 
-Every final work report, agent mode included, starts with this header and current Europe/Paris verdict:
+Default to short plain language at every stage. Lead with impact, useful proof and material limits. Keep technical details internal unless requested or essential. Acknowledge priority reminders briefly. Never invent a next step. Use one integrated T3 Code prompt per decision, without repeating options in chat.
+
+All presentation templates here and in other skills apply only to explicitly requested structured reports. Preserve internal checks and approvals.
+
+### Structured reports only
+
+Every explicitly requested structured work report, starts with this header and current Europe/Paris verdict:
 
 ```text
 🧱 CHANTIER (<local|spec>) : <name>
 🎯 VERDICT (HH:mm) : <verdict or status>
 ```
 
-`🚧 CHANTIER` only when blocked; `(spec)` for one owning spec, else `(local)`. Resolve Europe/Paris HH:mm just before reporting, never reused or UTC; no repeated header. After a numbered decision, end with the options and `Réponds avec le numéro, ou précise une autre option.`, then nothing.
+`🚧 CHANTIER` only when blocked; `(spec)` for one owning spec, else `(local)`. Resolve Europe/Paris HH:mm just before reporting, never reused or UTC; no repeated header.
 
 In `report=user`, omit modified-file lists, paths, counts and technical links unless needed for operator action or explicitly requested. Never dump matrices, phase ledgers, bulk logs or internal commands.
 
-### Universal compact layout
+### Structured layout
 
-All work-report states use labelled rows after adjacent headers and one blank line. Keep icon, translated label, optional status and content on one line; one blank line between rows. Prose labels take a colon; status labels (`🧪 PREUVES ✅`) do not. Separate compact items with ` · `; omit inapplicable rows unless mandated. Keep choices contiguous after one blank line, response instruction immediately below. Explicit `report=agent`, handoff, verbose and full-report follow `reporting-agent-handoff.md` instead of this visual layout.
+All work-report states use labelled rows after adjacent headers and one blank line. Keep icon, translated label, optional status and content on one line; one blank line between rows. Prose labels take a colon; status labels (`🧪 PREUVES ✅`) do not. Separate compact items with ` · `; omit inapplicable rows unless mandated. Explicit `report=agent`, handoff, verbose and full-report follow `reporting-agent-handoff.md` instead of this visual layout.
 
 ## Reporting Effort Ceiling
 
-A report formats existing required evidence; never create checks, research, docs or content solely for reporting. One meaningful proof suffices; examples are not quotas. Progress reports need outcome, proof, limits and a genuine next decision.
+A report formats existing required evidence; never create checks, research, docs or content solely for reporting. One meaningful proof suffices; examples are not quotas. Mention progress only when useful.
 
-## Mandatory Next Block And Objective Continuity
+## Objective Continuity
 
-Every final user work report contains a `🧭 SUITE` block naming a missing action or proof, or an evidenced continuation; never omit the block, never `none` or an empty menu. Take the first sufficient source: current conversation, pending proof/delivery, active chantier, P0 -> P1 -> P2 -> P3 tracker, overdue audit, then grounded improvement; no broad audit just for reporting. Load next-outcome selection only when the conversation and pending delivery provide no next outcome.
+Only an explicitly requested structured report with a real follow-up contains a `🧭 SUITE` block naming a missing action or proof, never `none`. Use existing evidence. Load next-outcome selection only for requested guidance without a clear next outcome.
 
-An owned, merge-ready pull request with required checks passing remains active in-scope delivery, not a next-step suggestion: before returning control, under standing Git/GitHub stewardship authority, attempt reconciliation into the resolved integration branch, then apply proven-integrated temporary-artifact cleanup. Report a next action only for the exact blocking protection, review, conflict, check, ownership or cleanup fact. Never stop merely because the pull request was opened or became green.
+An owned, merge-ready pull request remains active in-scope delivery, not a next-step suggestion. Under applicable Git/GitHub authority, attempt reconciliation into the resolved integration branch and proven-integrated temporary-artifact cleanup. Report exact blockers. Never stop merely because the pull request was opened or became green.
 
-Continue authorized, safely agent-runnable work before the final report; selection never authorizes new or expanded work. Keep the latest unresolved goal active until proven, changed, paused, or blocked by operator-owned authority, decision or inaccessible proof; never stop at an internal milestone. Stabilize and deliver before suggesting a restart, which only the operator starts; length, compaction or a separate outcome alone is insufficient.
+Continue authorized, safely agent-runnable work before the final report. Preserve the goal until proven, changed, paused or genuinely blocked. Never expand authority. Stabilize and deliver before suggesting a restart. Only the operator starts it. Length, compaction or a separate outcome alone is insufficient.
 
 ## Persistence And Claim Safety
 
-Commit, push and deployment require separate proof. When delivery is ambiguous, show `📦 PERSISTANCE ✅ Local · ✅ Git distant · ➖ Déployé` with actual states, unless `📦 LIVRAISON` explains them. Never describe modified files as “tâche sans mutation”. Include only checks actually run; expose failed, skipped and partial evidence. Never expose secrets, cookies, tokens, private logs, personal data or sensitive screenshots.
+Commit, push and deployment require separate proof. When delivery is ambiguous, describe actual states in plain language. Only in structured reports show `📦 PERSISTANCE ✅ Local · ✅ Git distant · ➖ Déployé` with actual states, unless `📦 LIVRAISON` explains them. Never describe modified files as “tâche sans mutation”. Include only checks actually run; expose failed, skipped and partial evidence. Never expose secrets, cookies, tokens, private logs, personal data or sensitive screenshots.
 
 A local repair is not a universal prevention guarantee; stronger claims need an explicit invariant, matching scope and focused mechanical proof. Show `Agents: <count> · <mode>` only when topology affects trust (directly dispatched successful agents). One icon per label, except compact proof/delivery.
 
-Useful routing: `🧭 Suite : <résultat ou décision à obtenir> — <raison courte>` below the verdict. Never name a skill, command, lifecycle phase, delegated agent, or internal owner in that line. Use `🧱` for the normal chantier header, `🚧` only when the run is blocked, `📂` for a dossier or scope, `🔨` for active implementation or repair, and `📌` for a priority, decision, or next action; never 🏗️, 🛠️ or ⚙️ as chantier markers.
+Structured reports only: describe the next outcome and reason without internal routing details.

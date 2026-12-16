@@ -198,7 +198,7 @@ class MetierFirstPublicSkillsContractTests(unittest.TestCase):
     # MH-03 / MH-04: only operator-owned business truth becomes a question.
     def test_mh_03_and_mh_04_question_only_material_business_truth(self) -> None:
         for required in (
-            "Ask one numbered decision at a time",
+            "Ask one decision at a time",
             "recommend the strongest professional default",
             "never front-load a generic questionnaire",
             "Stop when a fresh capable agent can execute and prove safely",

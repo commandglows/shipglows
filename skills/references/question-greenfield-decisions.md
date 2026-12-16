@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-09-05"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: greenfield-platform-and-technology-decisions
@@ -42,7 +42,7 @@ product, establish the intended platform footprint at the product level:
 Use explicit operator statements and existing product corpus first. If the
 platform footprint is absent or ambiguous and it would materially change the
 framework, architecture, delivery phases, cost, or maintenance model, ask one
-numbered product question or bundle it into the greenfield technology decision.
+product question in a separate prompt.
 
 Never treat `mobile-first`, `responsive`, `website`, or `on the Internet` as
 proof that native mobile applications are unwanted. Never put a major platform
@@ -82,7 +82,7 @@ implementation detail. Before freezing it, the agent must research the
 professional options, recommend one direction in plain language, explain the
 consequences that the operator owns (ongoing cost, hosting and data control,
 payment or service providers, maintenance burden, portability, and material
-lock-in), and ask one bundled numbered decision.
+lock-in), and ask one decision per prompt.
 
 Do not turn this into a questionnaire about packages, folder structure, state
 libraries, or other low-level mechanics the agent should choose. The operator

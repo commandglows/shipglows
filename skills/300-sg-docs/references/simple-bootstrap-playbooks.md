@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-16"
 status: active
 source_skill: 300-sg-docs
 scope: 300-sg-docs-simple-bootstrap-playbooks
@@ -31,7 +31,7 @@ Use only the selected mode below. Apply the always-on topology preflight from `S
 
 Detect project type, stack, source roots, governance root, docs and trackers. For an empty or near-empty repo, use the bootstrap templates selected by the activation gate and create the smallest truthful starter set: `AGENT.md`, a bootstrap README, technical README/map, and workflow tasks. Create editorial roadmap only when editorial surfaces apply.
 
-Missing framing is recoverable. Ask one numbered question at a time about project intent, target surface, then primary runtime; continue after each answer. Preserve observed facts, mark unknowns, and never fabricate features or stack.
+Missing framing is recoverable. Ask one question at a time about project intent, target surface, then primary runtime; continue after each answer. Preserve observed facts, mark unknowns, and never fabricate features or stack.
 
 ## FILE MODE
 

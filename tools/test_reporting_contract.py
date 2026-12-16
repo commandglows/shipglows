@@ -60,6 +60,15 @@ def start_contract() -> str:
 
 
 class ReportingContractTests(unittest.TestCase):
+    def test_short_user_mode_precedes_optional_cards(self) -> None:
+        core = REPORTING_CONTRACT.read_text(encoding="utf-8")
+        self.assertIn("Default to short plain language at every stage", core)
+        for text in (start_contract(), closure_contract()):
+            self.assertLess(text.index("By default"), text.index("Only for an explicitly requested structured report"))
+        questions = (REPORTING_CONTRACT.parent / "question-contract.md").read_text(encoding="utf-8")
+        self.assertIn("Ask one question at a time", questions)
+        self.assertIn("Never duplicate the options in chat", questions)
+
     def test_progressive_reporting_branches_are_direct_and_unambiguous(self) -> None:
         core = REPORTING_CONTRACT.read_text(encoding="utf-8")
         for branch in REPORTING_BRANCHES:
@@ -170,7 +179,7 @@ class ReportingContractTests(unittest.TestCase):
         for rule in (
             "Keep icon, translated label, optional status and content on one line",
             "one blank line between rows",
-            "Keep choices contiguous after one blank line",
+            "one integrated T3 Code prompt per decision",
             "instead of this visual layout",
             "SSRP-009A universal compact user layout",
         ):
@@ -247,14 +256,14 @@ class ReportingContractTests(unittest.TestCase):
             self.assertIn(marker, core + end)
         self.assertIn("SSRP-034 global closure changelog", scenarios)
 
-    def test_every_final_user_report_has_a_useful_next_block(self) -> None:
+    def test_only_structured_reports_with_follow_up_have_next_block(self) -> None:
         core = REPORTING_CONTRACT.read_text(encoding="utf-8")
         scenarios = REPORTING_BRANCHES[2].read_text(encoding="utf-8")
         for marker in (
-            "Every final user work report contains a `🧭 SUITE` block",
+            "Only an explicitly requested structured report with a real follow-up contains a `🧭 SUITE` block",
             "next outcome",
             "missing action or proof",
-            "never omit the block",
+            "Never invent a next step",
             "never `none`",
             "next-outcome-selection.md",
         ):
@@ -458,7 +467,7 @@ class ReportingContractTests(unittest.TestCase):
         text = reporting_corpus()
         for rule in (
             "## Unfinished Chantier Choice",
-            "end the message\nwith a numbered, plain-language choice block",
+            "ask one plain-language question in the integrated T3 Code prompt",
             "strategic-choice-contract.md",
             "business direction",
             "guided follow-up",

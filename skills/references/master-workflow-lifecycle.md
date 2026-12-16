@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.15.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-11-21"
+updated: "2026-12-16"
 status: active
 source_skill: 009-sg-skill-build
 scope: master-workflow-lifecycle
@@ -147,7 +147,7 @@ Normalize the user request into one current work item. Route to the owning skill
 
 Ask only when the answer changes behavior, scope, security, data, permissions, destructive side effects, public claims, closure, unapproved staging, or ship risk. Exact-scope staging for an already approved technical commit is not a new decision.
 
-Before asking a user-facing question, load `skills/references/question-contract.md`. The question contract decides when a default is safe enough to choose without asking and how to format numbered decision questions.
+Before asking a user-facing question, load `skills/references/question-contract.md`. The question contract decides when a default is safe enough to choose without asking and how to present one decision per prompt.
 
 ### 2. Work Item Resolution
 

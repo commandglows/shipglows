@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-09-05"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-start
@@ -26,6 +26,10 @@ next_step: none
 # Reporting Start
 
 Select directly from reporting-contract.md only at the approved substantive start.
+
+By default, briefly confirm the priority and proceed. Never repeat the approved plan.
+
+## Only for an explicitly requested structured report
 
 After approval and at the true start of a substantive chantier, render this card once. Do not use it while approval is pending or for a branch-free micro-action.
 

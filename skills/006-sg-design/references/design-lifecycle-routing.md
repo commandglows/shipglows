@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-06"
+updated: "2026-12-16"
 status: active
 source_skill: 006-sg-design
 scope: design-lifecycle-routing
@@ -76,7 +76,7 @@ multi-section implementation is spec-first.
 
 Choose the smallest safe owner: the bounded professional route that preserves centralized design tokens, brand coherence, accessibility, performance, maintainability, and proof.
 
-Do not ask the user to choose a specialist when the request clearly names an intent. When two routes are plausible and the answer changes scope, proof, brand direction, public claim, or ship risk, load `$SHIPGLOWS_ROOT/skills/references/question-contract.md` and ask one numbered decision question.
+Do not ask the user to choose a specialist when the request clearly names an intent. When two routes are plausible and the answer changes scope, proof, brand direction, public claim, or ship risk, load `$SHIPGLOWS_ROOT/skills/references/question-contract.md` and ask one decision question.
 
 ## Scope And Readiness Rules
 

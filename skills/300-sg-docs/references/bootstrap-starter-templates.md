@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "0.4.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-12-06"
+updated: "2026-12-16"
 status: draft
 source_skill: 009-sg-skill-build
 scope: 300-sg-docs-bootstrap-starter-templates
@@ -40,7 +40,7 @@ Use these templates when `300-sg-docs init` bootstraps an empty or near-empty re
 
 The goal is not to fake a product. The goal is to create a stable governance shell that says exactly what is known, what is unknown, and what should be defined next.
 
-When materially useful facts are still missing, `300-sg-docs init` should ask precise numbered questions and use the answers to fill these templates. Missing framing is not, by itself, a blocked state.
+When materially useful facts are still missing, `300-sg-docs init` should ask one precise question at a time and use the answers to fill these templates. Missing framing is not, by itself, a blocked state.
 
 ## Bootstrap Question Set
 

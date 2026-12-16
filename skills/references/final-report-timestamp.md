@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-05-05"
-updated: "2026-07-28"
+updated: "2026-12-16"
 status: active
 source_skill: manual
 scope: final-report-timestamp
@@ -34,11 +34,11 @@ next_step: "/103-sg-verify final report timestamp contract"
 
 # Final Report Opening Headers
 
-Every ShipGlows final report places a concise, visible verdict in Europe/Paris local time immediately after the chantier header. The verdict remains an opening heading, not a trailing footer.
+Only an explicitly requested structured report places a concise, visible verdict in Europe/Paris local time immediately after the chantier header. The verdict remains an opening heading, not a trailing footer.
 
 ## Required Opening
 
-Use this two-line opening for every final report:
+Use this two-line opening for structured reports only:
 
 ```text
 🧱 CHANTIER (<local|spec>) : <name>
@@ -65,7 +65,7 @@ For a genuinely blocked verdict, replace the first marker only:
 - Keep `🧱` for normal, successful, partial, or in-progress runs; use `🚧` only when the verdict is blocked.
 - Put the substantive response immediately below the verdict: result, proof, limits, and any decision question.
 - When route context helps the operator understand the next action, add `🧭 Suite : <outcome or decision> — <short reason>` directly below the verdict. Never name an internal owner, skill, command, lifecycle stage, or delegated agent there.
-- Do not append a second verdict, timestamp, reminder, or commentary after the response. When a numbered decision is required, the final visible content must be the options followed by `Réponds avec le numéro, ou précise une autre option.`
+- Do not append a second verdict, timestamp, reminder, or commentary after the response. Use the integrated T3 Code prompt for decisions when available.
 - If a skill has no natural verdict, use a concise status such as `rapport terminé` or `non applicable`.
 
 Keep the chantier and verdict lines adjacent, then leave exactly one blank line before the first compact labelled report row.

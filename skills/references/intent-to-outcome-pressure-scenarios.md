@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-22"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: intent-to-outcome-pressure-scenarios
@@ -34,7 +34,7 @@ This leaf is test and review evidence, not a runtime prerequisite.
 
 - `MH-01`: a sparse request with discoverable context proceeds without a question.
 - `MH-02`: unresolved multi-product ambiguity asks only for the material product or surface choice, then resumes.
-- `MH-03`: missing business truth produces one numbered decision with a recommendation.
+- `MH-03`: missing business truth produces one decision with a recommendation.
 - `MH-04`: missing implementation mechanics are agent-owned and do not trigger a question.
 - `MH-05`: after readiness, the owner continues through implementation and proof without another operator command.
 - `MH-06`: cross-métier work exposes one public owner and internal handoffs remain invisible.

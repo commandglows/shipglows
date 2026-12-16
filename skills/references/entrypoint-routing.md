@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-10"
+updated: "2026-12-16"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -83,7 +83,7 @@ This reference defines the shared routing rules for `000-shipglows`, the primary
 
 It does not replace lifecycle, bug, release, content, maintenance, audit, or skill-maintenance owner contracts. It decides which existing contract should own the request.
 
-It defines only the routing-question rule. Load `skills/references/question-contract.md` for the shared question/default contract, then ask one concise numbered question when the route is materially ambiguous.
+It defines only the routing-question rule. Load `skills/references/question-contract.md` for the shared question/default contract, then ask one concise question when the route is materially ambiguous.
 
 ## Core Rule
 
@@ -248,7 +248,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing audit <gtm|copy|copywriting>`, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |
-| Ambiguous material route | Ask one concise numbered routing question |
+| Ambiguous material route | Ask one concise routing question |
 
 ## Ambiguity Rules
 

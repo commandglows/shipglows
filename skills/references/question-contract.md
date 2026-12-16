@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.7.0"
 project: ShipGlows
 created: "2026-05-05"
-updated: "2026-12-06"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: skill-question-contract
@@ -62,6 +62,7 @@ usefulness; blocking materiality is not required.
 Continue safe in-scope work while the answer is pending when possible.
 Validation requests are different: they interrupt execution and must be rare.
 
+Honor requests to consult on alternative approaches. Otherwise apply this default:
 For a purely technical question, first attempt a professional evidence-backed decision.
 Use repository evidence, accepted architecture, tests and current standards; ask
 only if credible safe directions retain materially different consequences.
@@ -103,13 +104,6 @@ irrelevant gap or stale date alone does not justify interruption.
 
 ## Required Shape
 
-Ask at most one decision at a time unless inseparable. Use the active language,
-plain consequences, a numeric heading and semantic emoji: `1. 🧭 [decision]`.
-Include why the answer matters now, the recommended answer and reason when one
-exists, 2–3 numbered practical options when useful, and an instruction to reply
-by number or name another route. Use `✅` for the recommendation, distinct useful
-icons for alternatives, at most one icon per labelled line; icons never replace
-labels. Avoid internal jargon/model names unless they are the user’s decision; literal IDs may remain. Never ask broad
-"anything else?" questions or make the operator invent direction from a blank page.
+Ask one question at a time in the active language. In T3 Code use the integrated prompt for each decision, including approvals. Explain the situation, the practical consequence of each option and the reason for the recommendation in plain language. Wait for the answer. Never duplicate the options in chat or require a numbered reply. If unavailable, say so briefly and ask one concise question in chat. Avoid code identifiers and jargon unless essential.
 Unfinished choices concern product direction, priority or pause/continue, never
 internal skills or commands; apply `reporting-contract.md` before reporting.
