@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-08"
-updated: "2026-12-08"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: editorial-pr-and-authority-outreach-playbook
@@ -25,6 +25,7 @@ linked_systems:
   - skills/references/public-author-and-social-identity-contract.md
   - skills/references/editorial-anti-slop-contract.md
   - shipglows_data/business/affiliate-programs.md
+  - tools/shipglows_openpagerank.py
 depends_on: []
 supersedes: []
 evidence:
@@ -49,7 +50,7 @@ Before planning or drafting editorial outreach:
 
 Manual, high-intent placement in existing ranking articles (`"Best X tools"`, `"Top X"`, `"X alternatives"`):
 
-1. **Discover ranking targets**: collect live SERP/AI-cited listicles and comparison posts matching the exact ICP use case; verify freshness and real editorial ownership (skip dead blogs and pure scraper farms).
+1. **Discover ranking targets**: collect live SERP/AI-cited listicles and comparison posts matching the exact ICP use case; verify freshness and real editorial ownership (skip dead blogs and pure scraper farms). When `OPENPAGERANK_API_KEY` or cached monthly entries exist, optionally triage domain link authority (0–10 spam-filtered score and 2018+ trend) with `shipglows-seo-audit authority`, never as the sole inclusion/exclusion criterion.
 2. **Identify real authors/editors**: find the named writer, managing editor, or site owner (article byline, masthead, LinkedIn, public contact page) instead of generic `info@` blasts or scraped lists.
 3. **Draft one single short hand-written email**:
    - open with one concrete, accurate observation from their specific article;
@@ -61,7 +62,7 @@ Manual, high-intent placement in existing ranking articles (`"Best X tools"`, `"
 
 Sources: HARO, Featured, SOS (Source of Sources), X (`#journorequest` / `#PRrequest`), niche vertical press calls, and **Press Ranger Pro + MCP** when connected (falling back gracefully to manual/operator-supplied queries when MCP tools are absent).
 
-1. **MCP & source triage**: when Press Ranger Pro MCP is connected, pull live queries read-only and filter strictly by ICP match, publication credibility, remaining deadline margin, and market/language fit before drafting.
+1. **MCP & source triage**: when Press Ranger Pro MCP is connected, pull live queries read-only and filter strictly by ICP match, publication credibility, remaining deadline margin, and market/language fit before drafting (optionally enrich publication domain-authority triage with `shipglows-seo-audit authority` as a supporting signal alongside editorial quality).
 2. **Evidence & compliance verification**: back every factual claim or number with verifiable primary sources. For psychology, health, sleep, stress, or addiction offers (e.g., Claiire, NoCocaine), verify claims against peer-reviewed evidence and project guidelines with zero cure promises or invented statistics.
 3. **Draft-only expert quotes**: write concise, quote-ready answers as **drafts only**, tailored to the journalist's exact question and attributed strictly using declared bio/identity fields from `public-author-and-social-identity-contract.md`, for **human-only send/submission**.
 

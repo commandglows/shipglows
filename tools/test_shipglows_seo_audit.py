@@ -436,11 +436,20 @@ class SeoAuditTests(unittest.TestCase):
 
     def test_mcp_schema_and_contract_runner_wiring(self) -> None:
         mcp_tools = {tool["name"]: tool for tool in format_schema("mcp-tools")}
-        for name in ("shipglows_seo_audit_page", "shipglows_seo_audit_site"):
+        for name in ("shipglows_seo_audit_page", "shipglows_seo_audit_site", "shipglows_seo_audit_authority"):
             self.assertIn(name, mcp_tools)
             self.assertTrue(mcp_tools[name]["annotations"]["readOnlyHint"])
             self.assertTrue(mcp_tools[name]["annotations"]["idempotentHint"])
             self.assertTrue(mcp_tools[name]["annotations"]["openWorldHint"])
+
+        auth_env, auth_rc = invoke_operation(
+            "web.seo_audit_authority",
+            {"mode": "lookup", "domains": []},
+            timeout=15.0,
+        )
+        self.assertEqual(auth_rc, 1)
+        self.assertEqual(validate_envelope(auth_env), [])
+        self.assertEqual(auth_env["error"]["code"], "INVALID_PARAM")
 
         # SSRF refusal via runner without allow_local
         refused_env, refused_rc = invoke_operation("web.seo_audit_page", {"url": "http://127.0.0.1/blocked"}, timeout=15.0)

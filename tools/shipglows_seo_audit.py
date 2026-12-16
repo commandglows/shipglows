@@ -37,6 +37,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from shipglows_html import html_to_markdown, looks_like_js_shell, visible_text_length  # noqa: E402
 from shipglows_http import load_contract_bridge  # noqa: E402
+from shipglows_openpagerank import (  # noqa: E402
+    API_KEY_ENV as OPR_API_KEY_ENV,
+    DEFAULT_TIMEOUT as OPR_DEFAULT_TIMEOUT,
+    MAX_TIMEOUT as OPR_MAX_TIMEOUT,
+    OpenPageRankError,
+    check_health as opr_check_health,
+    check_usage as opr_check_usage,
+    lookup_authority as opr_lookup_authority,
+)
 
 MAX_REDIRECTS = 10
 MAX_HTML_BYTES = 5_000_000
@@ -125,11 +134,21 @@ _RICH_RESULT_RULES: dict[str, dict[str, Any]] = {
 class AuditCliError(RuntimeError):
     """Structured CLI error mapped explicitly to ShipGlows error codes."""
 
-    def __init__(self, code: str, message: str, *, exit_code: int = 1) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        exit_code: int = 1,
+        details: dict[str, Any] | None = None,
+        operator_actions: tuple[str, ...] = (),
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.exit_code = exit_code
+        self.details = details
+        self.operator_actions = operator_actions
 
 
 @dataclass(frozen=True)
@@ -2015,33 +2034,123 @@ def build_parser() -> argparse.ArgumentParser:
     p_site.add_argument("--max-seconds", type=float, default=DEFAULT_SITE_MAX_SECONDS, help=f"Overall sweep budget in seconds (max {MAX_SITE_SECONDS_CAP:g}).")
     p_site.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY, help=f"Worker threads for sitemap sweep (1..{MAX_CONCURRENCY}, default {DEFAULT_CONCURRENCY}).")
 
+    p_authority = sub.add_parser(
+        "authority",
+        help="Optional Open Page Rank domain authority qualification (requires OPENPAGERANK_API_KEY unless cached or --health).",
+    )
+    p_authority.add_argument("domains", nargs="*", help="Domains, hostnames, or http(s) URLs to qualify (1..500; omit with --health or --usage).")
+    p_authority.add_argument("--health", action="store_true", help="Check unauthenticated Open Page Rank service health and release date.")
+    p_authority.add_argument("--usage", action="store_true", help="Check remaining monthly Open Page Rank domain quota (consumes 0 quota).")
+    p_authority.add_argument("--no-history", action="store_true", help="Omit monthly history since 2018 for a smaller payload.")
+    p_authority.add_argument("--no-cache", action="store_true", help="Bypass local monthly cache reads and force live lookup (refreshes cache).")
+    p_authority.add_argument("--cache-only", action="store_true", help="Return cached domain authority only without upstream network requests.")
+    p_authority.add_argument("--timeout", type=float, default=OPR_DEFAULT_TIMEOUT, help=f"Per-request timeout in seconds (max {OPR_MAX_TIMEOUT:g}).")
+
     return parser
 
 
+def _run_authority_subcommand(args: argparse.Namespace, *, opener: Any = None) -> dict[str, Any]:
+    timeout = _resolve_bound_float(args.timeout, OPR_MAX_TIMEOUT, "--timeout")
+    if args.health and args.usage:
+        raise AuditCliError("INVALID_PARAM", "--health and --usage are mutually exclusive.", exit_code=2)
+    if (args.health or args.usage) and args.domains:
+        raise AuditCliError("INVALID_PARAM", "Do not pass domains with --health or --usage.", exit_code=2)
+    if args.no_cache and args.cache_only:
+        raise AuditCliError("INVALID_PARAM", "--no-cache and --cache-only cannot be combined.", exit_code=2)
+
+    try:
+        if args.health:
+            return opr_check_health(timeout=timeout, opener=opener)
+        if args.usage:
+            return opr_check_usage(timeout=timeout, opener=opener)
+        if not args.domains:
+            raise AuditCliError(
+                "INVALID_PARAM",
+                "Provide at least 1 domain, hostname, or URL (or pass --health / --usage).",
+                exit_code=2,
+            )
+        return opr_lookup_authority(
+            list(args.domains),
+            include_history=not args.no_history,
+            use_cache=not args.no_cache,
+            cache_only=args.cache_only,
+            timeout=timeout,
+            opener=opener,
+        )
+    except OpenPageRankError as exc:
+        raise AuditCliError(
+            exc.code,
+            exc.message,
+            exit_code=exc.exit_code,
+            details=exc.details,
+            operator_actions=exc.operator_actions,
+        ) from None
+
+
 def _seo_error_classifier(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
-    allowed = {"INVALID_PARAM", "REFUSED", "DEPENDENCY_MISSING", "OPERATION_TIMEOUT", "NETWORK_ERROR", "INTERNAL_ERROR"}
+    allowed = {
+        "INVALID_PARAM",
+        "REFUSED",
+        "DEPENDENCY_MISSING",
+        "OPERATION_TIMEOUT",
+        "NETWORK_ERROR",
+        "INTERNAL_ERROR",
+        "AUTH_REQUIRED",
+        "PERMISSION_DENIED",
+        "RATE_LIMITED",
+        "BUDGET_EXCEEDED",
+        "UNAVAILABLE",
+    }
     if native_code in allowed:
         code = native_code
     elif exit_code == 2:
         code = "INVALID_PARAM"
     else:
         code = "NETWORK_ERROR"
-    return {
+
+    operator_actions: list[str] = []
+    if code == "AUTH_REQUIRED":
+        operator_actions.append(
+            f"Create an Open Page Rank API key at https://keywordseverywhere.com/account/openpagerank and set {OPR_API_KEY_ENV} in Doppler dotfiles/dev."
+        )
+    elif code == "PERMISSION_DENIED":
+        operator_actions.append(
+            "Update the allowed IPv4 on https://keywordseverywhere.com/account/openpagerank "
+            "(max 1 change/week), run from your registered fixed-IP host, or upgrade to a paid Keywords Everywhere plan."
+        )
+    elif code == "BUDGET_EXCEEDED":
+        operator_actions.append(
+            "Monthly Open Page Rank domain quota reached (resets on the 1st of next month); use --cache-only for cached domains or upgrade your Keywords Everywhere plan."
+        )
+
+    classified: dict[str, Any] = {
         "code": code,
         "message": message,
-        "recoverable": code in ("OPERATION_TIMEOUT", "NETWORK_ERROR", "DEPENDENCY_MISSING"),
+        "recoverable": code in ("OPERATION_TIMEOUT", "NETWORK_ERROR", "DEPENDENCY_MISSING", "RATE_LIMITED", "UNAVAILABLE", "AUTH_REQUIRED"),
         "replay_safe": True,
         "outcome_unknown": False,
     }
+    if operator_actions:
+        classified["operator_actions"] = operator_actions
+    return classified
 
 
 def _extract_subcommand(argv: list[str]) -> str:
     for arg in argv:
         if arg == "--":
             break
-        if arg in ("page", "site"):
+        if arg in ("page", "site", "authority"):
             return arg
     return "page"
+
+
+def _resolve_command_id(argv: list[str]) -> str:
+    sub = _extract_subcommand(argv)
+    if sub == "site":
+        return "web.seo_audit_site"
+    if sub == "authority":
+        return "web.seo_audit_authority"
+    return "web.seo_audit_page"
 
 
 def _legacy_main(
@@ -2067,7 +2176,7 @@ def _legacy_main(
                 resolver=resolver,
                 browser_runner=browser_runner,
             )
-        else:
+        elif args.subcommand == "site":
             timeout = _resolve_bound_float(args.timeout, MAX_SITE_TIMEOUT, "--timeout")
             result = audit_site(
                 args.url,
@@ -2081,8 +2190,15 @@ def _legacy_main(
                 resolver=resolver,
                 browser_runner=browser_runner,
             )
+        else:
+            result = _run_authority_subcommand(args, opener=opener)
     except AuditCliError as exc:
-        print(json.dumps({"code": exc.code, "error": exc.message}, ensure_ascii=False), file=sys.stderr)
+        err_payload: dict[str, Any] = {"code": exc.code, "error": exc.message}
+        if exc.details:
+            err_payload["details"] = exc.details
+        if exc.operator_actions:
+            err_payload["operator_actions"] = list(exc.operator_actions)
+        print(json.dumps(err_payload, ensure_ascii=False), file=sys.stderr)
         return exc.exit_code
 
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
@@ -2099,12 +2215,15 @@ def main(
     bridge = load_contract_bridge()
     if bridge is not None:
         raw_argv = list(sys.argv[1:] if argv is None else argv)
+        api_key = os.environ.get(OPR_API_KEY_ENV, "").strip()
+        extra_secrets = (api_key,) if api_key else ()
         wrapped = bridge(
             "web.seo_audit_page",
             lambda clean: _legacy_main(clean, opener=opener, resolver=resolver, browser_runner=browser_runner),
             raw_argv,
-            command_resolver=lambda clean: "web.seo_audit_site" if _extract_subcommand(clean) == "site" else "web.seo_audit_page",
+            command_resolver=_resolve_command_id,
             error_classifier=_seo_error_classifier,
+            extra_secrets=extra_secrets,
         )
         if wrapped is not None:
             return wrapped

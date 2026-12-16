@@ -62,6 +62,7 @@ _CREDENTIAL_VALUE_RE = re.compile(
     r"|github_pat_[A-Za-z0-9_]{16,}"
     r"|sk-[A-Za-z0-9_-]{16,}"
     r"|AIza[A-Za-z0-9_-]{16,}"
+    r"|opr_live_[A-Za-z0-9_-]{8,}"
     r"|xox[baprs]-\S+)$",
     re.IGNORECASE,
 )
@@ -107,7 +108,7 @@ _TEXT_PATTERNS = (
         r"\g<prefix>" + REDACTED,
     ),
     (
-        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]+)"),
+        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{16,}|opr_live_[A-Za-z0-9_-]{8,}|xox[baprs]-[A-Za-z0-9-]+)"),
         REDACTED,
     ),
 )

@@ -343,6 +343,24 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
         if "concurrency" in args:
             cli_args.extend(["--concurrency", str(args["concurrency"])])
         cli_args.extend(["--", args["url"]])
+    elif op == "web.seo_audit_authority":
+        mode = args.get("mode", "lookup")
+        if mode == "health":
+            cli_args.append("--health")
+        elif mode == "usage":
+            cli_args.append("--usage")
+        if args.get("include_history") is False:
+            cli_args.append("--no-history")
+        if args.get("use_cache") is False:
+            cli_args.append("--no-cache")
+        if args.get("cache_only"):
+            cli_args.append("--cache-only")
+        if "timeout" in args:
+            cli_args.extend(["--timeout", str(args["timeout"])])
+        domains = args.get("domains")
+        if domains:
+            cli_args.append("--")
+            cli_args.extend(str(d) for d in domains)
     return cli_args, None
 
 

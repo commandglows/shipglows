@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.60.0"
+artifact_version: "1.61.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-15"
+updated: "2026-12-16"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -32,6 +32,7 @@ linked_systems:
   - tools/shipglows_gsc.py
   - tools/shipglows_serp.py
   - tools/shipglows_seo_audit.py
+  - tools/shipglows_openpagerank.py
   - shipglows_data/technical/google-search-console-cli.md
   - shipglows_data/technical/seo-aeo-audit-cli.md
   - shipglows_data/technical/serpapi-google-serp-cli.md
@@ -47,6 +48,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "2026-12-16: Extended shipglows-seo-audit with optional `authority` subcommand (tools/shipglows_openpagerank.py, MCP web.seo_audit_authority) for Common Crawl Open Page Rank domain qualification with monthly caching and IPv4-lock error handling, preserving zero-key `page`/`site` defaults."
   - "2026-12-15: tests/windows/devserver-backend.ps1 failed with an unprefixed \"Backend readiness failed\" on a loaded machine. Measured: the local backend command itself started 24-35 s after its supervisor launch with 32 CPU-bound processes on 16 cores (about 3 s idle), so the ShipGlows launch chain consumed the 15 s readiness timeout; no false supervisor kill and no false free port were observed. The declared timeout now starts when the declared executable runs inside the backend Job, the launch chain having its own 120 s bound; proof in tests/windows/devserver-backend.ps1 (supervisor delayed 8 s, timeout 6 s)."
   - "2026-12-15: the shipglows_app/app windows session kept backend.status=ready after its BackendSupervisor exited silently, leaving the runner --in-doppler and src/main.ts orphaned in the Job. The supervisor read the surface-level session copy, trusted one negative identity sample and killed only its child's tree; it now uses per-target live sessions with three consecutive confirmations, records its cause and status, and terminates its whole Job; proof tests/windows/devserver-backend-supervision.ps1."
   - "2026-12-15: s restart of shipglows_app/app refused its changed local backend (fingerprint drift, old backend still on port 3210). Initialize-SgBackend now replaces a verified own backend (identity, jobName, listener in that Job or in its tree; the real tree was broken by an exited doppler run) and still refuses any other port holder; proof tests/windows/devserver-backend-recipe-restart.ps1."
@@ -314,7 +316,7 @@ The SerpApi SERP reader is another standalone command, `tools/shipglows_serp.py`
 
 Parallel's Search and Extract client is the library `tools/shipglows_parallel.py`. It has no command: `shipglows-search` and `shipglows-fetch` call it as their last provider, and the installers remove a leftover `shipglows-parallel` launcher. It reads `PARALLEL_API_KEY` from the invoking process. Search relevance is neither a Google SERP position nor Search Console performance data. See `shipglows_data/technical/parallel-web-search-cli.md` for the request contract and limits.
 
-The deterministic technical SEO & AEO audit CLI is `tools/shipglows_seo_audit.py` (with optional local Playwright helper `tools/shipglows_seo_audit_playwright.js`), launched by `cli/shipglows-seo-audit.sh` and exposed via MCP (`web.seo_audit_page`, `web.seo_audit_site`). It runs `GET`-only checks across `page` and bounded `site` (<=100 sitemap URLs) modes with SSRF redirect protection, zero paid dependencies, and graceful degradation when local Playwright/Chromium is unavailable. See `shipglows_data/technical/seo-aeo-audit-cli.md` for commands, scoring, and limits.
+The deterministic technical SEO & AEO audit CLI is `tools/shipglows_seo_audit.py` (with optional local Playwright helper `tools/shipglows_seo_audit_playwright.js` and optional Open Page Rank helper `tools/shipglows_openpagerank.py`), launched by `cli/shipglows-seo-audit.sh` and exposed via MCP (`web.seo_audit_page`, `web.seo_audit_site`, `web.seo_audit_authority`). `page` and bounded `site` (<=100 sitemap URLs) run `GET`-only checks with SSRF redirect protection, zero paid dependencies, and graceful degradation when local Playwright/Chromium is unavailable; optional `authority` queries Common Crawl domain authority (0-10) & 2018+ monthly history with monthly caching (`OPENPAGERANK_API_KEY`, single-IPv4 free tier). See `shipglows_data/technical/seo-aeo-audit-cli.md` for commands, scoring, and limits.
 
 ## Shared analytics agent CLI
 

@@ -130,12 +130,14 @@ class RedactionContractTests(unittest.TestCase):
             nested = {f"level_{i}": nested}
 
         fake_ghp = "ghp_" + "1234567890" + "abcdefghij"
+        fake_opr = "opr_live_" + "abcd1234efgh5678"
         payload = {
             "max_tokens": 12000,
             "token_expires_in": 3600,
             "estimated_tokens": 450,
             "accessToken": "secret-camel-value",
             "github": fake_ghp,
+            "opr_note": f"key {fake_opr} leaked",
             "header": "Authorization: Bearer secret-bearer-123",
             "cookies": "cookie: a=111; b=222",
             "url": "https://user:pass@example.test/api?token=secret-q&page=2",
@@ -143,7 +145,7 @@ class RedactionContractTests(unittest.TestCase):
         }
         cleaned = redact(payload)
         serialized = json.dumps(cleaned)
-        for secret in ("secret-camel-value", fake_ghp, "secret-bearer-123", "111", "222", "pass", "secret-q"):
+        for secret in ("secret-camel-value", fake_ghp, fake_opr, "secret-bearer-123", "111", "222", "pass", "secret-q"):
             self.assertNotIn(secret, serialized)
         self.assertEqual(cleaned["max_tokens"], 12000)
         self.assertEqual(cleaned["token_expires_in"], 3600)
