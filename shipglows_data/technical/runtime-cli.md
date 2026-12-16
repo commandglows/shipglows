@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.61.0"
+artifact_version: "1.62.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-16"
+updated: "2026-12-17"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -48,6 +48,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "2026-12-17: ShipGlows.BackendSupervisor.ps1 now reads its JSON launch payload and starts the declared backend command before Import-Module ShipGlows.DevServer.psm1 so the backend boots in parallel with module loading, protected by strict-mode-safe try/catch/finally cleanup (whole-Job termination via native fallback if module import fails, or child tree kill if the Job is unproved) and fast early-exit handling while the backend mutex is held. Measured across 5 isolated Initialize-SgBackend launches on Windows: median launch_to_child dropped from 13,120.5 ms to 11,894.2 ms (-1.23 s) and median launch_to_ready from 16,660.5 ms to 14,462.5 ms (-2.20 s; isolated Import-Module median 9,859 ms before / 6,434 ms after, min 823 ms); proof in tests/windows/devserver-backend-supervision.ps1."
   - "2026-12-16: Extended shipglows-seo-audit with optional `authority` subcommand (tools/shipglows_openpagerank.py, MCP web.seo_audit_authority) for Common Crawl Open Page Rank domain qualification with monthly caching and IPv4-lock error handling, preserving zero-key `page`/`site` defaults."
   - "2026-12-15: tests/windows/devserver-backend.ps1 failed with an unprefixed \"Backend readiness failed\" on a loaded machine. Measured: the local backend command itself started 24-35 s after its supervisor launch with 32 CPU-bound processes on 16 cores (about 3 s idle), so the ShipGlows launch chain consumed the 15 s readiness timeout; no false supervisor kill and no false free port were observed. The declared timeout now starts when the declared executable runs inside the backend Job, the launch chain having its own 120 s bound; proof in tests/windows/devserver-backend.ps1 (supervisor delayed 8 s, timeout 6 s)."
   - "2026-12-15: the shipglows_app/app windows session kept backend.status=ready after its BackendSupervisor exited silently, leaving the runner --in-doppler and src/main.ts orphaned in the Job. The supervisor read the surface-level session copy, trusted one negative identity sample and killed only its child's tree; it now uses per-target live sessions with three consecutive confirmations, records its cause and status, and terminates its whole Job; proof tests/windows/devserver-backend-supervision.ps1."
@@ -173,8 +174,17 @@ migrating them, adopts surface-level writes of an older CLI on migrated surfaces
 and skips the registry write when nothing changed; the first lifecycle mutation
 migrates a surface. Focused proof: `tests/windows/devserver-multi-target.ps1`.
 
-`ShipGlows.BackendSupervisor.ps1` owns the declared local command within the detached
-Windows Job and checks readiness after the application is attached. Loss of local
+`ShipGlows.BackendSupervisor.ps1` reads its launch payload and starts the declared local
+command **before** calling `Import-Module ShipGlows.DevServer.psm1`, so the backend boots
+in parallel with module loading instead of waiting behind it. Everything from payload
+parsing onward runs inside a strict-mode-safe `try`/`catch`/`finally` block: if module
+import or initialization fails after starting the child, the supervisor records the cause
+in `stderr.log` and terminates its verified Windows Job (via a lazy Win32 fallback when
+the module did not load), or falls back to `$child.Kill($true)` if Job membership cannot
+be proved. Once loaded, it checks readiness after the application is attached; if the
+child exits before being recorded while `Start-SgProjectSingle` still holds the backend
+mutex, three consecutive unrecorded-exit observations break out promptly rather than
+waiting out the launch or readiness timeout. Loss of local
 readiness stops the application and records an error. Application liveness comes
 from the surface's per-target sessions (`Get-SgLiveSessions`), never from the
 surface-level mirror, and the backend is released only after three consecutive
@@ -183,8 +193,8 @@ before registration). Every supervisor exit writes its cause to the launch
 `stderr.log`, records `backend.status` (`stopped`, or `error` with the session
 error after loss or 30 consecutive failed checks), then terminates the whole Job
 whose name `Initialize-SgBackend` writes to `backend-launch\<instanceId>\job-name`,
-after proving its own membership (`Test-SgProcessInManagedJob`); without that proof
-it falls back to killing its child's tree. `Process.Kill($true)` alone misses
+after proving its own membership (`Test-SgProcessInManagedJob` or its module-free fallback);
+without that proof it falls back to killing its child's tree. `Process.Kill($true)` alone misses
 descendants whose intermediate (`doppler run`) exited. Proof:
 `tests/windows/devserver-backend-supervision.ps1`. Remote checks never launch
 or stop the external backend. The confirmation that follows a successful start
@@ -194,8 +204,9 @@ does not stop a healthy application ("Backend lost readiness during application
 startup"); polling probes stay capped at 3 s. For a launched local backend, the
 manifest `timeoutSeconds` starts when the declared executable runs inside the backend
 Job (`Test-SgBackendCommandStarted`), not when `Initialize-SgBackend` launches the
-supervisor: the launch chain (detached wrapper, supervisor, module import; about 3 s
-idle, up to 76 s measured on a saturated machine) has its own 120 s bound, after which
+supervisor: the launch chain before the child (detached wrapper and supervisor startup,
+with module import now running in parallel; up to 76 s measured previously under CPU
+saturation when module import was serialized) keeps a 120 s bound, after which
 the launch fails with "The backend supervisor did not start the declared command".
 Proof:
 `tests/windows/devserver-backend-readiness.ps1`. Registry `backend` stores `mode`, `provider`,

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.46.0"
+artifact_version: "1.47.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-12-15"
+updated: "2026-12-17"
 status: reviewed
 source_skill: 300-sg-docs
 scope: windows-devserver-operator-guide
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-17, ShipGlows.BackendSupervisor.ps1 lance désormais la commande du backend avant d'importer ShipGlows.DevServer.psm1 afin de démarrer le backend en parallèle du chargement du module, sous garde try/catch/finally (arrêt du Job Windows vérifié via repli natif si l'import échoue, sinon arbre du processus enfant, et détection rapide d'une sortie précoce sous verrou). Mesuré sur 5 démarrages isolés : médiane lancement->enfant ramenée de 13 120,5 ms à 11 894,2 ms (-1,23 s) et médiane lancement->prêt de 16 660,5 ms à 14 462,5 ms (-2,20 s ; import isolé médian 9 859 ms avant / 6 434 ms après, min 823 ms) ; preuve tests/windows/devserver-backend-supervision.ps1."
   - "Le 2026-12-15, le contrat `tests/windows/devserver-contract.sh` échouait sur un poste saturé (démarrage nu de pwsh 1,8 à 4 s contre 153 à 261 ms sur les runners hébergés) dans cinq cas de budget de temps, sans défaut de comportement : `start-detach` restait `reserved` parce que `npm ci` dépassait à lui seul l'échéance unique de 90 s (PID vu à 38–86 s, arrêt 24–37 s), une sonde de port isolée prenait ~1,9 s, l'import du module dans un job dépassait 30 s, la première réconciliation compilait le module (~1,2 s à froid). Les tests attendent désormais une condition avec un garde-fou et `devserver-cli-performance.ps1` met ses budgets à l'échelle de la vitesse de démarrage mesurée."
   - "Le 2026-12-15 vers 04:18–04:30, `tests/windows/devserver-backend.ps1` a échoué sur « Backend readiness failed » sans préfixe de remplacement, poste très chargé. Mesure : la commande du backend local ne démarrait que 24 à 35 s après le lancement de son superviseur (32 processus saturant 16 cœurs ; environ 3 s au repos), la chaîne de lancement ShipGlows consommant les 15 s du délai déclaré ; ni faux port libre ni arrêt d'un backend sain par le superviseur observés. Le délai déclaré part désormais du démarrage de l'exécutable déclaré dans le Job, la chaîne de lancement ayant sa propre borne de 120 s ; preuve `tests/windows/devserver-backend.ps1`."
   - "Le 2026-12-15, la session windows de shipglows_app/app (lancée vers 01:49) gardait `backend.status=ready` alors que le superviseur du backend s'était terminé sans rien écrire : seuls restaient le lanceur du Job, `start-local-runner.mjs --in-doppler` et `src/main.ts` (port 3210), orphelins de leur premier runner et du `doppler run` intermédiaire. Le superviseur lisait la copie de surface d'une seule session (statut et pid) et concluait à l'absence de l'application sur un seul échantillon négatif, puis ne tuait que l'arbre de son enfant, qu'une branche dont l'intermédiaire est terminé quitte. Il juge maintenant l'application par sessions de cible, sur trois constats consécutifs, et s'arrête toujours avec tout son Job en l'enregistrant ; preuve `tests/windows/devserver-backend-supervision.ps1`."
@@ -158,11 +159,13 @@ Ne placer aucun secret dans le manifeste, les arguments ou les URL : la recette 
 publique et son payload de lancement est conservé dans le répertoire runtime.
 
 Pour un backend local lancé par ShipGlows, `timeoutSeconds` part du démarrage de
-l'exécutable déclaré dans son Job Windows, pas du lancement du superviseur : la
-chaîne de lancement (lanceur détaché, superviseur, chargement du module ; environ
-3 s au repos, jusqu'à 76 s mesurées sur un poste saturé) a sa propre borne de 120 s,
-au-delà de laquelle le lancement échoue (« The backend supervisor did not start the
-declared command »).
+l'exécutable déclaré dans son Job Windows, pas du lancement du superviseur : le
+superviseur démarre maintenant le processus du backend avant d'importer
+`ShipGlows.DevServer.psm1` (les deux progressent en parallèle), et la chaîne de
+lancement préalable (lanceur détaché, démarrage du superviseur) garde une borne de
+120 s (jusqu'à 76 s mesurées auparavant sous saturation quand l'import était
+sérialisé), au-delà de laquelle le lancement échoue (« The backend supervisor did not
+start the declared command »).
 
 Le backend local démarre caché dans un Job Windows supervisé, devient prêt avant
 le lancement de l'application et s'arrête avec elle. La perte de son processus ou
@@ -173,13 +176,17 @@ en erreur ; l'arrêt explicite de l'application reste disponible.
 Le superviseur juge l'application par ses sessions de cible (n'importe quelle cible
 vivante garde le backend), jamais par la copie de surface, et ne libère le backend
 qu'après trois constats négatifs consécutifs : une requête de processus qui échoue
-sous charge ne l'arrête plus. Quand il s'arrête (application partie, backend
-remplacé, perte de disponibilité, échecs répétés de supervision), il note la cause
-dans le `stderr.log` du lancement (`backend-launch\<instanceId>\`), enregistre
-`backend.status` (`stopped`, ou `error` avec l'erreur de session) puis termine tout
-son Job Windows, dont les processus qu'un lanceur intermédiaire terminé a rendus
-orphelins. Il ne termine que le Job dont il prouve être membre ; sinon il retombe sur
-l'arbre de son enfant.
+sous charge ne l'arrête plus. Si le backend s'arrête avant la fin du chargement du
+module pendant que le lancement tient le verrou, le superviseur le constate sur trois
+itérations consécutives et termine le Job sans attendre le délai maximal. Quand il
+s'arrête (application partie, backend remplacé, perte de disponibilité, échecs
+répétés de supervision ou échec de l'import du module après lancement), il note la
+cause dans le `stderr.log` du lancement (`backend-launch\<instanceId>\`), enregistre
+`backend.status` (`stopped`, ou `error` avec l'erreur de session quand le module est
+chargé) puis termine tout son Job Windows, dont les processus qu'un lanceur
+intermédiaire terminé a rendus orphelins (y compris via un repli Win32 natif si
+l'import du module a échoué). Il ne termine que le Job dont il prouve être membre ;
+sinon il retombe sur l'arbre de son enfant.
 Quand la recette, une dépendance déclarée ou l'exécutable change, l'empreinte change :
 `s start` ou `s restart` relance alors le backend local lui-même, à condition que le
 processus qui tient le port soit vérifié comme le backend de cette surface (identité

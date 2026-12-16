@@ -178,9 +178,9 @@ function Test-SgBackendCommandStarted($Process, [string]$Executable) {
     return $false
 }
 
-# Bound on the launch chain (detached wrapper, supervisor start, module import) before the declared command
-# runs: about 3 s idle, 24-35 s with 32 CPU-bound processes on 16 cores, 49-76 s (once over 120 s) when
-# concurrent test suites ran on top of them. The same bound as the declared timeout maximum.
+# Bound on the launch chain (detached wrapper and supervisor startup; module import runs in parallel with
+# the child command) before the declared command runs: keeps the 120 s headroom for heavily saturated hosts,
+# matching the declared timeout maximum.
 $script:SgBackendLaunchTimeoutSeconds = 120
 
 function Wait-SgBackendPortReleased([int]$Port, [double]$TimeoutSeconds = 15) {

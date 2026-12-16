@@ -1,37 +1,33 @@
 param([Parameter(Mandatory)][string]$PayloadPath)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path $PSScriptRoot 'ShipGlows.DevServer.psm1') -Force -DisableNameChecking
-$payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
-# This script and its child belong to the same kill-on-close Windows Job.
-$info = New-Object Diagnostics.ProcessStartInfo
-$info.FileName=$payload.Executable
-$info.WorkingDirectory=$payload.ProjectPath
-$info.UseShellExecute=$false
-$info.CreateNoWindow=$true
-foreach ($argument in $payload.Arguments) { $info.ArgumentList.Add([string]$argument) }
-$child = [Diagnostics.Process]::Start($info)
+
+$payload=$null
+$child=$null
+$module=$null
+$mutex=$null
 $attached=$false
-$module=Get-Module ShipGlows.DevServer
-$mutexName=& $module { param($Payload) 'Local\ShipGlowsBackend-' + (Get-SgBackendDigest ($Payload.Config.RegistryPath + $Payload.ProjectPath.ToLowerInvariant())) } $payload
-$mutex=New-Object Threading.Mutex($false,$mutexName)
 # One negative sample (a process query failing under load, a registry copy in transit) never ends supervision:
 # the backend is released only after this many consecutive observations, and a supervisor that keeps failing
 # gives up only after recording it.
 $confirmations=3
 $failureLimit=30
-$absent=0; $failures=0; $reason=''
+$absent=0
+$failures=0
+$reason=''
+$failed=$false
 
 function Write-SupervisorEvent([string]$Message) {
     try { [Console]::Error.WriteLine("[ShipGlows backend supervisor $([DateTime]::UtcNow.ToString('o'))] $Message"); [Console]::Error.Flush() } catch { }
 }
 
 function Set-SupervisedBackendStatus([string]$Status, [string]$Message) {
+    if ($null -eq $module -or $null -eq $payload) { return }
     & $module {
         param($Payload,$Status,$Message)
         Invoke-SgRegistryMutation $Payload.Config { param($data)
             $entry=@($data.projects | Where-Object { $_.path -eq $Payload.ProjectPath }) | Select-Object -First 1
-            if ($entry -and $entry.PSObject.Properties['backend'] -and $entry.backend.instanceId -eq $Payload.InstanceId) {
+            if ($entry -and $entry.PSObject.Properties['backend'] -and $entry.backend -and $entry.backend.instanceId -eq $Payload.InstanceId) {
                 $entry.backend.status=$Status
                 if ($Status -eq 'error') {
                     foreach ($session in @(Get-SgLiveSessions $entry)) { $session.status='error'; $session | Add-Member -NotePropertyName lastError -NotePropertyValue $Message -Force }
@@ -40,6 +36,41 @@ function Set-SupervisedBackendStatus([string]$Status, [string]$Message) {
             }
         } | Out-Null
     } $payload $Status $Message
+}
+
+# Compiled only when ShipGlows.DevServer.psm1 could not be loaded after starting the child, so the
+# supervisor can still prove Job membership and terminate the whole Windows Job before exiting.
+function Initialize-SupervisorJobFallbackApi {
+    if ('ShipGlowsSupervisorJobFallback' -as [type]) { return }
+    Add-Type -Language CSharp -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class ShipGlowsSupervisorJobFallback {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr OpenJobObject(uint access, bool inherit, string name);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    public static bool Contains(string name, int processId) {
+        IntPtr job = OpenJobObject(0x0004, false, name);
+        if (job == IntPtr.Zero) return false;
+        try {
+            IntPtr process = OpenProcess(0x1000, false, processId);
+            if (process == IntPtr.Zero) return false;
+            try { bool member; return IsProcessInJob(process, job, out member) && member; } finally { CloseHandle(process); }
+        } finally { CloseHandle(job); }
+    }
+    public static bool Terminate(string name) {
+        IntPtr job = OpenJobObject(0x0008, false, name);
+        if (job == IntPtr.Zero) return false;
+        try {
+            if (!TerminateJobObject(job, 1)) throw new Win32Exception(Marshal.GetLastWin32Error(), "TerminateJobObject failed");
+            return true;
+        } finally { CloseHandle(job); }
+    }
+}
+'@
 }
 
 # The supervisor ends with its whole Windows Job: a descendant whose intermediate launcher exited (doppler run, a
@@ -55,26 +86,94 @@ function Stop-SupervisedBackendJob {
     }
     $member=$false
     if ($jobName -and $jobName -match '^Local\\ShipGlows-[a-f0-9]{32}$') {
-        try { $member=& $module { param($Name) Test-SgProcessInManagedJob $Name $PID } $jobName } catch { $member=$false }
+        if ($null -ne $module) {
+            try { $member=& $module { param($Name) Test-SgProcessInManagedJob $Name $PID } $jobName } catch { $member=$false }
+        } else {
+            try {
+                Initialize-SupervisorJobFallbackApi
+                $member=[ShipGlowsSupervisorJobFallback]::Contains($jobName, $PID)
+            } catch {
+                Write-SupervisorEvent "Failed to verify backend Job membership without module: $($_.Exception.Message)"
+                $member=$false
+            }
+        }
     }
     if ($member) {
         Write-SupervisorEvent "Stopping the backend Job $jobName."
-        & $module { param($Name) Initialize-SgJobNativeApi; [void][ShipGlowsJobNative]::Terminate($Name) } $jobName
-        return
+        $terminated=$false
+        try {
+            if ($null -ne $module) {
+                $terminated=[bool](& $module { param($Name) Initialize-SgJobNativeApi; [ShipGlowsJobNative]::Terminate($Name) } $jobName)
+            } else {
+                $terminated=[bool]([ShipGlowsSupervisorJobFallback]::Terminate($jobName))
+            }
+        } catch {
+            Write-SupervisorEvent "Failed to stop backend Job ${jobName}: $($_.Exception.Message)"
+            $terminated=$false
+        }
+        if ($terminated) { return }
+    } else {
+        Write-SupervisorEvent 'The backend Job is not proved for this supervisor; stopping its child process tree only.'
     }
-    Write-SupervisorEvent 'The backend Job is not proved for this supervisor; stopping its child process tree only.'
-    if (-not $child.HasExited) { $child.Kill($true) }
+    if ($null -ne $child) {
+        try {
+            if (-not $child.HasExited) {
+                $child.Kill($true)
+                [void]$child.WaitForExit(5000)
+            }
+        } catch {
+            $stillRunning=$false
+            try { $stillRunning=-not $child.HasExited } catch { $stillRunning=$true }
+            if ($stillRunning) {
+                Write-SupervisorEvent "Could not stop the child process tree: $($_.Exception.Message)"
+            }
+        }
+    }
 }
 
 try {
+    $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+    # This script and its child belong to the same kill-on-close Windows Job.
+    # Start the backend command before importing the DevServer module so both proceed in parallel.
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName=$payload.Executable
+    $info.WorkingDirectory=$payload.ProjectPath
+    $info.UseShellExecute=$false
+    $info.CreateNoWindow=$true
+    foreach ($argument in $payload.Arguments) { $info.ArgumentList.Add([string]$argument) }
+    $child = [Diagnostics.Process]::Start($info)
+    if ($null -eq $child) { throw 'Backend process handle was not returned on start.' }
+
+    Import-Module (Join-Path $PSScriptRoot 'ShipGlows.DevServer.psm1') -Force -DisableNameChecking
+    $module=Get-Module ShipGlows.DevServer
+    if ($null -eq $module) { throw 'ShipGlows.DevServer module was not loaded.' }
+    $mutexName=& $module { param($Payload) 'Local\ShipGlowsBackend-' + (Get-SgBackendDigest ($Payload.Config.RegistryPath + $Payload.ProjectPath.ToLowerInvariant())) } $payload
+    $mutex=New-Object Threading.Mutex($false,$mutexName)
+
     while ($true) {
         Start-Sleep -Seconds 1
         $locked=$false
         try {
             try { $locked=$mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked=$true }
-            if (-not $locked) { continue }
+            if (-not $locked) {
+                if ($child.HasExited -and -not $attached) {
+                    $entry=@((Read-SgRegistry $payload.Config).projects | Where-Object { $_.path -eq $payload.ProjectPath }) | Select-Object -First 1
+                    $recorded=$entry -and $entry.PSObject.Properties['backend'] -and $entry.backend -and $entry.backend.instanceId -eq $payload.InstanceId
+                    $failures=0
+                    if (-not $recorded) {
+                        $absent++
+                        if ($absent -ge $confirmations) {
+                            $reason="Backend released: the backend process exited before it was recorded (exit code $($child.ExitCode))."
+                            break
+                        }
+                    } else {
+                        $absent=0
+                    }
+                }
+                continue
+            }
             $entry=@((Read-SgRegistry $payload.Config).projects | Where-Object { $_.path -eq $payload.ProjectPath }) | Select-Object -First 1
-            $recorded=$entry -and $entry.PSObject.Properties['backend'] -and $entry.backend.instanceId -eq $payload.InstanceId
+            $recorded=$entry -and $entry.PSObject.Properties['backend'] -and $entry.backend -and $entry.backend.instanceId -eq $payload.InstanceId
             $why=''
             if ($recorded) {
                 $attached=$true
@@ -87,7 +186,7 @@ try {
                         param($Payload,$Targets)
                         Invoke-SgRegistryMutation $Payload.Config { param($data)
                             $entry=@($data.projects | Where-Object { $_.path -eq $Payload.ProjectPath }) | Select-Object -First 1
-                            if ($entry -and $entry.PSObject.Properties['backend'] -and $entry.backend.instanceId -eq $Payload.InstanceId) {
+                            if ($entry -and $entry.PSObject.Properties['backend'] -and $entry.backend -and $entry.backend.instanceId -eq $Payload.InstanceId) {
                                 foreach ($session in @(Get-SgEntrySessions $entry | Where-Object { [string]$_.target -in $Targets })) {
                                     $session.status='error'; $session | Add-Member -NotePropertyName lastError -NotePropertyValue 'Required local backend lost readiness.' -Force
                                 }
@@ -122,10 +221,16 @@ try {
         } finally { if ($locked) { $mutex.ReleaseMutex() } }
     }
 } catch {
+    $failed=$true
     $reason="Backend supervisor failed: $($_.Exception.Message)"
-    try { Set-SupervisedBackendStatus 'error' 'Local backend supervision failed; the backend was stopped.' } catch { }
+    if ($null -ne $module -and $null -ne $payload) {
+        try { Set-SupervisedBackendStatus 'error' 'Local backend supervision failed; the backend was stopped.' } catch { }
+    }
 } finally {
     if ($reason) { Write-SupervisorEvent $reason }
-    $mutex.Dispose()
-    try { Stop-SupervisedBackendJob } finally { $child.Dispose() }
+    if ($null -ne $mutex) { $mutex.Dispose() }
+    if ($null -ne $child) {
+        try { Stop-SupervisedBackendJob } finally { $child.Dispose() }
+    }
 }
+if ($failed) { exit 1 }
