@@ -92,6 +92,7 @@ class CompactTests(unittest.TestCase):
 
 class FetchAlexandriaTierTests(unittest.TestCase):
     NPM = "https://www.npmjs.com/package/left-pad"
+    PUBMED = "https://pubmed.ncbi.nlm.nih.gov/37742320/"
     PLAIN = "https://example.com/page"
 
     def setUp(self):
@@ -106,7 +107,9 @@ class FetchAlexandriaTierTests(unittest.TestCase):
         self.addCleanup(sleeper.stop)
         self.requests = []
 
-    def run_fetch(self, argv, alexandria_results):
+    def run_fetch(self, argv, alexandria_results, *, blocked_urls=()):
+        from urllib.error import HTTPError
+
         def opener(request, timeout):
             self.requests.append(request)
             if request.full_url == alexandria.SCRAPE_URL:
@@ -115,6 +118,8 @@ class FetchAlexandriaTierTests(unittest.TestCase):
                     return FakeResponse({"success": True, "data": {"alexandria": alexandria_results(body["alexandria"]),
                                                                    "creditsCost": 5}})
                 return FakeResponse({"success": True, "data": {"markdown": "# FC page", "metadata": {"title": "FC"}}})
+            if request.full_url in blocked_urls:
+                raise HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b"blocked"))
             return FakeResponse(b"<html><head><title>Plain</title></head><body><main><h1>Plain page</h1>"
                                 b"<p>" + b"Readable static text. " * 20 + b"</p></main></body></html>",
                                 "text/html; charset=utf-8")
@@ -128,18 +133,32 @@ class FetchAlexandriaTierTests(unittest.TestCase):
         return [request for request in self.requests
                 if request.full_url == alexandria.SCRAPE_URL and "alexandria" in json.loads(request.data)]
 
-    def test_routed_url_is_read_from_its_record_and_skips_http(self):
+    def test_routed_url_uses_free_http_first_with_zero_credits(self):
         pypi = "https://pypi.org/project/requests/"
-        status, pages = self.run_fetch([self.NPM, self.PLAIN, pypi], lambda calls: [
-            ok({"name": "left-pad" if "npmjs" in calls[0]["options"]["url"] else "requests",
-                "observed_at_ms": 1, "latest_version": "1.3.0"})])
+        status, pages = self.run_fetch([pypi, self.PUBMED], lambda _calls: self.fail("Alexandria must not be called"))
+        self.assertEqual(status, 0)
+        for page in pages:
+            self.assertEqual(page["provider"], "http")
+            self.assertEqual(page["attempts"], [{"provider": "http", "status": "ok"}])
+        self.assertEqual(self.alexandria_requests(), [])
+
+    def test_blocked_routed_url_falls_back_to_alexandria_while_plain_uses_http(self):
+        pypi = "https://pypi.org/project/requests/"
+        status, pages = self.run_fetch(
+            [self.NPM, self.PLAIN, pypi],
+            lambda calls: [
+                ok({"name": "left-pad" if "npmjs" in calls[0]["options"]["url"] else "requests",
+                    "observed_at_ms": 1, "latest_version": "1.3.0"})
+            ],
+            blocked_urls=(self.NPM, pypi),
+        )
         self.assertEqual(status, 0)
         npm, plain, _ = pages
         self.assertEqual((npm["provider"], npm["title"], npm["credits"]), ("alexandria", "left-pad", 5))
         self.assertIn('{"name":"left-pad","latest_version":"1.3.0"}', npm["markdown"])
+        self.assertEqual(npm["attempts"][0], {"provider": "http", "status": "failed", "reason": "HTTP 403"})
         self.assertEqual(plain["provider"], "http")
-        self.assertEqual(plain["attempts"][0], {"provider": "alexandria", "status": "skipped",
-                                                "reason": "no Alexandria route for this URL"})
+        self.assertEqual(plain["attempts"], [{"provider": "http", "status": "ok"}])
         # One request per routed URL, each with its own idempotency key, so a URL replays whatever it is batched with.
         sent = sorted(self.alexandria_requests(), key=lambda request: json.loads(request.data)["alexandria"][0]["provider"])
         self.assertEqual([json.loads(request.data)["alexandria"] for request in sent], [
@@ -147,40 +166,66 @@ class FetchAlexandriaTierTests(unittest.TestCase):
             [{"provider": "pypi-org", "capability": "packages/project", "options": {"url": pypi}}]])
         self.assertEqual(sent[0].get_header("X-request-id"), alexandria.request_id(json.loads(sent[0].data)["alexandria"]))
         self.assertNotEqual(sent[0].get_header("X-request-id"), sent[1].get_header("X-request-id"))
-        # Plain HTTP only read the unrouted page.
-        self.assertEqual([r.full_url for r in self.requests if r.full_url != alexandria.SCRAPE_URL], [self.PLAIN])
 
-    def test_failed_record_falls_back_to_http(self):
-        status, pages = self.run_fetch([self.NPM], lambda calls: [
-            {"provider": "npmjs-com", "capability": "packages/get_package", "creditsCost": 0,
-             "error": {"code": "NOT_FOUND", "message": "no such package"}}])
+    def test_failed_record_after_blocked_http_falls_back_to_firecrawl(self):
+        status, pages = self.run_fetch(
+            [self.NPM],
+            lambda calls: [
+                {"provider": "npmjs-com", "capability": "packages/get_package", "creditsCost": 0,
+                 "error": {"code": "NOT_FOUND", "message": "no such package"}}
+            ],
+            blocked_urls=(self.NPM,),
+        )
         self.assertEqual(status, 0)
-        self.assertEqual(pages[0]["provider"], "http")
-        self.assertEqual(pages[0]["attempts"][0]["status"], "failed")
-        self.assertIn("NOT_FOUND", pages[0]["attempts"][0]["reason"])
+        self.assertEqual(pages[0]["provider"], "firecrawl")
+        self.assertEqual(pages[0]["attempts"][0], {"provider": "http", "status": "failed", "reason": "HTTP 403"})
+        alex_attempt = next(a for a in pages[0]["attempts"] if a["provider"] == "alexandria")
+        self.assertEqual(alex_attempt["status"], "failed")
+        self.assertIn("NOT_FOUND", alex_attempt["reason"])
 
-    def test_credit_cap_and_off_switch_skip_without_network(self):
-        for env in ({alexandria.MAX_CREDITS_ENV: "4"}, {fetch.ALEXANDRIA_ENV: "off"}):
+    def test_credit_cap_off_switch_and_no_paid_skip_without_network(self):
+        for env, argv in (
+            ({alexandria.MAX_CREDITS_ENV: "4"}, [self.NPM]),
+            ({fetch.ALEXANDRIA_ENV: "off"}, [self.NPM]),
+        ):
             self.requests.clear()
             with patch.dict(os.environ, env):
-                status, pages = self.run_fetch([self.NPM], lambda calls: self.fail("Alexandria must not be called"))
-            self.assertEqual((status, pages[0]["provider"]), (0, "http"))
-            self.assertEqual(pages[0]["attempts"][0]["status"], "skipped")
+                status, pages = self.run_fetch(argv, lambda calls: self.fail("Alexandria must not be called"),
+                                               blocked_urls=(self.NPM,))
+            self.assertEqual((status, pages[0]["provider"]), (0, "firecrawl"))
+            alex_attempt = next(a for a in pages[0]["attempts"] if a["provider"] == "alexandria")
+            self.assertEqual(alex_attempt["status"], "skipped")
             self.assertEqual(self.alexandria_requests(), [])
+
+        self.requests.clear()
+        status, pages = self.run_fetch(
+            [self.NPM, "--no-paid"],
+            lambda calls: self.fail("Alexandria must not be called"),
+            blocked_urls=(self.NPM,),
+        )
+        self.assertEqual(status, fetch.EXIT_ALL_FAILED)
+        self.assertIsNone(pages[0]["provider"])
+        self.assertEqual(next(a for a in pages[0]["attempts"] if a["provider"] == "alexandria")["reason"],
+                         fetch.PAID_SKIP_REASON)
+        self.assertFalse(any(r.full_url == alexandria.SCRAPE_URL for r in self.requests))
 
     def test_missing_key_skips_alexandria(self):
         with patch.dict(os.environ, {"FIRECRAWL_API_KEY": ""}):
-            status, pages = self.run_fetch([self.NPM], lambda calls: self.fail("Alexandria must not be called"))
-        self.assertEqual(pages[0]["attempts"][0], {"provider": "alexandria", "status": "skipped",
-                                                   "reason": "FIRECRAWL_API_KEY is not set"})
+            status, pages = self.run_fetch([self.NPM], lambda calls: self.fail("Alexandria must not be called"),
+                                           blocked_urls=(self.NPM,))
+        self.assertEqual(status, fetch.EXIT_ALL_FAILED)
+        alex_attempt = next(a for a in pages[0]["attempts"] if a["provider"] == "alexandria")
+        self.assertEqual(alex_attempt, {"provider": "alexandria", "status": "skipped",
+                                        "reason": "FIRECRAWL_API_KEY is not set"})
 
-    def test_full_keeps_route_fields_and_asks_for_readme(self):
+    def test_explicit_provider_alexandria_bypasses_free_tiers_and_full_keeps_route_fields(self):
         url = "https://pypi.org/project/requests/"
-        _, pages = self.run_fetch([url, "--full"], lambda calls: [ok({"name": "requests", "versions": ["1"]})])
+        _, pages = self.run_fetch([url, "--provider", "alexandria", "--full"], lambda calls: [ok({"name": "requests", "versions": ["1"]})])
+        self.assertEqual(pages[0]["provider"], "alexandria")
         self.assertIn('"versions":["1"]', pages[0]["markdown"])
-        _, pages = self.run_fetch([url], lambda calls: [ok({"name": "requests", "versions": ["1"]})])
+        _, pages = self.run_fetch([url, "--provider", "alexandria"], lambda calls: [ok({"name": "requests", "versions": ["1"]})])
         self.assertNotIn("versions", pages[0]["markdown"])
-        _, _ = self.run_fetch([self.NPM, "--full"], lambda calls: [ok({"name": "left-pad"})])
+        _, _ = self.run_fetch([self.NPM, "--provider", "alexandria", "--full"], lambda calls: [ok({"name": "left-pad"})])
         self.assertEqual(json.loads(self.alexandria_requests()[-1].data)["alexandria"][0]["options"]["include_readme"], True)
 
     def test_explicit_provider_alexandria_reports_unrouted_url(self):

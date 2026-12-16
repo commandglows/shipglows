@@ -298,6 +298,25 @@ class AgentBrowserTierTests(unittest.TestCase):
         self.assertEqual(attempt(page, "agent-browser")["status"], "skipped")
         self.assertIn("KERNEL_API_KEY", attempt(page, "agent-browser")["reason"])
 
+    def test_no_paid_skips_kernel_cloud_browser_for_crawl4ai(self):
+        with patch.dict(os.environ, {"SHIPGLOWS_BROWSE_PROVIDER": "kernel", "KERNEL_API_KEY": "k-secret"}), \
+                patch.object(fetch, "agent_browser_run") as run:
+            def opener(request, timeout):
+                return FakeResponse(crawl_result("https://app.example/", "# Crawl4AI"))
+
+            out = io.StringIO()
+            with patch.object(fetch.shutil, "which", return_value="agent-browser.exe"), \
+                    redirect_stdout(out), redirect_stderr(io.StringIO()):
+                status = fetch.main(["https://app.example/", "--no-paid"], opener=opener)
+        run.assert_not_called()
+        page = json.loads(out.getvalue())["pages"][0]
+        self.assertEqual((status, page["provider"]), (0, "crawl4ai"))
+        self.assertEqual(attempt(page, "agent-browser"), {
+            "provider": "agent-browser",
+            "status": "skipped",
+            "reason": fetch.PAID_SKIP_REASON,
+        })
+
     def test_agent_browser_env_sets_kernel_defaults_and_strips_profile(self):
         with patch.dict(
             os.environ,

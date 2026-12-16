@@ -2190,7 +2190,7 @@ configure_command_wrappers() {
         echo -e "  ${GREEN}✅ Commande recherche web (SearXNG local → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-search"
     fi
     if [ -x "$bin_dir/shipglows-fetch" ]; then
-        echo -e "  ${GREEN}✅ Lecture de pages (Alexandria → HTTP → agent-browser → Crawl4AI local → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-fetch (stack : shipglows-scraping up)"
+        echo -e "  ${GREEN}✅ Lecture de pages (HTTP → agent-browser → Crawl4AI local → Alexandria → DeepSeek → Firecrawl → Parallel) disponible :${NC} /usr/local/bin/shipglows-fetch (stack : shipglows-scraping up)"
         if ! command -v yt-dlp >/dev/null 2>&1; then
             echo -e "  ${YELLOW}ℹ️  yt-dlp absent : uv tool install \"yt-dlp[default]\" (active sous-titres et transcription YouTube sans cookies)${NC}"
         fi

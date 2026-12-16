@@ -65,7 +65,7 @@ Use `/205-sg-veille` or other owners if this becomes recurring market monitoring
 ## Validation
 
 - Always produce a source list with dates or version context for technical claims.
-- Query structured primary sources (Alexandria tools from `shipglows-search`, `shipglows-alexandria`) before scraping pages; playbook Phase 1b.
+- Start with free primary sources (`shipglows-alexandria papers`/`paper`/`gov`, free `find`/`alexandria_tools` discovery, `shipglows-search` via SearXNG, free `shipglows-fetch` HTTP) before paid `shipglows-alexandria run` or paid fetch fallbacks; reserve quota-limited MCPs like `consensus` for explicit operator requests or deliberate arbitration when free sources do not suffice; playbook Phase 1b.
 - Every valid research run saves a durable report; printing a synthesis without saving it is incomplete.
 - Use explicit uncertainty language for conflicts, unknowns, and unresolved consensus.
 - Never route to implementation directly without scope-aware handoff (`001`/`104` or owner skill as appropriate).

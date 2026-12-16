@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Firecrawl Alexandria: typed provider records instead of scraped pages.
+"""Firecrawl Alexandria: free research/law indexes, free tool discovery, and paid typed provider records.
 
 Alexandria is Firecrawl's catalogue of data providers (package registries,
-Q&A sites, app stores, retail, filings...). For a URL that matches one of
-ROUTES, `shipglows-fetch` asks the provider for the record behind the page:
-compact JSON that is usually a fraction of the page Markdown and needs no
-browser or anti-bot detour. Discovery (`routes`, `find`) is free; each executed
-capability costs its listed credits, capped by SHIPGLOWS_ALEXANDRIA_MAX_CREDITS
-(default 5, 0 disables execution). Requests carry a daily idempotency key, so
-the same request repeated the same UTC day replays the first response without
-a new charge (shipglows-fetch sends one request per URL for that reason).
+Q&A sites, app stores, retail, filings...). Discovery (`routes`, `find`) and
+the `papers`, `paper`, and `gov` indexes are free. When free HTTP/browser tiers
+cannot read a URL matching one of ROUTES, `shipglows-fetch` falls back to the
+provider record behind the page (compact JSON, capped credits; pass
+`--provider alexandria` to query it directly). Requests carry a daily
+idempotency key, so the same request repeated the same UTC day replays the
+first response without a new charge (shipglows-fetch sends one request per URL
+for that reason).
 
+    shipglows-alexandria papers "GLP-1 agonists and alcohol use disorder"
+    shipglows-alexandria paper <paperId> --query "effect size"
+    shipglows-alexandria gov "data broker registration" --jurisdiction us-ca
     shipglows-alexandria routes
     shipglows-alexandria find --url https://www.npmjs.com/package/react
     shipglows-alexandria find --query "SEC filings of a company"
     shipglows-alexandria run npmjs-com packages/get_package --options '{"name": "react"}'
-    shipglows-alexandria papers "GLP-1 agonists and alcohol use disorder"
-    shipglows-alexandria gov "data broker registration" --jurisdiction us-ca
 
 For research, `shipglows-search` adds the Alexandria tools matching each query
 and `shipglows-fetch` adds, for pages it read another way, the tools of their
@@ -540,28 +541,29 @@ def command_run(args, opener) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="shipglows-alexandria", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description="Query structured, sourced data instead of scraping pages: Firecrawl Alexandria\n"
-                    "(~640 data providers: SEC filings, company registries, law, papers, clinical\n"
-                    "trials, CVEs, packages, prices, jobs, social posts...) and Firecrawl's free\n"
-                    "research-paper and US-government indexes.",
+        description="Query Firecrawl's free research-paper and US-government indexes, discover catalogue providers\n"
+                    "for free, and run paid structured sources (~640 data providers: SEC filings, company\n"
+                    "registries, law, papers, clinical trials, CVEs, packages, prices, jobs, social posts...)\n"
+                    "when free sources do not suffice.",
         epilog="""Needs FIRECRAWL_API_KEY: prefix commands with
   doppler run --project dotfiles --config dev --
 
-Workflow
-  1. find what exists (free):    shipglows-alexandria find --query "10-K risk factors of a company"
-  2. read a tool's inputs (free): shipglows-alexandria find --provider sec-gov --detail
-  3. run it (paid, capped):      shipglows-alexandria run sec-gov filings/sections --options '{"ticker": "AAPL", "items": ["1A"]}'
+Workflow (free tools first)
   Literature (free):  shipglows-alexandria papers "GLP-1 agonists alcohol use disorder"
                       shipglows-alexandria paper <paperId> --query "effect size"
   US law (free):      shipglows-alexandria gov "data broker registration" --jurisdiction us-ca
+  1. find what exists (free):    shipglows-alexandria find --query "10-K risk factors of a company"
+  2. read a tool's inputs (free): shipglows-alexandria find --provider sec-gov --detail
+  3. run it (paid fallback, capped): shipglows-alexandria run sec-gov filings/sections --options '{"ticker": "AAPL", "items": ["1A"]}'
 
 shipglows-search lists matching tools as `alexandria_tools`; shipglows-fetch reads the
-URLs listed by `routes` as records and lists other pages' site tools as `alexandria_tools`.
+URLs listed by `routes` as Alexandria records in paid fallback (or with `--provider alexandria`)
+when free HTTP/browser tiers fail, and lists other pages' site tools as `alexandria_tools`.
 Output is JSON on stdout; exit 2 with a reason on stderr when a call fails or is refused.
 Run `shipglows-alexandria <command> --help` for each command.""")
     parser.add_argument("--timeout", type=float, help=f"network timeout in seconds (default: ${TIMEOUT_ENV}, else 60)")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("routes", help="list the URL routes shipglows-fetch sends to Alexandria (offline)") \
+    commands.add_parser("routes", help="list the URL routes shipglows-fetch sends to Alexandria as paid fallback (offline)") \
         .set_defaults(handler=command_routes)
     find = commands.add_parser(
         "find", help="free: tools matching a website, a need, or a provider",

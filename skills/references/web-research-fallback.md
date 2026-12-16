@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-13"
+updated: "2026-12-16"
 status: active
 source_skill: 900-shipglows-core
 scope: web-research-fallback
@@ -30,6 +30,7 @@ supersedes: []
 evidence:
   - "Operator decision 2026-10-20: a provider out of credits must never stop research; fall through Firecrawl, Parallel, then native search."
   - "Operator decision 2026-12-13: the direct `shipglows-parallel` command is removed, Task and Monitor included, because an agent stopped on its HTTP 402 instead of using the cascade."
+  - "Operator decision 2026-12-16: prioritize free tools first for web search, scientific literature, and page reading; use paid tiers only as fallback when free tools fail, and reserve tightly-quota-limited MCPs (such as Consensus) for explicit operator request or deliberate, bounded arbitration when free sources do not suffice."
 next_review: "2027-01-20"
 next_step: "Add further providers to shipglows-search only with an operator decision."
 ---
@@ -37,6 +38,12 @@ next_step: "Add further providers to shipglows-search only with an operator deci
 # Web Research Fallback
 
 Load before any external web search or page read made by a skill or agent.
+
+## Free-First Priority & Quota-Limited Tools
+
+- Always start with free tools: `shipglows-search` (local SearXNG), `shipglows-alexandria papers` / `paper` / `gov` / `find`, `shipglows-fetch` (free HTTP, local `agent-browser` Chrome, local `Crawl4AI`), and native web search/fetch.
+- Scientific literature & fact-checking: start with `shipglows-alexandria papers "<question>"` / `paper <id> --query "..."` (free biomedical + arXiv index with full-text passages), `shipglows-search`, and free `shipglows-fetch` on PubMed/PMC/Europe PMC/arXiv/DOI/open-access pages.
+- Quota-limited MCPs (explicitly including `consensus`): never invoke by default or as an automatic reflex. Use `consensus` only on explicit operator request or for a deliberate, bounded scientific arbitration when free sources do not suffice. If its quota is exhausted, fall back silently to free sources; never block or ask for a top-up unless the operator specifically requested Consensus.
 
 ## Cascade
 
@@ -71,8 +78,8 @@ provider. Failure reasons name the error type, its cause and the attempt count.
 
 - Never print, pass or persist provider keys; keys come only from the Doppler
   `dotfiles/dev` scope.
-- To read a page, RSS/Atom feed, or YouTube video, use `shipglows-fetch <url>` (first a Firecrawl Alexandria record for the 27 URL shapes routed in `shipglows-alexandria routes` — package registries, Docker Hub, Hugging Face, Stack Exchange, Reddit, X and LinkedIn posts, arXiv, PubMed/PMC, Europe PMC, Nature, DOI, ClinicalTrials.gov, EUR-Lex, Cornell LII, French company registries, CVE/NVD, YC, App Store, Amazon — compact JSON, usually 5 credits capped by `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS`; other pages get `alexandria_tools`, the site's tools that accept the URL; then plain HTTP including native RSS/Atom Markdown conversion and zero-cookie YouTube `yt-dlp` subtitles + optional Groq/OpenAI Whisper audio transcription via `doppler run --project dotfiles --config dev` with `--transcribe auto|force|off` and `--lang`, then agent-browser Chrome, then the local Crawl4AI browser for JavaScript pages, then DeepSeek, Firecrawl, then Parallel Extract; exit 3 means use the native fetch for that URL). When paid credits are off-limits, add `--no-paid` (or set `SHIPGLOWS_FETCH_PAID=off`): Alexandria, DeepSeek, Firecrawl and Parallel are skipped and a blocked page exits 3 instead of spending credits.
-- Structured sources (Firecrawl Alexandria, ≈ 640 providers): `shipglows-alexandria find --query "..."` (or `--url`, `--provider ... --detail`) lists tools for free; `shipglows-alexandria run <provider> <capability> --options '{...}'` executes one within the credit cap (`--max-credits` for a pricier tool, justified). Free indexes: `shipglows-alexandria papers "<question>"` / `paper <id> --query "..."` (biomedical and arXiv literature, full-text passages) and `shipglows-alexandria gov "<question>"` (US federal and state law). Research runs use them before scraping (`skills/203-sg-research/references/research-execution-playbook.md`, Phase 1b). Use `--provider http` on `shipglows-fetch` when the raw page text is needed instead of the record. Details: `local/scraping/README.md`.
+- To read a page, RSS/Atom feed, or YouTube video, use `shipglows-fetch <url>`: free tiers first — plain HTTP (including native RSS/Atom Markdown conversion and zero-cookie YouTube `yt-dlp` subtitles + optional Groq/OpenAI Whisper audio transcription via `doppler run --project dotfiles --config dev` with `--transcribe auto|force|off` and `--lang`), then local `agent-browser` Chrome, then local `Crawl4AI` for JavaScript pages — then paid fallbacks when free tiers fail: a Firecrawl Alexandria record for the 27 URL shapes routed in `shipglows-alexandria routes` (package registries, Docker Hub, Hugging Face, Stack Exchange, Reddit, X and LinkedIn posts, arXiv, PubMed/PMC, Europe PMC, Nature, DOI, ClinicalTrials.gov, EUR-Lex, Cornell LII, French company registries, CVE/NVD, YC, App Store, Amazon — compact JSON, usually 1–5 credits capped by `SHIPGLOWS_ALEXANDRIA_MAX_CREDITS`; pass `--provider alexandria` when you explicitly need that compact record directly; other pages get `alexandria_tools`, the site's tools that accept the URL), then DeepSeek, Firecrawl, then Parallel Extract; exit 3 means use the native fetch for that URL. When paid credits are off-limits, add `--no-paid` (or set `SHIPGLOWS_FETCH_PAID=off`): Alexandria, DeepSeek, Firecrawl, Parallel, and Kernel cloud browser are skipped and a blocked page exits 3 instead of spending credits.
+- Structured sources (Firecrawl Alexandria, ≈ 640 providers): start with the free indexes — `shipglows-alexandria papers "<question>"` / `paper <id> --query "..."` (biomedical and arXiv literature, full-text passages) and `shipglows-alexandria gov "<question>"` (US federal and state law) — and free discovery (`shipglows-alexandria find --query "..."` / `--url` / `--provider ... --detail`). Run paid `shipglows-alexandria run <provider> <capability> --options '{...}'` (within the credit cap; `--max-credits` for a pricier tool, justified) only when free sources or HTTP cannot serve the structured data cleanly. Research runs follow `skills/203-sg-research/references/research-execution-playbook.md`, Phase 1b. Details: `local/scraping/README.md`.
 - `shipglows-browse <agent-browser command>` drives a real browser (snapshot, click, fill,
   screenshot, a11y) with safe defaults (or Kernel cloud via `-p kernel` / `SHIPGLOWS_BROWSE_PROVIDER=kernel|auto` with `KERNEL_API_KEY` in Doppler `dotfiles/dev`); it does not replace `s extension-lab` for extensions.
 - No single-provider command exists: `shipglows-parallel` was retired on

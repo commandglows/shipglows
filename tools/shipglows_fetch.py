@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Read public pages as Markdown with provider fallback: Alexandria, plain HTTP, agent-browser, local Crawl4AI, DeepSeek, Firecrawl, then Parallel.
+"""Read public pages as Markdown with free-first provider fallback: plain HTTP, agent-browser, local Crawl4AI, then paid Alexandria records, DeepSeek, Firecrawl, and Parallel.
 
-A URL matching an Alexandria route (npm, PyPI, crates.io, Stack Exchange
-questions, App Store apps, Amazon products) is answered first by the provider
-record behind the page, as compact JSON: far fewer tokens than the page, no
-browser, capped credits (see shipglows_alexandria). Every other URL, or a
-failed record, continues below. Plain HTTP reads static HTML and RSS/Atom feeds without a browser in a fraction
+Plain HTTP reads static HTML and RSS/Atom feeds without a browser in a fraction
 of a second; a JavaScript app shell, an HTTP error or a non-HTML/non-feed
 answer moves the URL to the agent-browser Chrome (no Docker; skipped when the
 CLI is not installed), then to the Crawl4AI browser. A YouTube video page is
 read without cookies from its embedded player data plus yt-dlp subtitles (with
 optional Groq/OpenAI Whisper audio transcription fallback when subtitles are
-absent). Each URL goes through the cascade on its own; a stopped local stack, a
-missing key, exhausted credits, a network error or an empty page moves to the
-next provider. Exit 3 means at least one URL failed every provider: use the
-agent's native fetch for it.
+absent). When free tiers cannot read a routed URL (npm, PyPI, crates.io, Stack
+Exchange questions, papers, clinical trials, EUR-Lex/US law, registries, Reddit/X/
+LinkedIn posts, App Store apps, Amazon products), Firecrawl Alexandria supplies
+the structured record behind the page as compact JSON (capped credits, see
+shipglows_alexandria; pass `--provider alexandria` to query it directly),
+before DeepSeek, Firecrawl, and Parallel. Each URL goes through the cascade on
+its own; a stopped local stack, a missing key, exhausted credits, a network
+error or an empty page moves to the next provider. Exit 3 means at least one
+URL failed every provider: use the agent's native fetch for it.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ from shipglows_youtube import (  # noqa: E402
 
 FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
 DEEPSEEK_FETCH_URL = "https://api.deepseek.com/v1/tools/fetch"
-PROVIDERS = ("alexandria", "http", "agent-browser", "crawl4ai", "deepseek", "firecrawl", "parallel")
+PROVIDERS = ("http", "agent-browser", "crawl4ai", "alexandria", "deepseek", "firecrawl", "parallel")
 ALEXANDRIA_ENV = "SHIPGLOWS_FETCH_ALEXANDRIA"
 HINTS_ENV = "SHIPGLOWS_FETCH_ALEXANDRIA_HINTS"
 ALEXANDRIA_MAX_WORKERS = 3
@@ -74,7 +75,7 @@ HTTP_ACCEPT = "text/html,application/xhtml+xml,application/rss+xml,application/a
 CRAWL4AI_MAX_BYTES = 64 * 1024 * 1024
 EXIT_ALL_FAILED = 3
 TIMEOUT_ENV = "SHIPGLOWS_FETCH_TIMEOUT"
-# Credit-billed providers; `--no-paid` or SHIPGLOWS_FETCH_PAID=off keeps the cascade on the free tiers only.
+# Credit-billed providers; `--no-paid` or SHIPGLOWS_FETCH_PAID=off keeps the cascade on the free tiers only (Kernel cloud browser is also skipped in agent_browser_batch).
 PAID_ENV = "SHIPGLOWS_FETCH_PAID"
 PAID_PROVIDERS = ("alexandria", "deepseek", "firecrawl", "parallel")
 PAID_SKIP_REASON = f"paid provider disabled (--no-paid or {PAID_ENV}=off)"
@@ -107,7 +108,9 @@ def _read_http_body(url: str, timeout: float, opener=None) -> tuple[str, str]:
             body = response.read(HTTP_MAX_BYTES).decode(charset or "utf-8", "replace")
             return content_type, body
     except HTTPError as error:
-        raise ProviderError(f"HTTP {error.code}") from None
+        code = error.code
+        error.close()
+        raise ProviderError(f"HTTP {code}") from None
     except (URLError, TimeoutError, OSError, LookupError) as error:
         raise ProviderError(f"network error ({type(error).__name__})") from None
 
@@ -302,10 +305,12 @@ def agent_browser_batch(urls: list[str], args: argparse.Namespace) -> dict:
     """Render every URL in its own session (a few at a time); map each URL to a page or the exception to report."""
     if os.environ.get(BROWSER_ENV, "").strip().lower() == "off":
         return dict.fromkeys(urls, ProviderSkipped(f"{BROWSER_ENV} is off"))
+    provider = browse.resolve_provider([], os.environ)
+    if provider == browse.KERNEL_PROVIDER and getattr(args, "no_paid", False):
+        return dict.fromkeys(urls, ProviderSkipped(PAID_SKIP_REASON))
     binary = shutil.which(BROWSER_BINARY)
     if not binary:
         return dict.fromkeys(urls, ProviderSkipped("agent-browser is not installed; run `npm i -g agent-browser && agent-browser install`"))
-    provider = browse.resolve_provider([], os.environ)
     if provider == browse.KERNEL_PROVIDER and not os.environ.get(browse.KERNEL_API_KEY_ENV, "").strip():
         return dict.fromkeys(urls, ProviderSkipped("KERNEL_API_KEY is missing for agent-browser provider 'kernel'"))
 
@@ -449,7 +454,7 @@ FETCHERS = {"deepseek": fetch_deepseek, "firecrawl": fetch_firecrawl, "parallel"
 
 
 def fetch_one(url: str, args: argparse.Namespace, local: dict, opener=None) -> dict:
-    """`local` maps each batched provider (alexandria, http, agent-browser, crawl4ai) to its precomputed {url: page or exception}."""
+    """`local` maps each batched provider (http, agent-browser, crawl4ai, alexandria) to its precomputed {url: page or exception}."""
     attempts = []
     for provider in (PROVIDERS if args.provider == "auto" else (args.provider,)):
         if getattr(args, "no_paid", False) and provider in PAID_PROVIDERS:
@@ -483,9 +488,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="shipglows-fetch",
         description="Read public pages, RSS/Atom feeds, and YouTube videos (subtitles + optional Whisper fallback) as Markdown: "
+        "free tiers first — plain HTTP, local agent-browser, local Crawl4AI — then paid fallbacks: "
         "a structured Firecrawl Alexandria record for known sites (papers, clinical trials, EUR-Lex/US law, company registries, "
-        "CVEs, package registries, Reddit/X/LinkedIn posts...; list: `shipglows-alexandria routes`), then plain HTTP, "
-        "agent-browser, local Crawl4AI, DeepSeek, Firecrawl and Parallel. "
+        "CVEs, package registries, Reddit/X/LinkedIn posts...; list: `shipglows-alexandria routes`; force directly with `--provider alexandria`), "
+        "DeepSeek, Firecrawl and Parallel. "
         "Exit 3 means a URL failed every provider: use the agent's native fetch for it.",
         epilog="Run under `doppler run --project dotfiles --config dev --` so paid fallbacks and Alexandria have their keys. "
         "Output: {pages: [{url, provider, attempts, title, truncated, markdown, credits?, alexandria_tools?}]}. "
@@ -494,9 +500,9 @@ def build_parser() -> argparse.ArgumentParser:
         "`shipglows-alexandria run <provider> <capability> --options '{\"url\": \"<url>\"}'`.")
     parser.add_argument("url", nargs="+", metavar="URL", help="public http(s) URL; up to ten")
     parser.add_argument("--provider", choices=("auto", *PROVIDERS), default="auto",
-                        help="auto tries Alexandria (routed URLs), HTTP, agent-browser, Crawl4AI, DeepSeek, Firecrawl then Parallel (default); naming one disables fallback")
+                        help="auto tries HTTP, agent-browser, Crawl4AI, then paid fallbacks Alexandria (routed URLs), DeepSeek, Firecrawl and Parallel (default); naming one disables fallback")
     parser.add_argument("--no-paid", action="store_true",
-                        help=f"skip the credit-billed providers (Alexandria, DeepSeek, Firecrawl, Parallel); same as {PAID_ENV}=off")
+                        help=f"skip all credit-billed providers (Alexandria, DeepSeek, Firecrawl, Parallel, and Kernel cloud browser); same as {PAID_ENV}=off")
     parser.add_argument("--full", action="store_true", help="whole page instead of the main content (Alexandria: whole record, README where offered)")
     parser.add_argument("--query", help="keep the passages relevant to this query (term filter over HTTP and agent-browser, Crawl4AI BM25, Parallel objective)")
     parser.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS,
@@ -549,20 +555,20 @@ def _legacy_main(argv: list[str] | None = None, opener=None) -> int:
         """URLs that none of the batched providers already run among `names` could read."""
         return [url for url in urls if all(isinstance(local[name].get(url, ProviderError("")), Exception)
                                            for name in names if name in local)]
-    if args.provider in ("auto", "alexandria") and not args.no_paid:
-        local["alexandria"] = alexandria_batch(urls, args, opener=opener)
     if args.provider in ("auto", "http"):
-        # A routed record already answers its URL; plain HTTP reads the rest.
-        pending = unread(("alexandria",))
-        local["http"] = fetch_http_all(pending, args, opener=opener) if pending else {}
+        local["http"] = fetch_http_all(urls, args, opener=opener)
     if args.provider in ("auto", "agent-browser"):
         # Only the pages plain HTTP could not read pay for a browser.
-        pending = unread(("alexandria", "http"))
+        pending = unread(("http",))
         local["agent-browser"] = agent_browser_batch(pending, args) if pending else {}
     if args.provider in ("auto", "crawl4ai"):
         # ... and Crawl4AI only gets what neither HTTP nor agent-browser could read.
-        pending = unread(("alexandria", "http", "agent-browser"))
+        pending = unread(("http", "agent-browser"))
         local["crawl4ai"] = crawl4ai_batch(pending, args, opener=opener) if pending else {}
+    if args.provider in ("auto", "alexandria") and not args.no_paid:
+        # Paid Alexandria records only run as fallback when free tiers fail (or via --provider alexandria).
+        pending = unread(("http", "agent-browser", "crawl4ai"))
+        local["alexandria"] = alexandria_batch(pending, args, opener=opener) if pending else {}
     pages = [fetch_one(url, args, local, opener=opener) for url in urls]
     if hints is not None:
         tools_by_url = hints.result()

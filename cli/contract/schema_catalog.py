@@ -871,7 +871,7 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
         tool_name="shipglows_web_fetch",
         group="web",
         cli_command=("shipglows-fetch",),
-        description="Read public URLs, RSS/Atom feeds, or YouTube transcripts as bounded Markdown via Alexandria/HTTP/browser cascade.",
+        description="Read public URLs, RSS/Atom feeds, or YouTube transcripts as bounded Markdown via free-first HTTP/browser then Alexandria/paid fallback cascade.",
         platforms=("windows", "unix"),
         read_only=True,
         replay_safe=True,
@@ -881,7 +881,7 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
         input_schema=_obj_schema(
             {
                 "urls": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"type": "string", "minLength": 1}},
-                "provider": {"type": "string", "enum": ["auto", "alexandria", "http", "agent-browser", "crawl4ai", "deepseek", "firecrawl", "parallel"]},
+                "provider": {"type": "string", "enum": ["auto", "http", "agent-browser", "crawl4ai", "alexandria", "deepseek", "firecrawl", "parallel"]},
                 "full": {"type": "boolean"},
                 "query": {"type": "string"},
                 "max_chars": {"type": "integer", "minimum": 0, "maximum": 500000},
@@ -897,7 +897,7 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
         tool_name="shipglows_alexandria_routes",
         group="web",
         cli_command=("shipglows-alexandria", "routes"),
-        description="List offline URL routes handled directly by Firecrawl Alexandria structured records.",
+        description="List offline URL routes handled by Firecrawl Alexandria structured records as a paid fallback (or with --provider alexandria).",
         platforms=("windows", "unix"),
         read_only=True,
         replay_safe=True,
