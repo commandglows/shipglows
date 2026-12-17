@@ -21,6 +21,10 @@ echo ""
 
 test_count=0
 pass_count=0
+fail_count=0
+skip_count=0
+FAILED_TESTS=()
+SKIPPED_TESTS=()
 
 run_test() {
     local test_name=$1
@@ -36,8 +40,26 @@ run_test() {
         return 0
     else
         echo -e "${RED}✗${NC}"
+        ((fail_count++))
+        FAILED_TESTS+=("$test_name")
         return 1
     fi
+}
+
+# skip_test <name> <reason>: counted as skipped, never as passed or failed.
+skip_test() {
+    ((test_count++))
+    ((skip_count++))
+    SKIPPED_TESTS+=("$1: $2")
+    echo -e "Test $test_count: $1 ... ${YELLOW}⊘ skipped${NC} ($2)"
+}
+
+# fail_test <name> <reason>: records a failure for a check made outside run_test.
+fail_test() {
+    ((test_count++))
+    ((fail_count++))
+    FAILED_TESTS+=("$1: $2")
+    echo -e "Test $test_count: $1 ... ${RED}✗${NC} ($2)"
 }
 
 # ============================================================================
@@ -60,14 +82,27 @@ if command -v jq >/dev/null 2>&1; then
     port=$(echo "$test_json" | jq -r '.port' 2>/dev/null)
     run_test "jq can parse JSON: .port" test "$port" = "3000"
 
-    # Test jq in PM2 data fetching (if PM2 is available)
+    # PM2 jlist parsing against a fixed fixture (no dependency on live PM2 state:
+    # a real PM2 with zero apps yields empty output, which is not a parse failure).
+    # A pm2 shell function stands in for the binary so lib.sh's own parser runs.
+    export SHIPGLOWS_PREFER_JQ=true
+    PM2_FIXTURE_JSON='[{"name":"web","pm2_env":{"status":"online","env":{"PORT":"3100"},"pm_cwd":"/srv/web"}},{"name":"worker","pm2_env":{"status":"stopped","pm_cwd":"/srv/worker"}}]'
+    pm2() { if [ "$1" = "jlist" ]; then printf '%s' "$PM2_FIXTURE_JSON"; fi; return 0; }
+    invalidate_pm2_cache
+    run_test "PM2 fixture: status parsed" test "$(get_pm2_app_data web status)" = "online"
+    run_test "PM2 fixture: port parsed" test "$(get_pm2_app_data web port)" = "3100"
+    run_test "PM2 fixture: cwd parsed" test "$(get_pm2_app_data web cwd)" = "/srv/web"
+    run_test "PM2 fixture: missing PORT yields empty field" test "$(get_pm2_app_data worker "")" = "stopped||/srv/worker"
+    pm2_fixture_app_missing() { ! get_pm2_app_data "$1" status >/dev/null; }
+    run_test "PM2 fixture: unknown app is not found" pm2_fixture_app_missing "no-such-app"
+    unset -f pm2
+    invalidate_pm2_cache
+
+    # Live PM2 (optional): jlist must be a JSON array, even with zero apps
     if command -v pm2 >/dev/null 2>&1; then
-        # Test that jq is used when available
-        export SHIPGLOWS_PREFER_JQ=true
-        pm2_data=$(pm2 jlist 2>/dev/null | jq -r '.[] | "\(.name)|\(.pm2_env.status)"' 2>/dev/null || echo "")
-        run_test "jq can parse PM2 JSON" test -n "$pm2_data" || test "$?" -eq 0
+        run_test "Live PM2 jlist is a JSON array" bash -c 'pm2 jlist 2>/dev/null | jq -e "type == \"array\"" >/dev/null'
     else
-        echo -e "${YELLOW}  ⚠️  PM2 not installed, skipping PM2+jq test${NC}"
+        skip_test "Live PM2 jlist is a JSON array" "pm2 not installed"
     fi
 
     # Test preferring jq over python
@@ -76,9 +111,11 @@ else
     echo -e "${YELLOW}  ⚠️  jq not installed (optional, will fallback to python3)${NC}"
     echo -e "${YELLOW}     Install with: sudo apt install jq${NC}"
 
-    # Skip jq tests but don't fail
-    ((test_count += 4))
-    echo "  Skipped 4 jq tests (jq not installed)"
+    skip_test "jq is installed" "jq not installed"
+    skip_test "jq can parse JSON: .name" "jq not installed"
+    skip_test "jq can parse JSON: .port" "jq not installed"
+    skip_test "PM2 fixture parsing (jq)" "jq not installed"
+    skip_test "Config: SHIPGLOWS_PREFER_JQ set" "jq not installed"
 fi
 
 echo ""
@@ -132,17 +169,21 @@ if [ -n "$port" ]; then
     fi
     ((test_count++))
 else
-    echo -e "${YELLOW}  ⚠️  Could not find available port${NC}"
-    ((test_count++))
+    fail_test "find_available_port is atomic" "find_available_port 3000 returned no port"
 fi
 
 # Test idempotent operations (they don't fail if resource doesn't exist)
 # These operations should not fail even if the resource doesn't exist
-pm2 delete "nonexistent-app-12345" 2>/dev/null || true
-run_test "PM2 delete is idempotent" test $? -eq 0
+if command -v pm2 >/dev/null 2>&1; then
+    pm2 delete "nonexistent-app-12345" 2>/dev/null || true
+    run_test "PM2 delete is idempotent" test $? -eq 0
 
-pm2 stop "nonexistent-app-12345" 2>/dev/null || true
-run_test "PM2 stop is idempotent" test $? -eq 0
+    pm2 stop "nonexistent-app-12345" 2>/dev/null || true
+    run_test "PM2 stop is idempotent" test $? -eq 0
+else
+    skip_test "PM2 delete is idempotent" "pm2 not installed"
+    skip_test "PM2 stop is idempotent" "pm2 not installed"
+fi
 
 # Test cache invalidation is safe to call multiple times
 invalidate_pm2_cache
@@ -223,8 +264,7 @@ if command -v pm2 >/dev/null 2>&1; then
     fi
     ((test_count++))
 else
-    echo -e "${YELLOW}  ⚠️  PM2 not installed, skipping integration test${NC}"
-    ((test_count++))
+    skip_test "Operations are logged" "pm2 not installed"
 fi
 
 # Test error recovery
@@ -272,17 +312,29 @@ fi
 # ============================================================================
 
 echo -e "${CYAN}══════════════════════════════════════════════════${NC}"
-echo -e "Results: ${GREEN}$pass_count${NC}/${test_count} tests passed"
+echo -e "Results: ${GREEN}$pass_count${NC} passed, ${RED}$fail_count${NC} failed, ${YELLOW}$skip_count${NC} skipped (of ${test_count} tests)"
 echo -e "${CYAN}══════════════════════════════════════════════════${NC}"
 echo ""
 
 # Cleanup registered temp files will happen automatically via trap
 
-if [ $pass_count -eq $test_count ]; then
-    echo -e "${GREEN}✅ All JSON and error handling tests passed!${NC}"
-    exit 0
-else
-    echo -e "${YELLOW}⚠️  Some tests skipped (optional dependencies)${NC}"
-    echo -e "${BLUE}Tip: Install jq for better performance: sudo apt install jq${NC}"
-    exit 0
+if [ "$skip_count" -gt 0 ]; then
+    echo -e "${YELLOW}Skipped:${NC}"
+    for entry in "${SKIPPED_TESTS[@]}"; do
+        echo "  - $entry"
+    done
+    if ! command -v jq >/dev/null 2>&1; then
+        echo -e "${BLUE}Tip: Install jq for better performance: sudo apt install jq${NC}"
+    fi
 fi
+
+if [ "$fail_count" -gt 0 ]; then
+    echo -e "${RED}❌ Failed:${NC}"
+    for entry in "${FAILED_TESTS[@]}"; do
+        echo "  - $entry"
+    done
+    exit 1
+fi
+
+echo -e "${GREEN}✅ No failures ($pass_count passed, $skip_count skipped)${NC}"
+exit 0
