@@ -3939,7 +3939,25 @@ function Get-SgStartupFailure([string]$ErrorLogPath, [string]$Fallback = 'Proces
     return $Fallback
 }
 
-function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [string]$ErrorLogPath = '', [object]$TauriAndroid = $null, [string]$TauriDesktopLaunchPath = '', [string]$ReadinessPath = '') {
+# Terminal Gradle/adb failure in the tail of this launch's logs (they are per-launch files), or ''.
+# Case-sensitive and conservative: `tauri android dev` stays alive after Gradle or adb fails, so
+# without this the start waits for the 30-minute build deadline.
+function Get-SgTauriAndroidBuildFailure([string[]]$LogPath) {
+    foreach ($path in @($LogPath)) {
+        if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        try {
+            $tail = Get-SgBoundedFileTail $path 16384
+            $hit = [regex]::Match($tail, '(?m)^.*(?:INSTALL_FAILED_[A-Z_]+|BUILD FAILED|Execution failed for task|adb: failed to install).*$')
+            if (-not $hit.Success) { continue }
+            $excerpt = (Protect-SgDiagnosticText $tail.Substring($hit.Index)).Trim()
+            if ($excerpt.Length -gt 600) { $excerpt = $excerpt.Substring(0, 600) }
+            return "$excerpt (log: $path)"
+        } catch { }
+    }
+    return ''
+}
+
+function Wait-SgProjectReady([string]$Kind,[int]$Port, [string]$LogPath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [string]$ErrorLogPath = '', [object]$TauriAndroid = $null, [string]$TauriDesktopLaunchPath = '', [string]$ReadinessPath = '') {
     if ($Kind -eq 'flutter-web') { return Wait-SgFlutterReady $LogPath $TimeoutSeconds }
     $deadline = (Get-Date).AddSeconds([Math]::Min([Math]::Max(0, $TimeoutSeconds), 1800))
     $androidInstalledAt = $null
@@ -3963,6 +3981,11 @@ function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$
                 $androidStamp = if ($TauriAndroid) { Get-SgAndroidPackageInstallStamp $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId } else { '' }
                 $androidBaseline = if ($TauriAndroid) { [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp') } else { '' }
                 if ($TauriAndroid -and -not ((Test-SgTauriAndroidAppRunning $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -and -not ($androidStamp -and $androidStamp -eq $androidBaseline))) {
+                    # A Gradle/adb failure leaves `tauri android dev` alive: fail on its log marker, not at the deadline.
+                    $buildFailure = Get-SgTauriAndroidBuildFailure @($ErrorLogPath, $LogPath)
+                    if ($buildFailure) {
+                        return [pscustomobject]@{ Ready=$false; AppId=$null; Error="The Android build or install failed for $($TauriAndroid.Serial): $buildFailure" }
+                    }
                     # Once the new build is installed, an app that never runs crashed at launch: fail
                     # quickly instead of waiting for the long build deadline.
                     # An unreadable stamp (adb failure) is not proof of a new install.
@@ -4111,22 +4134,32 @@ function Update-SgFlutterBuildStallDeadline([datetime]$StallDeadline,[datetime]$
 # compile): a large Dart compile writes nothing under build\windows for minutes. Android passes
 # Get-SgFlutterAndroidBuildActivity (Gradle output, caches and user home). BuildLabel names the
 # target in the failure message ('' gives a plain "Flutter build"); BuildHint is appended to build failures.
+# A cable or USB port that keeps dropping is a likelier cause than the build itself. One drop is a
+# normal replug or adb restart, so it is only blamed from the second one.
+function Get-SgFlutterAdbLinkNote([object]$State) {
+    if(-not$State-or-not$State.PSObject.Properties['AdbLossCount']-or-not$State.PSObject.Properties['AdbLastLossAtUtc']){return ''}
+    $count=0;if(-not[int]::TryParse([string]$State.AdbLossCount,[ref]$count)-or$count-lt2){return ''}
+    $at='';$parsed=[datetimeoffset]::MinValue;if([datetimeoffset]::TryParse([string]$State.AdbLastLossAtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal,[ref]$parsed)){$at=" (last at $($parsed.ToLocalTime().ToString('HH:mm:ss')))"}
+    $serial=if($State.PSObject.Properties['AdbSerial']-and$State.AdbSerial-match'^[A-Za-z0-9._:-]{1,128}$'){[string]$State.AdbSerial}else{'the device'}
+    " The adb link to $serial dropped $count times during the build$at; check the cable or USB port."
+}
+
 function Wait-SgFlutterSupervisorReady([string]$StatePath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [int]$ActiveProgressTimeoutSeconds = 600, [string[]]$BuildActivityPath = @(), [int]$BuildStallTimeoutSeconds = 300, [string[]]$BuildActivityShallowPath = @(), [string]$BuildLabel = '', [string]$BuildHint = '') {
     $deadline=(Get-Date).AddSeconds([Math]::Max(0,$TimeoutSeconds))
     $progressDeadline=(Get-Date).AddSeconds([Math]::Max($TimeoutSeconds,$ActiveProgressTimeoutSeconds))
-    $activeProgress=$false;$stalled=$false
+    $activeProgress=$false;$stalled=$false;$lastState=$null
     $stallDeadline=(Get-Date).AddSeconds([Math]::Max(0,$BuildStallTimeoutSeconds));$lastActivityUtc=Get-SgLatestWriteUtc $BuildActivityPath $BuildActivityShallowPath;$nextActivityScan=Get-Date
     $hasActivityPath=@(@($BuildActivityPath)+@($BuildActivityShallowPath)|Where-Object{$_}).Count-gt0
     do {
-        if(Test-Path -LiteralPath $StatePath -PathType Leaf){try{$state=Get-SgBoundedFileTail $StatePath 262144|ConvertFrom-Json -ErrorAction Stop;if($state.status -eq 'running' -and $state.appId){return [pscustomobject]@{Ready=$true;AppId=[string]$state.appId;Error=$null;DaemonPid=[int]$state.daemonPid}};if($state.status -eq 'error'){return [pscustomobject]@{Ready=$false;AppId=$null;Error=$(if($state.lastError){Protect-SgDiagnosticText ([string]$state.lastError)}else{'Flutter supervisor failed.'});DaemonPid=[int]$state.daemonPid}};$currentProgress=[bool](($state.PSObject.Properties['progressActive']-and[bool]$state.progressActive)-or[string]$state.status-eq'building');$timing=Update-SgFlutterReadinessWindow $activeProgress $currentProgress $deadline $TimeoutSeconds;$deadline=$timing.Deadline;$activeProgress=$timing.ActiveProgress}catch{}}
-        if($ProcessEntry-and-not(Test-SgProcessIdentity $ProcessEntry)){return [pscustomobject]@{Ready=$false;AppId=$null;Error='Flutter supervisor exited during startup.';DaemonPid=0}}
+        if(Test-Path -LiteralPath $StatePath -PathType Leaf){try{$state=Get-SgBoundedFileTail $StatePath 262144|ConvertFrom-Json -ErrorAction Stop;$lastState=$state;if($state.status -eq 'running' -and $state.appId){return [pscustomobject]@{Ready=$true;AppId=[string]$state.appId;Error=$null;DaemonPid=[int]$state.daemonPid}};if($state.status -eq 'error'){return [pscustomobject]@{Ready=$false;AppId=$null;Error=$($failure=if($state.lastError){Protect-SgDiagnosticText ([string]$state.lastError)}else{'Flutter supervisor failed.'};$failure+(Get-SgFlutterAdbLinkNote $state));DaemonPid=[int]$state.daemonPid}};$currentProgress=[bool](($state.PSObject.Properties['progressActive']-and[bool]$state.progressActive)-or[string]$state.status-eq'building');$timing=Update-SgFlutterReadinessWindow $activeProgress $currentProgress $deadline $TimeoutSeconds;$deadline=$timing.Deadline;$activeProgress=$timing.ActiveProgress}catch{}}
+        if($ProcessEntry-and-not(Test-SgProcessIdentity $ProcessEntry)){return [pscustomobject]@{Ready=$false;AppId=$null;Error=('Flutter supervisor exited during startup.'+(Get-SgFlutterAdbLinkNote $lastState));DaemonPid=0}}
         $now=Get-Date
         if($hasActivityPath-and$now-ge$nextActivityScan){$nextActivityScan=$now.AddSeconds(5);$activity=Update-SgFlutterBuildStallDeadline $stallDeadline $lastActivityUtc (Get-SgLatestWriteUtc $BuildActivityPath $BuildActivityShallowPath) $BuildStallTimeoutSeconds $now;$stallDeadline=$activity.StallDeadline;$lastActivityUtc=$activity.LastActivityUtc}
         if($activeProgress-and$hasActivityPath-and$now-ge$stallDeadline){$stalled=$true;break}
         if(((-not$activeProgress)-and$now-ge$deadline)-or($activeProgress-and$now-ge$progressDeadline)){break};Start-Sleep -Milliseconds 250
     }while($true)
-    $hint=if($BuildHint){" $BuildHint"}else{''};$target=if($BuildLabel){" $BuildLabel"}else{''}
-    [pscustomobject]@{Ready=$false;AppId=$null;Error=$(if($stalled){"Flutter$target build stalled: no build output for $BuildStallTimeoutSeconds seconds before app.started.$hint"}elseif($activeProgress){"Flutter$target build timed out after $ActiveProgressTimeoutSeconds seconds before app.started.$hint"}else{"Flutter supervisor timed out before app.started.$hint"});DaemonPid=0}
+    $hint=if($BuildHint){" $BuildHint"}else{''};$target=if($BuildLabel){" $BuildLabel"}else{''};$linkNote=Get-SgFlutterAdbLinkNote $lastState
+    [pscustomobject]@{Ready=$false;AppId=$null;Error=$(if($stalled){"Flutter$target build stalled: no build output for $BuildStallTimeoutSeconds seconds before app.started.$hint"}elseif($activeProgress){"Flutter$target build timed out after $ActiveProgressTimeoutSeconds seconds before app.started.$hint"}else{"Flutter supervisor timed out before app.started.$hint"})+$linkNote;DaemonPid=0}
 }
 
 # Flutter readiness per target. Windows and Android builds get a progress-aware window: the wait

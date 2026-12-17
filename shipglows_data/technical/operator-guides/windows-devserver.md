@@ -888,6 +888,12 @@ superviseur est la fin normale de la session : l'avertissement « Managed proces
 job is unavailable » et l'arrêt forcé vérifié ne surviennent que si un processus
 vérifié survit encore 3 s plus tard.
 
+Quand un démarrage Flutter Android échoue ou dépasse son délai alors que le lien
+adb a sauté au moins deux fois pendant le build (comptées par la surveillance
+`adb reverse`, donc seulement si le projet relie des ports locaux), l'erreur le
+dit : « The adb link to <serial> dropped N times during the build … check the
+cable or USB port ». Une seule coupure n'est pas mise en cause.
+
 Toujours avant le build, `s start` vérifie que le SDK Android installé contient
 déjà ce que le build Gradle va demander : la plateforme `platforms/android-<compileSdk>`
 (ou `platforms/android-<compileSdk>.0`) et le NDK `ndk/<ndkVersion>`. Depuis l'API 37,
@@ -945,7 +951,7 @@ bornée depuis son lancement, même si une première réconciliation l'avait mar
 
 `s start -ProjectPath <app> -TauriDevice android` (ou `SHIPGLOWS_TAURI_DEVICE=android` dans `.shipglows.env`) lance `tauri android dev --host 127.0.0.1` sur un téléphone branché en USB ; jamais de build release. `-TauriDeviceId <serial adb>` (ou `SHIPGLOWS_TAURI_DEVICE_ID`) choisit l'appareil. Sans lui, un seul appareil connecté est pris ; avec plusieurs, ShipGlows refuse et liste les serials (un téléphone en ADB sans fil se reconnecte seul et passait avant l'émulateur). Aucun émulateur n'est démarré. Un émulateur repris d'un instantané (quick boot) est refusé : Tauri y attend `init.svc.bootanim=stopped` sans délai et n'installerait jamais l'app ; démarrer l'AVD à froid (`-no-snapshot-load` ou « Cold Boot Now »). La session n'est prête que si l'app tourne et que sa date d'installation a changé (une copie précédente ou un lancement manuel ne suffit pas). Pour arrêter une seule cible : `s stop -ProjectPath <app> -TauriDevice android` ; les paramètres propres aux labos (`-TargetUrl`, `-Screenshot`…) sont refusés ailleurs, car PowerShell complète `-Target` en `-TargetUrl`. Avec plusieurs appareils, ShipGlows transmet à Tauri le nom qu'il reconnaît (nom Bluetooth d'un téléphone, nom d'AVD d'un émulateur) et refuse deux appareils de même nom.
 
-Le téléphone joint le serveur Vite local par `adb reverse tcp:<port>`. Au démarrage, l'app est arrêtée sur le téléphone, puis la session devient `running` quand la nouvelle version y tourne (délai de compilation jusqu'à 30 min). Si l'app est installée mais ne tourne toujours pas 90 s plus tard, le démarrage échoue tout de suite, avec un renvoi vers `adb logcat` : elle plante probablement au lancement. `s open` rétablit `adb reverse` après un rebranchement du câble et le confirme ; si le téléphone est absent, il échoue avec un message clair. `s stop` retire `adb reverse`, arrête l'app sur le téléphone et restaure la barre de navigation d'un téléphone physique comme une session Flutter. Une session Android ne reçoit pas de raccourci Bureau.
+Le téléphone joint le serveur Vite local par `adb reverse tcp:<port>`. Au démarrage, l'app est arrêtée sur le téléphone, puis la session devient `running` quand la nouvelle version y tourne (délai de compilation jusqu'à 30 min). Si l'app est installée mais ne tourne toujours pas 90 s plus tard, le démarrage échoue tout de suite, avec un renvoi vers `adb logcat` : elle plante probablement au lancement. Ce délai ne part que d'une date d'installation lisible et changée : un adb qui ne répond pas n'est plus pris pour une installation. Si Gradle ou adb annonce un échec (`BUILD FAILED`, `INSTALL_FAILED_…`) dans les journaux du lancement, le démarrage échoue aussitôt avec l'extrait, sans attendre le délai de compilation. `s open` rétablit `adb reverse` après un rebranchement du câble et le confirme ; si le téléphone est absent, il échoue avec un message clair. `s stop` retire `adb reverse`, arrête l'app sur le téléphone et restaure la barre de navigation d'un téléphone physique comme une session Flutter. Une session Android ne reçoit pas de raccourci Bureau.
 
 Particularités du lancement Android :
 

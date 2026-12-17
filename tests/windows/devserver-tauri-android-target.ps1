@@ -90,6 +90,31 @@ function Assert-Throws([scriptblock]$Action, [string]$Pattern, [string]$Label) {
     $script:stamp = '2026-12-13 20:36:04'
     $pending = Wait-SgProjectReady 'tauri' 32300 '' 300 $null '' $android
     if ($pending.Error -match 'not running after 90 s') { throw 'a stale install stamp started the crash timer' }
+
+    # A Gradle/adb failure with `tauri android dev` still alive fails promptly, with an excerpt and the log path.
+    $logDir = Join-Path ([IO.Path]::GetTempPath()) ("sg-tauri-fail-" + [guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $logDir)
+    try {
+        $outLog = Join-Path $logDir 'stdout.log'; $errLog = Join-Path $logDir 'stderr.log'
+        [IO.File]::WriteAllText($outLog, "> Task :app:compileDebugKotlin`n> Task :app:mergeDebugAssets`nBUILD SUCCESSFUL-ish progress`n")
+        [IO.File]::WriteAllText($errLog, "warning: unused variable`n> Task :app:installUniversalDebug FAILED`nFailure [INSTALL_FAILED_INSUFFICIENT_STORAGE] token=abc123secret`n")
+        $script:now = [datetime]'2026-12-13 20:00:00'
+        $script:stamp = '2026-12-13 20:36:04'
+        $failed = Wait-SgProjectReady 'tauri' 32300 $outLog 1800 $null $errLog $android
+        if ($failed.Ready -or $failed.Error -notmatch 'Android build or install failed for emulator-5556' -or $failed.Error -notmatch 'INSTALL_FAILED_INSUFFICIENT_STORAGE' -or $failed.Error -notmatch [regex]::Escape($errLog)) { throw "the install failure was not reported: $($failed.Error)" }
+        if ($failed.Error -match 'abc123secret') { throw 'the failure excerpt leaked a secret' }
+        if (($script:now - [datetime]'2026-12-13 20:00:00').TotalSeconds -gt 10) { throw 'the install failure was not reported promptly' }
+        # Ordinary Gradle progress text, with the build still running, is no failure: the deadline applies.
+        [IO.File]::WriteAllText($errLog, "Starting a Gradle Daemon`n> Task :app:compileDebugKotlin`n> Task :app:installUniversalDebug`nExecution of tasks is fine; 0 failed tests`n")
+        $script:now = [datetime]'2026-12-13 20:00:00'
+        $busy = Wait-SgProjectReady 'tauri' 32300 $outLog 300 $null $errLog $android
+        if ($busy.Ready -or $busy.Error -ne 'Application readiness timed out.') { throw "ordinary Gradle progress was taken for a failure: $($busy.Error)" }
+        # A Gradle failure printed on stdout is found as well.
+        [IO.File]::WriteAllText($outLog, "FAILURE: Build failed with an exception.`n* What went wrong:`nExecution failed for task ':app:mergeDebugResources'.`nBUILD FAILED in 12s`n")
+        $script:now = [datetime]'2026-12-13 20:00:00'
+        $gradle = Wait-SgProjectReady 'tauri' 32300 $outLog 1800 $null $errLog $android
+        if ($gradle.Ready -or $gradle.Error -notmatch 'Execution failed for task') { throw "a Gradle failure on stdout was missed: $($gradle.Error)" }
+    } finally { Remove-Item -LiteralPath $logDir -Recurse -Force -ErrorAction SilentlyContinue }
 } ${function:Assert-Throws}
 
 # The action guard lives in the entrypoint: load just its table and function from the script AST.

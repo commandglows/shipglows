@@ -83,15 +83,15 @@ function Invoke-SgPublicFlutterResolver([string]$File,[string[]]$Arguments) {
         $process=$null
         try {
             $process=Start-SgEncodedProcess -File $File -Arguments $Arguments -Capture
-            $stdout=$process.StandardOutput.ReadToEndAsync()
-            $stderr=$process.StandardError.ReadToEndAsync()
+            $stdout=[ShipGlowsPipeCapture]::new($process.StandardOutput)
+            $stderr=[ShipGlowsPipeCapture]::new($process.StandardError)
             if (-not $process.WaitForExit(30000)) {
                 Stop-SgProcessTree $process.Id $process.StartTime.ToUniversalTime()
                 return [pscustomobject]@{ExitCode=-1;Output=''}
             }
             $process.WaitForExit()
-            [void]$stderr.Result
-            return [pscustomobject]@{ExitCode=$process.ExitCode;Output=$stdout.Result}
+            [void](Read-SgBoundedCapture $stderr 2000)
+            return [pscustomobject]@{ExitCode=$process.ExitCode;Output=(Read-SgBoundedCapture $stdout 5000)}
         } finally {
             if ($process) { $transportPath=[string]$process.SgTransportPath; $process.Dispose(); if($transportPath -and (Test-Path -LiteralPath $transportPath)){Remove-Item -LiteralPath $transportPath -Force} }
         }

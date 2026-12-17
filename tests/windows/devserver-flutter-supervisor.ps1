@@ -225,4 +225,21 @@ try {
     if (-not (Claim-SgFlutterCommandFile (Get-Item -LiteralPath $next))) { throw 'Supervisor command loop could not claim a command after a prior processing failure.' }
 } finally { Remove-Item -LiteralPath $claimRoot -Recurse -Force -ErrorAction SilentlyContinue }
 
+# adb link losses: only up-to-down edges count, so a long outage is one loss and a recovery re-arms the count.
+$script:adbReplies = [System.Collections.Generic.Queue[object]]::new()
+function Invoke-SgFlutterAdb { param([string]$AdbPath,[string[]]$Arguments,[int]$TimeoutMilliseconds=5000) if ($script:adbReplies.Count -gt 0) { return $script:adbReplies.Dequeue() }; return [pscustomobject]@{ ExitCode=0; Output='tcp:3000 tcp:3000' } }
+$adbOk = [pscustomobject]@{ ExitCode=0; Output='tcp:3000 tcp:3000' }
+$adbDown = [pscustomobject]@{ ExitCode=1; Output='' }
+$linkState = New-SgFlutterProtocolState
+if ($linkState.AdbLossCount -ne 0 -or $linkState.AdbLastLossAtUtc) { throw 'A fresh protocol state already reports adb losses.' }
+# ok, down (timeout), down (still down), ok, down (exit 1) = two losses.
+foreach ($reply in @($adbOk, $null, $adbDown, $adbDown, $adbOk, $adbDown)) { $script:adbReplies.Enqueue($reply); Sync-SgFlutterAdbReverse 'adb.exe' 'R3C' @(3000) $linkState }
+if ($linkState.AdbLossCount -ne 2) { throw "adb losses were not counted as up-to-down edges: $($linkState.AdbLossCount)" }
+if ($linkState.AdbSerial -ne 'R3C' -or -not $linkState.AdbLastLossAtUtc -or -not $linkState.AdbLinkDown) { throw 'The adb loss serial, time or link state was not recorded.' }
+# A device that answers with a missing reverse is not a loss: it is re-linked.
+$reverseState = New-SgFlutterProtocolState
+$script:adbReplies.Enqueue([pscustomobject]@{ ExitCode=0; Output='' }); $script:adbReplies.Enqueue($adbOk)
+Sync-SgFlutterAdbReverse 'adb.exe' 'R3C' @(3000) $reverseState
+if ($reverseState.AdbLossCount -ne 0 -or -not $reverseState.AdbReverseRestoredAtUtc) { throw 'A missing adb reverse was counted as a link loss or not restored.' }
+
 Write-Host 'Windows Flutter supervisor protocol: OK'

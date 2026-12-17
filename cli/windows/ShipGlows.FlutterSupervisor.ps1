@@ -201,7 +201,7 @@ function Pump-SgFlutterChanges([object]$Watcher,[object]$DebounceState,[int]$Max
 
 function New-SgFlutterProtocolState {
     $now=[datetime]::UtcNow.ToString('o')
-    [pscustomobject]@{ Status='starting'; AppId=$null; DaemonPid=0; Ready=$false; LastError=$null; LastEvent=$null; LastProtocolError=$null; FlutterExitCode=$null; ExitReason=$null; LastResponseId=$null; LastResponseOk=$null; StartupStartedAtUtc=$now; LastProgressAtUtc=$null; ProgressActive=$false; VmServiceUri=$null; DevToolsUri=$null; DtdUri=$null; AdbReverseRestoredAtUtc=$null; AdbReverseError=$null; UpdatedAtUtc=$now }
+    [pscustomobject]@{ Status='starting'; AppId=$null; DaemonPid=0; Ready=$false; LastError=$null; LastEvent=$null; LastProtocolError=$null; FlutterExitCode=$null; ExitReason=$null; LastResponseId=$null; LastResponseOk=$null; StartupStartedAtUtc=$now; LastProgressAtUtc=$null; ProgressActive=$false; VmServiceUri=$null; DevToolsUri=$null; DtdUri=$null; AdbReverseRestoredAtUtc=$null; AdbReverseError=$null; AdbSerial=$null; AdbLinkDown=$false; AdbLossCount=0; AdbLastLossAtUtc=$null; UpdatedAtUtc=$now }
 }
 
 # Debug endpoints are only ever loopback URIs announced by flutter run --machine; anything else is ignored.
@@ -232,9 +232,15 @@ function Invoke-SgFlutterAdb([string]$AdbPath, [string[]]$Arguments, [int]$Timeo
 
 # A cable replug or an adb server restart drops adb reverse, and the app then loses the local backend.
 # While the session lives, missing ports are re-linked; an absent device is retried on the next pass.
+# A failed or timed-out `reverse --list` means the device does not answer (an empty list exits 0), so
+# no extra adb call is needed: each up-to-down edge counts as one loss, a long outage counts once.
 function Sync-SgFlutterAdbReverse([string]$AdbPath, [string]$Serial, [int[]]$Ports, [object]$State) {
     $list=Invoke-SgFlutterAdb $AdbPath @('-s',$Serial,'reverse','--list')
-    if (-not $list -or $list.ExitCode -ne 0) { return }
+    if (-not $list -or $list.ExitCode -ne 0) {
+        if (-not $State.AdbLinkDown) { $State.AdbLinkDown=$true; $State.AdbLossCount=[int]$State.AdbLossCount+1; $State.AdbLastLossAtUtc=[datetime]::UtcNow.ToString('o'); $State.AdbSerial=$Serial }
+        return
+    }
+    $State.AdbLinkDown=$false
     foreach ($port in $Ports) {
         if ([string]$list.Output -match "(?m)\btcp:$port\s+tcp:$port\s*$") { continue }
         $result=Invoke-SgFlutterAdb $AdbPath @('-s',$Serial,'reverse',"tcp:$port","tcp:$port")
@@ -426,9 +432,9 @@ function Invoke-SgFlutterSupervisor {
             if($watcher){[void](Pump-SgFlutterChanges $watcher $changes 64)}
             $nowUtc = [datetime]::UtcNow
             if($reversePortList.Count -gt 0 -and $nowUtc -ge $nextReverseCheckUtc){
-                $before="$($state.AdbReverseRestoredAtUtc)|$($state.AdbReverseError)"
+                $before="$($state.AdbReverseRestoredAtUtc)|$($state.AdbReverseError)|$($state.AdbLossCount)"
                 try{Sync-SgFlutterAdbReverse $AdbPath $Device $reversePortList $state}catch{$state.AdbReverseError=$_.Exception.Message}
-                if("$($state.AdbReverseRestoredAtUtc)|$($state.AdbReverseError)" -ne $before){Write-SgFlutterJsonAtomic $statePath $state}
+                if("$($state.AdbReverseRestoredAtUtc)|$($state.AdbReverseError)|$($state.AdbLossCount)" -ne $before){Write-SgFlutterJsonAtomic $statePath $state}
                 $nextReverseCheckUtc=[datetime]::UtcNow.AddSeconds(5)
             }
             if($state.Ready -and (Test-SgFlutterDebounceReady $changes $nowUtc)){ $requestId++;try{Invoke-SgFlutterReloadRequest $process $pump $outQueue $errQueue $state $stdoutPath $reloadLogPath $requestId 'watcher'}catch{$state.LastError=$_.Exception.Message};Complete-SgFlutterDebounce $changes;Write-SgFlutterJsonAtomic $statePath $state }

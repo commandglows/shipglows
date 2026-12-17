@@ -86,6 +86,17 @@ try{
             if((Get-SgFlutterAndroidColdBuildReason $androidProject)-notmatch'gradle-0\.0-sg-missing-all'){throw 'A missing Gradle wrapper distribution was not reported as a cold Android build.'}
             $androidActivity=Get-SgFlutterAndroidBuildActivity $androidProject (Join-Path $stateRoot 'launch')
             if(@($androidActivity.Path|Where-Object{$_-eq(Join-Path $androidProject 'build')}).Count-ne1-or@($androidActivity.ShallowPath|Where-Object{$_-like'*wrapper\dists'}).Count-ne1){throw 'Android build activity paths do not cover Gradle output and the wrapper distributions.'}
+            # adb link note: from the second drop, the failed build is attributed to the cable; one drop or none changes nothing.
+            foreach($case in @(@(3,$true),@(2,$true),@(1,$false),@(0,$false))){
+                [IO.File]::WriteAllText($statePath,('{{"status":"building","appId":"","daemonPid":0,"progressActive":true,"AdbSerial":"R3C","AdbLossCount":{0},"AdbLastLossAtUtc":"2026-12-17T10:20:30.0000000Z"}}' -f $case[0]))
+                $linkError=(Wait-SgFlutterSupervisorReady $statePath 0 ([pscustomobject]@{pid=10}) 1 -BuildLabel 'Android' -BuildHint 'Hint.').Error
+                if($case[1]){if($linkError-notmatch"^Flutter Android build timed out after 1 seconds before app\.started\. Hint\. The adb link to R3C dropped $($case[0]) times during the build \(last at \d\d:\d\d:\d\d\); check the cable or USB port\.$"){throw "Adb link drops were not reported ($($case[0])): $linkError"}}
+                elseif($linkError-ne'Flutter Android build timed out after 1 seconds before app.started. Hint.'){throw "A single adb drop or none changed the build error ($($case[0])): $linkError"}
+            }
+            [IO.File]::WriteAllText($statePath,'{"status":"error","lastError":"Gradle task failed.","appId":"","daemonPid":0,"AdbSerial":"R3C","AdbLossCount":3,"AdbLastLossAtUtc":"2026-12-17T10:20:30Z"}')
+            $linkFailed=Wait-SgFlutterSupervisorReady $statePath 5 ([pscustomobject]@{pid=10}) 5
+            if($linkFailed.Error-notmatch'^Gradle task failed\. The adb link to R3C dropped 3 times'){throw "A supervisor error did not carry the adb link note: $($linkFailed.Error)"}
+            [IO.File]::WriteAllText($statePath,'{"status":"building","appId":"app-build","daemonPid":42,"progressActive":true}')
             function Test-SgProcessIdentity {$false}
             $clock.Restart();$deadSupervisor=Wait-SgFlutterSupervisorReady $statePath 30 ([pscustomobject]@{pid=10}) 60;$clock.Stop()
             if($clock.ElapsedMilliseconds-gt1500-or$deadSupervisor.Error-notmatch'exited during startup'){throw 'Supervisor death was not detected promptly while Flutter reported build progress.'}

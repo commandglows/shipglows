@@ -11,6 +11,37 @@ public static class ShipGlowsNativeFile {
 '@
 }
 
+if (-not ('ShipGlowsPipeCapture' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+// Reads a redirected stream incrementally so text already written is available
+// even when a grandchild keeps the pipe open and EOF never arrives.
+public sealed class ShipGlowsPipeCapture {
+    private readonly StringBuilder buffer = new StringBuilder();
+    private readonly object gate = new object();
+    private readonly Task completion;
+    public ShipGlowsPipeCapture(TextReader reader) {
+        completion = Task.Factory.StartNew(() => {
+            var chunk = new char[4096];
+            try {
+                int count;
+                while ((count = reader.Read(chunk, 0, chunk.Length)) > 0) {
+                    lock (gate) { buffer.Append(chunk, 0, count); }
+                }
+            } catch (Exception) { }
+        }, TaskCreationOptions.LongRunning);
+    }
+    public bool WaitForEof(int milliseconds) {
+        try { return completion.Wait(Math.Max(0, milliseconds)); } catch (Exception) { return true; }
+    }
+    public string Text { get { lock (gate) { return buffer.ToString(); } } }
+}
+'@
+}
+
 function Move-SgAtomicReplace([string]$SourcePath, [string]$DestinationPath) {
     if (-not [ShipGlowsNativeFile]::MoveFileEx($SourcePath,$DestinationPath,9)) {
         throw "Atomic file replacement failed with Win32 error $([Runtime.InteropServices.Marshal]::GetLastWin32Error())."
@@ -1592,14 +1623,22 @@ function Start-SgEncodedProcess {
     }
 }
 
+# Returns what the capture holds once EOF arrives or $Milliseconds elapse. When an
+# inherited grandchild keeps the pipe open the text captured so far is returned.
+# Normal output is complete long before the bound: readers hit EOF at child exit.
+function Read-SgBoundedCapture([ShipGlowsPipeCapture]$Capture, [int]$Milliseconds = 5000) {
+    [void]$Capture.WaitForEof($Milliseconds)
+    return [string]$Capture.Text
+}
+
 function Invoke-SgBoundedProcess {
     param([string]$File, [string[]]$Arguments, [int]$TimeoutSeconds = 60, [string]$InputText = '', [scriptblock]$ProgressCallback)
     $process = $null
     try {
         $process = Start-SgEncodedProcess -File $File -Arguments $Arguments -InputText $InputText -Capture
         $startTime = $process.StartTime.ToUniversalTime()
-        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
-        $stderrTask = $process.StandardError.ReadToEndAsync()
+        $stdoutTask = [ShipGlowsPipeCapture]::new($process.StandardOutput)
+        $stderrTask = [ShipGlowsPipeCapture]::new($process.StandardError)
         $watch = [Diagnostics.Stopwatch]::StartNew()
         while (-not $process.WaitForExit(200)) {
             if ($ProgressCallback) { & $ProgressCallback ([int][Math]::Floor($watch.Elapsed.TotalSeconds)) }
@@ -1609,7 +1648,12 @@ function Invoke-SgBoundedProcess {
             }
         }
         $process.WaitForExit()
-        $output = @($stdoutTask.Result,$stderrTask.Result) -join [Environment]::NewLine
+        # A grandchild that inherited the redirected pipes keeps them open after
+        # the child exits, so the readers may never reach EOF: bound the wait.
+        $readWatch = [Diagnostics.Stopwatch]::StartNew()
+        $stdoutText = Read-SgBoundedCapture $stdoutTask 5000
+        $stderrText = Read-SgBoundedCapture $stderrTask (5000 - [int]$readWatch.ElapsedMilliseconds)
+        $output = @($stdoutText,$stderrText) -join [Environment]::NewLine
         return [pscustomobject]@{ ExitCode=$process.ExitCode; Output=$output.Trim(); TimedOut=$false }
     } catch { return [pscustomobject]@{ ExitCode=-1; Output=$_.Exception.Message; TimedOut=$false } }
     finally {
