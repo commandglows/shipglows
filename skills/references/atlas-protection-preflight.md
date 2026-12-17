@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-02"
-updated: "2026-08-09"
+updated: "2026-12-17"
 status: active
 source_skill: 102-sg-start
 scope: atlas-protection-preflight
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - tools/shipglows_atlas_preflight.py
   - tools/shipglows_atlas_import.py
+  - tools/shipglows_atlas_shortcut.py
   - shipglows_data/workflow/atlas/approved-surfaces.json
   - skills/101-sg-ready/SKILL.md
   - skills/102-sg-start/SKILL.md
@@ -62,5 +63,9 @@ The tool is an impact resolver, not permission escalation. It reads the canonica
 - `102-sg-start` and `106-sg-fix`: run the preflight before the first write and stop on `block`.
 - `103-sg-verify`: rerun it against actual changed paths; unresolved `review` or any `block` prevents a clean verification verdict.
 - `005-sg-ship`: rerun it against the staged release diff; a `block` prevents ship preparation.
+
+## Operator Shortcuts
+
+When the operator types `sg-copy :<quality> <surface-id>`, `sg-design :<quality> <surface-id>` or `sg-function :<quality> <function-id>` (quality: `unknown|red|bronze|silver|gold|diamond`), run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/shipglows_atlas_shortcut.py" <tokens> --project-root .` (`--dry-run` previews). Never edit the Atlas by hand. Gold/Diamond need no second confirmation; the typed shortcut is the explicit instruction. `sg-surface` and `:focus` are refused; relay the tool's message.
 
 No Atlas in the project is `not applicable`; do not invent one during unrelated work.

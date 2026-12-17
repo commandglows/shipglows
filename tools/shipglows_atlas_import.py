@@ -268,7 +268,7 @@ def generated_context_fingerprint(atlas: dict[str, Any], annotation: dict[str, A
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
-def add_generated_protected_baselines(atlas: dict[str, Any], patch: dict[str, Any], commit: str, patch_digest: str) -> dict[str, Any]:
+def add_generated_protected_baselines(atlas: dict[str, Any], patch: dict[str, Any], commit: str, patch_digest: str, allow_missing_viewport: bool = False) -> dict[str, Any]:
     """Fill only missing protected baselines after an explicit local opt-in."""
     prepared = copy.deepcopy(patch)
     candidate = copy.deepcopy(atlas)
@@ -295,7 +295,9 @@ def add_generated_protected_baselines(atlas: dict[str, Any], patch: dict[str, An
                 "previous_baseline_ref": f"commit:{previous['commit']}" if isinstance(previous, dict) and isinstance(previous.get("commit"), str) else None,
             }
             item["reference"]["commit"] = commit
-            item["reference"].pop("unavailable_reason", None)
+            # A typed operator shortcut has no browser viewport; only that caller may keep the stated reason.
+            if item["reference"].get("viewport") is not None or not allow_missing_viewport:
+                item["reference"].pop("unavailable_reason", None)
             item["evidence"]["local_ref"] = evidence_ref
             item["evidence"].pop("unavailable_reason", None)
         apply_annotation(candidate, item, surfaces, functions)
@@ -323,6 +325,35 @@ def apply_annotation(atlas: dict[str, Any], annotation: dict[str, Any], surfaces
         surface.setdefault("assessments", {})[dimension] = assessment
 
 
+def build_candidate(atlas_path: Path, patch_path: Path, approve_protected: bool, project_root: Path, allow_missing_viewport: bool = False) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Validate a patch against an atlas and return the merged candidate; writes nothing."""
+    atlas = read_object(atlas_path, "atlas")
+    patch = read_object(patch_path, "patch")
+    annotations = validate_patch_header(patch, atlas, atlas_path)
+    if approve_protected:
+        project_root = project_root.resolve()
+        if not atlas_path.resolve().is_relative_to(project_root):
+            raise ValueError("atlas must remain inside the protected baseline project root")
+        patch = add_generated_protected_baselines(atlas, patch, clean_git_commit(project_root), hashlib.sha256(patch_path.read_bytes()).hexdigest(), allow_missing_viewport)
+        annotations = patch["annotations"]
+    candidate = copy.deepcopy(atlas)
+    surfaces, functions = index_atlas(candidate)
+    validate_atlas(candidate, surfaces, functions)
+    for annotation in annotations:
+        if not isinstance(annotation, dict):
+            raise ValueError("annotation must be an object")
+        apply_annotation(candidate, annotation, surfaces, functions)
+    return candidate, annotations
+
+
+def commit_candidate(atlas_path: Path, patch_path: Path, candidate: dict[str, Any], annotations: list[dict[str, Any]]) -> dict[str, Any]:
+    """Stamp the import history and atomically replace the atlas."""
+    candidate["updated_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    candidate.setdefault("import_history", []).append({"imported_at": candidate["updated_at"], "patch_digest": hashlib.sha256(patch_path.read_bytes()).hexdigest(), "count": len(annotations)})
+    atomic_write(atlas_path, candidate)
+    return {"status": "imported", "count": len(annotations), "atlas": str(atlas_path)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--atlas", type=Path, required=True)
@@ -331,28 +362,10 @@ def main() -> int:
     parser.add_argument("--project-root", type=Path, default=Path.cwd(), help="Git repository used only when --approve-protected is set (default: current directory).")
     args = parser.parse_args()
     try:
-        atlas = read_object(args.atlas, "atlas")
-        patch = read_object(args.patch, "patch")
-        annotations = validate_patch_header(patch, atlas, args.atlas)
-        if args.approve_protected:
-            project_root = args.project_root.resolve()
-            if not args.atlas.resolve().is_relative_to(project_root):
-                raise ValueError("atlas must remain inside the protected baseline project root")
-            patch = add_generated_protected_baselines(atlas, patch, clean_git_commit(project_root), hashlib.sha256(args.patch.read_bytes()).hexdigest())
-            annotations = patch["annotations"]
-        candidate = copy.deepcopy(atlas)
-        surfaces, functions = index_atlas(candidate)
-        validate_atlas(candidate, surfaces, functions)
-        for annotation in annotations:
-            if not isinstance(annotation, dict):
-                raise ValueError("annotation must be an object")
-            apply_annotation(candidate, annotation, surfaces, functions)
+        candidate, annotations = build_candidate(args.atlas, args.patch, args.approve_protected, args.project_root)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         raise SystemExit(f"refused: {error}") from error
-    candidate["updated_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    candidate.setdefault("import_history", []).append({"imported_at": candidate["updated_at"], "patch_digest": hashlib.sha256(args.patch.read_bytes()).hexdigest(), "count": len(annotations)})
-    atomic_write(args.atlas, candidate)
-    print(json.dumps({"status": "imported", "count": len(annotations), "atlas": str(args.atlas)}))
+    print(json.dumps(commit_candidate(args.atlas, args.patch, candidate, annotations)))
     return 0
 
 
