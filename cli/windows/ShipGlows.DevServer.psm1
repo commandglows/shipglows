@@ -3959,14 +3959,14 @@ function Wait-SgProjectReady([string]$Kind, [int]$Port, [string]$LogPath, [int]$
                 }
                 # The frontend is up long before the Rust/Gradle build installs the app on the phone.
                 # Running is not enough: the copy must be this build, so a readable install stamp has to change.
-                $androidCurrentBuild = {
-                    $stamp = Get-SgAndroidPackageInstallStamp $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId
-                    -not ($stamp -and $stamp -eq [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp'))
-                }
-                if ($TauriAndroid -and -not ((Test-SgTauriAndroidAppRunning $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -and (& $androidCurrentBuild))) {
+                # One adb read per pass serves both checks below; '' means unreadable.
+                $androidStamp = if ($TauriAndroid) { Get-SgAndroidPackageInstallStamp $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId } else { '' }
+                $androidBaseline = if ($TauriAndroid) { [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp') } else { '' }
+                if ($TauriAndroid -and -not ((Test-SgTauriAndroidAppRunning $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -and -not ($androidStamp -and $androidStamp -eq $androidBaseline))) {
                     # Once the new build is installed, an app that never runs crashed at launch: fail
                     # quickly instead of waiting for the long build deadline.
-                    if (-not $androidInstalledAt -and (Get-SgAndroidPackageInstallStamp $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -ne [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp')) { $androidInstalledAt = Get-Date }
+                    # An unreadable stamp (adb failure) is not proof of a new install.
+                    if (-not $androidInstalledAt -and $androidStamp -and $androidStamp -ne $androidBaseline) { $androidInstalledAt = Get-Date }
                     if ($androidInstalledAt -and ((Get-Date) - $androidInstalledAt).TotalSeconds -ge 90) {
                         return [pscustomobject]@{ Ready=$false; AppId=$null; Error="The app was installed on $($TauriAndroid.Serial) but is not running after 90 s; it may crash at launch (see adb logcat)." }
                     }

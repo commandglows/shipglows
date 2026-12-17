@@ -68,6 +68,28 @@ function Assert-Throws([scriptblock]$Action, [string]$Pattern, [string]$Label) {
     $script:stamp = ''
     $unknown = Wait-SgProjectReady 'tauri' 32300 '' 0 $null '' $android
     if (-not $unknown.Ready) { throw 'an unreadable install stamp blocked readiness' }
+
+    # Crash-at-launch diagnosis: a fake clock that only Start-Sleep advances, so 300 s pass in no real time.
+    $script:now = [datetime]'2026-12-13 20:00:00'
+    function Get-Date { $script:now }
+    function Start-Sleep { param([int]$Seconds = 0, [int]$Milliseconds = 0) $script:now = $script:now.AddSeconds($Seconds + $Milliseconds / 1000.0) }
+    function Test-SgTauriAndroidAppRunning { $false }
+    # adb unreadable while the build is still in progress is not an install: no false "crashed at launch" after 90 s.
+    $script:now = [datetime]'2026-12-13 20:00:00'
+    $script:stamp = ''
+    $building = Wait-SgProjectReady 'tauri' 32300 '' 300 $null '' $android
+    if ($building.Ready -or $building.Error -match 'not running after 90 s') { throw "an unreadable install stamp was taken for an installed build: $($building.Error)" }
+    if ($building.Error -ne 'Application readiness timed out.') { throw "expected the build deadline, got: $($building.Error)" }
+    # A readable, changed stamp is the new build: still not running 90 s later means it crashed at launch.
+    $script:now = [datetime]'2026-12-13 20:00:00'
+    $script:stamp = '2026-12-13 21:50:12'
+    $crashed = Wait-SgProjectReady 'tauri' 32300 '' 300 $null '' $android
+    if ($crashed.Ready -or $crashed.Error -notmatch 'installed on emulator-5556 but is not running after 90 s') { throw "the crash-at-launch diagnosis was lost: $($crashed.Error)" }
+    # The stale stamp is still the previous copy: nothing was installed, so the build deadline applies.
+    $script:now = [datetime]'2026-12-13 20:00:00'
+    $script:stamp = '2026-12-13 20:36:04'
+    $pending = Wait-SgProjectReady 'tauri' 32300 '' 300 $null '' $android
+    if ($pending.Error -match 'not running after 90 s') { throw 'a stale install stamp started the crash timer' }
 } ${function:Assert-Throws}
 
 # The action guard lives in the entrypoint: load just its table and function from the script AST.

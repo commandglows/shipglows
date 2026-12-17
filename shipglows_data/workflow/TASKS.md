@@ -105,7 +105,6 @@ Documents en sommeil que Diane a choisi de reprendre plutôt que de supprimer.
 | 🟢 | Étudier Alpic comme inspiration pour packager, déployer, monitorer et distribuer des MCP servers / ChatGPT Apps liés aux skills ShipGlows | 💤 deferred |
 | 🟢 | Idée à cadrer : créer une brique partagée de journaux opérationnels append-only (`OPERATIONS_LOG.md` / `DEPENDENCY_LOG.md`) pour tracer les runs importants sans remplacer `specs/`, `shipglows_data/workflow/bugs/`, `TASKS.md` ni `CHANGELOG.md` | 💤 deferred |
 | 🟢 | Cadrer plus tard le mécanisme de synchronisation `project repo -> master` pour `shipglows_data` (symlink, copie, index généré, ingestion web app ou autre) dans une spec dédiée | 💤 deferred |
-| 🟠 | DevServer Windows : `Get-SgAndroidPackageInstallStamp` renvoie `''` quand adb échoue, ce qui compte à tort comme une installation et coupe le build avec « installed but not running after 90 s » (observé le 2026-11-05) | 📋 todo |
 | 🟠 | DevServer Windows : après un échec d'installation Android, le suivi de `s start` est resté bloqué 30 min, service local muet ; établir si le blocage vient de la CLI ou de l'enveloppe de suivi | 📋 todo |
 | 🟡 | DevServer Windows : signaler l'instabilité du lien adb (pertes répétées du téléphone pendant Gradle) au lieu d'une erreur de build ou d'installation sans cause | 📋 todo |
 | 🟡 | DevServer Windows : remonter l'erreur « No application found » d'un projet Flutter sans dossier android au lieu de « Flutter supervisor timed out » | 📋 todo |
