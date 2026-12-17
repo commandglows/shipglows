@@ -11,6 +11,23 @@ fi
 # shellcheck source=remote-helpers.sh
 source "$SCRIPT_DIR/remote-helpers.sh"
 
+# Shared tunnel helpers, resolved next to the real script file (symlink-safe).
+_sg_src="${BASH_SOURCE[0]}"
+while [ -L "$_sg_src" ]; do
+    _sg_dir="$(cd "$(dirname "$_sg_src")" && pwd)"
+    _sg_src="$(readlink "$_sg_src")"
+    [[ "$_sg_src" == /* ]] || _sg_src="$_sg_dir/$_sg_src"
+done
+_sg_lib="$(cd "$(dirname "$_sg_src")" && pwd)/tunnel-lib.sh"
+[ -f "$_sg_lib" ] || _sg_lib="$SCRIPT_DIR/tunnel-lib.sh"
+if [ ! -f "$_sg_lib" ]; then
+    echo "tunnel-lib.sh introuvable (attendu: $_sg_lib). Réinstallez ShipGlows local." >&2
+    exit 1
+fi
+# shellcheck source=tunnel-lib.sh
+source "$_sg_lib"
+unset _sg_src _sg_dir _sg_lib
+
 # Configuration directory
 shipglows_migrate_local_config || true
 CONFIG_DIR="$(shipglows_local_config_dir)"
@@ -26,78 +43,6 @@ BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 MAGENTA='\033[0;35m'
 NC='\033[0m' # No Color
-
-get_managed_tunnel_pids() {
-    ps -eo pid=,args= | while read -r pid cmd; do
-        [ -n "$pid" ] || continue
-        if [[ "$cmd" == *autossh* ]] &&
-            [[ "$cmd" == *" -L "*":127.0.0.1:"* ]] &&
-            [[ " $cmd " == *" $REMOTE_HOST "* ]]; then
-            printf "%s\n" "$pid"
-        fi
-    done
-}
-
-stop_existing_tunnels() {
-    local pids pid
-    pids="$(get_managed_tunnel_pids || true)"
-    [ -n "$pids" ] || return 0
-
-    while IFS= read -r pid; do
-        [ -n "$pid" ] || continue
-        kill "$pid" 2>/dev/null || true
-    done <<< "$pids"
-}
-
-is_local_port_free() {
-    local port="$1"
-    if command -v lsof >/dev/null 2>&1; then
-        ! lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1
-        return
-    fi
-    if command -v ss >/dev/null 2>&1; then
-        ! ss -ltn "( sport = :$port )" 2>/dev/null | grep -q ":$port"
-        return
-    fi
-    return 0
-}
-
-center_session_banner_text() {
-    local text="$1"
-    local width="${2:-50}"
-    local text_len=${#text}
-
-    if [ "$text_len" -ge "$width" ]; then
-        printf "%s" "$text"
-        return
-    fi
-
-    local pad=$(( (width - text_len) / 2 ))
-    printf "%*s%s" "$pad" "" "$text"
-}
-
-print_remote_app_warmup_hint() {
-    local port="$1"
-    local name="$2"
-
-    echo -e "    ${YELLOW}Le tunnel peut être créé avant que l'app distante écoute vraiment.${NC}"
-    echo -e "    ${YELLOW}Si ${name} reconstruit Flutter Web, attendez dans les logs PM2 :${NC}"
-    echo -e "      ${CYAN}pm2 logs ${name} --lines 50${NC}"
-    echo -e "      ${GREEN}✓ Built build/web${NC}"
-    echo -e "      ${GREEN}... serving on http://localhost:${port}${NC}"
-    echo -e "    ${YELLOW}Puis relancez urls/tunnel.${NC}"
-}
-
-is_local_tunnel_ready() {
-    local port="$1"
-
-    if command -v nc >/dev/null 2>&1; then
-        nc -z 127.0.0.1 "$port" >/dev/null 2>&1
-        return
-    fi
-
-    curl -s --connect-timeout 1 "http://127.0.0.1:${port}" >/dev/null 2>&1
-}
 
 # Load saved connection or use default
 if REMOTE_HOST="$(shipglows_read_config_value current_connection 2>/dev/null)"; then
@@ -141,7 +86,7 @@ SSH_CONFIG="$HOME/.ssh/config"
 
 if [[ "${1:-}" == "--stop" || "${1:-}" == "stop" ]]; then
     echo -e "${BLUE}🛑 Arrêt des tunnels SSH pour ${GREEN}$REMOTE_HOST${NC}"
-    pids="$(get_managed_tunnel_pids || true)"
+    pids="$(tunnel_pids "$REMOTE_HOST" autossh || true)"
     if [ -z "$pids" ]; then
         echo -e "${YELLOW}⚠ Aucun tunnel géré trouvé pour $REMOTE_HOST${NC}"
         exit 0
@@ -167,28 +112,9 @@ fi
 echo -e "${BLUE}🚇 Dev Tunnel Manager${NC}"
 echo ""
 
-# Resolve the server-side library from canonical shipglows install paths.
-fetch_server_session_info() {
-    run_remote_ssh "bash -lc '
-        for lib_path in \
-            \"\${SHIPGLOWS_ROOT:-\$HOME/.shipglows/runtime}/lib.sh\" \
-            \"\${SHIPGLOWS_ROOT:-\$HOME/.shipglows/runtime}/cli/lib.sh\" \
-            \"\$HOME/.shipglows/runtime/cli/lib.sh\"
-        do
-            if [ -f \"\$lib_path\" ]; then
-                source \"\$lib_path\" 2>/dev/null
-                get_session_info_for_ssh 2>/dev/null
-                exit 0
-            fi
-        done
-
-        echo SESSION_NOT_FOUND
-    '" 2>/dev/null
-}
-
 # Retrieve and display server session identity
 echo -e "${BLUE}🔐 Retrieving server session identity...${NC}"
-SESSION_INFO=$(fetch_server_session_info || true)
+SESSION_INFO=$(shipglows_fetch_server_session_info discard || true)
 
 if echo "$SESSION_INFO" | grep -q "SESSION_START"; then
     # Parse session info
@@ -257,22 +183,11 @@ if [ -z "$PORTS" ]; then
 fi
 
 # Detect port collisions before creating tunnels
-declare -A PORT_MAP
-COLLISION=false
-IFS=',' read -ra CHECK_ARRAY <<< "$PORTS"
-for port_info in "${CHECK_ARRAY[@]}"; do
-    IFS=':' read -r port name <<< "$port_info"
-    if ! validate_tcp_port "$port"; then
-        echo -e "${RED}✗ Port PM2 invalide ignoré par sécurité: $port${NC}"
-        COLLISION=true
-        continue
-    fi
-    if [ -n "${PORT_MAP[$port]+x}" ]; then
-        echo -e "${RED}⚠ COLLISION: port $port utilisé par ${PORT_MAP[$port]} ET $name${NC}"
-        COLLISION=true
-    fi
-    PORT_MAP[$port]="$name"
-done
+if ! check_tunnel_port_collisions "${PORTS//,/$'\n'}"; then
+    COLLISION=true
+else
+    COLLISION=false
+fi
 if [ "$COLLISION" = true ]; then
     echo -e "${YELLOW}⚠ Des collisions de ports ont été détectées!${NC}"
     echo -e "${YELLOW}  Relancez les apps en conflit sur le serveur avec: env_start \"app_name\"${NC}"
@@ -282,7 +197,7 @@ fi
 
 # Arrêter les tunnels existants
 echo -e "${BLUE}🛑 Arrêt des tunnels existants...${NC}"
-stop_existing_tunnels
+stop_existing_tunnels "$REMOTE_HOST" autossh
 sleep 1
 
 # Créer les tunnels
@@ -338,7 +253,7 @@ NOT_READY_TUNNELS=()
 sleep 1
 for port_info in "${PORT_ARRAY[@]}"; do
     IFS=':' read -r port name <<< "$port_info"
-    if ! is_local_tunnel_ready "$port"; then
+    if ! is_local_tunnel_ready "$port" strict; then
         NOT_READY_TUNNELS+=("${port}:${name}")
     fi
 done

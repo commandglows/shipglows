@@ -62,6 +62,7 @@ Blacksmith SSH Access is intentionally separate from these OAuth callback tunnel
 | `local/turso-login.sh` | Remote Turso CLI login flow, headless-first with optional callback tunnel mode | Do not read or store Turso token contents |
 | `local/turso-ssh.sh` | Remote Turso CLI auth transfer and optional schema checks | Copy official CLI config only; never print token contents |
 | `local/remote-helpers.sh` | SSH target, identity, public-key installation, key-only verification, and remote port helpers | Validate inputs before building SSH args; private keys never reach remote stdin |
+| `local/tunnel-lib.sh` | Shared tunnel lifecycle helpers sourced by `dev-tunnel.sh` and `local.sh`: process discovery (autossh and `ssh -N`, SSH target at any position), managed stop, port-free check, readiness probes, port collision check, session identity fetch | Sourced only, no side effects at load; ships in `local/` next to `remote-helpers.sh`; test: `bash tests/local/tunnel-lib.sh` |
 | `local/install.sh`, `local/install_local.ps1`, `install-shipglows.ps1` | Local installer scripts | Keep Termux, Linux, macOS, WSL, and Windows assumptions explicit |
 | `local/README.md` | Operator-facing setup and troubleshooting | Update when commands or flow change |
 
@@ -254,7 +255,7 @@ refuse to expose rather than degrade:
 ## Validation
 
 ```bash
-bash -n local/local.sh local/dev-tunnel.sh local/mcp-login.sh local/clerk-login.sh local/blacksmith-login.sh local/turso-login.sh local/turso-ssh.sh local/remote-helpers.sh local/install.sh
+bash -n local/local.sh local/dev-tunnel.sh local/tunnel-lib.sh local/mcp-login.sh local/clerk-login.sh local/blacksmith-login.sh local/turso-login.sh local/turso-ssh.sh local/remote-helpers.sh local/install.sh
 bash tests/local/ssh-key-promotion.sh
 bash tests/local/oauth-browser-security.sh
 bash tests/local/install-termux.sh

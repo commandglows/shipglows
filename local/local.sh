@@ -7,6 +7,23 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=remote-helpers.sh
 source "$SCRIPT_DIR/remote-helpers.sh"
 
+# Shared tunnel helpers, resolved next to the real script file (symlink-safe).
+_sg_src="${BASH_SOURCE[0]}"
+while [ -L "$_sg_src" ]; do
+    _sg_dir="$(cd "$(dirname "$_sg_src")" && pwd)"
+    _sg_src="$(readlink "$_sg_src")"
+    [[ "$_sg_src" == /* ]] || _sg_src="$_sg_dir/$_sg_src"
+done
+_sg_lib="$(cd "$(dirname "$_sg_src")" && pwd)/tunnel-lib.sh"
+[ -f "$_sg_lib" ] || _sg_lib="$SCRIPT_DIR/tunnel-lib.sh"
+if [ ! -f "$_sg_lib" ]; then
+    echo "tunnel-lib.sh introuvable (attendu: $_sg_lib). Réinstallez ShipGlows local." >&2
+    return 1 2>/dev/null || exit 1
+fi
+# shellcheck source=tunnel-lib.sh
+source "$_sg_lib"
+unset _sg_src _sg_dir _sg_lib
+
 # Couleurs
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -403,18 +420,6 @@ install_ssh_key_for_current_server() {
     fi
 }
 
-print_remote_app_warmup_hint() {
-    local port="$1"
-    local name="$2"
-
-    echo -e "    ${YELLOW}Le tunnel peut être créé avant que l'app distante écoute vraiment.${NC}"
-    echo -e "    ${YELLOW}Si ${name} reconstruit Flutter Web, attendez dans les logs PM2 :${NC}"
-    echo -e "      ${CYAN}pm2 logs ${name} --lines 50${NC}"
-    echo -e "      ${GREEN}✓ Built build/web${NC}"
-    echo -e "      ${GREEN}... serving on http://localhost:${port}${NC}"
-    echo -e "    ${YELLOW}Puis relancez urls/tunnel.${NC}"
-}
-
 menu_letter_key() {
     local index="$1"
     local alphabet="abcdefghijklmopqrstuvwyz"
@@ -741,26 +746,7 @@ CACHED_SESSION_TIME=0
 
 # Function to retrieve server session info from canonical ShipGlows install paths
 fetch_server_session_info() {
-    if [ -z "$REMOTE_HOST" ]; then
-        echo SESSION_NOT_CONFIGURED
-        return 0
-    fi
-
-    run_remote_ssh "bash -lc '
-        for lib_path in \
-            \"\${SHIPGLOWS_ROOT:-\$HOME/.shipglows/runtime}/lib.sh\" \
-            \"\${SHIPGLOWS_ROOT:-\$HOME/.shipglows/runtime}/cli/lib.sh\" \
-            \"\$HOME/.shipglows/runtime/cli/lib.sh\"
-        do
-            if [ -f \"\$lib_path\" ]; then
-                source \"\$lib_path\" 2>/dev/null
-                get_session_info_for_ssh 2>/dev/null
-                exit 0
-            fi
-        done
-
-        echo SESSION_NOT_FOUND
-    '" 2>&1
+    shipglows_fetch_server_session_info merge
 }
 
 should_show_session_scan_loader() {
@@ -922,20 +908,6 @@ get_server_session_info() {
     else
         echo "$CACHED_SESSION_INFO"
     fi
-}
-
-center_session_banner_text() {
-    local text="$1"
-    local width="${2:-50}"
-    local text_len=${#text}
-
-    if [ "$text_len" -ge "$width" ]; then
-        printf "%s" "$text"
-        return
-    fi
-
-    local pad=$(( (width - text_len) / 2 ))
-    printf "%*s%s" "$pad" "" "$text"
 }
 
 # Function to display server session banner
@@ -1336,40 +1308,12 @@ get_active_ports() {
 
 # Fonction pour récupérer uniquement les vrais processus de tunnel
 get_tunnel_processes() {
-    ps -eo pid=,args= | while read -r pid cmd; do
-        [ -n "$pid" ] || continue
-
-        case " $cmd " in
-            *" $REMOTE_HOST "*) ;;
-            *) continue ;;
-        esac
-
-        case " $cmd " in
-            *" autossh "*"-L "*":127.0.0.1:"*|*"/autossh "*"-L "*":127.0.0.1:"*|*" ssh "*"-N "*"-L "*":127.0.0.1:"*|*"/ssh "*"-N "*"-L "*":127.0.0.1:"*)
-                printf "%s %s\n" "$pid" "$cmd"
-                ;;
-        esac
-    done
+    tunnel_process_lines "$REMOTE_HOST" all
 }
 
 # Fonction pour récupérer uniquement les PIDs des vrais tunnels
 get_tunnel_pids() {
-    get_tunnel_processes | awk '{print $1}'
-}
-
-# Fonction pour vérifier qu'un port local répond
-is_local_tunnel_ready() {
-    local port="$1"
-
-        if command -v nc &> /dev/null && nc -z 127.0.0.1 "$port" 2>/dev/null; then
-        return 0
-    fi
-
-    if command -v lsof &> /dev/null && lsof -i :"$port" &> /dev/null; then
-        return 0
-    fi
-
-    curl -s --connect-timeout 1 "http://127.0.0.1:${port}" &> /dev/null
+    tunnel_pids "$REMOTE_HOST" all
 }
 
 # Fonction pour attendre que les tunnels soient bien levés
@@ -1388,7 +1332,7 @@ verify_tunnels_ready() {
             port=$(echo "$line" | cut -d':' -f1)
             name=$(echo "$line" | cut -d':' -f2)
 
-            if ! is_local_tunnel_ready "$port"; then
+            if ! is_local_tunnel_ready "$port" lenient; then
                 next_pending="${next_pending}${line}"$'\n'
             fi
         done <<< "$pending"
@@ -1421,16 +1365,8 @@ start_tunnels() {
     fi
     
     echo -e "${BLUE}Préparation de la session...${NC}"
-    PIDS=$(get_tunnel_pids)
-    if [ -n "$PIDS" ]; then
-        echo "$PIDS" | while read -r pid; do
-            [ -n "$pid" ] || continue
-            kill "$pid" 2>/dev/null || true
-        done
-    fi
-    sleep 1
-    
-    # Récupérer les ports
+
+    # Récupérer les ports (avant tout arrêt: un échec ne touche pas la session existante)
     echo -e "${BLUE}Recherche des projets disponibles...${NC}"
     if ! PORTS=$(get_active_ports); then
         echo -e "${RED}✗ Impossible de récupérer les ports du serveur distant${NC}"
@@ -1444,6 +1380,16 @@ start_tunnels() {
         return 1
     fi
     
+    if ! check_tunnel_port_collisions "$PORTS"; then
+        echo -e "${YELLOW}⚠ Des collisions de ports ont été détectées!${NC}"
+        echo -e "${YELLOW}  Relancez les apps en conflit sur le serveur avec: env_start \"app_name\"${NC}"
+        echo -e "${YELLOW}  Aucun tunnel existant n'a été modifié.${NC}"
+        return 1
+    fi
+
+    kill_tunnel_pids "$(get_tunnel_pids)"
+    sleep 1
+
     echo -e "${GREEN}Connexion aux projets...${NC}"
 
     if ! ensure_reusable_ssh_session; then
@@ -1456,7 +1402,13 @@ start_tunnels() {
     while IFS= read -r line; do
         port=$(echo "$line" | cut -d':' -f1)
         name=$(echo "$line" | cut -d':' -f2)
-        
+
+        if ! is_local_port_free "$port"; then
+            echo -e "${RED}  ✗ localhost:${port} est déjà occupé (${name})${NC}"
+            PORT_BUSY=1
+            continue
+        fi
+
         echo -e "${GREEN}  ✓ ${name}${NC}"
         
         local autossh_args=(
@@ -1488,7 +1440,13 @@ start_tunnels() {
             return 1
         fi
     done <<< "$PORTS"
-    
+
+    if [ "${PORT_BUSY:-0}" = "1" ]; then
+        unset PORT_BUSY
+        echo -e "${YELLOW}  Libérez les ports locaux occupés, puis relancez.${NC}"
+        return 1
+    fi
+
     echo ""
     echo -e "${YELLOW}⏳ Finalisation de la session...${NC}"
     FAILED_TUNNELS=$(verify_tunnels_ready "$PORTS")
@@ -1525,11 +1483,7 @@ show_urls() {
         name=$(echo "$line" | cut -d':' -f2)
         
         # Vérifier si le port local est accessible (méthode la plus fiable)
-    if command -v nc &> /dev/null && nc -z 127.0.0.1 "$port" 2>/dev/null; then
-            echo -e "  ${GREEN}✓${NC} http://localhost:${port} ${YELLOW}(${name})${NC} ${GREEN}[actif]${NC}"
-        elif command -v lsof &> /dev/null && lsof -i :${port} &> /dev/null; then
-            echo -e "  ${GREEN}✓${NC} http://localhost:${port} ${YELLOW}(${name})${NC} ${GREEN}[actif]${NC}"
-        elif curl -s --connect-timeout 1 http://127.0.0.1:${port} &> /dev/null; then
+        if is_local_tunnel_ready "$port" lenient; then
             echo -e "  ${GREEN}✓${NC} http://localhost:${port} ${YELLOW}(${name})${NC} ${GREEN}[actif]${NC}"
         else
             echo -e "  ${RED}✗${NC} http://localhost:${port} ${YELLOW}(${name})${NC} ${RED}[tunnel inactif]${NC}"
@@ -1607,7 +1561,7 @@ show_status() {
         port=$(echo "$line" | cut -d':' -f1)
         name=$(echo "$line" | cut -d':' -f2)
 
-        if is_local_tunnel_ready "$port"; then
+        if is_local_tunnel_ready "$port" lenient; then
             echo -e "  ${GREEN}✓${NC} http://localhost:${port} ${YELLOW}(${name})${NC} ${GREEN}[actif]${NC}"
             active_count=$((active_count + 1))
         else
