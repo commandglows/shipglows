@@ -378,7 +378,7 @@ L'inspecteur visuel devient l'interface de lecture et de marquage de l'atlas, sa
 - Project design-system authority and token checks.
 - Browser or golden-test capture adapter for each declared surface.
 - Existing spec, implementation, verification and ship lifecycle gates.
-- A read-only product-trace validator and generated-index adapter to be implemented by Task 11; neither becomes a product-decision authority.
+- `tools/shipglows_atlas_decision_trace.py`, a read-only product-trace validator and generated-index adapter; neither becomes a product-decision authority. `python tools/shipglows_atlas_decision_trace.py [--project-root DIR] [--atlas FILE] [--include GLOB] [--previous-index FILE] [--index-output FILE] [--trace ID]` prints a JSON report (`conflict`/`orphan` block only their scope, `gap`/`warning` do not) and exits `0` clear/review, `1` refused, `2` block; the only write is the optional atomic index, refused inside the scanned corpus.
 - Official visual-testing prior art is informative only: [Vizzly](https://vizzly.dev/), [Chromatic](https://www.chromatic.com/docs/branching-and-baselines/), [Playwright](https://playwright.dev/docs/test-snapshots).
 
 ## Invariants
