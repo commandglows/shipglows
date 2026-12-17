@@ -39,6 +39,33 @@ try {
         if(-not$failed){throw "Unproved extinction did not fail closed: $message"}
         if($entry.status-ne'running'-or[int]$entry.pid-ne88){throw "Unproved extinction changed durable state: status=$($entry.status) pid=$($entry.pid)"}
     }
+    # A vanished managed job is the normal end of a session that is already going away: no warning, no forced tree stop.
+    & $module {
+        $script:entry=[pscustomobject]@{name='drain';path='C:\workspace\drain';kind='vite';port=3000;status='running';pid=66;startTimeUtc=$null;lastError=$null;jobName='Local\ShipGlows-test'}
+        $config=[pscustomobject]@{}
+        $script:alive=$false; $script:polls=0; $script:forced=@(); $script:warned=@()
+        function ConvertTo-SgCanonicalPath{'C:\workspace\drain'}
+        function Read-SgRegistry{[pscustomobject]@{schemaVersion=1;projects=@($script:entry)}}
+        function Test-SgProcessIdentity{$script:alive}
+        # The port stays held for two polls after the job lookup, as a draining listener would.
+        function Test-SgPortAvailable{$script:polls++; $script:polls -gt 3}
+        function Stop-SgManagedJob{$false}
+        function Stop-SgOwnedFlutterListener{$false}
+        function Stop-SgOwnedFlutterBrowser{$false}
+        function Stop-SgProcessTree{$script:forced+=[int]$args[0]; $script:alive=$false}
+        function Invoke-SgRegistryMutation{param($Config,$Mutation); $registry=Read-SgRegistry; & $Mutation $registry; $registry}
+        function Write-SgWarn{param($Message); $script:warned+=$Message}
+        [void](Stop-SgProjectCore $config $script:entry.path)
+        if($script:warned.Count-ne0){throw "A job that vanished after the process ended still warned: $($script:warned-join'|')"}
+        if($script:forced.Count-ne0){throw 'A job that vanished after the process ended still forced a tree stop.'}
+        if((Get-SgEntrySession $script:entry 'web').status-ne'stopped'){throw "Session did not end stopped: $((Get-SgEntrySession $script:entry 'web').status)"}
+        # Identity still alive with the job gone: the warning and the verified forced stop remain.
+        $script:entry=[pscustomobject]@{name='drain';path='C:\workspace\drain';kind='vite';port=3000;status='running';pid=67;startTimeUtc=$null;lastError=$null;jobName='Local\ShipGlows-test'}; $script:alive=$true; $script:polls=10; $script:forced=@(); $script:warned=@()
+        [void](Stop-SgProjectCore $config $script:entry.path)
+        if($script:warned.Count-ne1-or$script:warned[0]-notlike'*Managed process job is unavailable*'){throw "A live process with no job did not warn: $($script:warned-join'|')"}
+        if(($script:forced-join',')-ne'67'){throw "A live process with no job was not force-stopped: $($script:forced-join',')"}
+        if((Get-SgEntrySession $script:entry 'web').status-ne'stopped'){throw "Forced stop did not end stopped: $((Get-SgEntrySession $script:entry 'web').status)"}
+    }
     $stopOrder=& $module {
         $script:stopOrder=@()
         function script:Get-CimInstance{@(

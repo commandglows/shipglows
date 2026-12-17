@@ -4736,6 +4736,14 @@ function Assert-SgFlutterAndroidJdk([string]$LaunchPath,[string]$FlutterPath,[bo
     $verdict
 }
 
+# A Flutter project created without the android platform has no Android application to build: refuse before
+# any toolchain check, emulator or supervisor starts, instead of timing out waiting for app.started.
+function Assert-SgFlutterAndroidProject([string]$LaunchPath) {
+    if (-not (Test-Path -LiteralPath (Join-Path $LaunchPath 'android') -PathType Container)) {
+        throw "This Flutter project has no android folder, so there is no Android application to run. Create it with: flutter create --platforms=android . (from $LaunchPath)"
+    }
+}
+
 # Before an Android build: the installed Android SDK must already hold the platform (compileSdk)
 # and NDK the project's Gradle build asks for, or Gradle downloads them inside the build and the
 # startup looks stalled. Nothing is installed automatically: SDK packages need license consent.
@@ -5239,6 +5247,7 @@ function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$Reques
         Assert-SgFlutterSymlinkSupport $launchPath (Get-SgDependencyKindLabel 'flutter-web' $resolvedFlutterDevice)
     }
     if ($kind -eq 'flutter-web' -and $settings.FlutterDevice -eq 'android') {
+        Assert-SgFlutterAndroidProject $launchPath
         $flutterPath=Get-SgFlutterCommandPath
         if (-not $flutterPath) { throw 'Flutter SDK is unavailable for Android device discovery.' }
         [void](Assert-SgFlutterAndroidJdk $launchPath $flutterPath ([bool]$settings.AutoRepair))
@@ -5701,9 +5710,14 @@ function Stop-SgSessionCore([object]$Config, [object]$Entry, [object]$Session, [
             # The job is gone (a supervisor that acknowledged stop closes it while its port drains, or the
             # session predates the current runtime). Only verified processes are terminated here; the
             # extinction proof below still refuses to mark the session stopped if anything survives.
-            Write-SgWarn "Managed process job is unavailable for $label; falling back to the verified forced stop."
-            if ($entry.kind -eq 'flutter-web') { [void](Stop-SgOwnedFlutterLaunch $entry); [void]((& $stopListener)); [void](Stop-SgOwnedFlutterBrowser $entry); [void](Stop-SgOwnedFlutterNative $entry) }
-            if (Test-SgProcessIdentity $entry) { Stop-SgProcessTree ([int]$entry.pid) }
+            # After an acknowledged stop (or with the recorded process already dead) a vanished job is the normal
+            # end of the session: give it a short bound to finish and warn/force only if something verified survives.
+            $settled = ($stoppedBySupervisor -or -not $identityLive) -and (Wait-SgManagedExtinction $entry 3 $entryPort)
+            if (-not $settled) {
+                Write-SgWarn "Managed process job is unavailable for $label; falling back to the verified forced stop."
+                if ($entry.kind -eq 'flutter-web') { [void](Stop-SgOwnedFlutterLaunch $entry); [void]((& $stopListener)); [void](Stop-SgOwnedFlutterBrowser $entry); [void](Stop-SgOwnedFlutterNative $entry) }
+                if (Test-SgProcessIdentity $entry) { Stop-SgProcessTree ([int]$entry.pid) }
+            }
             $stopped = $true
         }
     } elseif ($identityLive) {
@@ -6026,5 +6040,5 @@ function Write-SgEnvelope([object]$Envelope) {
     [Console]::Out.WriteLine(($Envelope | ConvertTo-Json -Depth 12 -Compress))
 }
 
-Export-ModuleMember -Function Get-SgRegistryLockState,Get-SgRuntimeProcessReport,Get-SgPortExclusionReport,ConvertFrom-SgDynamicPortOutput,Get-SgDynamicPortRange,Get-SgDynamicPortOverlap,Stop-SgProcessTree,Get-SgEntryDevice,Get-SgEntrySessions,Get-SgEntrySession,Get-SgLiveSessions,Get-SgSessionView,Select-SgPrimarySession,Format-SgSessionStatusLines,Get-SgSessionLogFiles,Get-SgSessionPortLabel,Get-SgSessionMutexName,Invoke-SgNamedMutex,Get-SgDefaultSessionTarget,Write-SgInfo,Write-SgWarn,Write-SgError,Ensure-SgDirectory,ConvertTo-SgCanonicalPath,Get-SgDevConfig,Complete-SgManagedProcessExit,Get-SgCliCapabilityRecords,Write-SgCliCapabilitySnapshot,Read-SgCliCapabilitySnapshot,Get-SgProjectKind,Get-SgProjectExperience,Format-SgProjectStatus,Get-SgProjectDescriptor,Get-SgProjectDescriptors,Get-SgRuntimeSettings,Get-SgObsidianPluginDescriptor,Get-SgObsidianBratArtifactReport,Wait-SgObsidianPluginReady,Sync-SgObsidianPluginArtifacts,Invoke-SgObsidianPluginLab,Resolve-SgObsidianVault,Get-SgBrowserExtensionDescriptor,Get-SgManagedPlaywrightModulePath,Invoke-SgBrowserExtensionLab,Get-SgFlutterAndroidDevices,Resolve-SgFlutterAndroidDevice,Assert-SgFlutterAndroidJdk,Assert-SgFlutterAndroidSdk,Get-SgFlutterEndedStatus,Get-SgFlutterAndroidApplicationId,Wait-SgFlutterAndroidAppStopped,Read-SgRegistry,Reconcile-SgRegistry,Register-SgProject,Sync-SgRegisteredProjectEnvironments,Start-SgProject,Stop-SgProject,Open-SgProject,Invoke-SgFlutterSupervisorCommand,Invoke-SgFlutterProjectReload,Install-SgDevShortcut,Get-SgGitCheckoutInfo,Unregister-SgProject,Unregister-SgMissingProjects,Get-SgMissingProjects,Test-SgProjectSurfaceMissing,Show-SgDashboard,Test-SgGitUrl,Test-SgProjectPath,ConvertTo-SgGitHubRepositoryIdentity,Get-SgInstalledGitHubRepositoryIdentities,Select-SgGitHubCloneCandidates,Get-SgFreePort,Test-SgPortAvailable,Reserve-SgProjectPort,Set-SgReservationState,Release-SgProjectPort,Get-SgRunnableIdentity,Get-SgCanonicalSurfaceName,Get-SgDisplayName,Add-SgDiscoveredMetadata,Sync-SgDiscoveredProjectMetadata,Get-SgOwnedFlutterListenerPids,Stop-SgOwnedFlutterListener,Get-SgOwnedFlutterBrowserPids,Stop-SgOwnedFlutterBrowser,Rotate-SgLogFile,Get-SgProjectEnvironmentPath,Write-SgProjectEnvironment,Get-SgProjectEnvironment,Remove-SgLegacyProjectServerState,Get-SgWorkspaceProjectCandidates,Get-SgProjectCatalog,Get-SgProjectCatalogForDisplay,Clear-SgProjectCatalogCache,Resolve-SgProjectCatalogEntry,New-SgProjectChoiceMap
+Export-ModuleMember -Function Get-SgRegistryLockState,Get-SgRuntimeProcessReport,Get-SgPortExclusionReport,ConvertFrom-SgDynamicPortOutput,Get-SgDynamicPortRange,Get-SgDynamicPortOverlap,Stop-SgProcessTree,Get-SgEntryDevice,Get-SgEntrySessions,Get-SgEntrySession,Get-SgLiveSessions,Get-SgSessionView,Select-SgPrimarySession,Format-SgSessionStatusLines,Get-SgSessionLogFiles,Get-SgSessionPortLabel,Get-SgSessionMutexName,Invoke-SgNamedMutex,Get-SgDefaultSessionTarget,Write-SgInfo,Write-SgWarn,Write-SgError,Ensure-SgDirectory,ConvertTo-SgCanonicalPath,Get-SgDevConfig,Complete-SgManagedProcessExit,Get-SgCliCapabilityRecords,Write-SgCliCapabilitySnapshot,Read-SgCliCapabilitySnapshot,Get-SgProjectKind,Get-SgProjectExperience,Format-SgProjectStatus,Get-SgProjectDescriptor,Get-SgProjectDescriptors,Get-SgRuntimeSettings,Get-SgObsidianPluginDescriptor,Get-SgObsidianBratArtifactReport,Wait-SgObsidianPluginReady,Sync-SgObsidianPluginArtifacts,Invoke-SgObsidianPluginLab,Resolve-SgObsidianVault,Get-SgBrowserExtensionDescriptor,Get-SgManagedPlaywrightModulePath,Invoke-SgBrowserExtensionLab,Get-SgFlutterAndroidDevices,Resolve-SgFlutterAndroidDevice,Assert-SgFlutterAndroidJdk,Assert-SgFlutterAndroidSdk,Assert-SgFlutterAndroidProject,Get-SgFlutterEndedStatus,Get-SgFlutterAndroidApplicationId,Wait-SgFlutterAndroidAppStopped,Read-SgRegistry,Reconcile-SgRegistry,Register-SgProject,Sync-SgRegisteredProjectEnvironments,Start-SgProject,Stop-SgProject,Open-SgProject,Invoke-SgFlutterSupervisorCommand,Invoke-SgFlutterProjectReload,Install-SgDevShortcut,Get-SgGitCheckoutInfo,Unregister-SgProject,Unregister-SgMissingProjects,Get-SgMissingProjects,Test-SgProjectSurfaceMissing,Show-SgDashboard,Test-SgGitUrl,Test-SgProjectPath,ConvertTo-SgGitHubRepositoryIdentity,Get-SgInstalledGitHubRepositoryIdentities,Select-SgGitHubCloneCandidates,Get-SgFreePort,Test-SgPortAvailable,Reserve-SgProjectPort,Set-SgReservationState,Release-SgProjectPort,Get-SgRunnableIdentity,Get-SgCanonicalSurfaceName,Get-SgDisplayName,Add-SgDiscoveredMetadata,Sync-SgDiscoveredProjectMetadata,Get-SgOwnedFlutterListenerPids,Stop-SgOwnedFlutterListener,Get-SgOwnedFlutterBrowserPids,Stop-SgOwnedFlutterBrowser,Rotate-SgLogFile,Get-SgProjectEnvironmentPath,Write-SgProjectEnvironment,Get-SgProjectEnvironment,Remove-SgLegacyProjectServerState,Get-SgWorkspaceProjectCandidates,Get-SgProjectCatalog,Get-SgProjectCatalogForDisplay,Clear-SgProjectCatalogCache,Resolve-SgProjectCatalogEntry,New-SgProjectChoiceMap
 Export-ModuleMember -Function Get-SgCliProjectCatalogPath,Write-SgCliProjectCatalog,Clear-SgProjectCatalogMemoryCache,Test-SgProjectCatalogRefreshRequired,Test-SgInteractiveConsole,Resolve-SgWorkingDirectoryProject,Set-SgStructuredOutput,Protect-SgDiagnosticText,Protect-SgSecretValue,Get-SgDevServerErrorCode,Resolve-SgSysexitCode,ConvertTo-SgSuccessEnvelope,ConvertTo-SgErrorEnvelope,Write-SgEnvelope

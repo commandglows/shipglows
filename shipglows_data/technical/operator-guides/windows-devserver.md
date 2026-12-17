@@ -880,6 +880,14 @@ l'app précédente tourne encore sur l'appareil, car le nouveau build la verrait
 sinon se terminer (« Application finished ») en pleine installation. Un téléphone
 absent ne bloque pas l'arrêt : il est seulement signalé.
 
+Un projet Flutter sans dossier `android/` est refusé dès le départ, avant tout
+contrôle d'outillage ou démarrage d'émulateur, avec la commande pour le créer
+(`flutter create --platforms=android .`), au lieu d'attendre « Flutter supervisor
+timed out ». À l'arrêt, un Job Windows déjà disparu après un arrêt accepté par le
+superviseur est la fin normale de la session : l'avertissement « Managed process
+job is unavailable » et l'arrêt forcé vérifié ne surviennent que si un processus
+vérifié survit encore 3 s plus tard.
+
 Toujours avant le build, `s start` vérifie que le SDK Android installé contient
 déjà ce que le build Gradle va demander : la plateforme `platforms/android-<compileSdk>`
 (ou `platforms/android-<compileSdk>.0`) et le NDK `ndk/<ndkVersion>`. Depuis l'API 37,

@@ -171,6 +171,8 @@ try {
             Assert-Config (-not $script:stopCalled) 'Missing launch host stopped a working session.'
 
             # Explicit targets are transient and reach configuration resolution.
+            # The Android target needs the project's android folder (refused up front otherwise).
+            [void](New-Item -ItemType Directory -Path (Join-Path $Fixture 'android') -Force)
             $script:observedTarget='';$script:observedId=''
             function Get-SgFlutterCommandPath {'C:\fixture\flutter.bat'}
             function Resolve-SgFlutterAndroidDevice { 'emulator-5556' }
