@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-26"
-updated: "2026-08-27"
+updated: "2026-12-17"
 status: reviewed
 source_skill: sg-docs
 scope: platform-usage-hetzner
@@ -21,9 +21,9 @@ depends_on: []
 supersedes: []
 evidence:
   - "2026-08-27 operator decision establishes separate runtime and managed-workspace roles while keeping operational inventory in the private operator repository."
-  - "Provider and guest evidence verified that both logical roles have active compute, but public documentation intentionally omits provider identifiers, endpoints, location, capacity, protection details, and pricing."
-next_review: "2026-09-27"
-next_step: "/sg-engineering architecture managed workspaces"
+  - "2026-12-17 operator decision retires the former second Hetzner server (`sg-workspaces-01`) and retains `sg-runtime-01` as the single active ShipGlows-owned Hetzner compute role; operational inventory stays in the private repository."
+next_review: "2027-01-17"
+next_step: "/sg-engineering audit hetzner posture"
 ---
 
 # Hetzner Project Usage
@@ -36,18 +36,16 @@ This public-safe note records only the durable architecture boundary for ShipGlo
 
 | Logical role | Responsibility | State |
 | --- | --- | --- |
-| `sg-runtime-01` | Lightweight public and API runtime continuity, including product APIs assigned to ShipGlows-operated compute | Retained; workload health is verified per product rather than inferred here |
-| `sg-workspaces-01` | Managed project checkouts, builds, maintenance jobs, controlled background processes, and interactive Codex/terminal/Neovim sessions | Compute is available; the isolation runtime remains planned |
+| `sg-runtime-01` | Lightweight public and API runtime continuity, including product APIs and ShipGlows runner services assigned to ShipGlows-operated compute | Active; sole ShipGlows-owned Hetzner host (the former `sg-workspaces-01` role was retired on 2026-12-17) |
 
-The logical names describe roles, not provider resource names. Public product deployments remain provider-specific and are not implied by a managed workspace.
+The logical name describes a role, not a provider resource name. Public product deployments remain provider-specific and are not implied by a managed workspace.
 
 ## Hosting Boundaries
 
-- Heavy builds and interactive coding sessions belong to `sg-workspaces-01`, not the runtime plane.
+- `sg-runtime-01` is currently the sole ShipGlows-operated Hetzner host; heavy interactive builds should not saturate the runtime plane.
 - Workspace activity is scheduled and resource-bounded; an active project does not require every development process to run continuously.
-- Canonical customer data belongs in managed product datastores, not on workspace disks.
-- The two roles do not provide backup or failover for one another until recovery behavior is explicitly implemented and verified.
-- Rootless containers remain an escalation path for untrusted workloads; the planned default is per-project Unix identity plus systemd/cgroup limits and queued heavy execution.
+- Canonical customer data belongs in managed product datastores, not on the host's local disk.
+- Rootless containers remain an escalation path for untrusted workloads if a separate workspace host is provisioned again in the future.
 
 ## Public and Private Documentation Boundary
 
@@ -75,15 +73,15 @@ Neither public nor private Git may contain IP addresses, API tokens, private key
 
 ## Failure Modes
 
-- Treating all projects as simultaneous heavy processes -> unstable builds; preserve queued execution and scale from measured saturation.
-- Treating the workspace plane as public production by default -> mixed blast radius and unclear recovery ownership; keep production provider-specific.
+- Running heavy builds alongside public runtime traffic -> degraded availability; keep heavy execution isolated or queued.
+- Treating a host checkout as public production by default -> mixed blast radius and unclear recovery ownership; keep production provider-specific.
 - Persisting endpoints or credentials in Git -> infrastructure exposure; keep discovery and secrets machine-local.
-- Assuming equivalent security posture across roles -> false assurance; verify and harden each machine independently in the private inventory.
+- Relying on stale host assumptions after decommissioning -> broken SSH or false inventory; update the private inventory first.
 
 ## Reader Checklist
 
 - A machine or role changes -> update the private inventory first, then update this note only if the public architecture boundary changed.
-- Workspace isolation becomes implemented -> replace planned language with focused implementation and security proof.
+- A separate workspace host is provisioned again -> document its isolation boundary before routing workloads to it.
 - A product moves production onto ShipGlows-operated compute -> update that product's deployment and recovery contract separately.
 - Capacity or cost drives a decision -> refresh private provider evidence rather than adding exact values here.
 

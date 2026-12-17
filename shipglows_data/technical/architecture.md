@@ -1,10 +1,10 @@
 ---
 artifact: architecture_context
 metadata_schema_version: "1.0"
-artifact_version: "1.23.0"
+artifact_version: "1.24.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-12-06"
+updated: "2026-12-17"
 status: reviewed
 source_skill: manual
 scope: architecture
@@ -67,6 +67,7 @@ evidence:
   - "The 2026-08-27 public/private infrastructure boundary exposes only logical retained-runtime and managed-workspace roles here while routing operational machine details to the private operator inventory."
   - "Operator decision 2026-08-27 defines this repository as the ShipGlows DX system and keeps shipglows_app as the separate public-site and SaaS product repository."
   - "Operator decision 2026-08-26 preserves Mail Intelligence as an inactive fallback and selects Readwise Reader as the first adapter pilot behind a provider-neutral source boundary."
+  - "2026-12-17 operator decision retires the former second Hetzner host (`sg-workspaces-01`), leaving `sg-runtime-01` as the single active ShipGlows-owned Hetzner compute role."
   - "2026-12-06 added unified agent CLI contract layer (`cli/contract/`), opt-in 7-key envelope, schema exports, thin subprocess MCP adapter, resumable SQLite WAL workflow engine, and offline evals."
 depends_on:
   - artifact: "shipglows_data/technical/guidelines.md"
@@ -100,7 +101,7 @@ This `shipglows` repository is the ShipGlows DX system: skills and doctrine, CLI
 
 ### Managed cloud workspace topology
 
-ShipGlows currently separates its Hetzner compute into two logical roles. `sg-runtime-01` retains lightweight public and API runtime continuity. `sg-workspaces-01` is the execution plane for managed project workspaces; its isolation, shared-toolchain, and queued-concurrency runtime is planned but not yet implemented. Public product deployments remain provider-specific and are not implied by workspace presence. This repository records only public-safe role boundaries; machine identity, capacity, access, security posture, cost, and recovery details live in the private operator inventory.
+ShipGlows now operates a single Hetzner compute role (`sg-runtime-01`) for lightweight public and API runtime continuity after the former `sg-workspaces-01` role was retired on 2026-12-17. Public product deployments remain provider-specific and are not implied by workspace presence. This repository records only public-safe role boundaries; machine identity, capacity, access, security posture, cost, and recovery details live in the private operator inventory.
 
 ### Reproducible environment control plane
 

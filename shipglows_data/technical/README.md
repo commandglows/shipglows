@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.23.0"
+artifact_version: "1.24.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-13"
+updated: "2026-12-17"
 status: reviewed
 source_skill: sg-start
 scope: technical-docs-index
@@ -42,7 +42,7 @@ evidence:
   - "Doppler platform note added for native CLI, keychain, environment scope, process injection, service-token, MCP, and agent-safety boundaries."
   - "Google Search Console CLI guide aligned with the implemented source, operator commands, and current authorization/privacy limits."
   - "SerpApi Google SERP CLI guide added for the isolated one-query API client, environment-only key use, and distinction from GSC evidence."
-  - "Hetzner project usage note reduced to public-safe logical runtime and managed-workspace roles; operational inventory now lives in the private operator repository."
+  - "Hetzner project usage note updated to a single active `sg-runtime-01` role after retiring the former second server (`sg-workspaces-01`); operational inventory lives in the private operator repository."
   - "2026-12-05 Index completed for all 14 remaining shipglows_data/technical/*.md subsystem docs, AST graph schema 2.2 / zone memory, and 21 codebase-mcp tools."
   - "2026-12-06 Indexed cli-agent-contract.md, refreshed runtime-cli.md entry summary, and added all 18 external-platforms/*.md notes missing from the master technical table."
   - "2026-12-09 Added seo-aeo-audit-cli.md for deterministic free-plan-compatible technical SEO & AEO audits (tools/shipglows_seo_audit.py)."
@@ -159,7 +159,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `external-platforms/turso.md` | Turso Cloud, embedded Turso/libSQL, CLI authentication, schema proof, replicas, and MCP access |
 | `external-platforms/typescript.md` | TypeScript compiler, strictness settings, tsconfig behavior, and freshness checks |
 | `external-platforms/vue.md` | Vue 3 runtime behavior, SFC reactivity, Astro Vue islands, and freshness checks |
-| `platforms/hetzner.md` | Public-safe Hetzner role boundaries for `sg-runtime-01` and `sg-workspaces-01`, private-inventory routing, and managed-workspace execution status |
+| `platforms/hetzner.md` | Public-safe Hetzner role boundary for the active `sg-runtime-01` host (after retiring `sg-workspaces-01`) and private-inventory routing |
 
 ## Non-Coverage
 
