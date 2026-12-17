@@ -1,15 +1,15 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-06"
+updated: "2026-12-17"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
 owner: Diane
-confidence: medium
+confidence: high
 risk_level: high
 security_impact: yes
 docs_impact: yes
@@ -54,8 +54,8 @@ evidence:
   - "Official docs fetched 2026-10-20: docs.astro.build/en/guides/images/ (Image/Picture, alt required, lazy and async defaults, image.domains and remotePatterns)."
   - "Official docs fetched 2026-10-20: docs.astro.build/en/guides/integrations-guide/vercel/ (adapter v11.0.16, isr option, middlewareMode edge, imageService)."
   - "Official docs fetched 2026-10-20: docs.astro.build/en/reference/configuration-reference/ (security.csp opt-in and not active in dev, security.checkOrigin default true, trailingSlash default ignore)."
-  - "Official docs fetched 2026-10-20: docs.astro.build/en/reference/directives-reference/ (client:* directive priorities). The prefetch and cache/routeRules sections were not fully read; recheck before writing rules for them."
-next_review: "2026-11-20"
+  - "Official docs fetched 2026-12-17: docs.astro.build/en/guides/upgrade-to/v7/, /fonts/, /images/, /prefetch/, /caching/, /server-islands/, /integrations-guide/vercel/, and /reference/configuration-reference/ (Vite 8 Lightning CSS vite.build.cssTarget; native fonts API + optimizedFallbacks; responsive image.layout constrained; opt-in hover prefetch requiring HTTP cache/ETag headers; route caching cacheVercel + routeRules; @shipglows/astro-perf & @shipglows/astro-seo harmonization)."
+next_review: "2027-06-17"
 next_step: "/103-sg-verify astro site playbook"
 ---
 
@@ -133,7 +133,8 @@ Rules:
 - Set `output` explicitly in every config even when it matches the default (`'static'`). A missing `output` is not a decision record.
 - Declare `compressHTML` deliberately. Astro 7 changed the default to `'jsx'`. Inline-element spacing can change; treat any text-spacing change as visual regression.
 - Use `redirects` in config for permanent path moves (observed pattern in `shipglows_app/site`: 301 entries for retired pricing and skill names). Each redirect entry must trace to a real moved URL. Do not use redirects to hide broken links.
-- Keep integrations minimal. Required by default: `@astrojs/sitemap` for indexable sites. Add `@astrojs/vercel` only when the site needs on-demand features (see Rendering Mode). Add any other integration only with a named need and a rendered-proof plan.
+- Keep integrations minimal and reuse `shipglows-astro-engine` instead of per-site boilerplate: `@shipglows/astro-perf` (`shipglowsPerfDefaults`, `leanSentryOptions` + named `init` in `sentry.client.config.*`, `shipglowsVercelHeaders`, YouTube click-to-play facade), `@shipglows/astro-seo/sitemap` (`shipglowsSitemapFinalize`), `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`), and `@astrojs/sitemap`. Add `@astrojs/vercel` only when on-demand rendering or Vercel adapter features are required. Run `shipglows stack scan -ProjectPath <p> -Checks` to catch missing baseline hardening early.
+- Set `vite.build.cssTarget` explicitly (handled by `shipglowsPerfDefaults()` via `ASTRO7_CSS_TARGET`) because Astro 7 / Vite 8 minifies CSS with Lightning CSS targeting `esnext` by default.
 - A custom integration that injects preview, studio or debug UI must be excluded from production output by a verifiable rule. `shipglows_app/site` pairs its studio integration with a production-exclusion assertion in its build script; that assertion runs only when the operator asks for a build.
 - Sitemap filters must exclude `noindex` pages, draft and preview routes, tag listings that are intentionally thin, and placeholder pages. Observed `contentglows/site` pattern: a `NOINDEX_PATHS` set kept in sync with page-level `noindex`. Adopt the same pattern: one list, one owner, a comment naming the pages.
 - `sitemap` `lastmod` comes from frontmatter dates, never from the build clock. Pages without a real date get no `lastmod`.
@@ -184,7 +185,7 @@ UI strings: keep component copy in `src/i18n/` keyed by locale. Do not hardcode 
 - Use on-demand rendering only with a written reason, one per route. Acceptable reasons: an authenticated area, a form handler that must write, a request-time personalization that cannot be static, a live collection, a server island that must read cookies or headers.
 - Per-route opt-out: `export const prerender = false` on the page or endpoint, while the site stays `static`. Set `output: 'server'` only when most pages must render on demand, which should be rare for ShipGlows sites.
 - On-demand rendering and server islands both need a server adapter. On Vercel, that is `@astrojs/vercel`. A static-only site deployed to Vercel does not need the adapter (observed `contentglows/site`).
-- Vercel caching for on-demand pages: use the adapter's `isr` option (added in adapter 7.2.0) only when content can tolerate the expiration; document the `expiration`, the `bypassToken` for invalidation and the `exclude` paths that must always render fresh. Verify the exact option names in the adapter docs at adoption time.
+- Route Caching (Astro 7) & Vercel ISR: on-demand pages with cacheable responses use `cache` + `@astrojs/vercel/cache` (`cacheVercel()`) and `routeRules` (calling `Astro.cache.set(false)` for personalized requests), or the adapter's `isr` option with documented `expiration`, `bypassToken`, and `exclude` paths. Verify exact options in the adapter docs.
 - Vercel edge middleware is `middlewareMode: 'edge'` in the adapter options. Use it only when the middleware must run on cache hits. Default middleware runs only on cache misses; do not assume it protects cached responses.
 - Server islands (`server:defer`) render dynamic fragments inside an otherwise static page. Use them for one small dynamic region (for example, a signed-in greeting). Fallback content is mandatory (`slot="fallback"`). Props must be serializable. Note that `Astro.url` inside an island is the island endpoint; read the page URL from the `Referer` header only when the design truly needs it. Keep props small: large props switch the request from a cacheable GET to a POST. Set a fixed `ASTRO_KEY` (generated with `astro create-key`) for rolling deployments or CDN caching.
 - Hybrid mode is not a choice: the output mode is declared once in the config, and per-route `prerender` flags are the only exception mechanism.
@@ -212,7 +213,7 @@ Other rules:
 - Keyboard and focus behavior of every island is part of the component contract, not a later polish step.
 - Scripts never run synchronously in `<head>` for analytics or consent. Load them after consent or interaction, using `defer` or `async`.
 - Use `ClientRouter` (imported from `astro:transitions`; the older `ViewTransitions` name is unverified in this pass, so check the current export name before writing code) only when the navigation benefit outweighs the client-side cost. `transition:persist` is for stateful media that must survive navigation, not for layout polish. Prove with rendered navigation, back/forward and reduced-motion checks.
-- `prefetch`: configure deliberately and do not prefetch every link on long pages. Verify the current prefetch options in the official guide before writing a prefetch rule; that guide was not fully read in this pass.
+- `prefetch`: default to opt-in hover prefetching (`prefetch: { prefetchAll: false, defaultStrategy: 'hover' }`, set by `shipglowsPerfDefaults()`) with `data-astro-prefetch` on high-intent links; ensure static/cached responses send proper `Cache-Control` / `ETag` headers for Firefox and Safari. Leave `experimental.clientPrerender` disabled unless explicitly measured and safe.
 
 ## Styling
 
@@ -227,7 +228,7 @@ Other rules:
 
 Images (contract: `web-image-performance-contract.md`):
 
-- Use `<Image>` and `<Picture>` from `astro:assets` for every local content image. Use `alt` on every meaningful image; Astro requires it. Decorative images use `alt=""`.
+- Store content raster images in `src/` (not `public/`) and render through `<Image>` or `<Picture>` from `astro:assets` so Astro optimizes formats and responsive sizes; `public/` is reserved for favicons, `robots.txt`, and files explicitly required unprocessed. Keep `image.layout: 'constrained'` (via `shipglowsPerfDefaults()`) and leave `image.responsiveStyles: false` when Tailwind v4 `@layer` styling is used. Set `alt` on every meaningful image (`alt=""` for decorative images).
 - Set `width` and `height` or an equivalent aspect ratio. Astro generates `srcset` and `sizes` when `layout` is set; verify the rendered candidate at representative widths.
 - Astro defaults to `loading="lazy"` and `decoding="async"`. The LCP image overrides this explicitly: `loading="eager"` and `fetchpriority="high"`. Apply it only to the measured LCP candidate.
 - Remote images are processed only from sources listed in `image.domains` or `image.remotePatterns`. Unlisted remote images render without processing. Keep the list short and reviewed.
@@ -237,9 +238,9 @@ Images (contract: `web-image-performance-contract.md`):
 
 Fonts (contract: `web-typography-contract.md`):
 
-- Self-host WOFF2 through the pipeline the project declares. The observed `contentglows/site` pattern (`@fontsource-variable/inter` pinned to a version) is an accepted self-hosted route. Confirm the axes, subsets and license before adoption.
+- Prefer Astro 7's native `fonts` API (`@shipglows/astro-ui/fonts` `shipglowsFonts({ provider: fontProviders.local() })` + `<Font />`) for self-hosted WOFF2 with automatic `_astro/fonts` immutable caching and `optimizedFallbacks` anti-CLS metrics; keep `@shipglows/astro-ui/fonts.css` / `base.css` or pinned `@fontsource-variable/*` only where sites have not migrated.
 - Declare `font-display` deliberately. Preload only the proven critical face. Metric-compatible fallback is required when a swap would shift layout.
-- No runtime Google Fonts request unless the privacy and consent review has accepted it and CSP allows it.
+- No runtime `fonts.googleapis.com` request unless privacy/consent review accepted it and CSP allows it.
 
 ## Data: Convex At Build Time Versus Runtime
 
@@ -270,7 +271,7 @@ Fonts (contract: `web-typography-contract.md`):
 ## Auth With Clerk
 
 - Clerk on Astro requires an SSR adapter and server-side middleware. The Astro-specific checks, environment names (`PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`), middleware placement and debug steps live in `skills/109-sg-auth-debug/references/astro-clerk.md`. Load that file; do not copy its content here.
-- Reminders that bind this playbook: `clerkMiddleware()` does not protect routes by default; protection is explicit per route; signed-out marketing pages stay static when they do not need auth state.
+- Reminders that bind this playbook: `clerkMiddleware()` does not protect routes by default; protection is explicit per route; signed-out marketing pages stay static when they do not need auth state. Use `@shipglows/astro-perf/clerk` (`deferredClerk` in `astro.config.*` and `createSelectiveClerkMiddleware` in `src/middleware.ts`) on sites mixing Clerk auth with public pages so public routes skip ~140 KB client JS and anonymous requests avoid unnecessary JWT verification and preload headers.
 - The Astro-Clerk reference was last reviewed 2026-04-26. Recheck the Clerk integration docs before an auth change.
 - Authentication is not authorization. Server-side authorization decides who can preview, edit or publish content.
 

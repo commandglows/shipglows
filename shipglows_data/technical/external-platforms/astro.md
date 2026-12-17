@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-08-02"
+updated: "2026-12-17"
 status: draft
 source_skill: sg-docs
 scope: external-platform-astro
@@ -26,7 +26,8 @@ supersedes: []
 evidence:
   - "Fresh external docs checked on 2026-05-24 against Astro deploy, content collections, environment variables, Firebase deploy, and v6 upgrade docs."
   - "2026-08-02 recovery-flow incident: an Astro script using define:vars emitted a classic browser script while retaining an ES-module import; a browser console smoke check caught the failure after static checks passed."
-next_review: "2026-06-24"
+  - "Official Astro 7 docs checked on 2026-12-17: upgrade-to/v7, fonts, images, prefetch, caching, server-islands, and integrations-guide/vercel alongside ShipGlows astro-engine harmonization."
+next_review: "2027-06-17"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -49,16 +50,23 @@ Primary sources for Freshness Gate:
 | Environment variables | https://docs.astro.build/en/guides/environment-variables/ |
 | Deploy to Firebase Hosting | https://docs.astro.build/en/guides/deploy/firebase/ |
 | Upgrade to Astro v6 | https://docs.astro.build/en/guides/upgrade-to/v6/ |
+| Upgrade to Astro v7 | https://docs.astro.build/en/guides/upgrade-to/v7/ |
+| Custom fonts API | https://docs.astro.build/en/guides/fonts/ |
+| Images & responsive assets | https://docs.astro.build/en/guides/images/ |
+| Built-in prefetch | https://docs.astro.build/en/guides/prefetch/ |
+| Route caching (`cache` / `routeRules`) | https://docs.astro.build/en/guides/caching/ |
+| Server islands (`server:defer`) | https://docs.astro.build/en/guides/server-islands/ |
+| Vercel adapter (`@astrojs/vercel`) | https://docs.astro.build/en/guides/integrations-guide/vercel/ |
 | Current docs entrypoint | https://docs.astro.build/ |
 
-Freshness evidence on 2026-05-24:
+Freshness evidence on 2026-12-17 (Astro 7):
 
-- Astro deploy docs describe common host auto-detection, `astro build`/`npm run build`, and `dist` as the default static build output.
-- Astro deploy docs distinguish static output and on-demand rendering, requiring an adapter for on-demand rendering.
-- Astro content collection docs describe `src/content.config.ts` as the collection definition file for build-time consumed collections.
-- Astro environment variable docs describe Vite env support and that only `PUBLIC_` variables are available to client-side code.
-- Astro v6 upgrade docs state that Astro 6 drops Node 18/20 support, upgrades to Zod 4, and includes breaking changes requiring migration review.
-- Astro Firebase deploy docs describe Firebase Hosting support and note experimental Firebase CLI auto-detection/configuration for Astro.
+- Astro v7 upgrades to Vite 8 (Lightning CSS minifier requires explicit `vite.build.cssTarget` if preserving older vendor prefixes), enables the Rust compiler, queued rendering, and `compressHTML: 'jsx'` by default, and reserves `src/fetch.ts` for advanced routing.
+- Astro 7 `fonts` API (`fontProviders.local()`, `fontProviders.fontsource()`, `<Font />`) downloads/caches fonts into `_astro/fonts` with 1-year caching, `optimizedFallbacks: true` anti-CLS metrics, and zero external requests.
+- `astro:assets` processes local images stored under `src/` (never `public/`), supports global `image.layout: 'constrained'` responsive `srcset`/`sizes`, and defaults `image.responsiveStyles: false` so Tailwind v4 `@layer` rules are not overridden.
+- Built-in `prefetch` respects data-saver / slow-connection modes (`hover` default opt-in via `data-astro-prefetch`); Firefox and Safari rely on HTTP `Cache-Control` / `ETag` headers for effective prefetching.
+- Route Caching (`cache` provider + `@astrojs/vercel/cache` `cacheVercel()` + `routeRules`, with `Astro.cache.set(false)` for personalized requests) and Server Islands (`server:defer` + `ASTRO_KEY`) isolate dynamic regions from static/cached HTML.
+- ShipGlows harmonizes Astro 7 perf/SEO primitives in `shipglows-astro-engine` (`@shipglows/astro-perf`, `@shipglows/astro-ui/fonts`, `@shipglows/astro-seo/sitemap`, `@shipglows/astro-seo/verify`) and enforces baseline checks via `shipglows stack scan -ProjectPath <p> -Checks`.
 
 ## Freshness Gate Use
 

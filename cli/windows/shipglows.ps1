@@ -328,7 +328,8 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         @{ Pattern = '(^|/)breadcrumbs\.(ts|js|mjs)$'; Package = '@shipglows/astro-seo'; Use = '@shipglows/astro-seo/breadcrumbs' },
         @{ Pattern = '(^|/)(LanguageSelector|LanguageSwitch(er)?|languageSwitch)\.(astro|vue|tsx|jsx|svelte|ts|js|mjs)$'; Package = '@shipglows/astro-i18n'; Use = '@shipglows/astro-i18n/LanguageSelector.astro' },
         @{ Pattern = '(^|/)LegalNotice\.astro$'; Package = '@shipglows/astro-seo'; Use = '@shipglows/astro-seo/legal/LegalNotice.astro' },
-        @{ Pattern = '(^|/)Icon\.astro$'; Package = '@shipglows/astro-ui'; Use = '@shipglows/astro-ui/icons/Icon.astro' }
+        @{ Pattern = '(^|/)Icon\.astro$'; Package = '@shipglows/astro-ui'; Use = '@shipglows/astro-ui/icons/Icon.astro' },
+        @{ Pattern = '(^|/)(satteri-)?youtube-facade\.(mjs|js|ts)$'; Package = '@shipglows/astro-perf'; Use = '@shipglows/astro-perf/youtube' }
     )
     $sourceFiles = Get-SgStackSourceFiles -SurfaceRoot $root
     foreach ($file in $sourceFiles) {
@@ -377,6 +378,16 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     }
 
     # 4. Content-tree conformity (skills/references/content-tree-model.md).
+    $astroConfig = ''
+    $astroConfigName = 'astro.config.mjs'
+    foreach ($configName in 'astro.config.mjs', 'astro.config.ts', 'astro.config.js') {
+        $configPath = Join-Path $root $configName
+        if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+            $astroConfig = Read-SgStackFileText $configPath
+            $astroConfigName = $configName
+            break
+        }
+    }
     $contentRoot = Join-Path $root 'src\content'
     $articlesRoot = Join-Path $contentRoot 'articles'
     $manifestPath = Join-Path $root '.shipglows.content.json'
@@ -390,76 +401,185 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         if ($markdownCount -gt 0 -or (Test-Path -LiteralPath $articlesRoot -PathType Container)) {
             & $add 'warn' 'content-not-migrated' '.shipglows.content.json' '@shipglows/astro-content' "no content manifest while src holds $markdownCount Markdown file(s); the site does not follow the content-tree model"
         }
-        return ,$findings
-    }
-    $astroConfig = ''
-    foreach ($configName in 'astro.config.mjs', 'astro.config.ts', 'astro.config.js') {
-        $configPath = Join-Path $root $configName
-        if (Test-Path -LiteralPath $configPath -PathType Leaf) { $astroConfig = Read-SgStackFileText $configPath; break }
-    }
-    if ($astroConfig -notmatch 'createWikilinkPlugin|createRemarkWikilinks') {
-        & $add 'warn' 'wikilinks-not-wired' 'astro.config.mjs' '@shipglows/astro-content' 'no shared wikilink plugin in the Markdown processor; [[slug]] renders as plain text'
-    }
-    if ($astroConfig -notmatch 'shipglowsContent\(') {
-        & $add 'warn' 'content-integration-missing' 'astro.config.mjs' '@shipglows/astro-content' 'add shipglowsContent() from @shipglows/astro-content/integration; without it a broken wikilink ships an empty page'
-    }
-    $manifestLocales = @()
-    try {
-        $manifest = (Read-SgStackFileText $manifestPath) | ConvertFrom-Json
-        if ($null -eq $manifest) { throw 'empty' }
-        if ($manifest.PSObject.Properties['schema'] -and [string]$manifest.schema -cne 'shipglows-content/v1') {
-            & $add 'warn' 'content-manifest-schema' '.shipglows.content.json' '@shipglows/astro-content' "unexpected schema '$($manifest.schema)'; expected shipglows-content/v1"
+    } else {
+        if ($astroConfig -notmatch 'createWikilinkPlugin|createRemarkWikilinks') {
+            & $add 'warn' 'wikilinks-not-wired' $astroConfigName '@shipglows/astro-content' 'no shared wikilink plugin in the Markdown processor; [[slug]] renders as plain text'
         }
-        if ($manifest.PSObject.Properties['locales']) { $manifestLocales = @($manifest.locales | ForEach-Object { [string]$_ }) }
-    } catch {
-        & $add 'error' 'content-manifest-invalid' '.shipglows.content.json' '@shipglows/astro-content' 'not valid JSON'
-    }
-    if (-not (Test-Path -LiteralPath (Join-Path $contentRoot 'taxonomy.yaml') -PathType Leaf)) {
-        & $add 'error' 'taxonomy-missing' 'src/content/taxonomy.yaml' '@shipglows/astro-content' 'the subject tree is missing'
-    }
-    if (-not (Test-Path -LiteralPath $articlesRoot -PathType Container)) {
-        & $add 'error' 'articles-missing' 'src/content/articles' '@shipglows/astro-content' 'articles collection folder is missing'
-        return ,$findings
-    }
-    $forbidden = @('slug', 'locale', 'category', 'categories', 'section', 'permalink', 'url', 'parent', 'date', 'pubDate')
-    $forbiddenHits = @{}
-    foreach ($entry in @(Get-ChildItem -LiteralPath $articlesRoot -Force -ErrorAction SilentlyContinue)) {
-        $entryPath = 'src/content/articles/' + $entry.Name
-        if (-not $entry.PSIsContainer) {
-            & $add 'error' 'article-outside-locale' $entryPath '@shipglows/astro-content' 'file directly under articles/; articles live in articles/<locale>/'
-            continue
+        if ($astroConfig -notmatch 'shipglowsContent\(') {
+            & $add 'warn' 'content-integration-missing' $astroConfigName '@shipglows/astro-content' 'add shipglowsContent() from @shipglows/astro-content/integration; without it a broken wikilink ships an empty page'
         }
-        if ($manifestLocales.Count -gt 0 -and $manifestLocales -cnotcontains $entry.Name) {
-            & $add 'error' 'unknown-locale-folder' $entryPath '@shipglows/astro-content' "folder is not a manifest locale ($($manifestLocales -join ', '))"
+        $manifestLocales = @()
+        try {
+            $manifest = (Read-SgStackFileText $manifestPath) | ConvertFrom-Json
+            if ($null -eq $manifest) { throw 'empty' }
+            if ($manifest.PSObject.Properties['schema'] -and [string]$manifest.schema -cne 'shipglows-content/v1') {
+                & $add 'warn' 'content-manifest-schema' '.shipglows.content.json' '@shipglows/astro-content' "unexpected schema '$($manifest.schema)'; expected shipglows-content/v1"
+            }
+            if ($manifest.PSObject.Properties['locales']) { $manifestLocales = @($manifest.locales | ForEach-Object { [string]$_ }) }
+        } catch {
+            & $add 'error' 'content-manifest-invalid' '.shipglows.content.json' '@shipglows/astro-content' 'not valid JSON'
         }
-        foreach ($child in @(Get-ChildItem -LiteralPath $entry.FullName -Force -ErrorAction SilentlyContinue)) {
-            $childPath = $entryPath + '/' + $child.Name
-            if ($child.PSIsContainer) {
-                & $add 'error' 'article-subfolder' $childPath '@shipglows/astro-content' 'subfolder below a locale folder; articles are flat'
-                continue
-            }
-            if ($child.Name.StartsWith('_')) { continue }
-            if ($child.Extension -ine '.md') {
-                & $add 'warn' 'article-not-markdown' $childPath '@shipglows/astro-content' 'articles are .md files'
-                continue
-            }
-            if ($child.BaseName -cnotmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') {
-                & $add 'warn' 'article-slug-invalid' $childPath '@shipglows/astro-content' 'file name must be a lowercase ASCII hyphenated slug'
-            }
-            $frontmatterKeys = Get-SgStackFrontmatterKeys -Path $child.FullName
-            foreach ($key in ($frontmatterKeys | Select-Object -Unique)) {
-                if ($forbidden -ccontains $key) {
-                    if (-not $forbiddenHits.ContainsKey($key)) { $forbiddenHits[$key] = New-Object Collections.Generic.List[string] }
-                    $forbiddenHits[$key].Add($childPath)
+        if (-not (Test-Path -LiteralPath (Join-Path $contentRoot 'taxonomy.yaml') -PathType Leaf)) {
+            & $add 'error' 'taxonomy-missing' 'src/content/taxonomy.yaml' '@shipglows/astro-content' 'the subject tree is missing'
+        }
+        if (-not (Test-Path -LiteralPath $articlesRoot -PathType Container)) {
+            & $add 'error' 'articles-missing' 'src/content/articles' '@shipglows/astro-content' 'articles collection folder is missing'
+        } else {
+            $forbidden = @('slug', 'locale', 'category', 'categories', 'section', 'permalink', 'url', 'parent', 'date', 'pubDate')
+            $forbiddenHits = @{}
+            foreach ($entry in @(Get-ChildItem -LiteralPath $articlesRoot -Force -ErrorAction SilentlyContinue)) {
+                $entryPath = 'src/content/articles/' + $entry.Name
+                if (-not $entry.PSIsContainer) {
+                    & $add 'error' 'article-outside-locale' $entryPath '@shipglows/astro-content' 'file directly under articles/; articles live in articles/<locale>/'
+                    continue
+                }
+                if ($manifestLocales.Count -gt 0 -and $manifestLocales -cnotcontains $entry.Name) {
+                    & $add 'error' 'unknown-locale-folder' $entryPath '@shipglows/astro-content' "folder is not a manifest locale ($($manifestLocales -join ', '))"
+                }
+                foreach ($child in @(Get-ChildItem -LiteralPath $entry.FullName -Force -ErrorAction SilentlyContinue)) {
+                    $childPath = $entryPath + '/' + $child.Name
+                    if ($child.PSIsContainer) {
+                        & $add 'error' 'article-subfolder' $childPath '@shipglows/astro-content' 'subfolder below a locale folder; articles are flat'
+                        continue
+                    }
+                    if ($child.Name.StartsWith('_')) { continue }
+                    if ($child.Extension -ine '.md') {
+                        & $add 'warn' 'article-not-markdown' $childPath '@shipglows/astro-content' 'articles are .md files'
+                        continue
+                    }
+                    if ($child.BaseName -cnotmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') {
+                        & $add 'warn' 'article-slug-invalid' $childPath '@shipglows/astro-content' 'file name must be a lowercase ASCII hyphenated slug'
+                    }
+                    $frontmatterKeys = Get-SgStackFrontmatterKeys -Path $child.FullName
+                    foreach ($key in ($frontmatterKeys | Select-Object -Unique)) {
+                        if ($forbidden -ccontains $key) {
+                            if (-not $forbiddenHits.ContainsKey($key)) { $forbiddenHits[$key] = New-Object Collections.Generic.List[string] }
+                            $forbiddenHits[$key].Add($childPath)
+                        }
+                    }
                 }
             }
+            foreach ($key in @($forbiddenHits.Keys | Sort-Object)) {
+                $hits = $forbiddenHits[$key]
+                $examples = (@($hits | Select-Object -First 3) -join ', ')
+                & $add 'error' 'forbidden-frontmatter-field' $hits[0] '@shipglows/astro-content' "'$key' in $($hits.Count) article(s), e.g. $examples; the path or the taxonomy already carries it"
+            }
         }
     }
-    foreach ($key in @($forbiddenHits.Keys | Sort-Object)) {
-        $hits = $forbiddenHits[$key]
-        $examples = (@($hits | Select-Object -First 3) -join ', ')
-        & $add 'error' 'forbidden-frontmatter-field' $hits[0] '@shipglows/astro-content' "'$key' in $($hits.Count) article(s), e.g. $examples; the path or the taxonomy already carries it"
+
+    # 5. Astro 7 performance & technical SEO baseline checks.
+    $depNames = @($Site.Dependencies | ForEach-Object { [string]$_.Name })
+    $vercelPath = Join-Path $root 'vercel.json'
+    if (-not (Test-Path -LiteralPath $vercelPath -PathType Leaf)) {
+        $vercelPath = Join-Path $ProjectRoot 'vercel.json'
     }
+    $vercelConfig = if (Test-Path -LiteralPath $vercelPath -PathType Leaf) { Read-SgStackFileText $vercelPath } else { '' }
+
+    $sentryClientRel = ''
+    $sentryClientText = ''
+    foreach ($candidate in 'sentry.client.config.ts', 'sentry.client.config.mjs', 'sentry.client.config.js') {
+        $candidatePath = Join-Path $root $candidate
+        if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
+            $sentryClientRel = $candidate
+            $sentryClientText = Read-SgStackFileText $candidatePath
+            break
+        }
+    }
+
+    if (($astroConfig -match '@sentry/astro' -or $depNames -contains '@sentry/astro') -and $astroConfig -match '\bsentry\s*\(' -and $astroConfig -notmatch 'bundleSizeOptimizations|leanSentryOptions') {
+        & $add 'warn' 'sentry-unoptimized' $astroConfigName '@shipglows/astro-perf' 'Sentry Astro integration lacks bundleSizeOptimizations; pass leanSentryOptions() from @shipglows/astro-perf/sentry'
+    }
+    if ($sentryClientText -and $sentryClientText -match 'import\s*\*\s*as\s+Sentry\s+from\s+[''"]@sentry/astro[''"]') {
+        & $add 'warn' 'sentry-namespace-import' $sentryClientRel '@shipglows/astro-perf' 'wildcard Sentry import blocks tree-shaking; use named init() with leanSentryClientConfig() from @shipglows/astro-perf/sentry'
+    }
+    if (($depNames -contains '@clerk/astro') -and $astroConfig -notmatch 'deferredClerk\s*\(' -and $astroConfig -match '(?<![A-Za-z0-9_])clerk\s*\(') {
+        & $add 'warn' 'clerk-eager-on-public-pages' $astroConfigName '@shipglows/astro-perf' 'eager clerk() loads ~140 KB client JS on public pages; wrap with deferredClerk() from @shipglows/astro-perf/clerk'
+    }
+
+    $htmlFiles = @()
+    $mdFiles = @()
+    if (Test-Path -LiteralPath $src -PathType Container) {
+        foreach ($extraFile in @(Get-ChildItem -LiteralPath $src -Recurse -File -Force -Include '*.html', '*.md' -ErrorAction SilentlyContinue)) {
+            if ($extraFile.FullName -match '[\\/](node_modules|\.astro|dist)[\\/]') { continue }
+            if ($extraFile.Extension -ieq '.html') { $htmlFiles += $extraFile.FullName }
+            elseif ($extraFile.Extension -ieq '.md') { $mdFiles += $extraFile.FullName }
+        }
+    }
+
+    $googleFontHits = 0
+    $firstGoogleFontFile = ''
+    foreach ($file in @($sourceFiles + $htmlFiles | Select-Object -Unique)) {
+        $text = Read-SgStackFileText $file
+        if ($text -match 'fonts\.googleapis\.com') {
+            $googleFontHits += 1
+            if (-not $firstGoogleFontFile) { $firstGoogleFontFile = Get-SgStackRelative -Root $root -Path $file }
+        }
+    }
+    if ($googleFontHits -gt 0) {
+        & $add 'warn' 'google-fonts-external' $firstGoogleFontFile '@shipglows/astro-ui' "external Google Fonts stylesheet in $googleFontHits file(s); self-host via @shipglows/astro-ui/fonts"
+    }
+
+    if ($astroConfig -notmatch 'createYoutubeFacadePlugin|createRemarkYoutubeFacade') {
+        $youtubeHits = 0
+        $firstYoutubeFile = ''
+        foreach ($file in @($sourceFiles + $mdFiles | Select-Object -Unique)) {
+            $text = Read-SgStackFileText $file
+            if ($text -match '<iframe\b[^>]*youtube(?:-nocookie)?\.com/embed/') {
+                $youtubeHits += 1
+                if (-not $firstYoutubeFile) { $firstYoutubeFile = Get-SgStackRelative -Root $root -Path $file }
+            }
+        }
+        if ($youtubeHits -gt 0) {
+            & $add 'warn' 'youtube-raw-iframe' $firstYoutubeFile '@shipglows/astro-perf' "raw YouTube embed iframe in $youtubeHits file(s); replace with @shipglows/astro-perf/youtube facade"
+        }
+    }
+
+    if ($vercelConfig -notmatch 'Cache-Control') {
+        & $add 'warn' 'vercel-cache-headers-missing' 'vercel.json' '@shipglows/astro-perf' 'missing Cache-Control headers for static assets/fonts; generate headers via shipglowsVercelHeaders()'
+    }
+
+    $pagesDir = Join-Path $src 'pages'
+    $hasSitemapEndpoint = $false
+    if (Test-Path -LiteralPath $pagesDir -PathType Container) {
+        $hasSitemapEndpoint = @(Get-ChildItem -LiteralPath $pagesDir -Recurse -File -Force -Filter 'sitemap*.*' -ErrorAction SilentlyContinue).Count -gt 0
+    }
+    if ($astroConfig -notmatch '@astrojs/sitemap|\bsitemap\s*\(' -and -not $hasSitemapEndpoint) {
+        & $add 'warn' 'sitemap-missing' $astroConfigName '@shipglows/astro-seo' 'no @astrojs/sitemap integration or sitemap endpoint found'
+    }
+
+    $publicDir = Join-Path $root 'public'
+    $publicRasterCount = 0
+    if (Test-Path -LiteralPath $publicDir -PathType Container) {
+        foreach ($imgFile in @(Get-ChildItem -LiteralPath $publicDir -Recurse -File -Force -Include '*.png', '*.jpg', '*.jpeg', '*.gif', '*.webp' -ErrorAction SilentlyContinue)) {
+            if ($imgFile.Name -notmatch '^(favicon|apple-touch-icon|icon-\d|android-chrome|mstile|og-|logo|safari-pinned)') {
+                $publicRasterCount += 1
+            }
+        }
+    }
+    if ($publicRasterCount -ge 5) {
+        & $add 'info' 'public-raster-images' 'public/' 'astro:assets' "$publicRasterCount raster image(s) in public/ bypass astro:assets optimization; move content images to src/ with image.layout: 'constrained'"
+    }
+
+    $usesCssFonts = $false
+    foreach ($file in $sourceFiles) {
+        if ((Read-SgStackFileText $file) -match '@shipglows/astro-ui/(fonts|base)\.css') {
+            $usesCssFonts = $true
+            break
+        }
+    }
+    $publicFontsDir = Join-Path $publicDir 'fonts'
+    $hasPublicFonts = $false
+    if (Test-Path -LiteralPath $publicFontsDir -PathType Container) {
+        $hasPublicFonts = @(Get-ChildItem -LiteralPath $publicFontsDir -Recurse -File -Force -Include '*.woff2', '*.ttf', '*.otf' -ErrorAction SilentlyContinue).Count -gt 0
+    }
+    if ($astroConfig -notmatch '(?m)\bfonts\s*:' -and ($usesCssFonts -or $hasPublicFonts)) {
+        & $add 'info' 'astro-fonts-api-unused' $astroConfigName '@shipglows/astro-ui' 'fonts are loaded manually via CSS or public/fonts; consider Astro 7 native fonts API with @shipglows/astro-ui/fonts'
+    }
+
+    if ($astroConfig -notmatch '\bprefetch\b|shipglowsPerfDefaults') {
+        & $add 'info' 'prefetch-unconfigured' $astroConfigName '@shipglows/astro-perf' 'prefetch is unconfigured; enable opt-in hover prefetch via shipglowsPerfDefaults()'
+    }
+
     return ,$findings
 }
 
