@@ -104,7 +104,7 @@ This file defines stable engineering and documentation rules for working inside 
 
 ## Change Routing
 
-- Runtime orchestration changes belong first in `cli/lib.sh`, `cli/config.sh`, `cli/shipglows.sh`, or `local/`.
+- Runtime orchestration changes belong first in `cli/lib.sh` and its modules `cli/lib/NN-*.sh`, `cli/config.sh`, `cli/shipglows.sh`, or `local/`.
 - Workflow and artifact-governance changes belong first in `skills/`, templates, and workflow docs.
 - Product, business, GTM, and brand decisions belong in their dedicated contracts before they are repeated elsewhere.
 - Layout migration belongs in `sg-docs migrate-layout`; do not create new root governance files as a shortcut.

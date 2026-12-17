@@ -353,7 +353,7 @@ analytics must not be sent to public research providers.
 | Path | Role | Edit notes |
 | --- | --- | --- |
 | `cli/shipglows.sh` | Thin CLI entrypoint that sources runtime and menu files, then calls `main` | Keep thin; do not move business logic here |
-| `cli/lib.sh` | Main orchestration library for UI, validation, PM2/Flox/Caddy operations, health, deploy, publish, and actions | High blast radius; prefer focused changes and syntax checks |
+| `cli/lib.sh`, `cli/lib/*.sh` | `lib.sh` is a thin loader; the orchestration library (UI, validation, PM2/Flox/Caddy operations, health, deploy, publish, actions) lives in the numbered modules `cli/lib/NN-*.sh`, sourced in order in the same shell (module map: `context-function-tree.md`) | High blast radius; prefer focused changes and syntax checks; keep the loader list and `tests/cli/lib-split-integrity.sh` in sync when adding a module |
 | `cli/shipglows_devserver_gum.sh`, `cli/shipglows_devserver_bash.sh` | Menu frontends that render the root menu and grouped submenus | Keep frontend behavior equivalent; update both variants together |
 | `cli/windows/install-devserver.ps1`, `cli/windows/shipglows-devserver.ps1`, `cli/windows/shipglows.ps1` | Native Windows dependency bootstrap, DevServer frontend, and focused ShipGlows commands | Install the pinned checksum-verified Gum binary into the user runtime, prefer it for interactive choices, preserve the plain PowerShell fallback, and keep `rename rio` isolated from Codex state |
 | `cli/config.sh` | Central configuration defaults and validation | Keep defaults explicit and validation actionable |
@@ -1318,11 +1318,12 @@ locale et limites du mode readonly](readwise-cli.md). Ce projet utilise le choix
 ## Validation
 
 ```bash
-bash -n cli/shipglows.sh cli/lib.sh cli/config.sh
+bash -n cli/shipglows.sh cli/lib.sh cli/lib/*.sh cli/config.sh
+bash tests/cli/lib-split-integrity.sh
 bash tests/cli/ecosystem-security.sh
 tests/cli/environment-remove.sh
 tests/runtime/flox-provisioning.sh
-rg -n "invalidate_pm2_cache" cli/lib.sh
+rg -n "invalidate_pm2_cache" cli/lib.sh cli/lib
 printf 'x\n' | env SHIPGLOWS_PROJECTS_DIR=/tmp/shipglows-empty ./cli/shipglows.sh u
 SHIPGLOWS_CODEX_DRY_RUN=1 ./cli/shipglows.sh codex --dir "$PWD" supabase playwright
 printf 'x' | bash -lc 'source ./cli/lib.sh; action_health'

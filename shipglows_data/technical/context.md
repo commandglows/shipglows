@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.19.0"
+artifact_version: "0.20.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-06"
+updated: "2026-12-17"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -13,7 +13,7 @@ confidence: "high"
 risk_level: "medium"
 security_impact: "none"
 docs_impact: "yes"
-linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/config.sh", "cli/install.sh", "cli/windows/", "install-shipglows.ps1", "local/local.sh", "skills/", "skills/900-shipglows-core/", "skills/references/app-blueprints.md", "skills/app-blueprints/", "shipglows_data/workflow/playbooks/spec-driven-workflow.md", "shipglows_data/technical/context-function-tree.md", "shipglows_data/editorial/content-map.md", "shipglows_data/technical/", "shipglows_data/business/project-competitors-and-inspirations.md", "shipglows_data/business/affiliate-programs.md"]
+linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/lib/", "cli/config.sh", "cli/install.sh", "cli/windows/", "install-shipglows.ps1", "local/local.sh", "skills/", "skills/900-shipglows-core/", "skills/references/app-blueprints.md", "skills/app-blueprints/", "shipglows_data/workflow/playbooks/spec-driven-workflow.md", "shipglows_data/technical/context-function-tree.md", "shipglows_data/editorial/content-map.md", "shipglows_data/technical/", "shipglows_data/business/project-competitors-and-inspirations.md", "shipglows_data/business/affiliate-programs.md"]
 depends_on: []
 supersedes: []
 evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification.", "2026-12-05 Alignment with codebase-mcp v21 tools, zone memory, graph schema 2.2, doc/resource tools, compaction auditors, adversarial review ledger, and quality/browser guardrails.", "2026-12-06 Alignment with cli/contract/ (agent envelope, error registry, schema exports, thin MCP bridge, resumable workflows, offline evals), security_pattern_probe schema 1.1, and Code & Test Suite Tidy Lane 5."]
@@ -40,7 +40,7 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `cli/shipglows.sh`: point d'entree du CLI.
 - `sg codex` / `sg co`: raccourci de lancement Codex qui court-circuite le
   cleanup des environnements et ouvre une session avec MCP choisis pour ce run.
-- `cli/lib.sh`: coeur des actions, validations, integrations systeme et menus.
+- `cli/lib.sh`: chargeur mince du coeur des actions, validations, integrations systeme et menus ; il source `cli/lib/NN-*.sh` (tranches contigues de l'ancien fichier unique, ordre numerique = ordre de chargement, meme shell). Carte module -> section : `context-function-tree.md`, section `lib.sh`.
 - `cli/config.sh`: configuration centralisee et validation.
 - `cli/install.sh`: bootstrap serveur et configuration de l'environnement utilisateur.
 - `cli/windows/`: DevServer Windows natif pour Astro, Vite, extensions navigateur, serveurs Node déclarés (recette `server`), Python/FastAPI et Flutter Web, sans WSL.
@@ -54,7 +54,7 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 
 ## Repo Map
 
-- `cli/shipglows.sh`, `cli/lib.sh`, `cli/config.sh`, `cli/install.sh`: couche serveur/CLI.
+- `cli/shipglows.sh`, `cli/lib.sh` + `cli/lib/`, `cli/config.sh`, `cli/install.sh`: couche serveur/CLI.
 - `local/`: outils locaux d'acces a un serveur ShipGlows.
 - `skills/`: skills ShipGlows pour exploration, spec, execution, verif, docs, audits.
 - `tui/`: cockpit terminal optionnel en lecture seule pour projets, taches, audits, specs et diagnostics.
@@ -217,6 +217,7 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 
 - PM2 est la source d'etat d'execution. Le cache PM2 doit etre invalide apres mutation.
 - Le sourcing de `cli/lib.sh` reste paresseux : aucun `pm2 jlist`, `registry_sync` ou scan Flox avant qu'une action en ait besoin.
+- `cli/lib.sh` source ses modules `cli/lib/NN-*.sh` dans le meme shell (jamais un sous-processus : les caches PM2/registre persistent via des variables du shell parent). Les chemins derives de `BASH_SOURCE` dans un module remontent d'un niveau pour retrouver `cli/`. Garde-fou : `tests/cli/lib-split-integrity.sh`.
 - `scan_managed_projects` fusionne les environnements Flox et les surfaces de dépôts Git cataloguées sans runtime. Chaque `.flox` définit une racine d'environnement distincte de son chemin de lancement; une surface clonée sans Flox reste valide avec le statut `uninitialized`.
 - `ensure_registry` fournit l'index persistant `name|status|port|environment_root|launch_path`, accepte les surfaces `uninitialized` et migre atomiquement les anciennes lignes à quatre champs.
 - Les caches qui doivent survivre entre deux appels utilisent les APIs a variable de destination dans le shell parent; les wrappers stdout restent des surfaces de compatibilite.

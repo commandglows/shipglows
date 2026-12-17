@@ -17,7 +17,7 @@ la lire avant toute tâche non triviale.
 
 ## Avant de modifier
 
-- `cli/lib.sh` ou `cli/*.sh` : lire `shipglows_data/technical/context-function-tree.md`
+- `cli/lib.sh`, `cli/lib/*.sh` ou `cli/*.sh` : lire `shipglows_data/technical/context-function-tree.md`
   puis `shipglows_data/technical/context.md` (invariants cache PM2, registre, sourcing
   sans sous-processus).
 - Du code, un outil, une skill ou un template : lire

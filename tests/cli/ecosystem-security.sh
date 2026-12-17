@@ -19,18 +19,19 @@ fail() {
     exit 1
 }
 
-# Static safety checks on cli/lib.sh
-if grep -Fq "require('\$pm2_config')" "$REPO_ROOT/cli/lib.sh"; then
-    fail "cli/lib.sh still uses unsafe require(\$pm2_config)"
+# Static safety checks on cli/lib.sh and its modules (cli/lib/*.sh)
+LIB_SOURCES=("$REPO_ROOT/cli/lib.sh" "$REPO_ROOT"/cli/lib/*.sh)
+if grep -Fq "require('\$pm2_config')" "${LIB_SOURCES[@]}"; then
+    fail "cli/lib.sh (or a module) still uses unsafe require(\$pm2_config)"
 fi
-if grep -Fq "'\$old_name'" "$REPO_ROOT/cli/lib.sh" || grep -Fq "'\$env_name'" "$REPO_ROOT/cli/lib.sh"; then
-    fail "cli/lib.sh still interpolates PM2 app names into python3 -c"
+if grep -Fq "'\$old_name'" "${LIB_SOURCES[@]}" || grep -Fq "'\$env_name'" "${LIB_SOURCES[@]}"; then
+    fail "cli/lib.sh (or a module) still interpolates PM2 app names into python3 -c"
 fi
-if grep -Fq "'\$settings_file'" "$REPO_ROOT/cli/lib.sh"; then
-    fail "cli/lib.sh still interpolates settings_file into python3 -c"
+if grep -Fq "'\$settings_file'" "${LIB_SOURCES[@]}"; then
+    fail "cli/lib.sh (or a module) still interpolates settings_file into python3 -c"
 fi
-if grep -Fq "cd '\$project_dir'" "$REPO_ROOT/cli/lib.sh"; then
-    fail "cli/lib.sh still interpolates project_dir into bash -lc"
+if grep -Fq "cd '\$project_dir'" "${LIB_SOURCES[@]}"; then
+    fail "cli/lib.sh (or a module) still interpolates project_dir into bash -lc"
 fi
 
 source "$REPO_ROOT/cli/lib.sh"

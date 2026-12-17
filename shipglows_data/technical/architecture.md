@@ -145,7 +145,7 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
 
 ## Major Components
 
-- `cli/lib.sh`: main orchestration library and the largest functional hotspot.
+- `cli/lib.sh` and `cli/lib/NN-*.sh`: main orchestration library and the largest functional hotspot; `lib.sh` is a thin loader sourcing the numbered modules in the same shell.
 - `cli/config.sh`: configuration source and validation layer.
 - `local/`: local access and tunnel management.
 - `cli/windows/`: native PowerShell DevServer (including declared plain Node servers via `.shipglows.node.json` `server` blocks), registry/process lifecycle, launcher, developer-tool setup, and collision-safe command wrappers.

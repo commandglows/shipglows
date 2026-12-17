@@ -1455,7 +1455,7 @@ shipglows/
 ## Main Components
 
 - `cli/shipglows.sh` — interactive CLI entry point
-- `cli/lib.sh` — shared shell library for ports, PM2, Flox, Caddy, validation, and tracking
+- `cli/lib.sh` — shared shell library loader; the code lives in `cli/lib/NN-*.sh` (ports, PM2, Flox, Caddy, validation, and tracking)
 - `cli/config.sh` — central configuration
 - `cli/install.sh` — installation and machine setup
 - `cli/shipglows-gsc.sh` — installed launcher for the read-only Google Search Console CLI

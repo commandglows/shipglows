@@ -545,6 +545,7 @@ class TechnicalContractTests(unittest.TestCase):
     def test_tech_active_06_no_predecessor_identity_on_active_surfaces(self) -> None:
         files = [
             ROOT / "cli" / "lib.sh",
+            *sorted((ROOT / "cli" / "lib").glob("*.sh")),
             ROOT / "skills" / "002-sg-maintain" / "SKILL.md",
             ROOT / "skills" / "103-sg-verify" / "references" / "verification-gates.md",
             ROOT / "skills" / "105-sg-check" / "SKILL.md",

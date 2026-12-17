@@ -202,11 +202,11 @@ echo ""
 # Check that functions have documentation headers
 check_function_docs() {
     local func_name=$1
-    local lib_file="$REPO_ROOT/cli/lib.sh"
+    local lib_file=("$REPO_ROOT/cli/lib.sh" "$REPO_ROOT"/cli/lib/*.sh)
 
     # Find the function and check if there's a doc comment before it
     # Look within 35 lines before the function definition
-    if grep -B 35 "^${func_name}()" "$lib_file" 2>/dev/null | grep -q "# Description:" 2>/dev/null; then
+    if grep -B 35 "^${func_name}()" "${lib_file[@]}" 2>/dev/null | grep -q "# Description:" 2>/dev/null; then
         return 0
     else
         return 1
@@ -228,13 +228,13 @@ run_test "env_remove has docs" check_function_docs "env_remove"
 run_test "resolve_project_path has docs" check_function_docs "resolve_project_path"
 
 # Check documentation quality
-doc_count=$(grep -c "# Description:" "$REPO_ROOT/cli/lib.sh")
+doc_count=$(cat "$REPO_ROOT/cli/lib.sh" "$REPO_ROOT"/cli/lib/*.sh | grep -c "# Description:")
 run_test "lib.sh has 10+ documented functions" test "$doc_count" -ge 10
 
 # Check for proper doc structure
-run_test "Docs have Arguments section" grep -q "# Arguments:" "$REPO_ROOT/cli/lib.sh"
-run_test "Docs have Returns section" grep -q "# Returns:" "$REPO_ROOT/cli/lib.sh"
-run_test "Docs have Example section" grep -q "# Example:" "$REPO_ROOT/cli/lib.sh"
+run_test "Docs have Arguments section" grep -q "# Arguments:" "$REPO_ROOT/cli/lib.sh" "$REPO_ROOT"/cli/lib/*.sh
+run_test "Docs have Returns section" grep -q "# Returns:" "$REPO_ROOT/cli/lib.sh" "$REPO_ROOT"/cli/lib/*.sh
+run_test "Docs have Example section" grep -q "# Example:" "$REPO_ROOT/cli/lib.sh" "$REPO_ROOT"/cli/lib/*.sh
 
 echo ""
 

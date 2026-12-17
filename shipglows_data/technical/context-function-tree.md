@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.11.0"
+artifact_version: "0.12.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-14"
+updated: "2026-12-17"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -13,10 +13,10 @@ confidence: "medium"
 risk_level: "low"
 security_impact: "none"
 docs_impact: "yes"
-linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/shipglows_devserver_gum.sh", "cli/shipglows_devserver_bash.sh", "cli/config.sh", "cli/install.sh", "cli/windows/ShipGlows.DevServer.psm1", "cli/windows/shipglows-devserver.ps1", "cli/windows/ShipGlows.DevServerCli.ps1", "cli/windows/install-devserver.ps1", "local/local.sh", "local/dev-tunnel.sh"]
+linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/lib/", "cli/shipglows_devserver_gum.sh", "cli/shipglows_devserver_bash.sh", "cli/config.sh", "cli/install.sh", "cli/windows/ShipGlows.DevServer.psm1", "cli/windows/shipglows-devserver.ps1", "cli/windows/ShipGlows.DevServerCli.ps1", "cli/windows/install-devserver.ps1", "local/local.sh", "local/dev-tunnel.sh"]
 depends_on: []
 supersedes: []
-evidence: ["Function extraction from shipglows.sh, lib.sh, config.sh, install.sh, local/local.sh, local/dev-tunnel.sh", "Blacksmith setup menu helpers added to lib.sh", "Blacksmith OAuth callback tunnel added to local tooling", "Blacksmith SSH Access guide added to the setup menu", "Codex MCP on-demand launcher added to lib.sh", "Grouped root menu and submenu wrappers added to menu frontends", "Root menu shortcuts aligned with visible menu labels", "Disk overview helpers added to the Health Check monitor", "Agent history and cache cleanup helpers added", "PM2 log cleanup/rotation and disk usage detail helpers added", "Turso setup menu helpers added to lib.sh", "Clerk CLI OAuth callback tunnel added to local tooling", "Local tunnel auth flows grouped under one authentication submenu", "Password-to-key promotion helpers and local menu flow added with independent key-only verification", "Lazy atomic environment registry and parent-shell cache APIs added on 2026-07-17", "Linux Flox environment-root and launch-path resolution added on 2026-08-13", "Native Windows shared project catalogue, atomic discovery index, and identity-resolved picker flow added on 2026-08-15", "Linux clone/start separation and uninitialized catalogue discovery added on 2026-08-19", "Native Windows capability snapshot producer mapped on 2026-08-30"]
+evidence: ["Function extraction from shipglows.sh, lib.sh, config.sh, install.sh, local/local.sh, local/dev-tunnel.sh", "Blacksmith setup menu helpers added to lib.sh", "Blacksmith OAuth callback tunnel added to local tooling", "Blacksmith SSH Access guide added to the setup menu", "Codex MCP on-demand launcher added to lib.sh", "Grouped root menu and submenu wrappers added to menu frontends", "Root menu shortcuts aligned with visible menu labels", "Disk overview helpers added to the Health Check monitor", "Agent history and cache cleanup helpers added", "PM2 log cleanup/rotation and disk usage detail helpers added", "Turso setup menu helpers added to lib.sh", "Clerk CLI OAuth callback tunnel added to local tooling", "Local tunnel auth flows grouped under one authentication submenu", "Password-to-key promotion helpers and local menu flow added with independent key-only verification", "Lazy atomic environment registry and parent-shell cache APIs added on 2026-07-17", "Linux Flox environment-root and launch-path resolution added on 2026-08-13", "Native Windows shared project catalogue, atomic discovery index, and identity-resolved picker flow added on 2026-08-15", "Linux clone/start separation and uninitialized catalogue discovery added on 2026-08-19", "Native Windows capability snapshot producer mapped on 2026-08-30", "cli/lib.sh split into cli/lib/NN-*.sh modules on 2026-12-17 (mechanical, no behaviour change)"]
 next_step: "/sg-docs update CONTEXT-FUNCTION-TREE.md"
 ---
 
@@ -31,7 +31,7 @@ next_step: "/sg-docs update CONTEXT-FUNCTION-TREE.md"
 
 ## Purpose
 
-Ce document sert de point d'entree rapide pour comprendre la structure fonctionnelle de ShipGlows sans relire tout `lib.sh`.
+Ce document sert de point d'entree rapide pour comprendre la structure fonctionnelle de ShipGlows sans relire tout `lib.sh` (chargeur mince + modules `cli/lib/NN-*.sh`).
 
 ## Runtime Map
 
@@ -64,7 +64,8 @@ run_menu_shortcut()
 ## File Roles
 
 - `cli/shipglows.sh`: point d'entree du CLI.
-- `cli/lib.sh`: coeur applicatif. UI, validation, PM2, Flox, sessions, dashboard, deploy, publish.
+- `cli/lib.sh`: chargeur mince du coeur applicatif ; il source `cli/lib/NN-*.sh` dans l'ordre, dans le meme shell.
+- `cli/lib/NN-*.sh`: coeur applicatif. UI, validation, PM2, Flox, sessions, dashboard, deploy, publish (carte des modules dans la section `lib.sh`).
 - `cli/lib.sh::refresh_cli_capability_snapshot`: publie atomiquement le contrat prive `shipglows.cli-capabilities.v1`; il inventorie seulement des capacites fermees et n'execute aucune action SaaS.
 - `cli/config.sh`: variables d'environnement et validation de config.
 - `cli/install.sh`: bootstrap serveur, aliases, Codex config, liens de skills.
@@ -211,6 +212,37 @@ tunnel lifecycle
 ```
 
 ### `lib.sh`
+
+Layout (split mecanique, aucun changement de comportement) : `cli/lib.sh` est un
+chargeur mince (en-tete, `SCRIPT_DIR`, `config.sh`) qui source dans l'ordre, dans
+le meme shell, les modules `cli/lib/NN-*.sh`. Chaque module est une tranche
+contigue de l'ancien fichier unique ; l'ordre numerique est l'ordre de chargement
+et les noms de fonctions ci-dessous sont inchanges. Les `BASH_SOURCE` de
+`shipglows_init_project` et `show_shipglows_menu` remontent d'un niveau pour
+retrouver `cli/`. `ui_back_label` reste defini deux fois dans `02-ui.sh`.
+Invariants verifies par `tests/cli/lib-split-integrity.sh`.
+
+| Module | Contenu |
+| --- | --- |
+| `01-bootstrap.sh` | migration d'etat, mode strict, trap d'erreur, fichiers temporaires |
+| `02-ui.sh` | couleurs, detection gum, primitives `ui_*` |
+| `03-disk.sh` | cache df, pression disque, nettoyages, historique agents, logs PM2, menus disque |
+| `04-memory-processes.sh` | `mem_*`, groupes de processus MCP/orphelins, rescue d'urgence, `clean_all_safe_targets` |
+| `05-caddy-catalog-monitor.sh` | Caddy utilisateur, snapshot de capacites, catalogue projets, nettoyage agressif, `system_monitor_menu` |
+| `06-updates-menu-status.sh` | comptage des mises a jour, cache de statut du menu, `updates_menu` |
+| `07-selection-secrets-logging-validation.sh` | selection d'environnement, secrets, logs, JSON, prerequis, validation, `success`/`error`/`info`/`warning` |
+| `08-registry.sh` | registre d'environnements, scans Flox/workspace, verrou et sync |
+| `09-pm2-cache-ports.sh` | cache PM2, caches de listes, ports, index d'environnements, resolution de chemins |
+| `10-session.sh` | identite de session |
+| `11-project-detection-flox.sh` | GitHub, `detect_*`, migration pnpm, reparation Codex, `init_flox_env` |
+| `12-dev-command-flutter-web.sh` | `fix_port_config`, `detect_dev_command`, sessions Flutter Web tmux |
+| `13-env-start-stop.sh` | Doppler, reglages runtime, config ecosysteme, `env_start`, `env_stop` |
+| `14-inspector-remove-rename.sh` | web inspector, `stop_project_tcp_listeners`, `env_remove`, `env_rename` |
+| `15-health-dashboard.sh` | sante, operations batch, `show_dashboard`, `env_restart`, logs |
+| `16-init-deploy-header.sh` | `shipglows_init_project`, `deploy_github_project`, en-tete et statut |
+| `17-actions-main.sh` | handlers `action_*` du menu racine, Flutter Web, health, reboot |
+| `18-actions-codex-turso-blacksmith.sh` | actions des menus groupes, launcher MCP/Codex, Turso, Blacksmith |
+| `19-publish-menu-help.sh` | `action_publish`, definitions de menus, raccourcis, `show_help`, guide mobile |
 
 ```text
 bootstrap / safety
