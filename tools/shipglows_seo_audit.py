@@ -2,8 +2,10 @@
 """Deterministic, read-only technical SEO & AEO audit CLI (zero paid APIs).
 
 Supports `page <url>` (deep single-page SEO + AEO audit with optional free local
-Playwright JS-vs-HTML comparison) and `site <url>` (bounded sitemap discovery
-and multi-URL audit up to 100 URLs). Works on any plan including free tiers.
+Playwright JS-vs-HTML comparison), `site <url>` (bounded sitemap discovery
+and multi-URL audit up to 100 URLs), `perf <url>` (real mobile CWV & transfer-byte
+measurement via local Playwright CDP), and `portfolio <urls...>` (ranked cross-site radar).
+Works on any plan including free tiers.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import statistics
 import subprocess
 import sys
 import time
@@ -66,6 +69,15 @@ MAX_SITE_SECONDS_CAP = 55.0
 DEFAULT_CONCURRENCY = 6
 MAX_CONCURRENCY = 10
 PLAYWRIGHT_TIMEOUT_MS = 20_000
+
+DEFAULT_PERF_RUNS = 3
+MAX_PERF_RUNS = 5
+DEFAULT_PERF_TIMEOUT = 25.0
+MAX_PORTFOLIO_URLS = 30
+PERF_JS_WARN_BYTES = 250 * 1024
+PERF_JS_CRITICAL_BYTES = 500 * 1024
+PERF_CSS_WARN_BYTES = 80 * 1024
+PERF_IMAGE_WARN_BYTES = 500 * 1024
 
 STANDARD_USER_AGENT = "Mozilla/5.0 (compatible; ShipGlows-SEO-Audit/1.0)"
 AI_BOT_USER_AGENT = "OAI-SearchBot/1.0 (+https://openai.com/searchbot)"
@@ -2005,6 +2017,413 @@ def audit_site(
     }
 
 
+def run_playwright_perf(
+    url: str,
+    *,
+    device: str = "mobile",
+    runs: int = DEFAULT_PERF_RUNS,
+    throttle: bool = True,
+    timeout: float = DEFAULT_PERF_TIMEOUT,
+) -> dict[str, Any]:
+    """Execute real CWV and network-byte measurement in strictly local Playwright Chromium."""
+    runtime = discover_node_playwright_runtime()
+    helper = Path(__file__).with_name("shipglows_seo_audit_playwright.js").resolve()
+    if not helper.is_file():
+        raise AuditCliError("DEPENDENCY_MISSING", f"Playwright audit helper is missing: {helper}")
+
+    clean_env = dict(os.environ)
+    for var in ("KERNEL_API_KEY", "KERNEL_PROFILE_NAME", "KERNEL_PROFILE_SAVE_CHANGES", "AGENT_BROWSER_PROVIDER", "SHIPGLOWS_BROWSE_PROVIDER"):
+        clean_env.pop(var, None)
+
+    timeout_ms = int(min(max(timeout * 1000, 5000), 45_000))
+    total_budget_sec = min(150.0, max(45.0, float(runs) * (timeout + 8.0)))
+    try:
+        completed = subprocess.run(
+            [str(runtime.node_path), str(helper), str(runtime.package_json)],
+            input=json.dumps({
+                "mode": "perf",
+                "url": url,
+                "device": device,
+                "runs": runs,
+                "throttle": throttle,
+                "timeoutMs": timeout_ms,
+            }),
+            env=clean_env,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=total_budget_sec,
+        )
+    except subprocess.TimeoutExpired:
+        raise AuditCliError("OPERATION_TIMEOUT", "Local Playwright performance measurement timed out.") from None
+    except OSError as exc:
+        raise AuditCliError("DEPENDENCY_MISSING", f"Failed to start local Node Playwright helper: {exc}") from None
+
+    try:
+        payload = json.loads(completed.stdout.strip())
+    except json.JSONDecodeError:
+        raise AuditCliError("DEPENDENCY_MISSING", "Local Playwright helper produced invalid JSON.") from None
+    if not isinstance(payload, dict) or completed.returncode != 0 or not payload.get("ok"):
+        code = str(payload.get("code", "browser_error")) if isinstance(payload, dict) else "browser_error"
+        msg = str(payload.get("message", "Local Playwright execution failed.")) if isinstance(payload, dict) else "Local Playwright execution failed."
+        if code in ("playwright_package_unavailable", "playwright_browser_unavailable"):
+            raise AuditCliError("DEPENDENCY_MISSING", f"{code}: {msg}")
+        if code == "network_timeout":
+            raise AuditCliError("OPERATION_TIMEOUT", msg)
+        raise AuditCliError("NETWORK_ERROR", msg)
+    return payload
+
+
+def _median_number(values: list[float | int | None], *, digits: int = 0) -> float | int | None:
+    clean = [float(v) for v in values if v is not None and math.isfinite(float(v))]
+    if not clean:
+        return None
+    med = float(statistics.median(clean))
+    if digits == 0:
+        return int(round(med))
+    return _finite_round(med, digits)
+
+
+def _cwv_rating(metric: str, value: float | int | None) -> str:
+    if value is None:
+        return "unknown"
+    v = float(value)
+    if metric == "lcp":
+        return "good" if v <= 2500 else ("needs_improvement" if v <= 4000 else "poor")
+    if metric == "cls":
+        return "good" if v <= 0.1 else ("needs_improvement" if v <= 0.25 else "poor")
+    if metric == "tbt":
+        return "good" if v <= 200 else ("needs_improvement" if v <= 600 else "poor")
+    if metric == "ttfb":
+        return "good" if v <= 800 else ("needs_improvement" if v <= 1800 else "poor")
+    return "unknown"
+
+
+def _linear_metric_score(value: float, good_upper: float, zero_upper: float, max_pts: float) -> float:
+    if value <= good_upper:
+        return max_pts
+    if value >= zero_upper:
+        return 0.0
+    ratio = 1.0 - ((value - good_upper) / (zero_upper - good_upper))
+    return max(0.0, min(max_pts, max_pts * ratio))
+
+
+def audit_perf(
+    url: str,
+    *,
+    device: str = "mobile",
+    runs: int = DEFAULT_PERF_RUNS,
+    throttle: bool = True,
+    allow_local: bool = False,
+    timeout: float = DEFAULT_PERF_TIMEOUT,
+    resolver: Callable[..., list[Any]] | None = None,
+    perf_runner: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Run local Playwright mobile/desktop performance audit over N isolated runs using medians."""
+    if device not in ("mobile", "desktop"):
+        raise AuditCliError("INVALID_PARAM", "--device must be 'mobile' or 'desktop'.", exit_code=2)
+    if not 1 <= runs <= MAX_PERF_RUNS:
+        raise AuditCliError("INVALID_PARAM", f"--runs must be between 1 and {MAX_PERF_RUNS}.", exit_code=2)
+    timeout = _resolve_bound_float(timeout, MAX_PAGE_TIMEOUT, "--timeout")
+
+    validated_url = validate_target_url(url, allow_local=allow_local, resolver=resolver)
+    runner = perf_runner or run_playwright_perf
+    raw_payload = runner(validated_url, device=device, runs=runs, throttle=throttle, timeout=timeout)
+    raw_runs = [r for r in (raw_payload.get("runs") or []) if isinstance(r, dict)]
+    if not raw_runs:
+        raise AuditCliError("NETWORK_ERROR", "Performance pass returned zero measurement runs.")
+
+    med_ttfb = _median_number([r.get("ttfbMs") for r in raw_runs], digits=0)
+    med_fcp = _median_number([r.get("fcpMs") for r in raw_runs], digits=0)
+    med_lcp = _median_number([r.get("lcpMs") for r in raw_runs], digits=0)
+    med_cls = _median_number([r.get("cls") for r in raw_runs], digits=4)
+    med_tbt = _median_number([r.get("tbtMs") for r in raw_runs], digits=0)
+    med_dcl = _median_number([r.get("domContentLoadedMs") for r in raw_runs], digits=0)
+    med_load = _median_number([r.get("loadMs") for r in raw_runs], digits=0)
+
+    med_total_bytes = _median_number([r.get("totalBytes", 0) for r in raw_runs], digits=0) or 0
+    med_doc_bytes = _median_number([r.get("documentBytes", 0) for r in raw_runs], digits=0) or 0
+    med_js_bytes = _median_number([r.get("jsBytes", 0) for r in raw_runs], digits=0) or 0
+    med_css_bytes = _median_number([r.get("cssBytes", 0) for r in raw_runs], digits=0) or 0
+    med_img_bytes = _median_number([r.get("imageBytes", 0) for r in raw_runs], digits=0) or 0
+    med_font_bytes = _median_number([r.get("fontBytes", 0) for r in raw_runs], digits=0) or 0
+    med_reqs = _median_number([r.get("requestCount", 0) for r in raw_runs], digits=0) or 0
+    med_tp_reqs = _median_number([r.get("thirdPartyRequestCount", 0) for r in raw_runs], digits=0) or 0
+
+    third_party_hosts = sorted({
+        str(h)
+        for r in raw_runs
+        for h in (r.get("thirdPartyHosts") or [])
+        if isinstance(h, str) and h
+    })
+
+    failed_seen: set[tuple[str, Any]] = set()
+    failed_subresources: list[dict[str, Any]] = []
+    for r in raw_runs:
+        for item in r.get("failedSubresources") or []:
+            if not isinstance(item, dict):
+                continue
+            key = (str(item.get("url") or ""), item.get("status"))
+            if key in failed_seen:
+                continue
+            failed_seen.add(key)
+            failed_subresources.append(item)
+            if len(failed_subresources) >= 20:
+                break
+
+    rep_run = raw_runs[len(raw_runs) // 2]
+    if med_lcp is not None:
+        with_lcp = [r for r in raw_runs if isinstance(r.get("lcpMs"), (int, float))]
+        if with_lcp:
+            with_lcp.sort(key=lambda r: float(r["lcpMs"]))
+            rep_run = with_lcp[len(with_lcp) // 2]
+
+    issues: list[dict[str, Any]] = []
+    if med_lcp is not None:
+        if med_lcp > 4000:
+            issues.append(_issue("critical", "cwv", "lcp_poor", f"Median LCP is {med_lcp} ms (> 4000 ms mobile threshold)."))
+        elif med_lcp > 2500:
+            issues.append(_issue("warning", "cwv", "lcp_needs_improvement", f"Median LCP is {med_lcp} ms (> 2500 ms target)."))
+    if med_cls is not None:
+        if med_cls > 0.25:
+            issues.append(_issue("critical", "cwv", "cls_poor", f"Median CLS is {med_cls:.3f} (> 0.25 threshold)."))
+        elif med_cls > 0.1:
+            issues.append(_issue("warning", "cwv", "cls_needs_improvement", f"Median CLS is {med_cls:.3f} (> 0.10 target)."))
+    if med_tbt is not None:
+        if med_tbt > 600:
+            issues.append(_issue("critical", "cwv", "tbt_poor", f"Median TBT is {med_tbt} ms (> 600 ms threshold)."))
+        elif med_tbt > 200:
+            issues.append(_issue("warning", "cwv", "tbt_needs_improvement", f"Median TBT is {med_tbt} ms (> 200 ms target)."))
+    if med_ttfb is not None:
+        if med_ttfb > 1800:
+            issues.append(_issue("critical", "cwv", "ttfb_poor", f"Median TTFB is {med_ttfb} ms (> 1800 ms threshold)."))
+        elif med_ttfb > 800:
+            issues.append(_issue("warning", "cwv", "ttfb_needs_improvement", f"Median TTFB is {med_ttfb} ms (> 800 ms target)."))
+
+    if med_js_bytes > PERF_JS_CRITICAL_BYTES:
+        issues.append(_issue("critical", "payload", "js_budget_exceeded", f"Median JS transfer is {round(med_js_bytes / 1024)} KB (> 500 KB critical ceiling)."))
+    elif med_js_bytes > PERF_JS_WARN_BYTES:
+        issues.append(_issue("warning", "payload", "js_budget_exceeded", f"Median JS transfer is {round(med_js_bytes / 1024)} KB (> 250 KB target)."))
+    if med_css_bytes > PERF_CSS_WARN_BYTES:
+        issues.append(_issue("warning", "payload", "css_budget_exceeded", f"Median CSS transfer is {round(med_css_bytes / 1024)} KB (> 80 KB target)."))
+    if med_img_bytes > PERF_IMAGE_WARN_BYTES:
+        issues.append(_issue("warning", "payload", "image_budget_exceeded", f"Median image transfer is {round(med_img_bytes / 1024)} KB (> 500 KB target)."))
+    if failed_subresources:
+        issues.append(_issue("warning", "network", "failed_subresources", f"{len(failed_subresources)} failed or >=400 subresource request(s) detected."))
+    if len(third_party_hosts) > 3:
+        issues.append(_issue("info", "network", "third_party_hosts_present", f"{len(third_party_hosts)} third-party host(s) loaded: {', '.join(third_party_hosts[:6])}."))
+
+    earned = 0.0
+    possible = 0.0
+    if med_lcp is not None:
+        earned += _linear_metric_score(float(med_lcp), 2500.0, 6000.0, 35.0)
+        possible += 35.0
+    if med_tbt is not None:
+        earned += _linear_metric_score(float(med_tbt), 200.0, 1000.0, 25.0)
+        possible += 25.0
+    if med_cls is not None:
+        earned += _linear_metric_score(float(med_cls), 0.1, 0.35, 15.0)
+        possible += 15.0
+    if med_ttfb is not None:
+        earned += _linear_metric_score(float(med_ttfb), 800.0, 2500.0, 10.0)
+        possible += 10.0
+
+    budget_pts = 15.0
+    if med_js_bytes > PERF_JS_CRITICAL_BYTES:
+        budget_pts -= 10.0
+    elif med_js_bytes > PERF_JS_WARN_BYTES:
+        budget_pts -= 6.0
+    if med_css_bytes > PERF_CSS_WARN_BYTES:
+        budget_pts -= 4.0
+    if med_img_bytes > PERF_IMAGE_WARN_BYTES:
+        budget_pts -= 3.0
+    if failed_subresources:
+        budget_pts -= 2.0
+    earned += max(0.0, budget_pts)
+    possible += 15.0
+
+    overall = max(0, min(100, int(round((earned * 100.0) / possible)))) if possible > 0 else 0
+    grade = "excellent" if overall >= 80 else ("fair" if overall >= 40 else "poor")
+
+    return {
+        "mode": "perf",
+        "url": validated_url,
+        "final_url": rep_run.get("finalUrl") or validated_url,
+        "device": str(raw_payload.get("device") or device),
+        "throttled": bool(raw_payload.get("throttled", throttle and device == "mobile")),
+        "runs_count": len(raw_runs),
+        "medians": {
+            "ttfb_ms": med_ttfb,
+            "fcp_ms": med_fcp,
+            "lcp_ms": med_lcp,
+            "cls": med_cls,
+            "tbt_ms": med_tbt,
+            "dom_content_loaded_ms": med_dcl,
+            "load_ms": med_load,
+            "total_bytes": med_total_bytes,
+            "document_bytes": med_doc_bytes,
+            "js_bytes": med_js_bytes,
+            "css_bytes": med_css_bytes,
+            "image_bytes": med_img_bytes,
+            "font_bytes": med_font_bytes,
+            "total_kb": _finite_round(med_total_bytes / 1024.0, 1),
+            "js_kb": _finite_round(med_js_bytes / 1024.0, 1),
+            "css_kb": _finite_round(med_css_bytes / 1024.0, 1),
+            "image_kb": _finite_round(med_img_bytes / 1024.0, 1),
+            "font_kb": _finite_round(med_font_bytes / 1024.0, 1),
+            "request_count": med_reqs,
+            "third_party_request_count": med_tp_reqs,
+        },
+        "ratings": {
+            "lcp": _cwv_rating("lcp", med_lcp),
+            "cls": _cwv_rating("cls", med_cls),
+            "tbt": _cwv_rating("tbt", med_tbt),
+            "ttfb": _cwv_rating("ttfb", med_ttfb),
+        },
+        "lcp_candidate": {
+            "element": rep_run.get("lcpElement"),
+            "url": rep_run.get("lcpUrl"),
+        },
+        "third_party_hosts": third_party_hosts,
+        "failed_subresources": failed_subresources,
+        "score": {
+            "overall": overall,
+            "grade": grade,
+        },
+        "issues": _sort_issues(issues),
+        "runs": raw_runs,
+    }
+
+
+def audit_portfolio(
+    urls: list[str],
+    *,
+    device: str = "mobile",
+    runs: int = 1,
+    throttle: bool = True,
+    include_seo: bool = True,
+    allow_local: bool = False,
+    timeout: float = DEFAULT_PERF_TIMEOUT,
+    opener: Any = None,
+    resolver: Callable[..., list[Any]] | None = None,
+    perf_runner: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Audit performance (and optional fast HTTP SEO/AEO) sequentially across portfolio URLs, ranked worst-first."""
+    clean_urls = [u.strip() for u in urls if isinstance(u, str) and u.strip()]
+    if not clean_urls:
+        raise AuditCliError("INVALID_PARAM", "Provide at least 1 URL (or --urls-file).", exit_code=2)
+    if len(clean_urls) > MAX_PORTFOLIO_URLS:
+        raise AuditCliError("INVALID_PARAM", f"At most {MAX_PORTFOLIO_URLS} portfolio URLs may be audited per run.", exit_code=2)
+    if device not in ("mobile", "desktop"):
+        raise AuditCliError("INVALID_PARAM", "--device must be 'mobile' or 'desktop'.", exit_code=2)
+    if not 1 <= runs <= MAX_PERF_RUNS:
+        raise AuditCliError("INVALID_PARAM", f"--runs must be between 1 and {MAX_PERF_RUNS}.", exit_code=2)
+    timeout = _resolve_bound_float(timeout, MAX_PAGE_TIMEOUT, "--timeout")
+
+    started = time.monotonic()
+    rows: list[dict[str, Any]] = []
+    # Run sequentially so throttled Chromium tabs never contend for CPU and skew TBT/LCP.
+    for target in clean_urls:
+        perf_res: dict[str, Any] | None = None
+        seo_res: dict[str, Any] | None = None
+        row_errors: list[str] = []
+
+        try:
+            perf_res = audit_perf(
+                target,
+                device=device,
+                runs=runs,
+                throttle=throttle,
+                allow_local=allow_local,
+                timeout=timeout,
+                resolver=resolver,
+                perf_runner=perf_runner,
+            )
+        except AuditCliError as exc:
+            row_errors.append(f"perf:{exc.code}: {exc.message}")
+
+        if include_seo:
+            try:
+                seo_res = audit_page(
+                    target,
+                    browser_mode="off",
+                    allow_local=allow_local,
+                    timeout=min(timeout, MAX_PAGE_TIMEOUT),
+                    skip_site_files=False,
+                    opener=opener,
+                    resolver=resolver,
+                )
+            except AuditCliError as exc:
+                row_errors.append(f"seo:{exc.code}: {exc.message}")
+
+        medians = perf_res["medians"] if perf_res else {}
+        top_issues = [
+            f"[{i['severity']}] {i['code']}"
+            for i in ((perf_res or {}).get("issues") or [])[:4]
+        ]
+        if seo_res:
+            for issue in seo_res.get("issues", []):
+                if issue.get("severity") == "critical" and len(top_issues) < 6:
+                    top_issues.append(f"[seo:{issue['severity']}] {issue['code']}")
+
+        rows.append({
+            "url": target,
+            "final_url": (perf_res or seo_res or {}).get("final_url") or target,
+            "status": "error" if perf_res is None else ("partial" if row_errors else "ok"),
+            "perf_score": perf_res["score"]["overall"] if perf_res else None,
+            "perf_grade": perf_res["score"]["grade"] if perf_res else None,
+            "seo_score": seo_res["score"]["overall"] if seo_res else None,
+            "seo_grade": seo_res["score"]["grade"] if seo_res else None,
+            "ttfb_ms": medians.get("ttfb_ms"),
+            "lcp_ms": medians.get("lcp_ms"),
+            "cls": medians.get("cls"),
+            "tbt_ms": medians.get("tbt_ms"),
+            "total_kb": medians.get("total_kb"),
+            "js_kb": medians.get("js_kb"),
+            "css_kb": medians.get("css_kb"),
+            "image_kb": medians.get("image_kb"),
+            "top_issues": top_issues,
+            "errors": row_errors,
+        })
+
+    rows.sort(
+        key=lambda r: (
+            0 if r["status"] == "error" else 1,
+            r["perf_score"] if r["perf_score"] is not None else -1,
+            -(r["lcp_ms"] if r["lcp_ms"] is not None else 0),
+            r["seo_score"] if r["seo_score"] is not None else 999,
+        )
+    )
+
+    ok_rows = [r for r in rows if r["status"] != "error"]
+    lcp_vals = [float(r["lcp_ms"]) for r in ok_rows if r["lcp_ms"] is not None]
+    js_vals = [float(r["js_kb"]) for r in ok_rows if r["js_kb"] is not None]
+    return {
+        "mode": "portfolio",
+        "device": device,
+        "throttled": bool(throttle and device == "mobile"),
+        "runs_per_site": runs,
+        "elapsed_ms": int(round((time.monotonic() - started) * 1000)),
+        "summary": {
+            "total_sites": len(rows),
+            "ok_sites": len(ok_rows),
+            "error_sites": len(rows) - len(ok_rows),
+            "grades": {
+                "excellent": sum(1 for r in ok_rows if r["perf_grade"] == "excellent"),
+                "fair": sum(1 for r in ok_rows if r["perf_grade"] == "fair"),
+                "poor": sum(1 for r in ok_rows if r["perf_grade"] == "poor"),
+            },
+            "median_lcp_ms": int(round(statistics.median(lcp_vals))) if lcp_vals else None,
+            "worst_lcp_ms": int(round(max(lcp_vals))) if lcp_vals else None,
+            "worst_js_kb": _finite_round(max(js_vals), 1) if js_vals else None,
+            "worst_site_url": rows[0]["url"] if rows else None,
+        },
+        "ranked_sites": rows,
+    }
+
+
 def _resolve_bound_float(value: float, upper: float, name: str) -> float:
     if not math.isfinite(value) or not 0 < value <= upper:
         raise AuditCliError("INVALID_PARAM", f"{name} must be greater than 0 and at most {upper:g}.", exit_code=2)
@@ -2045,6 +2464,30 @@ def build_parser() -> argparse.ArgumentParser:
     p_authority.add_argument("--no-cache", action="store_true", help="Bypass local monthly cache reads and force live lookup (refreshes cache).")
     p_authority.add_argument("--cache-only", action="store_true", help="Return cached domain authority only without upstream network requests.")
     p_authority.add_argument("--timeout", type=float, default=OPR_DEFAULT_TIMEOUT, help=f"Per-request timeout in seconds (max {OPR_MAX_TIMEOUT:g}).")
+
+    p_perf = sub.add_parser(
+        "perf",
+        help="Measure real throttled mobile/desktop Core Web Vitals and transfer weights via local Playwright CDP.",
+    )
+    p_perf.add_argument("url", help="Target http(s) URL.")
+    p_perf.add_argument("--device", choices=("mobile", "desktop"), default="mobile", help="Emulated viewport and profile (default: mobile).")
+    p_perf.add_argument("--runs", type=int, default=DEFAULT_PERF_RUNS, help=f"Isolated measurement runs for medians (1..{MAX_PERF_RUNS}, default {DEFAULT_PERF_RUNS}).")
+    p_perf.add_argument("--no-throttle", action="store_true", help="Disable 4x CPU and Fast 4G network throttling.")
+    p_perf.add_argument("--allow-local", action="store_true", help="Allow localhost and private/non-global IPs.")
+    p_perf.add_argument("--timeout", type=float, default=DEFAULT_PERF_TIMEOUT, help=f"Per-run navigation timeout in seconds (max {MAX_PAGE_TIMEOUT:g}).")
+
+    p_portfolio = sub.add_parser(
+        "portfolio",
+        help="Run sequential mobile perf + optional HTTP SEO sweep across multiple URLs, ranked worst-first.",
+    )
+    p_portfolio.add_argument("urls", nargs="*", help=f"Target http(s) URLs (1..{MAX_PORTFOLIO_URLS}).")
+    p_portfolio.add_argument("--urls-file", default=None, help="UTF-8 text/JSON file containing one URL per line (comments '#' allowed).")
+    p_portfolio.add_argument("--device", choices=("mobile", "desktop"), default="mobile", help="Emulated viewport and profile (default: mobile).")
+    p_portfolio.add_argument("--runs", type=int, default=1, help=f"Measurement runs per site (1..{MAX_PERF_RUNS}, default 1).")
+    p_portfolio.add_argument("--no-throttle", action="store_true", help="Disable 4x CPU and Fast 4G throttling.")
+    p_portfolio.add_argument("--skip-seo", action="store_true", help="Skip companion fast HTTP SEO/AEO audit.")
+    p_portfolio.add_argument("--allow-local", action="store_true", help="Allow localhost and private/non-global IPs.")
+    p_portfolio.add_argument("--timeout", type=float, default=DEFAULT_PERF_TIMEOUT, help=f"Per-site timeout in seconds (max {MAX_PAGE_TIMEOUT:g}).")
 
     return parser
 
@@ -2139,7 +2582,7 @@ def _extract_subcommand(argv: list[str]) -> str:
     for arg in argv:
         if arg == "--":
             break
-        if arg in ("page", "site", "authority"):
+        if arg in ("page", "site", "authority", "perf", "portfolio"):
             return arg
     return "page"
 
@@ -2150,7 +2593,33 @@ def _resolve_command_id(argv: list[str]) -> str:
         return "web.seo_audit_site"
     if sub == "authority":
         return "web.seo_audit_authority"
+    if sub == "perf":
+        return "web.seo_audit_perf"
+    if sub == "portfolio":
+        return "web.seo_audit_portfolio"
     return "web.seo_audit_page"
+
+
+def _load_portfolio_urls(cli_urls: list[str], urls_file: str | None) -> list[str]:
+    urls = list(cli_urls)
+    if urls_file:
+        p = Path(urls_file)
+        if not p.is_file():
+            raise AuditCliError("INVALID_PARAM", f"--urls-file not found: {urls_file}", exit_code=2)
+        raw = p.read_text(encoding="utf-8", errors="replace").strip()
+        if raw.startswith("["):
+            try:
+                loaded = json.loads(raw)
+                if isinstance(loaded, list):
+                    urls.extend(str(item).strip() for item in loaded if str(item).strip())
+            except json.JSONDecodeError as exc:
+                raise AuditCliError("INVALID_PARAM", f"Invalid JSON in --urls-file: {exc}", exit_code=2) from None
+        else:
+            for line in raw.splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    urls.append(line)
+    return urls
 
 
 def _legacy_main(
@@ -2159,6 +2628,7 @@ def _legacy_main(
     opener: Any = None,
     resolver: Callable[..., list[Any]] | None = None,
     browser_runner: Callable[[str, float], dict[str, Any]] | None = None,
+    perf_runner: Callable[..., dict[str, Any]] | None = None,
 ) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -2190,6 +2660,31 @@ def _legacy_main(
                 resolver=resolver,
                 browser_runner=browser_runner,
             )
+        elif args.subcommand == "perf":
+            result = audit_perf(
+                args.url,
+                device=args.device,
+                runs=args.runs,
+                throttle=not args.no_throttle,
+                allow_local=args.allow_local,
+                timeout=args.timeout,
+                resolver=resolver,
+                perf_runner=perf_runner,
+            )
+        elif args.subcommand == "portfolio":
+            urls = _load_portfolio_urls(list(args.urls), args.urls_file)
+            result = audit_portfolio(
+                urls,
+                device=args.device,
+                runs=args.runs,
+                throttle=not args.no_throttle,
+                include_seo=not args.skip_seo,
+                allow_local=args.allow_local,
+                timeout=args.timeout,
+                opener=opener,
+                resolver=resolver,
+                perf_runner=perf_runner,
+            )
         else:
             result = _run_authority_subcommand(args, opener=opener)
     except AuditCliError as exc:
@@ -2211,6 +2706,7 @@ def main(
     opener: Any = None,
     resolver: Callable[..., list[Any]] | None = None,
     browser_runner: Callable[[str, float], dict[str, Any]] | None = None,
+    perf_runner: Callable[..., dict[str, Any]] | None = None,
 ) -> int:
     bridge = load_contract_bridge()
     if bridge is not None:
@@ -2219,7 +2715,13 @@ def main(
         extra_secrets = (api_key,) if api_key else ()
         wrapped = bridge(
             "web.seo_audit_page",
-            lambda clean: _legacy_main(clean, opener=opener, resolver=resolver, browser_runner=browser_runner),
+            lambda clean: _legacy_main(
+                clean,
+                opener=opener,
+                resolver=resolver,
+                browser_runner=browser_runner,
+                perf_runner=perf_runner,
+            ),
             raw_argv,
             command_resolver=_resolve_command_id,
             error_classifier=_seo_error_classifier,
@@ -2227,7 +2729,13 @@ def main(
         )
         if wrapped is not None:
             return wrapped
-    return _legacy_main(argv, opener=opener, resolver=resolver, browser_runner=browser_runner)
+    return _legacy_main(
+        argv,
+        opener=opener,
+        resolver=resolver,
+        browser_runner=browser_runner,
+        perf_runner=perf_runner,
+    )
 
 
 if __name__ == "__main__":

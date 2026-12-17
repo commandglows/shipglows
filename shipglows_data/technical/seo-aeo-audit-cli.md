@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-09"
-updated: "2026-12-16"
+updated: "2026-12-17"
 status: active
 source_skill: 102-sg-start
 scope: seo-aeo-audit-cli
@@ -31,6 +31,7 @@ supersedes: []
 evidence:
   - "Implemented deterministic read-only technical SEO & AEO audit CLI (page and bounded site modes up to 100 URLs) with SSRF redirect validation, 3-tier AI crawler robots/WAF checks, dual raw-vs-rendered local Playwright pass, pixel title/meta estimation, HTML+HTTP Link canonical checks, and 2-layer JSON-LD validation on 2026-12-09."
   - "Added optional `authority` subcommand (`tools/shipglows_openpagerank.py`, MCP `web.seo_audit_authority`) on 2026-12-16 for Common Crawl domain authority (0-10) & 2018+ monthly history qualification with monthly-release caching and IPv4-lock error hints, preserving zero-key `page` and `site` defaults."
+  - "Added `perf` and `portfolio` subcommands (`web.seo_audit_perf`, `web.seo_audit_portfolio`) on 2026-12-17 using free local Playwright Chromium CDP mobile throttling (390x844, 4x CPU, Fast 4G, cache disabled, median CWV + wire transfer bytes + sequential worst-first ranking)."
 next_review: "2027-06-09"
 next_step: "none"
 ---
@@ -48,7 +49,7 @@ For verified Google Search Console impressions, clicks, and indexation history, 
 - Canonical implementation: `tools/shipglows_seo_audit.py` (Python 3 stdlib only), with optional Open Page Rank helper `tools/shipglows_openpagerank.py` used solely by the `authority` subcommand (`page` and `site` remain 100% zero-account/zero-key).
 - Optional local browser helper: `tools/shipglows_seo_audit_playwright.js` (uses existing shared global Playwright + Chromium when installed; never invokes cloud browsers or installs packages).
 - Repository launcher: `cli/shipglows-seo-audit.sh`; POSIX `cli/install.sh` exposes `shipglows-seo-audit`, and Windows `install-devserver.ps1` generates `shipglows-seo-audit.cmd`.
-- MCP operations: `web.seo_audit_page` (`shipglows_seo_audit_page`), `web.seo_audit_site` (`shipglows_seo_audit_site`), and `web.seo_audit_authority` (`shipglows_seo_audit_authority`) in `cli/contract/schema_catalog.py` with `readOnlyHint: true`.
+- MCP operations: `web.seo_audit_page` (`shipglows_seo_audit_page`), `web.seo_audit_site` (`shipglows_seo_audit_site`), `web.seo_audit_authority` (`shipglows_seo_audit_authority`), `web.seo_audit_perf` (`shipglows_seo_audit_perf`), and `web.seo_audit_portfolio` (`shipglows_seo_audit_portfolio`) in `cli/contract/schema_catalog.py` with `readOnlyHint: true`.
 - SEO skill routing: `skills/406-sg-seo/references/seo-audit-protocol.md` and `skills/references/client-measurement-clis.md`.
 
 On Windows, run directly via Python or the installed `.cmd` wrapper:
@@ -74,7 +75,14 @@ shipglows-seo-audit authority example.com competitor.fr --envelope
 shipglows-seo-audit authority --cache-only example.com --envelope
 shipglows-seo-audit authority --health --envelope
 shipglows-seo-audit authority --usage --envelope
+shipglows-seo-audit perf https://example.com --runs 3 --envelope
+shipglows-seo-audit portfolio https://site1.com https://site2.com --runs 1 --envelope
 ```
+
+## Real Mobile Perf (`perf`) & Cross-Site Radar (`portfolio`)
+
+- `perf <url>` runs 1–5 isolated headless Chromium contexts (default: 3 mobile runs at 390×844 with CDP 4× CPU + Fast 4G throttling and cache disabled) and aggregates median `ttfb_ms`, `fcp_ms`, `lcp_ms`, `cls`, `tbt_ms`, and wire byte budgets (`js_kb`, `css_kb`, `image_kb`, `font_kb`, third-party hosts, failed subresources). Uses existing local Playwright/Chromium at zero cost; misses cleanly degrade with `DEPENDENCY_MISSING`.
+- `portfolio <urls...>` (or `--urls-file`) sweeps up to 30 sites **sequentially** (never parallel throttled browsers) and ranks worst-first by perf grade, LCP, and HTTP SEO hygiene.
 
 ## Optional Domain Authority (`authority`)
 

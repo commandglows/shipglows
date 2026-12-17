@@ -32,9 +32,12 @@ try {
     $unhardened = Join-Path $tmpRoot 'unhardened'
     $unSite = Join-Path $unhardened 'site'
     [IO.Directory]::CreateDirectory((Join-Path $unSite 'src\pages')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $unSite 'src\components')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $unSite 'src\utils')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $unSite 'public\images')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $unSite 'public\fonts')) | Out-Null
+
+    [IO.File]::WriteAllText((Join-Path $unSite 'src\components\BaseHead.astro'), '<title>Home</title>')
 
     [IO.File]::WriteAllText((Join-Path $unSite 'package.json'), @'
 {
@@ -93,7 +96,10 @@ import "@shipglows/astro-ui/base.css";
         'sitemap-missing',
         'public-raster-images',
         'astro-fonts-api-unused',
-        'prefetch-unconfigured'
+        'prefetch-unconfigured',
+        'trailing-slash-unset',
+        'llms-txt-missing',
+        'seo-head-custom'
     )) {
         Assert-Sg ($codes1 -contains $expected) "Fixture 1 missing expected check '$expected'. Found: $($codes1 -join ', ')"
     }
@@ -138,6 +144,7 @@ import { shipglowsFonts } from "@shipglows/astro-ui/fonts";
 
 export default defineConfig({
   site: "https://hardened.example",
+  trailingSlash: "never",
   ...shipglowsPerfDefaults(),
   fonts: shipglowsFonts({ provider: fontProviders.local() }),
   integrations: [
@@ -158,10 +165,54 @@ init(leanSentryClientConfig({ dsn: "https://example@sentry.io/1", isProd: import
     [IO.File]::WriteAllText((Join-Path $hSite 'src\pages\index.astro'), '<html><body><h1>Hardened</h1></body></html>')
     [IO.File]::WriteAllText((Join-Path $hSite 'public\favicon.png'), 'png')
     [IO.File]::WriteAllText((Join-Path $hSite 'public\apple-touch-icon.png'), 'png')
+    [IO.File]::WriteAllText((Join-Path $hSite 'public\llms.txt'), '# Hardened')
 
     $res2 = Invoke-StackScanChecks $hardened
     Assert-Sg ($res2.astro_sites -eq 1) "Expected 1 Astro site in fixture 2, got $($res2.astro_sites)"
     Assert-Sg ($res2.errors -eq 0 -and $res2.warns -eq 0 -and $res2.infos -eq 0) "Fixture 2 expected zero findings, got: $($res2.checks | ConvertTo-Json -Compress)"
+
+    # Fixture 3: One-call defineShipGlowsSite + @shipglows/astro-seo/head yields zero false positives.
+    $oneCall = Join-Path $tmpRoot 'onecall'
+    $oSite = Join-Path $oneCall 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $oSite 'src\pages')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $oSite 'src\components')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $oSite 'public')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $oSite 'package.json'), @'
+{
+  "name": "onecall-site",
+  "dependencies": {
+    "astro": "^7.4.5",
+    "@sentry/astro": "^10.0.0",
+    "@clerk/astro": "^3.0.0",
+    "@shipglows/astro-perf": "link:../../shipglows-astro-engine/packages/perf",
+    "@shipglows/astro-seo": "link:../../shipglows-astro-engine/packages/seo",
+    "@shipglows/astro-ui": "link:../../shipglows-astro-engine/packages/ui"
+  }
+}
+'@)
+    [IO.File]::WriteAllText((Join-Path $oSite 'vercel.json'), '{"installCommand":"bash tool/run-provide-engines.sh astro-engine . && pnpm install","headers":[{"source":"/_astro/(.*)","headers":[{"key":"Cache-Control","value":"public, max-age=31536000, immutable"}]}]}')
+    [IO.File]::WriteAllText((Join-Path $oSite 'astro.config.mjs'), @'
+import { defineConfig, fontProviders } from "astro/config";
+import sentry from "@sentry/astro";
+import clerk from "@clerk/astro";
+import sitemap from "@astrojs/sitemap";
+import { defineShipGlowsSite, createYoutubeFacadePlugin } from "@shipglows/astro-perf";
+import { shipglowsFonts } from "@shipglows/astro-ui/fonts";
+
+export default defineConfig(defineShipGlowsSite({
+  site: "https://onecall.example",
+  fonts: shipglowsFonts({ provider: fontProviders.local() }),
+  sentry: { integration: sentry },
+  clerk: { integration: clerk },
+  sitemap: { integration: sitemap },
+  markdown: { processor: { plugins: [createYoutubeFacadePlugin()] } },
+}));
+'@)
+    [IO.File]::WriteAllText((Join-Path $oSite 'src\components\BaseHead.astro'), '---\nimport SeoHead from "@shipglows/astro-seo/head/SeoHead.astro";\n---\n<SeoHead title="One" description="Desc" />')
+    [IO.File]::WriteAllText((Join-Path $oSite 'src\pages\llms.txt.ts'), 'export function GET() { return new Response("ok"); }')
+    $res3 = Invoke-StackScanChecks $oneCall
+    Assert-Sg ($res3.astro_sites -eq 1) "Expected 1 Astro site in fixture 3, got $($res3.astro_sites)"
+    Assert-Sg ($res3.errors -eq 0 -and $res3.warns -eq 0 -and $res3.infos -eq 0) "Fixture 3 expected zero findings, got: $($res3.checks | ConvertTo-Json -Compress)"
 
     Write-Host 'Astro perf & SEO stack scan checks: OK'
 } finally {

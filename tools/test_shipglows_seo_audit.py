@@ -479,6 +479,145 @@ class SeoAuditTests(unittest.TestCase):
         self.assertTrue(site_env["ok"])
         self.assertEqual(site_env["data"]["counts"]["audited_pages"], 4)
 
+    def test_perf_and_portfolio_radar_offline_and_contract(self) -> None:
+        mcp_tools = {tool["name"]: tool for tool in format_schema("mcp-tools")}
+        for name in ("shipglows_seo_audit_perf", "shipglows_seo_audit_portfolio"):
+            self.assertIn(name, mcp_tools)
+            self.assertTrue(mcp_tools[name]["annotations"]["readOnlyHint"])
+            self.assertTrue(mcp_tools[name]["annotations"]["idempotentHint"])
+            self.assertTrue(mcp_tools[name]["annotations"]["openWorldHint"])
+
+        def fake_perf_runner(url: str, *, device: str, runs: int, throttle: bool, timeout: float):
+            if url.endswith("/bad-perf"):
+                sample_runs = [
+                    {
+                        "finalUrl": url,
+                        "statusCode": 200,
+                        "ttfbMs": 950,
+                        "fcpMs": 2200,
+                        "lcpMs": 4350,
+                        "lcpElement": "img",
+                        "lcpUrl": f"{self.base_url}/hero.png",
+                        "cls": 0.29,
+                        "tbtMs": 680,
+                        "domContentLoadedMs": 2500,
+                        "loadMs": 4600,
+                        "totalBytes": 1_100_000,
+                        "documentBytes": 42_000,
+                        "jsBytes": 560_000,
+                        "cssBytes": 95_000,
+                        "imageBytes": 620_000,
+                        "fontBytes": 30_000,
+                        "otherBytes": 0,
+                        "requestCount": 18,
+                        "thirdPartyRequestCount": 5,
+                        "thirdPartyHosts": ["fonts.googleapis.com", "youtube.com", "clerk.dev", "sentry.io"],
+                        "failedSubresources": [{"url": f"{self.base_url}/missing.webp", "status": 404, "type": "Image"}],
+                    }
+                    for _ in range(runs)
+                ]
+                return {"ok": True, "mode": "perf", "device": device, "throttled": throttle, "runs": sample_runs}
+
+            # Vary numbers across 3 runs to verify median aggregation
+            lcp_series = [1200, 1450, 3100][:runs]
+            tbt_series = [40, 80, 300][:runs]
+            return {
+                "ok": True,
+                "mode": "perf",
+                "device": device,
+                "throttled": throttle,
+                "runs": [
+                    {
+                        "finalUrl": url,
+                        "statusCode": 200,
+                        "ttfbMs": 120,
+                        "fcpMs": 700,
+                        "lcpMs": lcp_series[idx],
+                        "lcpElement": "img",
+                        "lcpUrl": f"{self.base_url}/hero.webp",
+                        "cls": 0.01,
+                        "tbtMs": tbt_series[idx],
+                        "domContentLoadedMs": 800,
+                        "loadMs": 1500,
+                        "totalBytes": 210_000,
+                        "documentBytes": 25_000,
+                        "jsBytes": 65_000,
+                        "cssBytes": 18_000,
+                        "imageBytes": 90_000,
+                        "fontBytes": 12_000,
+                        "otherBytes": 0,
+                        "requestCount": 6,
+                        "thirdPartyRequestCount": 0,
+                        "thirdPartyHosts": [],
+                        "failedSubresources": [],
+                    }
+                    for idx in range(len(lcp_series))
+                ],
+            }
+
+        # SSRF refusal for perf
+        with self.assertRaises(seo_audit.AuditCliError) as ssrf_ctx:
+            seo_audit.audit_perf("http://127.0.0.1/ssr", allow_local=False, perf_runner=fake_perf_runner)
+        self.assertEqual(ssrf_ctx.exception.code, "REFUSED")
+
+        good_perf = seo_audit.audit_perf(
+            f"{self.base_url}/ssr",
+            runs=3,
+            allow_local=True,
+            perf_runner=fake_perf_runner,
+        )
+        self.assertEqual(good_perf["medians"]["lcp_ms"], 1450)
+        self.assertEqual(good_perf["medians"]["tbt_ms"], 80)
+        self.assertEqual(good_perf["ratings"]["lcp"], "good")
+        self.assertEqual(good_perf["score"]["grade"], "excellent")
+
+        # Envelope dispatch for perf
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with patch("sys.stdout", out_buf), patch("sys.stderr", err_buf):
+            rc = seo_audit.main(
+                ["--envelope", "perf", "--allow-local", "--runs", "1", "--", f"{self.base_url}/bad-perf"],
+                perf_runner=fake_perf_runner,
+            )
+        self.assertEqual(rc, 0, err_buf.getvalue())
+        perf_env = json.loads(out_buf.getvalue())
+        self.assertEqual(validate_envelope(perf_env), [])
+        self.assertEqual(perf_env["command"], "web.seo_audit_perf")
+        self.assertEqual(perf_env["data"]["score"]["grade"], "poor")
+        codes = {i["code"] for i in perf_env["data"]["issues"]}
+        self.assertTrue({"lcp_poor", "cls_poor", "tbt_poor", "js_budget_exceeded", "css_budget_exceeded"}.issubset(codes))
+
+        # Portfolio sweep orders worst-first & survives individual errors
+        def mixed_runner(url: str, *, device: str, runs: int, throttle: bool, timeout: float):
+            if url.endswith("/down"):
+                raise seo_audit.AuditCliError("NETWORK_ERROR", "Connection refused")
+            return fake_perf_runner(url, device=device, runs=runs, throttle=throttle, timeout=timeout)
+
+        port = seo_audit.audit_portfolio(
+            [f"{self.base_url}/ssr", f"{self.base_url}/bad-perf", f"{self.base_url}/down"],
+            runs=1,
+            include_seo=True,
+            allow_local=True,
+            perf_runner=mixed_runner,
+        )
+        self.assertEqual(port["summary"]["total_sites"], 3)
+        self.assertEqual(port["summary"]["error_sites"], 1)
+        self.assertEqual(port["summary"]["ok_sites"], 2)
+        self.assertEqual(port["ranked_sites"][0]["url"], f"{self.base_url}/down")
+        self.assertEqual(port["ranked_sites"][1]["url"], f"{self.base_url}/bad-perf")
+        self.assertEqual(port["ranked_sites"][2]["url"], f"{self.base_url}/ssr")
+
+        # SSRF refusal via MCP contract runner
+        perf_refused, perf_rc = invoke_operation("web.seo_audit_perf", {"url": "http://127.0.0.1/blocked"}, timeout=15.0)
+        self.assertEqual(perf_rc, 1)
+        self.assertEqual(validate_envelope(perf_refused), [])
+        self.assertEqual(perf_refused["error"]["code"], "REFUSED")
+
+        port_refused, port_rc = invoke_operation("web.seo_audit_portfolio", {"urls": ["http://127.0.0.1/blocked"]}, timeout=15.0)
+        self.assertEqual(port_rc, 0)
+        self.assertEqual(validate_envelope(port_refused), [])
+        self.assertEqual(port_refused["data"]["summary"]["error_sites"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

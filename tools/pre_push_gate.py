@@ -435,6 +435,76 @@ def _uses_pnpm(directory: Path, repo_root: Path) -> bool:
         cur = cur.parent
 
 
+def _check_astro_perf_seo_hygiene(
+    directory: Path,
+    rel_dir: str,
+    site_changed: list[str],
+    repo_root: Path,
+) -> list[str]:
+    """Proportional perf/SEO checks restricted to files touched in this push."""
+    errors: list[str] = []
+    prefix = f"{rel_dir}/" if rel_dir and rel_dir != "." else ""
+
+    for changed in site_changed:
+        full_path = repo_root / changed
+        if not full_path.is_file():
+            continue
+        suffix = full_path.suffix.lower()
+        name = full_path.name
+        text = full_path.read_text(encoding="utf-8", errors="replace")
+
+        if suffix in {".astro", ".html", ".css"} and "fonts.googleapis.com" in text:
+            errors.append(
+                f"{changed}: external fonts.googleapis.com reference blocks LCP; self-host fonts via @shipglows/astro-ui/fonts."
+            )
+
+        if suffix in {".astro", ".ts", ".tsx", ".mjs", ".js"} and re.search(
+            r"""['"]@shipglows/astro-engine(?:['"/])""", text
+        ):
+            errors.append(
+                f"{changed}: imports retired @shipglows/astro-engine; switch to the matching @shipglows/astro-<package>."
+            )
+
+        if name.startswith("astro.config."):
+            uses_preset = "defineShipGlowsSite" in text
+            if not uses_preset and "trailingSlash" not in text:
+                print(
+                    f"[pre-push-gate] warning: {changed} lacks explicit trailingSlash policy (or defineShipGlowsSite()).",
+                    file=sys.stderr,
+                )
+            if (
+                not uses_preset
+                and ("@sentry/astro" in text or re.search(r"\bsentry\s*\(", text))
+                and "bundleSizeOptimizations" not in text
+                and "leanSentryOptions" not in text
+            ):
+                print(
+                    f"[pre-push-gate] warning: {changed} configures Sentry without leanSentryOptions()/bundleSizeOptimizations.",
+                    file=sys.stderr,
+                )
+            if not uses_preset and "prefetch" not in text and "shipglowsPerfDefaults" not in text:
+                print(
+                    f"[pre-push-gate] warning: {changed} lacks opt-in prefetch (shipglowsPerfDefaults() / defineShipGlowsSite()).",
+                    file=sys.stderr,
+                )
+
+        if name.startswith("sentry.client.config.") and re.search(
+            r"""import\s+\*\s+as\s+Sentry\s+from\s+['"]@sentry/astro['"]""", text
+        ):
+            print(
+                f"[pre-push-gate] warning: {changed} uses wildcard @sentry/astro import; use named init(leanSentryClientConfig()).",
+                file=sys.stderr,
+            )
+
+        if name == "vercel.json" and "Cache-Control" not in text:
+            print(
+                f"[pre-push-gate] warning: {changed} lacks Cache-Control headers; sync via @shipglows/astro-perf/vercel/sync.",
+                file=sys.stderr,
+            )
+
+    return errors
+
+
 def _check_astro_sites(
     repo_root: Path, changed_files: list[str], runner: CommandRunner
 ) -> list[str]:
@@ -457,6 +527,7 @@ def _check_astro_sites(
         site_changed = [f for f in changed_files if _is_path_under(f, rel_dir)]
         if not site_changed:
             continue
+        errors.extend(_check_astro_perf_seo_hygiene(directory, rel_dir, site_changed, repo_root))
         scripts = pkg.get("scripts") if isinstance(pkg.get("scripts"), dict) else {}
         use_pnpm = _uses_pnpm(directory, repo_root)
         sync_cmd = ["pnpm", "exec", "astro", "sync"] if use_pnpm else ["npx", "astro", "sync"]

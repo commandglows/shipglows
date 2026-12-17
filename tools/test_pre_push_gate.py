@@ -563,6 +563,72 @@ class PrePushGateTests(unittest.TestCase):
             ],
         )
 
+    def test_astro_perf_seo_hygiene_blocks_google_fonts_and_retired_engine_only_when_touched(self) -> None:
+        import contextlib
+        import io
+
+        repo = self.root / "astro_hygiene_repo"
+        _init_git_repo(repo)
+        site = repo / "site"
+        (site / "src" / "pages").mkdir(parents=True)
+        (site / "package.json").write_text(
+            json.dumps({"name": "site", "dependencies": {"astro": "^7.4.7"}}),
+            encoding="utf-8",
+        )
+        (site / "astro.config.mjs").write_text(
+            'import { defineConfig } from "astro/config";\nexport default defineConfig({ site: "https://example.com" });\n',
+            encoding="utf-8",
+        )
+        (site / "src" / "pages" / "index.astro").write_text(
+            '<html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter" /></head><body></body></html>',
+            encoding="utf-8",
+        )
+        (site / "src" / "pages" / "clean.astro").write_text(
+            '---\nimport { x } from "@shipglows/astro-engine/foo";\n---\n<html></html>',
+            encoding="utf-8",
+        )
+
+        # Unrelated changed file must NOT fail on untouched broken pages
+        rc_clean, errs_clean = gate.run_check(
+            repo,
+            explicit_changed_files=["README.md"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc_clean, 0, errs_clean)
+
+        # Touched broken files must fail loudly; touched astro.config triggers non-blocking warnings only
+        err_capture = io.StringIO()
+        with contextlib.redirect_stderr(err_capture):
+            rc_bad, errs_bad = gate.run_check(
+                repo,
+                explicit_changed_files=[
+                    "site/src/pages/index.astro",
+                    "site/src/pages/clean.astro",
+                    "site/astro.config.mjs",
+                ],
+                runner=lambda cmd, cwd: (0, "", ""),
+            )
+        self.assertEqual(rc_bad, 1)
+        joined_errs = "\n".join(errs_bad)
+        self.assertIn("fonts.googleapis.com", joined_errs)
+        self.assertIn("@shipglows/astro-engine", joined_errs)
+        self.assertIn("trailingSlash", err_capture.getvalue())
+
+        # Touching clean astro.config.mjs with defineShipGlowsSite emits zero errors and zero warnings
+        (site / "astro.config.mjs").write_text(
+            'import { defineShipGlowsSite } from "@shipglows/astro-perf";\nexport default defineShipGlowsSite({ site: "https://example.com" });\n',
+            encoding="utf-8",
+        )
+        clean_err = io.StringIO()
+        with contextlib.redirect_stderr(clean_err):
+            rc_ok, errs_ok = gate.run_check(
+                repo,
+                explicit_changed_files=["site/astro.config.mjs"],
+                runner=lambda cmd, cwd: (0, "", ""),
+            )
+        self.assertEqual(rc_ok, 0, errs_ok)
+        self.assertEqual(clean_err.getvalue(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

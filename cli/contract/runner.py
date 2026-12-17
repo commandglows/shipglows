@@ -361,6 +361,33 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
         if domains:
             cli_args.append("--")
             cli_args.extend(str(d) for d in domains)
+    elif op == "web.seo_audit_perf":
+        if "device" in args:
+            cli_args.extend(["--device", args["device"]])
+        if "runs" in args:
+            cli_args.extend(["--runs", str(args["runs"])])
+        if args.get("throttle") is False:
+            cli_args.append("--no-throttle")
+        if args.get("allow_local"):
+            cli_args.append("--allow-local")
+        if "timeout" in args:
+            cli_args.extend(["--timeout", str(args["timeout"])])
+        cli_args.extend(["--", args["url"]])
+    elif op == "web.seo_audit_portfolio":
+        if "device" in args:
+            cli_args.extend(["--device", args["device"]])
+        if "runs" in args:
+            cli_args.extend(["--runs", str(args["runs"])])
+        if args.get("throttle") is False:
+            cli_args.append("--no-throttle")
+        if args.get("include_seo") is False:
+            cli_args.append("--skip-seo")
+        if args.get("allow_local"):
+            cli_args.append("--allow-local")
+        if "timeout" in args:
+            cli_args.extend(["--timeout", str(args["timeout"])])
+        cli_args.append("--")
+        cli_args.extend(str(u) for u in args["urls"])
     return cli_args, None
 
 

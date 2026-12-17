@@ -133,7 +133,7 @@ Rules:
 - Set `output` explicitly in every config even when it matches the default (`'static'`). A missing `output` is not a decision record.
 - Declare `compressHTML` deliberately. Astro 7 changed the default to `'jsx'`. Inline-element spacing can change; treat any text-spacing change as visual regression.
 - Use `redirects` in config for permanent path moves (observed pattern in `shipglows_app/site`: 301 entries for retired pricing and skill names). Each redirect entry must trace to a real moved URL. Do not use redirects to hide broken links.
-- Keep integrations minimal and reuse `shipglows-astro-engine` instead of per-site boilerplate: `@shipglows/astro-perf` (`shipglowsPerfDefaults`, `leanSentryOptions` + named `init` in `sentry.client.config.*`, `shipglowsVercelHeaders`, YouTube click-to-play facade), `@shipglows/astro-seo/sitemap` (`shipglowsSitemapFinalize`), `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`), and `@astrojs/sitemap`. Add `@astrojs/vercel` only when on-demand rendering or Vercel adapter features are required. Run `shipglows stack scan -ProjectPath <p> -Checks` to catch missing baseline hardening early.
+- Keep integrations minimal and reuse `shipglows-astro-engine` instead of per-site boilerplate: `@shipglows/astro-perf` (`defineShipGlowsSite()` one-call config builder merging `output: 'static'`, `trailingSlash`, `shipglowsPerfDefaults`, `leanSentryOptions`, `deferredClerk`, sitemap finalize, and `shipglowsVercelHeadersGate`), `@shipglows/astro-perf/vercel` (`shipglowsVercelHeaders`, `syncVercelJsonFile` / CLI `@shipglows/astro-perf/vercel/sync` preserving custom CSP/non-managed headers), `@shipglows/astro-seo/sitemap` (`shipglowsSitemapFinalize`), `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`, `auditContentGraph`, `shipglowsBuildGate`), and `@astrojs/sitemap`. Add `@astrojs/vercel` only when on-demand rendering or Vercel adapter features are required. Run `shipglows stack scan -ProjectPath <p> -Checks` to catch missing baseline hardening early.
 - Set `vite.build.cssTarget` explicitly (handled by `shipglowsPerfDefaults()` via `ASTRO7_CSS_TARGET`) because Astro 7 / Vite 8 minifies CSS with Lightning CSS targeting `esnext` by default.
 - A custom integration that injects preview, studio or debug UI must be excluded from production output by a verifiable rule. `shipglows_app/site` pairs its studio integration with a production-exclusion assertion in its build script; that assertion runs only when the operator asks for a build.
 - Sitemap filters must exclude `noindex` pages, draft and preview routes, tag listings that are intentionally thin, and placeholder pages. Observed `contentglows/site` pattern: a `NOINDEX_PATHS` set kept in sync with page-level `noindex`. Adopt the same pattern: one list, one owner, a comment naming the pages.
@@ -239,7 +239,7 @@ Images (contract: `web-image-performance-contract.md`):
 Fonts (contract: `web-typography-contract.md`):
 
 - Prefer Astro 7's native `fonts` API (`@shipglows/astro-ui/fonts` `shipglowsFonts({ provider: fontProviders.local() })` + `<Font />`) for self-hosted WOFF2 with automatic `_astro/fonts` immutable caching and `optimizedFallbacks` anti-CLS metrics; keep `@shipglows/astro-ui/fonts.css` / `base.css` or pinned `@fontsource-variable/*` only where sites have not migrated.
-- Declare `font-display` deliberately. Preload only the proven critical face. Metric-compatible fallback is required when a swap would shift layout.
+- Declare `font-display` deliberately. Preload only when justified by the page's LCP profile: use `@shipglows/astro-seo/head` (`lcpProfile: "hero-image"` suppresses font preloads so fonts never compete with the mobile hero image for bandwidth; pass `lcpProfile: "text"` on text-first pages). Metric-compatible fallback is required when a swap would shift layout.
 - No runtime `fonts.googleapis.com` request unless privacy/consent review accepted it and CSP allows it.
 
 ## Data: Convex At Build Time Versus Runtime
@@ -280,7 +280,7 @@ Fonts (contract: `web-typography-contract.md`):
 Discovery audits, remediation, GSC evidence and indexation decisions belong to `skills/406-sg-seo/SKILL.md`. Astro-side hooks this playbook owns:
 
 - Canonical URLs derive from `site` plus the trailing-slash policy in one place.
-- Each indexable page sets its title, description, canonical, hreflang peers and social metadata from one shared head component fed by canonical fields.
+- Each indexable page sets its title, description, canonical, hreflang peers (dropping `x-default` automatically when solo locale), RSS, social metadata, and safe serialized JSON-LD from `@shipglows/astro-seo/head` (`<SeoHead />`) + `@shipglows/astro-seo/schema` instead of per-site head boilerplate; generate `robots.txt` and `llms.txt` via `@shipglows/astro-seo/site-files`.
 - Each noindex page is also excluded from the sitemap. The sitemap filter and the page-level `noindex` come from the same list.
 - Structured data is generated from visible canonical fields only. Author and organization identity follow `public-author-and-social-identity-contract.md`.
 - Redirects are config-level 301s with a traced reason. Retired URLs with no successor return a deliberate gone or not-found response, not a generic home redirect.

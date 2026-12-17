@@ -104,7 +104,7 @@ Label every claim as `static` (code reading), `dev-session` (diagnostic only), `
 
 - **Flutter**: measurements come from the managed profile session: `s start -ProjectPath <p> -FlutterDevice <device> -FlutterMode profile` (the registry records `flutterMode: profile`; `s reload` is refused because Flutter supports neither hot reload nor hot restart in profile, `s restart … -FlutterMode profile` rebuilds; `s stop` is unchanged). Profile compiles like release (AOT, no asserts) while keeping the VM service and DevTools attached, so jank, raster, memory and timeline figures are representative. Take the DevTools and VM service URIs from `s status -ProjectPath <p>` (`VM service` / `DevTools` lines; `vmServiceUri`, `devToolsUri`, `dtdUri` with `-Json`), never from the launch logs, and keep them out of reports since they embed the VM service auth code. Debug-mode figures are never performance evidence, release has no attached tooling, and a hand-run `flutter run --profile` or `flutter drive --profile` outside the managed surface is not an accepted measurement path. Prefer a floor device (low-end Android via the provisioned emulator only for relative comparisons; a physical device for absolute frame budgets). Budget: ≤16 ms per frame at 60 Hz, ≤8 ms at 120 Hz, on BOTH the UI and the raster thread. "Track widget rebuilds" runs in debug and is a diagnostic for rebuild counts, not timing evidence.
 - **Flutter Web download size, Astro production output, Tauri release startup/binary size**: each requires a build. Builds run only on explicit operator request; otherwise report these items as `static` readiness with the exact command the operator can approve. Hosted Vercel previews are the preferred real-measurement surface for Flutter Web and Astro (Lighthouse/PageSpeed or Vercel Speed Insights on the hosted URL).
-- **Astro dev server** serves unbundled Vite modules: never use it for CWV, weight or TTFB figures.
+- **Astro dev server** serves unbundled Vite modules: never use it for CWV, weight or TTFB figures. Use `shipglows-seo-audit perf <url> --runs 3` (or `portfolio <urls...>`) against the built local preview (`--allow-local`) or hosted URL for free local Chromium mobile-throttled CWV and transfer byte medians.
 - **Tauri dev session** runs a debug Rust host and the Vite dev server: valid for IPC call counts and interaction diagnostics, never for startup time, CPU cost of Rust code or binary size.
 - **Static O(n²) accumulator copies**: `tools/code_antipattern_probe.py` (`skills/references/code-antipattern-audit-playbook.md`) provides read-only `static` detection of `quadratic_accumulators` inside hot reducers and loops (TS/JS `.reduce`/`.reduceRight`, Dart `.fold`, Python loops) without installing scanners; treat hits as `static` until measured in a workload or profile session.
 - **Service-level quality gates & pinned multi-run medians**: load `$SHIPGLOWS_ROOT/skills/references/sla-slo-sli-quality-gates.md` whenever defining or gating latency, load, error-rate, or reliability thresholds. Pin baselines with explicit surface, device/hardware, network, and build mode, prove regressions/improvements using the **median of >=3 comparable runs** (reject single noisy runs), gate on `p95`/`p99` tail latency + error rate + saturation ceiling (never mean alone), distinguish internal SLO warnings (technical task) from declared SLA breaches (release block or approved remediation), and never invent undeclared contractual SLAs.
@@ -310,12 +310,12 @@ Run `shipglows stack scan -ProjectPath <p> -Checks` first to surface shared base
 - [ ] Each `client:*` directive is the laziest that works (`client:visible`/`client:idle`/`client:media` before `client:load`); no `client:only` without reason
 - [ ] Islands use the lightest option: inline `<script>` or a small Vue/vanilla component; no UI framework added for a single toggle
 - [ ] No duplicate island frameworks on the same page
-- [ ] Sentry uses `leanSentryOptions()` + named `init` via `leanSentryClientConfig()` (`@shipglows/astro-perf/sentry`); Clerk uses `deferredClerk()` + `createSelectiveClerkMiddleware()` (`@shipglows/astro-perf/clerk`) so public pages skip auth/tracing bloat
+- [ ] Sites wire `@shipglows/astro-perf/site` (`defineShipGlowsSite()`) or `shipglowsPerfDefaults()`; Sentry uses `leanSentryOptions()` + named `init` via `leanSentryClientConfig()` (`@shipglows/astro-perf/sentry`); Clerk uses `deferredClerk()` + `createSelectiveClerkMiddleware()` (`@shipglows/astro-perf/clerk`) so public pages skip auth/tracing bloat
 
 #### 2.2 Rendering mode, caching, and delivery
 - [ ] Pages prerendered (`output: 'static'` or `export const prerender = true`); on-demand rendering only with a stated reason
 - [ ] On-demand pages on Vercel use Astro 7 Route Caching (`cache` + `cacheVercel()` + `routeRules`, with `Astro.cache.set(false)` for personalized routes), `isr`, or Server Islands (`server:defer`)
-- [ ] `vercel.json` declares `shipglowsVercelHeaders()` (`/_astro/`, `/fonts/`, `/images/`, security headers); HTML revalidated
+- [ ] `vercel.json` declares and stays synced with `shipglowsVercelHeaders()` (`@shipglows/astro-perf/vercel/sync` or `shipglowsVercelHeadersGate()`) for `/_astro/`, `/fonts/`, `/images/`, and security headers; HTML revalidated
 - [ ] Built-in `prefetch` configured via `shipglowsPerfDefaults()` (`hover` opt-in, data-saver aware; not prefetching every link on large pages)
 - [ ] View Transitions / `<ClientRouter />` only when the navigation benefit outweighs its client-side cost
 
@@ -329,17 +329,17 @@ Run `shipglows stack scan -ProjectPath <p> -Checks` first to surface shared base
 - [ ] Analytics, consent, and embeds loaded `async`/`defer` or after interaction; none synchronous in `<head>`
 - [ ] Third-party embeds (YouTube via `@shipglows/astro-perf/youtube` Sätteri/remark facade, maps, social) load only on interaction
 - [ ] CSS scoped per component; global CSS minimal; `vite.build.cssTarget` set (`ASTRO7_CSS_TARGET`) for Vite 8 Lightning CSS; unused utility classes purged
-- [ ] Built static output passes `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`) and `shipglowsSitemapFinalize`
+- [ ] Built static output passes `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`, broken internal links, JS/CSS/image budgets, `auditContentGraph` orphans/dead-ends, `shipglowsBuildGate`) and `shipglowsSitemapFinalize`
 
 #### 2.5 Core Web Vitals readiness
-- [ ] **LCP**: LCP element present in the initial HTML, not injected by JS; no render-blocking CSS/JS ahead of it
+- [ ] **LCP**: LCP element present in the initial HTML, not injected by JS; no render-blocking CSS/JS ahead of it; suppress font preloads on `hero-image` pages (`<SeoHead lcpProfile="hero-image" />`) so fonts never steal mobile LCP image bandwidth
 - [ ] **CLS**: images/video/embeds have dimensions; no content injected above the fold after load; font swap metric-matched
 - [ ] **INP**: island event handlers short (<50 ms tasks); heavy work deferred or chunked; input debounced
 - [ ] **TTFB**: static pages served from the Vercel edge; on-demand pages avoid data waterfalls
 
 #### 2.6 Budgets
 - [ ] Per-page budgets declared (client JS, total transfer, LCP target ≤2.5 s, CLS ≤0.1, INP ≤200 ms on the hosted surface)
-- [ ] Budgets checked on a hosted preview (PageSpeed/Lighthouse or Vercel Speed Insights), mobile profile first
+- [ ] Budgets checked via `shipglows-seo-audit perf <url> --runs 3` (median of >=3 mobile-throttled runs) or PageSpeed/Vercel Speed Insights, mobile profile first
 
 ---
 

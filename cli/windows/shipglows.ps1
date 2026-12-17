@@ -486,13 +486,15 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         }
     }
 
-    if (($astroConfig -match '@sentry/astro' -or $depNames -contains '@sentry/astro') -and $astroConfig -match '\bsentry\s*\(' -and $astroConfig -notmatch 'bundleSizeOptimizations|leanSentryOptions') {
+    $usesDefineSite = $astroConfig -match '\bdefineShipGlowsSite\s*\('
+
+    if (-not $usesDefineSite -and ($astroConfig -match '@sentry/astro' -or $depNames -contains '@sentry/astro') -and $astroConfig -match '\bsentry\s*\(' -and $astroConfig -notmatch 'bundleSizeOptimizations|leanSentryOptions') {
         & $add 'warn' 'sentry-unoptimized' $astroConfigName '@shipglows/astro-perf' 'Sentry Astro integration lacks bundleSizeOptimizations; pass leanSentryOptions() from @shipglows/astro-perf/sentry'
     }
     if ($sentryClientText -and $sentryClientText -match 'import\s*\*\s*as\s+Sentry\s+from\s+[''"]@sentry/astro[''"]') {
         & $add 'warn' 'sentry-namespace-import' $sentryClientRel '@shipglows/astro-perf' 'wildcard Sentry import blocks tree-shaking; use named init() with leanSentryClientConfig() from @shipglows/astro-perf/sentry'
     }
-    if (($depNames -contains '@clerk/astro') -and $astroConfig -notmatch 'deferredClerk\s*\(' -and $astroConfig -match '(?<![A-Za-z0-9_])clerk\s*\(') {
+    if (-not $usesDefineSite -and ($depNames -contains '@clerk/astro') -and $astroConfig -notmatch 'deferredClerk\s*\(' -and $astroConfig -match '(?<![A-Za-z0-9_])clerk\s*\(') {
         & $add 'warn' 'clerk-eager-on-public-pages' $astroConfigName '@shipglows/astro-perf' 'eager clerk() loads ~140 KB client JS on public pages; wrap with deferredClerk() from @shipglows/astro-perf/clerk'
     }
 
@@ -535,19 +537,46 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     }
 
     if ($vercelConfig -notmatch 'Cache-Control') {
-        & $add 'warn' 'vercel-cache-headers-missing' 'vercel.json' '@shipglows/astro-perf' 'missing Cache-Control headers for static assets/fonts; generate headers via shipglowsVercelHeaders()'
+        & $add 'warn' 'vercel-cache-headers-missing' 'vercel.json' '@shipglows/astro-perf' 'missing Cache-Control headers for static assets/fonts; sync via shipglowsVercelHeaders() / @shipglows/astro-perf/vercel/sync'
+    }
+
+    if (-not $usesDefineSite -and $astroConfig -and $astroConfig -notmatch '\btrailingSlash\b') {
+        & $add 'warn' 'trailing-slash-unset' $astroConfigName '@shipglows/astro-perf' 'trailingSlash is unset in astro.config; set trailingSlash explicitly (e.g. "never") or use defineShipGlowsSite()'
     }
 
     $pagesDir = Join-Path $src 'pages'
     $hasSitemapEndpoint = $false
+    $hasLlmsEndpoint = $false
     if (Test-Path -LiteralPath $pagesDir -PathType Container) {
         $hasSitemapEndpoint = @(Get-ChildItem -LiteralPath $pagesDir -Recurse -File -Force -Filter 'sitemap*.*' -ErrorAction SilentlyContinue).Count -gt 0
+        $hasLlmsEndpoint = @(Get-ChildItem -LiteralPath $pagesDir -Recurse -File -Force -Filter 'llms.txt*' -ErrorAction SilentlyContinue).Count -gt 0
     }
-    if ($astroConfig -notmatch '@astrojs/sitemap|\bsitemap\s*\(' -and -not $hasSitemapEndpoint) {
+    if (-not ($usesDefineSite -and $astroConfig -match '\bsitemap\s*:') -and $astroConfig -notmatch '@astrojs/sitemap|\bsitemap\s*\(' -and -not $hasSitemapEndpoint) {
         & $add 'warn' 'sitemap-missing' $astroConfigName '@shipglows/astro-seo' 'no @astrojs/sitemap integration or sitemap endpoint found'
     }
 
     $publicDir = Join-Path $root 'public'
+    $hasLlmsStatic = Test-Path -LiteralPath (Join-Path $publicDir 'llms.txt') -PathType Leaf
+    if (-not $hasLlmsStatic -and -not $hasLlmsEndpoint) {
+        & $add 'info' 'llms-txt-missing' 'public/llms.txt' '@shipglows/astro-seo' 'no /llms.txt found (static or src/pages/llms.txt.*); generate via buildLlmsTxt() from @shipglows/astro-seo/site-files'
+    }
+
+    $usesSeoHeadPkg = $false
+    $customHeadRel = ''
+    foreach ($file in $sourceFiles) {
+        $text = Read-SgStackFileText $file
+        if ($text -match '@shipglows/astro-seo/head') {
+            $usesSeoHeadPkg = $true
+        }
+        $relFile = Get-SgStackRelative -Root $root -Path $file
+        if (-not $customHeadRel -and $relFile -match '(?:^|/)((?:BaseHead|SeoHead|SEO)\.astro)$' -and $text -notmatch '@shipglows/astro-seo/head') {
+            $customHeadRel = $relFile
+        }
+    }
+    if (-not $usesSeoHeadPkg -and $customHeadRel) {
+        & $add 'info' 'seo-head-custom' $customHeadRel '@shipglows/astro-seo' 'site maintains a custom SEO <head> component; consider @shipglows/astro-seo/head (<SeoHead />)'
+    }
+
     $publicRasterCount = 0
     if (Test-Path -LiteralPath $publicDir -PathType Container) {
         foreach ($imgFile in @(Get-ChildItem -LiteralPath $publicDir -Recurse -File -Force -Include '*.png', '*.jpg', '*.jpeg', '*.gif', '*.webp' -ErrorAction SilentlyContinue)) {
@@ -576,8 +605,8 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         & $add 'info' 'astro-fonts-api-unused' $astroConfigName '@shipglows/astro-ui' 'fonts are loaded manually via CSS or public/fonts; consider Astro 7 native fonts API with @shipglows/astro-ui/fonts'
     }
 
-    if ($astroConfig -notmatch '\bprefetch\b|shipglowsPerfDefaults') {
-        & $add 'info' 'prefetch-unconfigured' $astroConfigName '@shipglows/astro-perf' 'prefetch is unconfigured; enable opt-in hover prefetch via shipglowsPerfDefaults()'
+    if (-not $usesDefineSite -and $astroConfig -notmatch '\bprefetch\b|shipglowsPerfDefaults') {
+        & $add 'info' 'prefetch-unconfigured' $astroConfigName '@shipglows/astro-perf' 'prefetch is unconfigured; enable opt-in hover prefetch via shipglowsPerfDefaults() or defineShipGlowsSite()'
     }
 
     return ,$findings
