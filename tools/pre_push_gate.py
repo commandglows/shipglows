@@ -701,9 +701,16 @@ def _check_security_on_changed_files(
     if not changed_files:
         return []
 
+    base_ref, head_ref = _resolve_security_diff_range(repo_root, ref_lines)
     errors: list[str] = []
     for rel in changed_files:
         if pre_commit_sec.is_sensitive_filename(rel):
+            if head_ref is not None:
+                rc, _, _ = _run_git(repo_root, ["cat-file", "-e", f"{head_ref}:{rel}"])
+                if rc != 0:
+                    continue
+            elif not (repo_root / rel).exists():
+                continue
             errors.append(
                 f"[security] tracked sensitive file in push: {rel} — "
                 "remove from Git history/commit or move to Doppler/SOPS."
@@ -713,7 +720,6 @@ def _check_security_on_changed_files(
     if not scannable:
         return errors
 
-    base_ref, head_ref = _resolve_security_diff_range(repo_root, ref_lines)
     for rel in scannable:
         if head_ref is not None:
             cur_text = sec_probe._git_show_text(repo_root, head_ref, rel)

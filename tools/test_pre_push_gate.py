@@ -452,6 +452,29 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc, 0, errs)
         self.assertNotEqual(base_sha, fixed_sha)
 
+    def test_security_gate_allows_untracking_deleted_env_file(self) -> None:
+        bare = self._make_bare("untrack-env")
+        repo = self.root / "untrack_env_repo"
+        _init_git_repo(repo, with_origin=True, bare_remote=bare)
+
+        (repo / ".env").write_text("API_KEY=old\n", encoding="utf-8")
+        _git(repo, "add", ".env")
+        _git(repo, "commit", "-m", "legacy tracked env")
+        _git(repo, "push", "origin", "main")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        _git(repo, "rm", "--cached", ".env")
+        (repo / ".env").unlink()
+        _git(repo, "commit", "-m", "untrack env file")
+        new_sha = _git(repo, "rev-parse", "HEAD")
+
+        rc, errs = gate.run_check(
+            repo,
+            ref_lines=[("refs/heads/main", new_sha, "refs/heads/main", base_sha)],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc, 0, errs)
+
     def test_flutter_large_file_list_avoids_windows_cmdline_overflow(self) -> None:
         repo = self.root / "big_flutter_repo"
         _init_git_repo(repo)
