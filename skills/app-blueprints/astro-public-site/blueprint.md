@@ -27,6 +27,7 @@ stack:
   markdown: satteri
   fonts: astro-7-native-local
   images: astro-assets-constrained
+  analytics: astro-analytics-cnil-exempt
   auth: clerk-deferred-optional
   monitoring: sentry-deferred-optional
 
@@ -57,6 +58,7 @@ Surfaces typiques :
 | SEO & garde-fous | `@shipglows/astro-seo` (`<SeoHead />`, `schema`, `site-files`, `breadcrumbs`, `legal`, `bio`, `sitemap`, `verify`) |
 | Polices & UI partagée | `@shipglows/astro-ui` (`shipglowsFonts`, `<ShipGlowsFonts />`, `theme`, `icons`, `base.css`) |
 | Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, `defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`, wikilinks, graphe), `@shipglows/astro-i18n` |
+| Mesure d’audience | `@shipglows/astro-analytics` (`<Analytics />`, `<AnalyticsPrivacyNotice />`, `<AnalyticsOptOut />`, `data-sg-checkout`, `shipglowsAnalyticsGate`) — exemptée CNIL, sans cookie |
 | Interactivité | HTML/CSS natif -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
 | Monitoring (optionnel) | `@sentry/astro` via `leanSentryOptions()` + `deferSentryClient()` (erreurs uniquement, hors chemin critique) |
 | Auth (optionnelle) | `@clerk/astro` via `deferredClerk()` + `createSelectiveClerkMiddleware()` |
@@ -96,6 +98,7 @@ import { defineShipGlowsSite, createYoutubeFacadePlugin } from "@shipglows/astro
 import { shipglowsFonts } from "@shipglows/astro-ui/fonts";
 import { shipglowsSitemapFinalize } from "@shipglows/astro-seo/sitemap";
 import { shipglowsBuildGate } from "@shipglows/astro-seo/verify";
+import { shipglowsAnalyticsGate } from "@shipglows/astro-analytics/verify";
 import { createContentModel, createWikilinkPlugin, loadRedirects } from "@shipglows/astro-content/model";
 import { shipglowsContent } from "@shipglows/astro-content/integration";
 
@@ -122,6 +125,7 @@ export default defineConfig(
     integrations: [
       shipglowsContent({ loadModel }),
       shipglowsBuildGate({ site, requireRobotsTxt: true, requireLlmsTxt: true }),
+      shipglowsAnalyticsGate(),
     ],
   }),
 );
@@ -133,6 +137,7 @@ export default defineConfig(
 ---
 import SeoHead from "@shipglows/astro-seo/head/SeoHead.astro";
 import ShipGlowsFonts from "@shipglows/astro-ui/fonts/ShipGlowsFonts.astro";
+import Analytics from "@shipglows/astro-analytics/Analytics.astro";
 
 interface Props {
   title: string;
@@ -159,6 +164,7 @@ const { title, description, lcpProfile = "hero-image", noindex = false } = Astro
   <body>
     <a href="#main-content" class="sr-only">Aller au contenu</a>
     <main id="main-content"><slot /></main>
+    <Analytics pageType="page" />
   </body>
 </html>
 ```
@@ -206,5 +212,6 @@ deferSentryClient({
   1. `shipglows stack scan -ProjectPath <repo> -Checks` -> `0` erreur, `0` alerte non justifiée.
   2. `astro check` + build local vérifié par `shipglowsBuildGate` (puis suppression immédiate de `dist/` / `.vercel/output/`).
   3. `shipglows-content-audit site <repo>` (audit local déterministe du graphe de wikilinks, orphelins, impasses, hubs, traductions, fraîcheur et longueur ; `portfolio` pour comparer tout le parc).
-  4. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
-  5. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).
+  4. `shipglows-analytics-audit site <repo>` (conformité CNIL, absence de `onthe.io` / `/a/s.js`, bouton d’opposition, compatibilité CSP `https://api.contentglows.com` ; `portfolio` pour comparer tout le parc).
+  5. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
+  6. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).

@@ -666,6 +666,78 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         & $add 'info' 'hero-animation-blocks-lcp' $firstHeroAnimFile '@shipglows/astro-perf' "opacity-0 entrance animation or data-reveal in $heroAnimHits hero/landing file(s) may delay mobile LCP"
     }
 
+    # Audience measurement & CNIL compliance checks (@shipglows/astro-analytics).
+    $usesSgAnalytics = $false
+    $hasSgOptOut = $false
+    $hasVercelAnalyticsDep = ($depNames -contains '@vercel/analytics')
+    $hasVercelAnalyticsUse = $false
+    $ontheIoFile = ''
+    $legacySjsFile = ''
+    foreach ($file in $sourceFiles) {
+        $relFile = Get-SgStackRelative -Root $root -Path $file
+        if ($relFile -match '(?i)(?:^|/)(?:tests|__tests__)/|\.(?:test|spec)\.[a-z0-9]+$') { continue }
+        $text = Read-SgStackFileText $file
+        if ($text -match '@shipglows/astro-analytics|initAnalytics\(|data-sg-analytics') { $usesSgAnalytics = $true }
+        if ($text -match 'AnalyticsOptOut|AnalyticsPrivacyNotice|data-sg-analytics-optout') { $hasSgOptOut = $true }
+        if ($text -match '@vercel/analytics|/_vercel/insights|va\.vercel-scripts\.com') { $hasVercelAnalyticsUse = $true }
+        if (-not $ontheIoFile -and $text -match '(?i)cdn\.onthe\.io|onthe\.io/io\.js|tt\.onthe\.io') { $ontheIoFile = $relFile }
+        if (-not $legacySjsFile -and $text -match '(?i)/a/s\.js\b') { $legacySjsFile = $relFile }
+    }
+    if ($ontheIoFile) {
+        & $add 'error' 'analytics-third-party-tracker' $ontheIoFile '@shipglows/astro-analytics' 'non-exempt third-party tracker onthe.io active; replace with @shipglows/astro-analytics'
+    }
+    if ($legacySjsFile) {
+        & $add 'warn' 'analytics-legacy-script' $legacySjsFile '@shipglows/astro-analytics' 'legacy /a/s.js script active; migrate to @shipglows/astro-analytics (<Analytics />)'
+    }
+    if ($usesSgAnalytics -and -not $hasSgOptOut) {
+        & $add 'error' 'analytics-optout-missing' 'src/' '@shipglows/astro-analytics' 'CNIL analytics active without <AnalyticsOptOut /> or <AnalyticsPrivacyNotice />'
+    }
+    if (($hasVercelAnalyticsDep -or $hasVercelAnalyticsUse) -and ($usesSgAnalytics -or $ontheIoFile -or -not $hasSgOptOut)) {
+        & $add 'warn' 'analytics-vercel-duplicate' 'package.json' '@shipglows/astro-analytics' '@vercel/analytics duplicates or bypasses CNIL consent-exempt measurement'
+    }
+    if ($vercelConfig) {
+        if ($vercelConfig -match '(?i)onthe\.io') {
+            & $add 'warn' 'analytics-csp-legacy-tracker' 'vercel.json' '@shipglows/astro-analytics' 'vercel.json still references onthe.io in headers/CSP'
+        }
+        if ($usesSgAnalytics) {
+            try {
+                $parsedVercel = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
+                $cspBlocked = $false
+                foreach ($rule in @($parsedVercel.headers)) {
+                    foreach ($hdr in @($rule.headers)) {
+                        if ($hdr.key -and $hdr.key.ToLowerInvariant() -eq 'content-security-policy' -and $hdr.value) {
+                            $dirMap = @{}
+                            foreach ($part in ($hdr.value -split ';')) {
+                                $tokens = @($part.Trim() -split '\s+' | Where-Object { $_ })
+                                if ($tokens.Count -gt 0) {
+                                    $dirMap[$tokens[0].ToLowerInvariant()] = @($tokens | Select-Object -Skip 1)
+                                }
+                            }
+                            $eff = if ($dirMap.ContainsKey('connect-src')) { $dirMap['connect-src'] } elseif ($dirMap.ContainsKey('default-src')) { $dirMap['default-src'] } else { $null }
+                            if ($null -ne $eff) {
+                                $allowsCg = $false
+                                foreach ($tok in $eff) {
+                                    $tl = $tok.ToLowerInvariant()
+                                    if ($tl -eq '*' -or $tl -eq 'https:' -or $tl -match '^(?:https://)?(?:api|\*)\.contentglows\.com(?:/|$)') {
+                                        $allowsCg = $true
+                                        break
+                                    }
+                                }
+                                if (-not $allowsCg) { $cspBlocked = $true }
+                            }
+                        }
+                    }
+                }
+                if ($cspBlocked) {
+                    & $add 'warn' 'analytics-csp-blocked' 'vercel.json' '@shipglows/astro-analytics' 'restrictive CSP in vercel.json does not allow https://api.contentglows.com in connect-src'
+                }
+            } catch { }
+        }
+    }
+    if (($depNames -notcontains '@shipglows/astro-analytics') -and -not $usesSgAnalytics) {
+        & $add 'info' 'astro-analytics-not-adopted' 'package.json' '@shipglows/astro-analytics' 'site does not adopt @shipglows/astro-analytics CNIL consent-exempt measurement'
+    }
+
     return ,$findings
 }
 

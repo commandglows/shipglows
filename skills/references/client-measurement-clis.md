@@ -19,6 +19,7 @@ linked_systems:
   - cli/shipglows-gsc.sh
   - cli/shipglows-seo-audit.sh
   - cli/shipglows-content-audit.sh
+  - cli/shipglows-analytics-audit.sh
   - tools/shipglows_openpagerank.py
   - shipglows_data/technical/google-search-console-cli.md
   - shipglows_data/technical/seo-aeo-audit-cli.md
@@ -64,6 +65,17 @@ When the operator asks for Google Search Console data, GSC metrics, Search Analy
 
 Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio [paths...] --workspace <dir>`) that audits editorial graph health (wikilinks, orphans, dead ends, isolated pages, broken/draft-waiting links), locale parity (`empty_locales`, `missing_translations`), hubs, freshness, and length directly from repository files.
 
+## Deterministic Audience & CNIL Compliance Audit
+
+| Item | Value |
+| --- | --- |
+| Owner | `406-sg-seo` / public `sg-seo` |
+| Launcher | `$SHIPGLOWS_ROOT/cli/shipglows-analytics-audit.sh` (installed alias: `shipglows-analytics-audit`) |
+| Implementation | `tools/shipglows_analytics_audit.py` |
+| Package | `@shipglows/astro-analytics` (`shipglows-astro-engine`) |
+
+Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio [paths...] --workspace <dir>`) that checks CNIL consent-exempt analytics adoption (`<Analytics />`, `<AnalyticsOptOut />`, `<AnalyticsPrivacyNotice />`, `data-sg-checkout`, `shipglowsAnalyticsGate`), detects non-exempt third-party trackers (`onthe.io`, GA, Meta…) and legacy `/a/s.js`, checks duplicate `@vercel/analytics`, verifies `vercel.json` CSP compatibility with `https://api.contentglows.com`, and flags privacy-policy contradictions.
+
 ## Google Search Console
 
 | Item | Value |
@@ -80,6 +92,7 @@ Never substitute SerpApi (`shipglows-serp`) or Parallel search for verified-prop
 
 - `shipglows-seo-audit`: deterministic free technical SEO, AEO, and mobile perf audit (`page`, bounded `site` sitemap sweeps up to 100 URLs, `perf` mobile CWV + wire weights, and sequential `portfolio` radar up to 30 URLs, zero paid APIs). Optional `shipglows-seo-audit authority` (`OPENPAGERANK_API_KEY`, 30k domains/mo free tier with monthly cache and single-IPv4 lock) enriches competitor and outreach domain qualification without altering `page`/`site` zero-key defaults or replacing verified GSC data.
 - `shipglows-content-audit`: local, zero-key, read-only, 100% Python stdlib content-tree audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first), zero network access.
+- `shipglows-analytics-audit`: local, zero-key, read-only, 100% Python stdlib audience measurement & CNIL compliance audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first), zero network access.
 - `shipglows-serp`: one-shot localized Google SERP snapshot (SerpApi), not GSC.
 - `shipglows-search` / `shipglows-fetch`: web discovery and page reading with provider fallback, not GSC performance.
 - Third-party SaaS connectors (e.g., SEOcrawl MCP): strictly optional when already connected by the operator; never required for audits and never substituted for verified GSC data.

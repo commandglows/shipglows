@@ -502,6 +502,25 @@ def _check_astro_perf_seo_hygiene(
                 file=sys.stderr,
             )
 
+        is_test_file = bool(
+            re.search(r"(?:^|/)(?:tests|__tests__)/|\.(?:test|spec)\.[a-z0-9]+$", changed, re.I)
+        )
+        if not is_test_file:
+            if suffix in {".astro", ".html", ".ts", ".tsx", ".mjs", ".js"}:
+                if re.search(r"cdn\.onthe\.io|onthe\.io/io\.js|tt\.onthe\.io", text, re.I):
+                    errors.append(
+                        f"{changed}: non-exempt third-party tracker onthe.io detected; migrate to @shipglows/astro-analytics."
+                    )
+                if re.search(r"/a/s\.js\b", text, re.I):
+                    errors.append(
+                        f"{changed}: legacy /a/s.js script detected; migrate to @shipglows/astro-analytics (<Analytics />)."
+                    )
+            if name == "vercel.json" and "onthe.io" in text.lower():
+                print(
+                    f"[pre-push-gate] warning: {changed} still references onthe.io in Vercel headers/CSP.",
+                    file=sys.stderr,
+                )
+
     return errors
 
 

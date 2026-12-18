@@ -629,6 +629,61 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc_ok, 0, errs_ok)
         self.assertEqual(clean_err.getvalue(), "")
 
+    def test_astro_analytics_hygiene_blocks_ontheio_and_legacy_sjs_outside_tests(self) -> None:
+        import contextlib
+        import io
+
+        repo = self.root / "astro_analytics_repo"
+        _init_git_repo(repo)
+        site = repo / "site"
+        (site / "src" / "layouts").mkdir(parents=True)
+        (site / "tests" / "security").mkdir(parents=True)
+        (site / "package.json").write_text(
+            json.dumps({"name": "site", "dependencies": {"astro": "^7.5.2"}}),
+            encoding="utf-8",
+        )
+        (site / "astro.config.mjs").write_text(
+            'import { defineShipGlowsSite } from "@shipglows/astro-perf";\nexport default defineShipGlowsSite({ site: "https://example.com" });\n',
+            encoding="utf-8",
+        )
+        (site / "src" / "layouts" / "BaseLayout.astro").write_text(
+            '<html><head><script src="https://cdn.onthe.io/io.js/abc"></script><script src="https://api.contentglows.com/a/s.js"></script></head></html>',
+            encoding="utf-8",
+        )
+        (site / "tests" / "security" / "headers.test.mjs").write_text(
+            'assert(!html.includes("cdn.onthe.io"));\n',
+            encoding="utf-8",
+        )
+        (site / "vercel.json").write_text(
+            json.dumps({"headers": [{"source": "/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=3600"}, {"key": "Content-Security-Policy", "value": "script-src https://cdn.onthe.io"}]}]}),
+            encoding="utf-8",
+        )
+
+        # Test files asserting absence of onthe.io must NOT fail
+        rc_test, errs_test = gate.run_check(
+            repo,
+            explicit_changed_files=["site/tests/security/headers.test.mjs"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc_test, 0, errs_test)
+
+        # Touched layout with onthe.io + /a/s.js must fail; vercel.json warns only
+        err_capture = io.StringIO()
+        with contextlib.redirect_stderr(err_capture):
+            rc_bad, errs_bad = gate.run_check(
+                repo,
+                explicit_changed_files=[
+                    "site/src/layouts/BaseLayout.astro",
+                    "site/vercel.json",
+                ],
+                runner=lambda cmd, cwd: (0, "", ""),
+            )
+        self.assertEqual(rc_bad, 1)
+        joined = "\n".join(errs_bad)
+        self.assertIn("onthe.io", joined)
+        self.assertIn("/a/s.js", joined)
+        self.assertIn("onthe.io", err_capture.getvalue())
+
     def test_python_large_file_list_chunks_py_compile_args(self) -> None:
         repo = self.root / "big_python_repo"
         _init_git_repo(repo)
