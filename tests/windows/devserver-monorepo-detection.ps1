@@ -53,6 +53,14 @@ try {
     $invalid = $false
     try { Get-SgProjectDescriptors $fixture | Out-Null } catch { $invalid = $_.Exception.Message -like 'Invalid package.json:*' }
     if (-not $invalid) { throw 'Invalid package.json was silently treated as an absent surface.' }
+
+    # The quick marker check must still reach a surface whose only evidence is a built extension
+    # output, and must still reject source folders (here src\components) without any marker.
+    $builtOnly = Join-Path $fixture 'built-only'
+    New-Item -ItemType Directory -Path (Join-Path $builtOnly 'dist\chrome'),(Join-Path $builtOnly 'src\components') -Force | Out-Null
+    Set-Content (Join-Path $builtOnly 'dist\chrome\manifest.json') '{"manifest_version":3,"name":"Built only","version":"1.0.0"}' -Encoding UTF8
+    $builtDescriptors = @(Get-SgProjectDescriptors $builtOnly)
+    if ($builtDescriptors.Count -ne 1 -or $builtDescriptors[0].Kind -ne 'browser-extension' -or $builtDescriptors[0].LaunchPath -ne $builtOnly) { throw "A built-only extension was not detected through its output folder: $(@($builtDescriptors | ForEach-Object { "$($_.Kind)@$($_.LaunchPath)" }) -join ', ')" }
     Write-Host 'Windows DevServer monorepo detection: OK'
 } finally {
     Remove-Module ShipGlows.DevServer -Force -ErrorAction SilentlyContinue

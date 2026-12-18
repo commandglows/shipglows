@@ -841,7 +841,21 @@ function Get-SgNodePackageManager([string]$ProjectPath, [string]$WorkspaceRoot =
     return [pscustomobject]@{ Manager=[IO.Path]::GetFullPath($pnpm); PrefixArguments=@(); Name='pnpm'; Pinned=$false }
 }
 
+# Files and folders one of which every surface kind needs at its own level (runtime selection, package.json,
+# extension manifests and their build outputs, pubspec.yaml, Python manifests). A surface walk visits
+# mostly source folders with none of them, so those are rejected without the full detection.
+$script:SgSurfaceMarkerFiles = @('.shipglows.runtime.json','package.json','manifest.json','pubspec.yaml','pyproject.toml','requirements.txt')
+$script:SgSurfaceMarkerDirectories = @('dist','build','output','.output')
+
+function Test-SgSurfaceMarkerPresent([string]$ProjectPath) {
+    foreach ($name in $script:SgSurfaceMarkerFiles) { if ([IO.File]::Exists((Join-Path $ProjectPath $name))) { return $true } }
+    foreach ($name in $script:SgSurfaceMarkerDirectories) { if ([IO.Directory]::Exists((Join-Path $ProjectPath $name))) { return $true } }
+    return $false
+}
+
 function Get-SgProjectKind([string]$ProjectPath) {
+    $unsupported = "Unsupported or ambiguous project. Supported kinds: Obsidian plugins, Astro, Vite, browser extensions, Node servers declared by a .shipglows.node.json server block, Python/FastAPI with uv/requirements, Flutter."
+    if (-not (Test-SgSurfaceMarkerPresent $ProjectPath)) { throw $unsupported }
     $selectionPath = Join-Path $ProjectPath '.shipglows.runtime.json'
     if (Test-Path -LiteralPath $selectionPath -PathType Leaf) {
         $selection = Get-Content -LiteralPath $selectionPath -Raw | ConvertFrom-Json
@@ -874,7 +888,7 @@ function Get-SgProjectKind([string]$ProjectPath) {
         if ([IO.File]::Exists((Join-Path $ProjectPath 'requirements.txt'))) { return 'python' }
     }
     if ([IO.File]::Exists((Join-Path $ProjectPath 'requirements.txt'))) { return 'python' }
-    throw "Unsupported or ambiguous project. Supported kinds: Obsidian plugins, Astro, Vite, browser extensions, Node servers declared by a .shipglows.node.json server block, Python/FastAPI with uv/requirements, Flutter."
+    throw $unsupported
 }
 
 function Get-SgExtensionManagerBrowser {
@@ -4435,7 +4449,9 @@ $script:SgReconcileMutation = {
             $live = $false
             $liveSessions = @()
             $legacySurface = -not $surface.PSObject.Properties['sessions']
-            $surfaceSessions = if ($legacySurface) { @($surface) } else { @($surface.sessions) }
+            # @() around the whole if: Windows PowerShell 5.1 unrolls a one-element array assigned from an if,
+            # and its strict mode then refuses .Count on the single object left.
+            $surfaceSessions = @(if ($legacySurface) { $surface } else { $surface.sessions })
             foreach ($session in $surfaceSessions) {
                 # A surface with a single session already mirrors it, so that copy is reconciled in place
                 # (no per-session view on every status call); several targets get one view each.

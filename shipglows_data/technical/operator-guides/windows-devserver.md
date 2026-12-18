@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.48.0"
+artifact_version: "1.49.0"
 project: ShipGlows
 created: "2026-08-11"
 updated: "2026-12-18"
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-18, la synchronisation des projets enregistrés restait la plus longue étape de `s update` (103 s) : la recherche des surfaces appliquait la détection complète (package.json, manifestes d'extension, plugin Obsidian, recette Node) à chacun des quelque 175 dossiers visités par racine. `Get-SgProjectKind` écarte désormais d'emblée un dossier sans aucun fichier ou dossier témoin (`Test-SgSurfaceMarkerPresent`) : 117 s → 23 s sur les 28 racines, avec des surfaces identiques ; preuve `tests/windows/devserver-monorepo-detection.ps1`. La même mesure a révélé que la réconciliation échouait sous Windows PowerShell 5.1, qui exécute l'installateur (`.Count` refusé en mode strict sur une session unique), corrigé."
   - "Le 2026-12-18, `s update` chronométré ligne par ligne (552 s) passait 179 s dans la synchronisation des projets enregistrés : `Register-SgProject` réconciliait le registre pour chacune des 28 racines, et une réconciliation énumère les processus du poste (5,5 à 8 s mesurées). `Sync-SgRegisteredProjectEnvironments` réconcilie désormais une seule fois avant la boucle : 44 s mesurées sur les mêmes 45 surfaces ; preuve `tests/windows/browser-extension-project.ps1`."
   - "Le 2026-12-18, `s update` a laissé la machine sans CLI Supabase : `mise install aqua:supabase/cli@3.6.0` échoue (« no checksum entry found for supabase_windows_amd64.tar.gz in checksum file », reproduit avec mise 2026.12.6 et 2026.12.11 ; le `checksums.txt` de la release ne liste que les archives nommées avec la version, 3.5.0 s'installe), ce qui faisait aussi échouer l'installation groupée de la boîte à outils. La boîte à outils retombe désormais sur la version installée la plus récente ; preuve `tests/windows/mobile-toolchain.ps1`."
   - "Le 2026-12-17, ShipGlows.BackendSupervisor.ps1 lance désormais la commande du backend avant d'importer ShipGlows.DevServer.psm1 afin de démarrer le backend en parallèle du chargement du module, sous garde try/catch/finally (arrêt du Job Windows vérifié via repli natif si l'import échoue, sinon arbre du processus enfant, et détection rapide d'une sortie précoce sous verrou). Mesuré sur 5 démarrages isolés : médiane lancement->enfant ramenée de 13 120,5 ms à 11 894,2 ms (-1,23 s) et médiane lancement->prêt de 16 660,5 ms à 14 462,5 ms (-2,20 s ; import isolé médian 9 859 ms avant / 6 434 ms après, min 823 ms) ; preuve tests/windows/devserver-backend-supervision.ps1."
