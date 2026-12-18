@@ -112,14 +112,18 @@ Assert-Sg ($bootstrapText.Contains("UpdateDeveloperTools requires InstallMode fu
 Assert-Sg ($bootstrapText.Contains('UpdateDeveloperTools cannot be combined with DownloadOnly')) 'Developer-tool update intent must reject a misleading download-only no-op.'
 Assert-Sg ($installerText.Contains('[switch]$UpdateDeveloperTools')) 'The full installer must receive developer-tool update intent.'
 Assert-Sg ($installerText.Contains('function Invoke-SgManagedDeveloperToolUpdates')) 'The full installer must own the allowlisted update preparation.'
-foreach ($packageId in @('Git.Git','GitHub.cli','OpenJS.NodeJS.LTS','jdx.mise','Google.CloudSDK','Doppler.Doppler','astral-sh.uv')) {
+foreach ($packageId in @('Git.Git','GitHub.cli','OpenJS.NodeJS.LTS','Google.CloudSDK','Doppler.Doppler','astral-sh.uv')) {
     Assert-Sg ($installerText.Contains("PackageId='$packageId'")) "Developer-tool allowlist must contain exact WinGet package ID $packageId."
 }
+# mise takes its WinGet ID from the tool catalog, the single source for that coordinate.
+Assert-Sg ($installerText.Contains("PackageId=[string](Get-SgToolCatalogEntry 'mise' -RequiredField wingetPackageId).wingetPackageId")) 'Developer-tool allowlist must take the mise WinGet package ID from the tool catalog.'
+$toolCatalog = Get-Content -LiteralPath (Join-Path $repoRoot 'cli\windows\ShipGlows.ToolCatalog.json') -Raw | ConvertFrom-Json
+Assert-Sg ([string](@($toolCatalog.tools | Where-Object { $_.id -eq 'mise' })[0].wingetPackageId) -ceq 'jdx.mise') 'The tool catalog must pin the exact WinGet package ID jdx.mise.'
 Assert-Sg ($installerText.Contains("@('upgrade','--id',`$Definition.PackageId,'--exact','--source','winget'")) 'WinGet updates must use exact allowlisted IDs as discrete arguments.'
 Assert-Sg (-not $installerText.Contains("'upgrade','--all'")) 'ShipGlows must never run a broad WinGet upgrade-all operation.'
 Assert-Sg ($installerText.Contains("Resolve-SgNpmVersion `$NpmPath 'npm@latest'")) 'npm update must resolve an exact registry version before mutation.'
 Assert-Sg ($installerText.Contains("Resolve-SgNpmVersion `$NpmPath 'pnpm@latest'")) 'pnpm update must resolve an exact registry version before mutation.'
-Assert-Sg ($installerText.Contains('@($result.Output | ConvertFrom-Json)')) 'Exact npm-registry version resolution must accept npm 12 singleton-array JSON output.'
+Assert-Sg ($installerText.Contains('$resolved = @($payload | ConvertFrom-Json)')) 'Exact npm-registry version resolution must accept npm 12 singleton-array JSON output.'
 Assert-Sg ($installerText.Contains("`$resolved.Count -eq 1")) 'Exact npm-registry version resolution must reject ambiguous multi-version output.'
 Assert-Sg ($installerText.Contains("`$pnpmUpdated = (Get-SgInstalledCommandVersion 'pnpm.cmd' `$PnpmPaths) -eq `$pnpmVersion")) 'Corepack success must be confirmed through the pnpm shim ShipGlows actually exposes before skipping the exact npm fallback.'
 Assert-Sg ($installerText.Contains("PostInstall='install.cjs'")) 'Claude updates must recover the package-declared native postinstall when npm leaves its executable stub active.'

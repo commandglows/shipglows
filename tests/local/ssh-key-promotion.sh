@@ -31,6 +31,27 @@ check() {
     fi
 }
 
+# POSIX modes cannot be expressed on every host (Git Bash on NTFS reports 644
+# whatever chmod asked). A mode check proves nothing there: it is skipped, and
+# counted as skipped, instead of failing a host that cannot hold the property.
+skip_count=0
+file_mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
+MODE_PROBE="$TEST_ROOT/mode-probe"
+: > "$MODE_PROBE"; chmod 600 "$MODE_PROBE"
+if [ "$(file_mode "$MODE_PROBE")" = "600" ]; then HOST_HAS_POSIX_MODES=1; else HOST_HAS_POSIX_MODES=0; fi
+rm -f "$MODE_PROBE"
+
+check_mode() {
+    local name="$1" path="$2" expected="$3"
+    if [ "$HOST_HAS_POSIX_MODES" != "1" ]; then
+        test_count=$((test_count + 1))
+        skip_count=$((skip_count + 1))
+        printf 'Test %d: %s ... skip (host has no POSIX file modes)\n' "$test_count" "$name"
+        return 0
+    fi
+    check "$name" test "$(file_mode "$path")" = "$expected"
+}
+
 check_fails() {
     local name="$1"
     shift
@@ -49,7 +70,7 @@ OTHER_IDENTITY="$(generate_shipglows_identity "ubuntu@other.example.test")"
 
 check "SSHKEY-A06 generated identity exists" test -f "$IDENTITY"
 check "SSHKEY-A06 generated public key exists" test -f "${IDENTITY}.pub"
-check "SSHKEY-A06 private key is mode 600" test "$(stat -c '%a' "$IDENTITY" 2>/dev/null || stat -f '%Lp' "$IDENTITY")" = "600"
+check_mode "SSHKEY-A06 private key is mode 600" "$IDENTITY" "600"
 check "valid generated public key" validate_ssh_public_key_file "${IDENTITY}.pub"
 check_fails "generation never overwrites an identity" generate_shipglows_identity "ubuntu@example.test" "$IDENTITY"
 
@@ -76,8 +97,8 @@ check "SSHKEY-A03 first install reports installed" grep -qx installed "$TEST_ROO
 check "SSHKEY-A03 second install reports present" grep -qx present "$TEST_ROOT/install-2.out"
 check "SSHKEY-A03 public blob occurs once" test "$(grep -o "$(ssh_public_key_blob "${IDENTITY}.pub")" "$REMOTE_HOME/.ssh/authorized_keys" | wc -l)" -eq 1
 check "SSHKEY-A03 existing remote key is preserved" grep -q "$(ssh_public_key_blob "${OTHER_IDENTITY}.pub")" "$REMOTE_HOME/.ssh/authorized_keys"
-check "remote SSH directory is mode 700" test "$(stat -c '%a' "$REMOTE_HOME/.ssh" 2>/dev/null || stat -f '%Lp' "$REMOTE_HOME/.ssh")" = "700"
-check "remote authorized_keys is mode 600" test "$(stat -c '%a' "$REMOTE_HOME/.ssh/authorized_keys" 2>/dev/null || stat -f '%Lp' "$REMOTE_HOME/.ssh/authorized_keys")" = "600"
+check_mode "remote SSH directory is mode 700" "$REMOTE_HOME/.ssh" "700"
+check_mode "remote authorized_keys is mode 600" "$REMOTE_HOME/.ssh/authorized_keys" "600"
 
 REMOTE_HOST="ubuntu@example.test"
 CAPTURED_STDIN="$TEST_ROOT/remote-stdin"
@@ -153,5 +174,5 @@ check "standard SSH config sync is idempotent" sync_standard_ssh_identity "$REMO
 check "standard SSH config has one managed target block" test "$(grep -Fc '# >>> ShipGlows managed host example.test' "$SSH_MANAGED_CONFIG_FILE")" -eq 1
 
 echo ""
-echo "$pass_count/$test_count tests passed"
-[ "$pass_count" -eq "$test_count" ]
+echo "$pass_count/$test_count tests passed, $skip_count skipped"
+[ "$((pass_count + skip_count))" -eq "$test_count" ]
