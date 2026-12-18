@@ -129,6 +129,9 @@ try {
     }
     [IO.File]::WriteAllText($config.RegistryPath, ($staleRegistry | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
     $migratedPaths = @(Sync-SgRegisteredProjectEnvironments $config)
+    # One reconciliation enumerates the machine's processes (5 to 8 s): the batch runs it once, not per root.
+    $syncDefinition = [string](Get-Command Sync-SgRegisteredProjectEnvironments).Definition
+    Assert-Sg ([regex]::Matches($syncDefinition, 'Reconcile-SgRegistry \$Config').Count -eq 1 -and $syncDefinition.IndexOf('Reconcile-SgRegistry $Config') -lt $syncDefinition.IndexOf('foreach (') -and $syncDefinition.Contains('Register-SgProject $Config $root -SkipReconcile')) 'Installer synchronization must reconcile the registry once before the loop, not once per project root.'
     $migratedEntry = @((Read-SgRegistry $config).projects | Where-Object { $_.path -eq $extension }) | Select-Object -First 1
     Assert-Sg ($migratedPaths -contains $extension) 'Installer synchronization omitted the registered extension path.'
     Assert-Sg ($migratedEntry -and $migratedEntry.kind -eq 'browser-extension') 'Installer synchronization left the registry on its stale Vite kind.'

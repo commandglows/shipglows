@@ -4675,10 +4675,11 @@ function Get-SgProjectEnvironment([string]$ProjectPath) {
     [pscustomobject]@{ Path=$path; Port=$port; Url=$url; Kind=$kind; Manager='shipglows-devserver'; Schema=$managed.Schema }
 }
 
-function Register-SgProject([object]$Config, [string]$ProjectPath) {
+function Register-SgProject([object]$Config, [string]$ProjectPath, [switch]$SkipReconcile) {
     $root = ConvertTo-SgCanonicalPath $ProjectPath
     if (-not (Test-SgProjectPath $root $Config.Workspace)) { throw "Project must be inside the ShipGlows workspace: $($Config.Workspace)" }
-    [void](Reconcile-SgRegistry $Config)
+    # A batch caller reconciles once: each pass enumerates the machine's processes (5 to 8 s measured).
+    if (-not $SkipReconcile) { [void](Reconcile-SgRegistry $Config) }
     $descriptors = @(Get-SgProjectDescriptors $root)
     $registry = Invoke-SgRegistryMutation $Config {
         param($data)
@@ -4732,13 +4733,14 @@ function Register-SgProject([object]$Config, [string]$ProjectPath) {
 function Sync-SgRegisteredProjectEnvironments([object]$Config) {
     $roots = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $paths = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    [void](Reconcile-SgRegistry $Config)
     foreach ($entry in @((Read-SgRegistry $Config).projects)) {
         $candidate = if ($entry.PSObject.Properties['rootPath'] -and $entry.rootPath) { [string]$entry.rootPath } else { [string]$entry.path }
         if ([string]::IsNullOrWhiteSpace($candidate) -or -not (Test-Path -LiteralPath $candidate -PathType Container)) { continue }
         $root = [IO.Path]::GetFullPath($candidate).TrimEnd('\','/')
         if (-not $roots.Add($root)) { continue }
         try {
-            foreach ($registered in @(Register-SgProject $Config $root)) { [void]$paths.Add([IO.Path]::GetFullPath([string]$registered.path)) }
+            foreach ($registered in @(Register-SgProject $Config $root -SkipReconcile)) { [void]$paths.Add([IO.Path]::GetFullPath([string]$registered.path)) }
         } catch {
             if ($_.Exception.Message -notlike 'No supported Windows launch target was detected at or below:*') { throw }
             Write-SgWarn "Skipping stale registered project root with no supported launch target: $root"
