@@ -3940,16 +3940,44 @@ function Get-SgStartupFailure([string]$ErrorLogPath, [string]$Fallback = 'Proces
 }
 
 # Terminal Gradle/adb failure in the tail of this launch's logs (they are per-launch files), or ''.
-# Case-sensitive and conservative: `tauri android dev` stays alive after Gradle or adb fails, so
-# without this the start waits for the 30-minute build deadline.
-function Get-SgTauriAndroidBuildFailure([string[]]$LogPath) {
+# Case-sensitive and conservative. Default pattern (Tauri): `tauri android dev` stays alive after
+# Gradle or adb fails, so without it the start waits for the 30-minute build deadline.
+# -Machine (Flutter --machine logs): lines may be JSON events (app.log, daemon.logMessage), so their
+# text is unwrapped before matching and the excerpt starts a few lines before the hit.
+function Get-SgAndroidBuildLogFailure([string[]]$LogPath, [string]$Pattern = '(?:INSTALL_FAILED_[A-Z_]+|BUILD FAILED|Execution failed for task|adb: failed to install)', [switch]$Machine) {
     foreach ($path in @($LogPath)) {
         if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
         try {
             $tail = Get-SgBoundedFileTail $path 16384
-            $hit = [regex]::Match($tail, '(?m)^.*(?:INSTALL_FAILED_[A-Z_]+|BUILD FAILED|Execution failed for task|adb: failed to install).*$')
-            if (-not $hit.Success) { continue }
-            $excerpt = (Protect-SgDiagnosticText $tail.Substring($hit.Index)).Trim()
+            if (-not $Machine) {
+                $hit = [regex]::Match($tail, '(?m)^.*'+$Pattern+'.*$')
+                if (-not $hit.Success) { continue }
+                $excerpt = (Protect-SgDiagnosticText $tail.Substring($hit.Index)).Trim()
+                if ($excerpt.Length -gt 600) { $excerpt = $excerpt.Substring(0, 600) }
+                return "$excerpt (log: $path)"
+            }
+            $lines = New-Object 'Collections.Generic.List[string]'
+            foreach ($raw in ($tail -split '\r?\n')) {
+                $line = $raw.Trim()
+                if (-not $line) { continue }
+                $text = $null
+                if ($line.StartsWith('[') -or $line.StartsWith('{')) {
+                    try {
+                        foreach ($event in @($line | ConvertFrom-Json -ErrorAction Stop)) {
+                            $params = $event.PSObject.Properties['params']
+                            foreach ($name in 'log','message','error') {
+                                if ($params -and $params.Value -and $params.Value.PSObject.Properties[$name] -and $params.Value.$name -is [string] -and $params.Value.$name.Trim()) { $text = $params.Value.$name; break }
+                            }
+                        }
+                    } catch { }
+                }
+                foreach ($part in (@(if ($null -ne $text) { $text } else { $line }) -split '\r?\n')) { if ($part.Trim()) { $lines.Add($part.Trim()) } }
+            }
+            $index = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -cmatch $Pattern) { $index = $i; break } }
+            if ($index -lt 0) { continue }
+            $first = [Math]::Max(0, $index - 3); $last = [Math]::Min($lines.Count - 1, $index + 2)
+            $excerpt = (Protect-SgDiagnosticText ($lines[$first..$last] -join ' | ')).Trim()
             if ($excerpt.Length -gt 600) { $excerpt = $excerpt.Substring(0, 600) }
             return "$excerpt (log: $path)"
         } catch { }
@@ -3982,7 +4010,7 @@ function Wait-SgProjectReady([string]$Kind,[int]$Port, [string]$LogPath, [int]$T
                 $androidBaseline = if ($TauriAndroid) { [string](Get-SgOptionalValue $TauriAndroid 'InstallStamp') } else { '' }
                 if ($TauriAndroid -and -not ((Test-SgTauriAndroidAppRunning $TauriAndroid.Adb $TauriAndroid.Serial $TauriAndroid.AppId) -and -not ($androidStamp -and $androidStamp -eq $androidBaseline))) {
                     # A Gradle/adb failure leaves `tauri android dev` alive: fail on its log marker, not at the deadline.
-                    $buildFailure = Get-SgTauriAndroidBuildFailure @($ErrorLogPath, $LogPath)
+                    $buildFailure = Get-SgAndroidBuildLogFailure @($ErrorLogPath, $LogPath)
                     if ($buildFailure) {
                         return [pscustomobject]@{ Ready=$false; AppId=$null; Error="The Android build or install failed for $($TauriAndroid.Serial): $buildFailure" }
                     }
@@ -4144,15 +4172,24 @@ function Get-SgFlutterAdbLinkNote([object]$State) {
     " The adb link to $serial dropped $count times during the build$at; check the cable or USB port."
 }
 
-function Wait-SgFlutterSupervisorReady([string]$StatePath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [int]$ActiveProgressTimeoutSeconds = 600, [string[]]$BuildActivityPath = @(), [int]$BuildStallTimeoutSeconds = 300, [string[]]$BuildActivityShallowPath = @(), [string]$BuildLabel = '', [string]$BuildHint = '') {
+# Terminal messages Flutter prints once it gives up (flutter_tools gradle.dart:654/1054 `Gradle task <t> failed with exit code <n>`,
+# resident_runner.dart:420 `Error launching application on <device>.`). Raw adb/Gradle lines (INSTALL_FAILED_*, BUILD FAILED, ADB exited,
+# Package install error) are retried by Flutter (uninstall then reinstall; Gradle maxRetries) and are deliberately not matched.
+$script:SgFlutterAndroidTerminalPattern = 'Gradle task \S+ failed with exit code \d+|Error launching application on '
+
+function Wait-SgFlutterSupervisorReady([string]$StatePath, [int]$TimeoutSeconds = 90, [object]$ProcessEntry = $null, [int]$ActiveProgressTimeoutSeconds = 600, [string[]]$BuildActivityPath = @(), [int]$BuildStallTimeoutSeconds = 300, [string[]]$BuildActivityShallowPath = @(), [string]$BuildLabel = '', [string]$BuildHint = '', [string[]]$FailureLogPath = @()) {
     $deadline=(Get-Date).AddSeconds([Math]::Max(0,$TimeoutSeconds))
     $progressDeadline=(Get-Date).AddSeconds([Math]::Max($TimeoutSeconds,$ActiveProgressTimeoutSeconds))
     $activeProgress=$false;$stalled=$false;$lastState=$null
     $stallDeadline=(Get-Date).AddSeconds([Math]::Max(0,$BuildStallTimeoutSeconds));$lastActivityUtc=Get-SgLatestWriteUtc $BuildActivityPath $BuildActivityShallowPath;$nextActivityScan=Get-Date
     $hasActivityPath=@(@($BuildActivityPath)+@($BuildActivityShallowPath)|Where-Object{$_}).Count-gt0
+    $failureLogLength=@{}
     do {
         if(Test-Path -LiteralPath $StatePath -PathType Leaf){try{$state=Get-SgBoundedFileTail $StatePath 262144|ConvertFrom-Json -ErrorAction Stop;$lastState=$state;if($state.status -eq 'running' -and $state.appId){return [pscustomobject]@{Ready=$true;AppId=[string]$state.appId;Error=$null;DaemonPid=[int]$state.daemonPid}};if($state.status -eq 'error'){return [pscustomobject]@{Ready=$false;AppId=$null;Error=$($failure=if($state.lastError){Protect-SgDiagnosticText ([string]$state.lastError)}else{'Flutter supervisor failed.'};$failure+(Get-SgFlutterAdbLinkNote $state));DaemonPid=[int]$state.daemonPid}};$currentProgress=[bool](($state.PSObject.Properties['progressActive']-and[bool]$state.progressActive)-or[string]$state.status-eq'building');$timing=Update-SgFlutterReadinessWindow $activeProgress $currentProgress $deadline $TimeoutSeconds;$deadline=$timing.Deadline;$activeProgress=$timing.ActiveProgress}catch{}}
         if($ProcessEntry-and-not(Test-SgProcessIdentity $ProcessEntry)){return [pscustomobject]@{Ready=$false;AppId=$null;Error=('Flutter supervisor exited during startup.'+(Get-SgFlutterAdbLinkNote $lastState));DaemonPid=0}}
+        # Flutter stays alive (or exits late) after an Android build/install failure: only its terminal messages end the wait early. Logs are rescanned only when they grew.
+        $logChanged=$false;foreach($failurePath in @($FailureLogPath|Where-Object{$_})){$length=-1;try{$length=(Get-Item -LiteralPath $failurePath -ErrorAction Stop).Length}catch{};if($failureLogLength[$failurePath]-ne$length){$failureLogLength[$failurePath]=$length;$logChanged=$true}}
+        if($logChanged){$buildFailure=Get-SgAndroidBuildLogFailure $FailureLogPath $script:SgFlutterAndroidTerminalPattern -Machine;if($buildFailure){return [pscustomobject]@{Ready=$false;AppId=$null;Error=("The Flutter Android build or install failed: $buildFailure"+(Get-SgFlutterAdbLinkNote $lastState));DaemonPid=0}}}
         $now=Get-Date
         if($hasActivityPath-and$now-ge$nextActivityScan){$nextActivityScan=$now.AddSeconds(5);$activity=Update-SgFlutterBuildStallDeadline $stallDeadline $lastActivityUtc (Get-SgLatestWriteUtc $BuildActivityPath $BuildActivityShallowPath) $BuildStallTimeoutSeconds $now;$stallDeadline=$activity.StallDeadline;$lastActivityUtc=$activity.LastActivityUtc}
         if($activeProgress-and$hasActivityPath-and$now-ge$stallDeadline){$stalled=$true;break}
@@ -4172,7 +4209,7 @@ function Wait-SgFlutterStartupReady([string]$LaunchDirectory,[string]$LaunchPath
         $cold=Get-SgFlutterAndroidColdBuildReason $LaunchPath
         if($cold){Write-SgInfo "First Flutter Android build ($cold): Gradle may download its distribution, dependencies and Android SDK components, which can take well over 10 minutes. ShipGlows keeps waiting while Gradle writes build output (cut after 10 minutes without output, hard cap 30 minutes)."}
         $activity=Get-SgFlutterAndroidBuildActivity $LaunchPath $LaunchDirectory
-        return Wait-SgFlutterSupervisorReady $statePath 90 $Entry 1800 $activity.Path 600 -BuildActivityShallowPath $activity.ShallowPath -BuildLabel 'Android' -BuildHint 'A first Android build downloads the Gradle distribution, dependencies and Android SDK components; check the session logs with s status.'
+        return Wait-SgFlutterSupervisorReady $statePath 90 $Entry 1800 $activity.Path 600 -BuildActivityShallowPath $activity.ShallowPath -BuildLabel 'Android' -BuildHint 'A first Android build downloads the Gradle distribution, dependencies and Android SDK components; check the session logs with s status.' -FailureLogPath @((Join-Path $LaunchDirectory 'flutter.stderr.log'),(Join-Path $LaunchDirectory 'flutter.stdout.log'))
     }
     Wait-SgFlutterSupervisorReady $statePath 90 $Entry 600 -BuildLabel $(if($ResolvedDevice-in@('chrome','web-server')){'web'}else{[string]$ResolvedDevice}) -BuildHint $(if($ResolvedDevice-eq'web-server'){'Repeated HTTP requests to the web port hold the Flutter compile back during startup: stop any client polling it (script, open tab, monitor), then start again.'}else{''})
 }

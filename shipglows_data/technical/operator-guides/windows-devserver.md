@@ -842,6 +842,8 @@ Le choix de l'appareil se lit dans `adb devices`, qui répond en une fraction de
 
 Sur l'appareil, `localhost` désigne l'appareil lui-même. Avant le build, `s start` relie donc à l'ordinateur, avec `adb reverse tcp:<port>`, chaque port local que l'app appelle : URL locales des variables publiques (par exemple `API_BASE_URL`) et URL de disponibilité de `.shipglows.backend.json` quand elle est locale. La liaison est confirmée, sinon le démarrage échoue ; une session réutilisée la refait aussi. Pendant la session, le superviseur Flutter la vérifie toutes les 5 s et la refait si elle a sauté (câble rebranché, redémarrage d'adb) ; un appareil absent est réessayé au passage suivant, et `state.json` garde l'heure de la dernière réparation (`AdbReverseRestoredAtUtc`) ou l'erreur (`AdbReverseError`). `s open` la force sans attendre, et `s stop` la retire.
 
+Si le build ou l'installation Android échoue, `s start` s'arrête dès que les journaux du lancement (`flutter.stderr.log`, `flutter.stdout.log`, y compris les lignes JSON du mode machine) contiennent un message terminal de Flutter (`Gradle task … failed with exit code`, `Error launching application on`) et affiche un extrait masqué avec le chemin du journal, au lieu d'attendre les 30 minutes. Les lignes brutes d'adb ou de Gradle (`INSTALL_FAILED_*`, `BUILD FAILED`) ne comptent pas : Flutter réessaie (désinstallation puis réinstallation, nouvelle tentative Gradle).
+
 Flutter choisit le JDK du build Gradle dans cet ordre : `flutter config
 --jdk-dir`, puis le JBR embarqué d'Android Studio, puis `JAVA_HOME`. Le JBR
 d'Android Studio dépasse régulièrement ce que le Gradle du projet accepte (JBR 25

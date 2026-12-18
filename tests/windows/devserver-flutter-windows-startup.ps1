@@ -96,6 +96,41 @@ try{
             [IO.File]::WriteAllText($statePath,'{"status":"error","lastError":"Gradle task failed.","appId":"","daemonPid":0,"AdbSerial":"R3C","AdbLossCount":3,"AdbLastLossAtUtc":"2026-12-17T10:20:30Z"}')
             $linkFailed=Wait-SgFlutterSupervisorReady $statePath 5 ([pscustomobject]@{pid=10}) 5
             if($linkFailed.Error-notmatch'^Gradle task failed\. The adb link to R3C dropped 3 times'){throw "A supervisor error did not carry the adb link note: $($linkFailed.Error)"}
+            # Android terminal failure in the launch logs: only Flutter's own final messages end the wait early (machine-mode JSON included).
+            $logDir=Join-Path $stateRoot 'android-logs';New-Item -ItemType Directory -Path $logDir -Force|Out-Null
+            $errLog=Join-Path $logDir 'flutter.stderr.log';$outLog=Join-Path $logDir 'flutter.stdout.log'
+            [IO.File]::WriteAllText($statePath,'{"status":"building","appId":"","daemonPid":0,"progressActive":true,"AdbSerial":"R3C","AdbLossCount":2,"AdbLastLossAtUtc":"2026-12-17T10:20:30Z"}')
+            $json1='[{"event":"app.log","params":{"appId":"a","log":"Package install error: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: token=abc123 mismatch]","error":true}}]'
+            $json2='[{"event":"daemon.logMessage","params":{"level":"error","message":"Error launching application on SM-A546B."}}]'
+            $jsonGradle='[{"event":"app.log","params":{"appId":"a","log":"Gradle task assembleDebug failed with exit code 1","error":true}}]'
+            foreach($case in @(
+                @('stdout json launch failure',($json1+"`n"+$json2),'stdout'),
+                @('stderr plain gradle failure',"Running Gradle task 'assembleDebug'...`nGradle task assembleDebug failed with exit code 1",'stderr'),
+                @('stdout json gradle failure',$jsonGradle,'stdout'))){
+                Remove-Item -LiteralPath $errLog,$outLog -Force -ErrorAction SilentlyContinue
+                [IO.File]::WriteAllText($(if($case[2]-eq'stderr'){$errLog}else{$outLog}),$case[1]+"`n")
+                $clock.Restart();$androidFailed=Wait-SgFlutterSupervisorReady $statePath 30 ([pscustomobject]@{pid=10}) 600 -BuildLabel 'Android' -FailureLogPath @($errLog,$outLog);$clock.Stop()
+                if($clock.ElapsedMilliseconds-gt3000-or$androidFailed.Ready-or$androidFailed.Error-notmatch'^The Flutter Android build or install failed: .+ \(log: .*flutter\.(stdout|stderr)\.log\) The adb link to R3C dropped 2 times'){throw "Android terminal log failure ($($case[0])) did not fail fast: $($androidFailed.Error)"}
+                if($androidFailed.Error-match'\{"|\\n|abc123'){throw "Android failure excerpt for $($case[0]) is raw JSON or unredacted: $($androidFailed.Error)"}
+                if($case[0]-like'stdout json launch*'-and$androidFailed.Error-notmatch'INSTALL_FAILED_UPDATE_INCOMPATIBLE.*Error launching application on SM-A546B\.'){throw "Excerpt lost the install cause before the terminal message: $($androidFailed.Error)"}
+            }
+            # Progress text and retried (non-terminal) install messages must not end the wait: Flutter uninstalls and reinstalls after these.
+            foreach($quiet in @(
+                "Running Gradle task 'assembleDebug'...`nExecution failed for task ':app:x'.`nBUILD FAILED in 4s`nRetrying Gradle Build: #1, wait time: 100ms",
+                "Error: ADB exited with exit code 1`nadb: failed to install app.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]`nPackage install error: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]`nUninstalling old version...",
+                '[{"event":"app.log","params":{"appId":"a","log":"Package install error: Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"}}]')){
+                Remove-Item -LiteralPath $errLog,$outLog -Force -ErrorAction SilentlyContinue
+                [IO.File]::WriteAllText($errLog,$quiet+"`n");[IO.File]::WriteAllText($outLog,$quiet+"`n")
+                $quietResult=Wait-SgFlutterSupervisorReady $statePath 0 ([pscustomobject]@{pid=10}) 1 -BuildLabel 'Android' -FailureLogPath @($errLog,$outLog)
+                if($quietResult.Error-notmatch'^Flutter Android build timed out after 1 seconds before app\.started\.'){throw "A non-terminal Flutter message ended the wait early: $($quietResult.Error)"}
+            }
+            # Without a failure log path (non-android targets) the same terminal text is ignored.
+            [IO.File]::WriteAllText($errLog,"Error launching application on X.`n")
+            $webResult=Wait-SgFlutterSupervisorReady $statePath 0 ([pscustomobject]@{pid=10}) 1 -BuildLabel 'web'
+            if($webResult.Error-notmatch'^Flutter web build timed out'){throw "A target without failure logs was affected by log markers: $($webResult.Error)"}
+            # The Tauri markers keep their raw behaviour through the shared helper.
+            [IO.File]::WriteAllText($errLog,"noise`nExecution failed for task ':app:compileDebugKotlin'.`n")
+            if((Get-SgAndroidBuildLogFailure @($errLog))-notmatch"^Execution failed for task .* \(log: "){throw 'The shared helper lost the Tauri raw markers.'}
             [IO.File]::WriteAllText($statePath,'{"status":"building","appId":"app-build","daemonPid":42,"progressActive":true}')
             function Test-SgProcessIdentity {$false}
             $clock.Restart();$deadSupervisor=Wait-SgFlutterSupervisorReady $statePath 30 ([pscustomobject]@{pid=10}) 60;$clock.Stop()
