@@ -765,6 +765,108 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         & $add 'info' 'astro-analytics-not-adopted' 'package.json' '@shipglows/astro-analytics' 'site does not adopt @shipglows/astro-analytics CNIL consent-exempt measurement'
     }
 
+    # Newsletter & central email checks (@shipglows/astro-email).
+    $usesSgEmail = ($depNames -contains '@shipglows/astro-email')
+    $usesNewsletterSignup = $false
+    $usesNewsletterSection = $false
+    $usesNewsletterConfig = $false
+    $usesNewsletterArchive = $false
+    $archiveHasExplicitOrigin = $false
+    $turnstileInSignup = $false
+    $customCentralFormFile = ''
+    $thirdPartyEmailFile = ''
+    $signupFile = ''
+    $archiveFile = ''
+    foreach ($file in $sourceFiles) {
+        $relFile = Get-SgStackRelative -Root $root -Path $file
+        if ($relFile -match '(?i)(?:^|/)(?:tests|__tests__)/|\.(?:test|spec)\.[a-z0-9]+$|(?:^|/)src/(?:content|a-ranger)/') { continue }
+        $text = Read-SgStackFileText $file
+        if ($text -match '@shipglows/astro-email') { $usesSgEmail = $true }
+        $hasSignup = ($text -match '<NewsletterSignup\b|\bdata-shipglows-subscribe\b')
+        $hasSection = ($text -match '<NewsletterSection\b')
+        $hasArchive = ($text -match '<NewsletterArchive\b|\bdata-shipglows-archive\b')
+        if ($hasSignup) {
+            $usesNewsletterSignup = $true
+            if (-not $signupFile) { $signupFile = $relFile }
+        }
+        if ($hasSection) { $usesNewsletterSection = $true }
+        if ($text -match '\bresolveNewsletterConfig\b') { $usesNewsletterConfig = $true }
+        if ($hasArchive) {
+            $usesNewsletterArchive = $true
+            if (-not $archiveFile) { $archiveFile = $relFile }
+            if ($text -match '\bsiteOrigin\s*=') { $archiveHasExplicitOrigin = $true }
+        }
+        if ($text -match '\bturnstileSiteKey\b|\bPUBLIC_TURNSTILE_SITE_KEY\b') { $turnstileInSignup = $true }
+        if (-not $customCentralFormFile -and ($text -match '/api/v1/email/public/subscriptions\b') -and -not $hasSignup -and -not $hasSection -and ($relFile -notmatch '(?i)middleware/')) {
+            if ($text -match '<form\b') { $customCentralFormFile = $relFile }
+        }
+        if (-not $thirdPartyEmailFile -and $text -match '(?i)list-manage\.com|sibforms\.com|convertkit\.com/forms|buttondown\.email|substack\.com/embed') {
+            $thirdPartyEmailFile = $relFile
+        }
+    }
+    if ($customCentralFormFile) {
+        & $add 'warn' 'email-custom-central-form' $customCentralFormFile '@shipglows/astro-email' 'custom form posts to central email endpoint; migrate to <NewsletterSignup /> or <NewsletterSection />'
+    }
+    if ($thirdPartyEmailFile) {
+        & $add 'warn' 'email-third-party-form' $thirdPartyEmailFile '@shipglows/astro-email' 'third-party newsletter embed detected; route newsletters through central CommandGlows email service'
+    }
+    if ($usesNewsletterSignup -and -not $turnstileInSignup -and -not $usesNewsletterSection -and -not $usesNewsletterConfig) {
+        & $add 'warn' 'email-turnstile-missing' $signupFile '@shipglows/astro-email' '<NewsletterSignup /> found without turnstileSiteKey / resolveNewsletterConfig() fail-closed gate'
+    }
+    $hasNewsletterSurface = ($usesSgEmail -or $usesNewsletterSignup -or $usesNewsletterSection -or $usesNewsletterArchive -or [bool]$customCentralFormFile)
+    if ($hasNewsletterSurface -and $vercelConfig) {
+        try {
+            $parsedVercelEmail = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
+            $emailCspIssues = New-Object Collections.Generic.List[string]
+            foreach ($rule in @($parsedVercelEmail.headers)) {
+                foreach ($hdr in @($rule.headers)) {
+                    if ($hdr.key -and $hdr.key.ToLowerInvariant() -eq 'content-security-policy' -and $hdr.value) {
+                        $dirMap = @{}
+                        foreach ($part in ($hdr.value -split ';')) {
+                            $tokens = @($part.Trim() -split '\s+' | Where-Object { $_ })
+                            if ($tokens.Count -gt 0) {
+                                $dirMap[$tokens[0].ToLowerInvariant()] = @($tokens | Select-Object -Skip 1)
+                            }
+                        }
+                        $isCentralHost = ($astroConfig -match '(?i)commandglows\.com')
+                        $checks = @(
+                            @{ Name = 'connect-src'; Chain = @('connect-src', 'default-src'); HostPattern = '^(?:https://)?(?:www\.|\*\.)?commandglows\.com(?:/|$)'; Origin = 'https://www.commandglows.com'; AllowSelf = $isCentralHost },
+                            @{ Name = 'form-action'; Chain = @('form-action'); HostPattern = '^(?:https://)?(?:www\.|\*\.)?commandglows\.com(?:/|$)'; Origin = 'https://www.commandglows.com'; AllowSelf = $isCentralHost },
+                            @{ Name = 'script-src'; Chain = @('script-src-elem', 'script-src', 'default-src'); HostPattern = '^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?:/|$)'; Origin = 'https://challenges.cloudflare.com'; AllowSelf = $false },
+                            @{ Name = 'frame-src'; Chain = @('frame-src', 'child-src', 'default-src'); HostPattern = '^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?:/|$)'; Origin = 'https://challenges.cloudflare.com'; AllowSelf = $false }
+                        )
+                        foreach ($chk in $checks) {
+                            $eff = $null
+                            foreach ($cname in $chk.Chain) {
+                                if ($dirMap.ContainsKey($cname)) { $eff = $dirMap[$cname]; break }
+                            }
+                            if ($null -ne $eff) {
+                                $ok = $false
+                                foreach ($tok in $eff) {
+                                    $tl = $tok.ToLowerInvariant()
+                                    if ($tl -eq '*' -or $tl -eq 'https:' -or ($chk.AllowSelf -and $tl -eq "'self'") -or $tl -match $chk.HostPattern) {
+                                        $ok = $true
+                                        break
+                                    }
+                                }
+                                if (-not $ok) {
+                                    $label = "$($chk.Name) blocks $($chk.Origin)"
+                                    if (-not $emailCspIssues.Contains($label)) { $emailCspIssues.Add($label) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if ($emailCspIssues.Count -gt 0) {
+                & $add 'error' 'email-csp-blocked' 'vercel.json' '@shipglows/astro-email' ("CSP in vercel.json blocks newsletter/Turnstile: " + ($emailCspIssues -join '; '))
+            }
+        } catch { }
+    }
+    if ($usesNewsletterArchive -and -not $archiveHasExplicitOrigin -and ($astroConfig -notmatch '(?m)\bsite\s*:')) {
+        & $add 'info' 'email-archive-missing-origin' $archiveFile '@shipglows/astro-email' '<NewsletterArchive /> used while astro.config lacks site: and no siteOrigin prop is passed (SSR calls receive 403)'
+    }
+
     return ,$findings
 }
 

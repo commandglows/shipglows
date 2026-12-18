@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-09-05"
+updated: "2026-12-19"
 status: active
 source_skill: 202-sg-emailing
 scope: newsletter-components
@@ -107,6 +107,8 @@ stale notice; duplicate click/retry; timeout and malformed upstream response;
 scanner GET; expired token; withdrawal before send; cross-business isolation;
 HTML/text and actual authorized receipt where delivery is claimed. Use the
 selected accessibility playbooks' manual/client proof before calling mail accessible.
+
+On Astro sites, reuse `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />` with server-side `Origin` forwarding, `cspAllowsNewsletter()`, and `shipglowsEmailGate()`), and run `shipglows-email-audit site <repo> --live` (or `portfolio --live`) to verify fail-closed Turnstile gating, CSP3 compatibility for CommandGlows and Cloudflare Turnstile, archive anchor integrity, and central CORS readiness.
 
 The owner loads writing, technical accessibility, central boundary and selected
 provider references directly as needed. This leaf does not load other leaves.

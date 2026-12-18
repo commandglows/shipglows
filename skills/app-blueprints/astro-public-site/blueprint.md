@@ -59,6 +59,7 @@ Surfaces typiques :
 | Polices & UI partagée | `@shipglows/astro-ui` (`shipglowsFonts`, `<ShipGlowsFonts />`, `tokens.css`, `a11y.css`, `theme`, `icons`, `components/{SkipLink,Callout,AnnouncementBanner,CtaSection,FaqAccordion}.astro`, `brand`, `base.css`) |
 | Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, `defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`, wikilinks, graphe), `@shipglows/astro-i18n` |
 | Mesure d’audience | `@shipglows/astro-analytics` (`<Analytics />`, `<AnalyticsPrivacyNotice />`, `<AnalyticsOptOut />`, `data-sg-checkout`, `shipglowsAnalyticsGate`) — exemptée CNIL, sans cookie |
+| Newsletter & email (optionnel) | `@shipglows/astro-email` (`resolveNewsletterConfig`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />`, `cspAllowsNewsletter`, `shipglowsEmailGate`) — centralisé via CommandGlows + Turnstile |
 | Interactivité | HTML/CSS natif -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
 | Monitoring (optionnel) | `@sentry/astro` via `leanSentryOptions()` + `deferSentryClient()` (erreurs uniquement, hors chemin critique) |
 | Auth (optionnelle) | `@clerk/astro` via `deferredClerk()` + `createSelectiveClerkMiddleware()` |
@@ -214,5 +215,6 @@ deferSentryClient({
   3. `shipglows-content-audit site <repo>` (audit local déterministe du graphe de wikilinks, orphelins, impasses, hubs, traductions, fraîcheur et longueur ; `portfolio` pour comparer tout le parc).
   4. `shipglows-analytics-audit site <repo>` (conformité CNIL, absence de `onthe.io` / `/a/s.js`, bouton d’opposition, compatibilité CSP `https://api.contentglows.com` ; `portfolio` pour comparer tout le parc).
   5. `shipglows-ui-audit site <repo> --live` (audit palettes clair/sombre, contrastes WCAG 2.2 AA, cibles tactiles mobiles, dérive hors tokens et adoption `@shipglows/astro-ui` ; `portfolio --live` pour tout le parc).
-  6. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
-  7. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).
+  6. `shipglows-email-audit site <repo> --live` (santé newsletter, CSP3 Turnstile/CommandGlows, garde-fou fail-closed, ancres d’archive et pré-contrôle CORS central ; `portfolio --live` pour tout le parc).
+  7. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
+  8. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).

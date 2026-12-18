@@ -275,6 +275,7 @@ UI, Accessibility And Branding (shared `@shipglows/astro-ui`):
 - Never place personal or sensitive data in URL query strings.
 - On sensitive or authenticated routes (health, mental health, crisis/violence resources, private member/account/admin areas), emit **zero third-party analytics, trackers, or pixels** and enforce `Referrer-Policy: no-referrer` alongside `X-Content-Type-Options: nosniff`, `frame-ancestors`, and CSP headers.
 - For audience measurement on public Astro sites, use `@shipglows/astro-analytics` (`<Analytics />`, `<AnalyticsPrivacyNotice />` / `<AnalyticsOptOut />`, `shipglowsAnalyticsGate()`, and `data-sg-checkout` for checkout attribution). Keep `https://api.contentglows.com` allowed in CSP `connect-src` when a restrictive CSP is declared, and never load `onthe.io` or legacy `/a/s.js`.
+- For public newsletters and sequences, use `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />` / `<NewsletterSignup />`, `<NewsletterArchive />` passing `Origin` at SSR/build, and `shipglowsEmailGate()`). Keep `https://www.commandglows.com` (`connect-src`, `form-action`) and `https://challenges.cloudflare.com` (`script-src`, `frame-src`) allowed in restrictive CSP headers, and audit with `shipglows-email-audit`.
 - Error pages do not reveal stack traces, environment names or internal URLs.
 
 ## Auth With Clerk

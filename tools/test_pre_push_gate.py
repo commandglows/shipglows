@@ -684,6 +684,127 @@ class PrePushGateTests(unittest.TestCase):
         self.assertIn("/a/s.js", joined)
         self.assertIn("onthe.io", err_capture.getvalue())
 
+    def test_astro_email_csp_blocks_push_only_when_newsletter_active(self) -> None:
+        import contextlib
+        import io
+
+        repo = self.root / "astro_email_repo"
+        _init_git_repo(repo)
+        site = repo / "site"
+        (site / "src" / "pages").mkdir(parents=True)
+        (site / "package.json").write_text(
+            json.dumps(
+                {
+                    "name": "site",
+                    "dependencies": {
+                        "astro": "^7.5.2",
+                        "@shipglows/astro-email": "0.1.0",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (site / "astro.config.mjs").write_text(
+            'import { defineShipGlowsSite } from "@shipglows/astro-perf";\nexport default defineShipGlowsSite({ site: "https://example.com" });\n',
+            encoding="utf-8",
+        )
+        (site / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Cache-Control", "value": "public, max-age=3600"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": "default-src 'none'; script-src 'self'; connect-src https://www.commandglows.com; form-action 'self'",
+                                },
+                            ],
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        (site / "src" / "pages" / "legacy.astro").write_text(
+            '<form action="https://example.us1.list-manage.com/subscribe/post"></form>',
+            encoding="utf-8",
+        )
+
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf):
+            rc_bad, errs_bad = gate.run_check(
+                repo,
+                explicit_changed_files=["site/vercel.json", "site/src/pages/legacy.astro"],
+                runner=lambda cmd, cwd: (0, "", ""),
+            )
+        self.assertEqual(rc_bad, 1)
+        joined = "\n".join(errs_bad)
+        self.assertIn("script-src blocks https://challenges.cloudflare.com", joined)
+        self.assertIn("frame-src blocks https://challenges.cloudflare.com", joined)
+        self.assertIn("form-action blocks https://www.commandglows.com", joined)
+        self.assertIn("third-party newsletter provider", stderr_buf.getvalue())
+
+        # Fix CSP -> passes
+        (site / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Cache-Control", "value": "public, max-age=3600"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://www.commandglows.com; form-action 'self' https://www.commandglows.com",
+                                },
+                            ],
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        rc_ok, errs_ok = gate.run_check(
+            repo,
+            explicit_changed_files=["site/vercel.json"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc_ok, 0, errs_ok)
+
+        # Non-newsletter site with strict CSP must NOT fail
+        plain_site = self.root / "plain_site_repo"
+        _init_git_repo(plain_site)
+        ps = plain_site / "site"
+        ps.mkdir(parents=True)
+        (ps / "package.json").write_text(
+            json.dumps({"name": "plain", "dependencies": {"astro": "^7.5.2"}}),
+            encoding="utf-8",
+        )
+        (ps / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Cache-Control", "value": "public, max-age=3600"},
+                                {"key": "Content-Security-Policy", "value": "default-src 'none'"},
+                            ],
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        rc_plain, errs_plain = gate.run_check(
+            plain_site,
+            explicit_changed_files=["site/vercel.json"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc_plain, 0, errs_plain)
+
     def test_python_large_file_list_chunks_py_compile_args(self) -> None:
         repo = self.root / "big_python_repo"
         _init_git_repo(repo)
