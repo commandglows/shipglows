@@ -268,6 +268,13 @@ def generated_context_fingerprint(atlas: dict[str, Any], annotation: dict[str, A
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def is_focus_only(current: Any, quality: str, focus: bool) -> bool:
+    """Same quality, different focus: a focus-only change (no cycle step, approval untouched)."""
+    if not isinstance(current, dict):
+        current = {}
+    return quality == current.get("quality", "unknown") and focus != current.get("focus", False)
+
+
 def add_generated_protected_baselines(atlas: dict[str, Any], patch: dict[str, Any], commit: str, patch_digest: str, allow_missing_viewport: bool = False) -> dict[str, Any]:
     """Fill only missing protected baselines after an explicit local opt-in."""
     prepared = copy.deepcopy(patch)
@@ -284,7 +291,7 @@ def add_generated_protected_baselines(atlas: dict[str, Any], patch: dict[str, An
             raise ValueError("annotation references an unknown surface or target")
         surface = surfaces[target["surface_id"]]
         _, change, dimension, quality, function_id = validate_context(item, surface, functions)
-        if quality in PROTECTED_QUALITIES and change.get("approval") is None:
+        if quality in PROTECTED_QUALITIES and change.get("approval") is None and not is_focus_only(current_assessment(surface, functions, dimension, function_id), quality, change["focus"]):
             previous = current_assessment(surface, functions, dimension, function_id).get("approval")
             change["approval"] = {
                 "commit": commit,
@@ -312,6 +319,16 @@ def apply_annotation(atlas: dict[str, Any], annotation: dict[str, Any], surfaces
     _, change, dimension, quality, function_id = validate_context(annotation, surface, functions)
     current = functions[function_id].get("assessment", {}) if dimension == "function" else surface.get("assessments", {}).get(dimension, {})
     current_quality = current.get("quality", "unknown") if isinstance(current, dict) else "unknown"
+    if is_focus_only(current, quality, change["focus"]):
+        if change.get("approval") is not None:
+            raise ValueError("a focus-only annotation must not carry an approval baseline")
+        updated = copy.deepcopy(current)
+        updated["focus"] = change["focus"]
+        if dimension == "function":
+            functions[function_id]["assessment"] = updated
+        else:
+            surface.setdefault("assessments", {})[dimension] = updated
+        return
     expected = QUALITIES[(QUALITIES.index(current_quality) + 1) % len(QUALITIES)] if current_quality in QUALITY_SET else "red"
     if quality != expected:
         raise ValueError(f"annotation quality must follow the fixed cycle: expected {expected}, got {quality}")

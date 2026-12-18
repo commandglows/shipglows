@@ -191,11 +191,79 @@ class AtlasShortcutTests(unittest.TestCase):
             self.assertIn("sg-function :<quality> <function-id>", report["error"])
         self.assertEqual(self.atlas_path.read_bytes(), before)
 
-    def test_focus_forms_are_recognised_but_not_executable(self) -> None:
+    # --- focus: independent boolean, never a level (AC-17, focus non-escalation) ----------------------
+    def test_focus_on_and_off_for_a_surface_covers_copy_and_design(self) -> None:
+        self.start()
+        for form in (("sg-focus",), (":focus",)):
+            result = self.run_shortcut(*form, "home.hero")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual((report["status"], report["focus"], report["dimensions"]), ("applied", True, ["copy", "design"]))
+            assessments = self.stored()["surfaces"][0]["assessments"]
+            self.assertEqual([assessments[d] for d in ("copy", "design")], [{"quality": "unknown", "focus": True, "approval": None}] * 2)
+            off = self.run_shortcut(*form, ":off", "home.hero")
+            self.assertEqual(off.returncode, 0, off.stderr)
+            assessments = self.stored()["surfaces"][0]["assessments"]
+            self.assertEqual([assessments[d]["focus"] for d in ("copy", "design")], [False, False])
+
+    def test_focus_on_and_off_for_a_function(self) -> None:
+        self.start()
+        self.assertEqual(self.run_shortcut("sg-focus", "ordering.start").returncode, 0)
+        stored = self.stored()
+        self.assertEqual(stored["functions"][0]["assessment"], {"quality": "unknown", "focus": True, "approval": None})
+        self.assertFalse(stored["surfaces"][0]["assessments"]["copy"]["focus"])
+        self.assertEqual(self.run_shortcut(":focus", ":off", "ordering.start").returncode, 0)
+        self.assertFalse(self.stored()["functions"][0]["assessment"]["focus"])
+
+    def test_focus_is_idempotent_and_never_a_toggle(self) -> None:
+        self.start()
+        for tokens in (("sg-focus", ":off", "home.hero"), ("sg-focus", ":off", "ordering.start")):
+            before = self.atlas_path.read_bytes()
+            report = json.loads(self.run_shortcut(*tokens).stdout)
+            self.assertEqual(report["status"], "unchanged"); self.assertEqual(self.atlas_path.read_bytes(), before)
+        self.assertEqual(self.run_shortcut("sg-focus", "home.hero").returncode, 0)
+        before = self.atlas_path.read_bytes()
+        report = json.loads(self.run_shortcut("sg-focus", "home.hero").stdout)
+        self.assertEqual(report["status"], "unchanged"); self.assertEqual(self.atlas_path.read_bytes(), before)
+        self.assertTrue(self.stored()["surfaces"][0]["assessments"]["copy"]["focus"])
+
+    def test_focus_applies_only_to_the_dimension_that_differs(self) -> None:
+        value = atlas(); value["surfaces"][0]["assessments"]["copy"]["focus"] = True
+        self.start(value)
+        report = json.loads(self.run_shortcut("sg-focus", "home.hero").stdout)
+        self.assertEqual((report["status"], report["dimensions"]), ("applied", ["design"]))
+
+    def test_focus_refuses_unknown_ids_and_malformed_forms(self) -> None:
         self.start(); before = self.atlas_path.read_bytes()
-        for tokens in ((":focus", "home.hero"), ("sg-focus", "home.hero")):
-            self.assert_refused(self.run_shortcut(*tokens), "focus is not executable", code=2)
+        self.assert_refused(self.run_shortcut("sg-focus", "home.her"), "not registered", code=1)
+        self.assert_refused(self.run_shortcut("sg-focus", ":off", "nope"), "not registered", code=1)
+        self.assert_refused(self.run_shortcut("sg-focus", "private.score"), "not an operator-observable function", code=1)
+        for tokens in (("sg-focus",), (":focus", ":off"), ("sg-focus", ":on", "home.hero"), ("sg-focus", "home.hero", ":off"), ("sg-focus", ":off", "home.hero", "x"), ("sg-focus", ":off", ":off", "home.hero")):
+            self.assert_refused(self.run_shortcut(*tokens), code=2)
         self.assertEqual(self.atlas_path.read_bytes(), before)
+
+    def test_focus_on_a_gold_assessment_in_a_dirty_worktree_never_escalates(self) -> None:
+        approval = {"commit": "a" * 40, "context_fingerprint": "b" * 64, "evidence_local_ref": "evidence/hero.png", "operator_decision": "Approved.", "approved_at": "2026-08-02T00:00:00Z", "previous_baseline_ref": None}
+        value = atlas(); value["surfaces"][0]["assessments"]["copy"] = {"quality": "gold", "focus": False, "approval": approval}
+        value["functions"][0]["assessment"] = {"quality": "diamond", "focus": False, "approval": approval}
+        self.start(value); (self.project / "dirty.txt").write_text("x", encoding="utf-8")
+        for target in ("home.hero", "ordering.start"):
+            self.assertEqual(self.run_shortcut("sg-focus", target).returncode, 0)
+        stored = self.stored()
+        self.assertEqual(stored["surfaces"][0]["assessments"]["copy"], {"quality": "gold", "focus": True, "approval": approval})
+        self.assertEqual(stored["functions"][0]["assessment"], {"quality": "diamond", "focus": True, "approval": approval})
+        self.assertEqual(stored["surfaces"][0]["assessments"]["design"], {"quality": "unknown", "focus": True, "approval": None})
+        self.assertEqual(self.run_shortcut("sg-focus", ":off", "home.hero").returncode, 0)
+        self.assertEqual(self.stored()["surfaces"][0]["assessments"]["copy"], {"quality": "gold", "focus": False, "approval": approval})
+
+    def test_focus_dry_run_leaves_the_atlas_byte_identical(self) -> None:
+        self.start(); before = self.atlas_path.read_bytes()
+        result = self.run_shortcut("sg-focus", "home.hero", dry_run=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "dry-run")
+        self.assertEqual([(item["annotation"]["dimension"], item["annotation"]["quality"], item["annotation"]["focus"]) for item in report["patch"]["annotations"]], [("copy", "unknown", True), ("design", "unknown", True)])
+        self.assertEqual(self.atlas_path.read_bytes(), before); self.assertEqual(self.git("status", "--porcelain"), "")
 
     # --- no-write guarantees (AC-24, ATLAS-013) -------------------------------------------------------
     def test_dry_run_prints_the_patch_and_leaves_the_atlas_byte_identical(self) -> None:

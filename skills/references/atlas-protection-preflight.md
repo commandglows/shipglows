@@ -66,6 +66,6 @@ The tool is an impact resolver, not permission escalation. It reads the canonica
 
 ## Operator Shortcuts
 
-When the operator types `sg-copy :<quality> <surface-id>`, `sg-design :<quality> <surface-id>` or `sg-function :<quality> <function-id>` (quality: `unknown|red|bronze|silver|gold|diamond`), run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/shipglows_atlas_shortcut.py" <tokens> --project-root .` (`--dry-run` previews). Never edit the Atlas by hand. Gold/Diamond need no second confirmation; the typed shortcut is the explicit instruction. `sg-surface` and `:focus` are refused; relay the tool's message.
+When the operator types `sg-copy :<quality> <surface-id>`, `sg-design :<quality> <surface-id>` or `sg-function :<quality> <function-id>` (quality: `unknown|red|bronze|silver|gold|diamond`), run `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/shipglows_atlas_shortcut.py" <tokens> --project-root .` (`--dry-run` previews). Never edit the Atlas by hand. Gold/Diamond need no second confirmation; the typed shortcut is the explicit instruction. `sg-focus <id>` / `:focus <id>` sets focus on, `sg-focus :off <id>` off (surface: copy+design; function: itself; idempotent, never changes quality, approval or protection, no clean worktree needed). `sg-surface` is refused; relay the tool's message.
 
 No Atlas in the project is `not applicable`; do not invent one during unrelated work.

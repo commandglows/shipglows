@@ -68,6 +68,27 @@ class AtlasImportTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(atlas_path.read_text())["surfaces"][0]["assessments"]["design"]["quality"], "red")
 
+    def test_focus_only_annotation_is_accepted_and_non_adjacent_jump_still_rejected(self) -> None:
+        approval = {"commit": SHA, "context_fingerprint": FINGERPRINT, "evidence_local_ref": "evidence/home-hero.png", "operator_decision": "Approved after visual review.", "approved_at": "2026-08-02T00:00:00Z", "previous_baseline_ref": None}
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary); atlas_path = folder / "atlas.json"; value = atlas()
+            value["surfaces"][0]["assessments"]["design"] = {"quality": "gold", "focus": False, "approval": approval}
+            atlas_path.write_text(json.dumps(value), encoding="utf-8")
+            focus_on = annotation("gold"); focus_on["annotation"]["focus"] = True
+            result = self.run_import(atlas_path, self.write_patch(folder, atlas_path, [focus_on]))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(atlas_path.read_text())["surfaces"][0]["assessments"]["design"], {"quality": "gold", "focus": True, "approval": approval})
+            before = atlas_path.read_bytes()
+            same = annotation("gold"); same["annotation"]["focus"] = True
+            result = self.run_import(atlas_path, self.write_patch(folder, atlas_path, [same]))
+            self.assertNotEqual(result.returncode, 0); self.assertIn("must follow the fixed cycle", result.stderr)
+            with_approval = annotation("gold", approval=approval)
+            result = self.run_import(atlas_path, self.write_patch(folder, atlas_path, [with_approval]))
+            self.assertNotEqual(result.returncode, 0); self.assertEqual(atlas_path.read_bytes(), before)
+            jump = annotation("bronze"); jump["annotation"]["focus"] = True
+            result = self.run_import(atlas_path, self.write_patch(folder, atlas_path, [jump]))
+            self.assertNotEqual(result.returncode, 0); self.assertIn("must follow the fixed cycle", result.stderr); self.assertEqual(atlas_path.read_bytes(), before)
+
     def test_stale_or_invalid_patch_never_writes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary); atlas_path = folder / "atlas.json"; atlas_path.write_text(json.dumps(atlas()), encoding="utf-8")
