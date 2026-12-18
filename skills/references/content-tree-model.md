@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-11-01"
-updated: "2026-11-23"
+updated: "2026-12-18"
 status: active
 source_skill: 900-shipglows-core
 scope: content-tree-model
@@ -192,11 +192,11 @@ A site without this file does not follow the model. Tools report it as non-confo
 
 ## Shared Implementation
 
-The `taxonomy.yaml` loader, the wikilink resolvers, breadcrumb trails, `redirects.json` loading, the forbidden-field check and the graph live once in `@shipglows/astro-content` (`shipglows-astro-engine/packages/content`, see its README). Each site keeps its HTML, styling and Zod schema, wires `shipglowsContent()` and a wikilink plugin in `astro.config.mjs`, and reads the package by path (`tool/run-provide-engines.sh` clones the private engine on Vercel and CI with `ENGINE_DEPLOY_KEY_ASTRO_ENGINE`).
+The `taxonomy.yaml` loader, the wikilink resolvers, breadcrumb trails, `redirects.json` loading, the forbidden-field check, the graph, and the editorial site helpers (`defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`) live once in `@shipglows/astro-content` (`shipglows-astro-engine/packages/content`, see its README). Each site keeps its HTML, styling and Zod schema, wires `shipglowsContent()` and a wikilink plugin in `astro.config.mjs`, and reads the package by path (`tool/run-provide-engines.sh` clones the private engine on Vercel and CI with `ENGINE_DEPLOY_KEY_ASTRO_ENGINE`).
 
 ## Proof
 
-Content changes follow the Content Proof section of `astro-site-playbook.md`: schema conformity, locale parity, editorial quality, no build. `shipglows stack scan -ProjectPath <site repo> -Checks` already verifies the manifest, the fixed paths, no subfolder under a locale, the locale folders, `taxonomy.yaml` and forbidden fields. The full check will also verify: fixed paths, no subfolder under a locale, unique slugs, forbidden fields absent, every `topic` and wikilink resolving, every locale label present, no catch-all node, and a redirect for every URL that disappeared.
+Content changes follow the Content Proof section of `astro-site-playbook.md`: schema conformity, locale parity, editorial quality, no build. `shipglows stack scan -ProjectPath <site repo> -Checks` verifies the manifest (including `trailingSlash`), the fixed paths, no subfolder under a locale, the locale folders, `taxonomy.yaml`, forbidden fields, and the `src/pages/content-graph.json.*` endpoint. For the editorial graph, locale parity, hubs, freshness and length, run `shipglows-content-audit site <site repo>` (or `shipglows-content-audit portfolio --workspace <dir>` to rank the whole portfolio worst-first; 100% Python stdlib, read-only, zero network). The full check will also verify: unique slugs, every `topic` and wikilink resolving, every locale label present, no catch-all node, and a redirect for every URL that disappeared.
 
 ## Migration
 
@@ -206,12 +206,13 @@ Move content with `git mv` into `articles/<locale>/`, derive `topic` from the ol
 | --- | --- | --- |
 | `contentglows/site` | migrated 2026-11-01 (commit 1e6a1146) | reference implementation; rewrite `tests/blog-content.test.mjs` |
 | `shipglows_app/site` | migrated 2026-11-01 (commit aadc50fe) | rename identity to `translationKey`, add taxonomy |
-| `gocharbon/site` | ~2,400 posts in `src/data/`, 4 folder levels, frontmatter `slug` | flatten, folders become taxonomy, redirects for changed URLs |
+| `gocharbon/site` | migrated (observed 2026-12-18) | ~2,207 published FR articles, 71/72 hubs with intro, `en` declared in manifest but empty |
 | `claiire/site` | migrated 2026-11-01 (commit 55b091b) | two pillars, 26 sub-nodes, 286 articles, 1858 wikilinks, Obsidian vault kept outside the collection |
 | `commandglows/site` | migrated 2026-11-02 (commit 0141e59e) | six pillars, EN/FR `translationKey` pairs, wikilinks, 50 redirects in `redirects.json`; unified processor kept with a wikilink mdast plugin instead of Sätteri; `trailingSlash` left at the Astro default |
 | `communityglows/site` | migrated 2026-11-01 (commit e38ccd53) | six pillars, bilingual `translationKey` pairs, wikilinks, 64 redirects in `redirects.json` and `vercel.json` |
 | `replayglows/site` | migrated 2026-11-01 (commit 501aa1fc) | reference for flat `blog/` sites: taxonomy with four pillars, wikilinks, `redirects.json` |
 | `dreamglows/site` | migrated 2026-11-01 (commit b8a77d1) | four pillars, flat `articles/fr/`, 11 wikilinked articles, 11 redirects from `/guides/` |
-| `beatglows`, `bestfriedchicken`, `dianedefores` sites | no articles yet | adopt the model when the first article ships |
+| `beatglows/site` | migrated (observed 2026-12-18) | 33 published FR articles, 8/9 hubs with intro, `trailingSlash: "always"` |
+| `bestfriedchicken`, `dianedefores` sites | no articles yet | adopt the model when the first article ships |
 | `notefinderz/site` | migrated 2026-11-06 (commit b900126) | 7 bilingual blog posts, two pillars, shared slugs across locales, 14 redirects from `/blog/<slug>`; app listings and category guides stay data-driven, not articles |
 | `nococaine/site` (ex-`jarretelacoke`) | migrated 2026-11-06 (commit 92086c0) | five pillars, 165 articles, question clusters as sub-nodes, unified processor with a wikilink remark plugin; moved to the `nococaine` monorepo the same day |

@@ -56,7 +56,7 @@ Surfaces typiques :
 | Socle perf & sécurité | `@shipglows/astro-perf` (`defineShipGlowsSite`, `deferSentryClient`, `deferredClerk`, `client:interact`, `vercel/sync`, façade YouTube) |
 | SEO & garde-fous | `@shipglows/astro-seo` (`<SeoHead />`, `schema`, `site-files`, `breadcrumbs`, `legal`, `bio`, `sitemap`, `verify`) |
 | Polices & UI partagée | `@shipglows/astro-ui` (`shipglowsFonts`, `<ShipGlowsFonts />`, `theme`, `icons`, `base.css`) |
-| Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, wikilinks, graphe), `@shipglows/astro-i18n` |
+| Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, `defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`, wikilinks, graphe), `@shipglows/astro-i18n` |
 | Interactivité | HTML/CSS natif -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
 | Monitoring (optionnel) | `@sentry/astro` via `leanSentryOptions()` + `deferSentryClient()` (erreurs uniquement, hors chemin critique) |
 | Auth (optionnelle) | `@clerk/astro` via `deferredClerk()` + `createSelectiveClerkMiddleware()` |
@@ -66,7 +66,7 @@ Surfaces typiques :
 Arborescence éditoriale canonique (sans duplication ni champ dérivé dans le frontmatter) :
 
 - `.shipglows.content.json` à la racine du site (`schema: "shipglows-content/v1"`, `locales`, `defaultLocale`, `prefixDefaultLocale: false`, `sourceLocale`).
-- `src/content.config.ts` : unique registre de collections, `glob()` + Zod importé de `astro/zod`, `rejectForbiddenFields` (aucun `slug`, `locale`, `category`, `section`, `permalink`, `url`, `parent`, `date`, `pubDate`).
+- `src/content.config.ts` : unique registre de collections via `defineArticlesCollection` et `defineTaxonomyCollection` (`@shipglows/astro-content`), `glob()` + Zod importé de `astro/zod`, `rejectForbiddenFields` (aucun `slug`, `locale`, `category`, `section`, `permalink`, `url`, `parent`, `date`, `pubDate`).
 - `src/content/taxonomy.yaml` : arbre de sujets `{ id, parent?, labels: { <locale>: { slug, title, description } } }` (4 niveaux max, aucun nœud fourre-tout).
 - `src/content/articles/<locale>/<slug>.md` : champs requis `title`, `description`, `topic`, `translationKey`, `publishDate` ; optionnels `updatedDate`, `tags`, `draft`, `hubFor`, `image`, `imageAlt`.
 - `src/content/redirects.json` : redirections 301 permanentes `{ from, to, date }`, jamais effacées.
@@ -76,7 +76,8 @@ Arborescence éditoriale canonique (sans duplication ni champ dérivé dans le f
 - Locale par défaut sans préfixe ; locales secondaires sous `/<code>/...` (`src/pages/fr/...` ou `src/pages/en/...` selon `defaultLocale`).
 - Barre finale explicite et uniforme : `trailingSlash: "never"` par défaut (jamais `"ignore"`).
 - `output: "static"` par défaut ; exception ponctuelle via `export const prerender = false` sur une route ou un endpoint authentifié/transactionnel uniquement.
-- Fichiers techniques générés depuis les helpers partagés : `/sitemap-index.xml` (`shipglowsSitemapFinalize`), `/robots.txt` (`buildRobotsTxt`), `/llms.txt` (`buildLlmsTxt`), `/content-graph.json` (`buildContentGraph`).
+- Fichiers techniques générés depuis les helpers partagés : `/sitemap-index.xml` (`shipglowsSitemapFinalize`), `/robots.txt` (`buildRobotsTxt`), `/llms.txt` (`buildLlmsTxt`), `/rss.xml` (`buildArticlesFeed`), `/content-graph.json` (`createContentGraphEndpoint` / `buildContentGraph`).
+- Helpers éditoriaux partagés sur pages articles et hubs : `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`.
 - Prévisualisations Vercel non indexables (`noindex`).
 
 ## Conventions
@@ -95,7 +96,7 @@ import { defineShipGlowsSite, createYoutubeFacadePlugin } from "@shipglows/astro
 import { shipglowsFonts } from "@shipglows/astro-ui/fonts";
 import { shipglowsSitemapFinalize } from "@shipglows/astro-seo/sitemap";
 import { shipglowsBuildGate } from "@shipglows/astro-seo/verify";
-import { createContentModel, createWikilinkPlugin, loadRedirects } from "./src/lib/content-model/model.mjs";
+import { createContentModel, createWikilinkPlugin, loadRedirects } from "@shipglows/astro-content/model";
 import { shipglowsContent } from "@shipglows/astro-content/integration";
 
 const site = process.env.SITE_URL?.trim() || "https://example.com";
@@ -204,5 +205,6 @@ deferSentryClient({
 - **Porte de vérification avant mise en ligne** :
   1. `shipglows stack scan -ProjectPath <repo> -Checks` -> `0` erreur, `0` alerte non justifiée.
   2. `astro check` + build local vérifié par `shipglowsBuildGate` (puis suppression immédiate de `dist/` / `.vercel/output/`).
-  3. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
-  4. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).
+  3. `shipglows-content-audit site <repo>` (audit local déterministe du graphe de wikilinks, orphelins, impasses, hubs, traductions, fraîcheur et longueur ; `portfolio` pour comparer tout le parc).
+  4. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
+  5. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).

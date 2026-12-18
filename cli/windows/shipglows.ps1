@@ -409,15 +409,24 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
             & $add 'warn' 'content-integration-missing' $astroConfigName '@shipglows/astro-content' 'add shipglowsContent() from @shipglows/astro-content/integration; without it a broken wikilink ships an empty page'
         }
         $manifestLocales = @()
+        $manifestValid = $false
+        $manifestTrailingSlash = ''
         try {
             $manifest = (Read-SgStackFileText $manifestPath) | ConvertFrom-Json
             if ($null -eq $manifest) { throw 'empty' }
+            $manifestValid = $true
             if ($manifest.PSObject.Properties['schema'] -and [string]$manifest.schema -cne 'shipglows-content/v1') {
                 & $add 'warn' 'content-manifest-schema' '.shipglows.content.json' '@shipglows/astro-content' "unexpected schema '$($manifest.schema)'; expected shipglows-content/v1"
             }
             if ($manifest.PSObject.Properties['locales']) { $manifestLocales = @($manifest.locales | ForEach-Object { [string]$_ }) }
+            if ($manifest.PSObject.Properties['trailingSlash'] -and $null -ne $manifest.trailingSlash) {
+                $manifestTrailingSlash = ([string]$manifest.trailingSlash).Trim()
+            }
         } catch {
             & $add 'error' 'content-manifest-invalid' '.shipglows.content.json' '@shipglows/astro-content' 'not valid JSON'
+        }
+        if ($manifestValid -and -not $manifestTrailingSlash) {
+            & $add 'warn' 'content-trailing-slash-unset' '.shipglows.content.json' '@shipglows/astro-content' 'trailingSlash is unset in .shipglows.content.json; declare "never" or "always" matching astro.config'
         }
         if (-not (Test-Path -LiteralPath (Join-Path $contentRoot 'taxonomy.yaml') -PathType Leaf)) {
             & $add 'error' 'taxonomy-missing' 'src/content/taxonomy.yaml' '@shipglows/astro-content' 'the subject tree is missing'
@@ -464,6 +473,14 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
                 $examples = (@($hits | Select-Object -First 3) -join ', ')
                 & $add 'error' 'forbidden-frontmatter-field' $hits[0] '@shipglows/astro-content' "'$key' in $($hits.Count) article(s), e.g. $examples; the path or the taxonomy already carries it"
             }
+        }
+        $pagesDir = Join-Path $root 'src\pages'
+        $hasContentGraphEndpoint = $false
+        if (Test-Path -LiteralPath $pagesDir -PathType Container) {
+            $hasContentGraphEndpoint = @(Get-ChildItem -LiteralPath $pagesDir -File -Filter 'content-graph.json.*' -ErrorAction SilentlyContinue).Count -gt 0
+        }
+        if (-not $hasContentGraphEndpoint) {
+            & $add 'warn' 'content-graph-endpoint-missing' 'src/pages/content-graph.json.*' '@shipglows/astro-content' 'no content-graph.json endpoint under src/pages/; export one with createContentGraphEndpoint()'
         }
     }
 

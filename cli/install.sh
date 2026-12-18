@@ -2121,6 +2121,7 @@ configure_command_wrappers() {
     local scraping_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-scraping.sh"
     local alexandria_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-alexandria.sh"
     local seo_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-seo-audit.sh"
+    local content_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-content-audit.sh"
     local readwise_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-readwise.sh"
     local turso_login_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-login.sh"
     local turso_ssh_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-ssh.sh"
@@ -2155,6 +2156,9 @@ configure_command_wrappers() {
     if [ -f "$seo_audit_target" ]; then
         ln -sf "$seo_audit_target" "$bin_dir/shipglows-seo-audit"
     fi
+    if [ -f "$content_audit_target" ]; then
+        ln -sf "$content_audit_target" "$bin_dir/shipglows-content-audit"
+    fi
     if [ -f "$readwise_target" ]; then
         chmod +x "$readwise_target"
         ln -sf "$readwise_target" "$bin_dir/shipglows-readwise"
@@ -2167,7 +2171,7 @@ configure_command_wrappers() {
         ln -sf "$turso_ssh_target" "$bin_dir/shipglows-turso-ssh"
         ln -sf "$turso_ssh_target" "$bin_dir/turso-ssh"
     fi
-    chmod +x "$bin_dir/shipglows" "$bin_dir/sg" "$bin_dir/shipglows-gsc" "$bin_dir/gsc" "$bin_dir/shipglows-serp" "$bin_dir/shipglows-search" "$bin_dir/shipglows-fetch" "$bin_dir/shipglows-browse" "$bin_dir/shipglows-scraping" "$bin_dir/shipglows-alexandria" "$bin_dir/shipglows-seo-audit" "$bin_dir/shipglows-turso-login" "$bin_dir/turso-login" "$bin_dir/shipglows-turso-ssh" "$bin_dir/turso-ssh" 2>/dev/null || true
+    chmod +x "$bin_dir/shipglows" "$bin_dir/sg" "$bin_dir/shipglows-gsc" "$bin_dir/gsc" "$bin_dir/shipglows-serp" "$bin_dir/shipglows-search" "$bin_dir/shipglows-fetch" "$bin_dir/shipglows-browse" "$bin_dir/shipglows-scraping" "$bin_dir/shipglows-alexandria" "$bin_dir/shipglows-seo-audit" "$bin_dir/shipglows-content-audit" "$bin_dir/shipglows-turso-login" "$bin_dir/turso-login" "$bin_dir/shipglows-turso-ssh" "$bin_dir/turso-ssh" 2>/dev/null || true
 
     if [ -x "$bin_dir/shipglows" ] && [ -x "$bin_dir/sg" ]; then
         echo -e "  ${GREEN}✅ Commandes système disponibles :${NC} /usr/local/bin/shipglows et /usr/local/bin/sg"
@@ -2206,6 +2210,9 @@ configure_command_wrappers() {
     fi
     if [ -x "$bin_dir/shipglows-seo-audit" ]; then
         echo -e "  ${GREEN}✅ Audit technique SEO & AEO déterministe (gratuit/local) disponible :${NC} /usr/local/bin/shipglows-seo-audit"
+    fi
+    if [ -x "$bin_dir/shipglows-content-audit" ]; then
+        echo -e "  ${GREEN}✅ Audit de l'arborescence éditoriale (stdlib/local) disponible :${NC} /usr/local/bin/shipglows-content-audit"
     fi
 }
 

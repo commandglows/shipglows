@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-11-15"
-updated: "2026-12-16"
+updated: "2026-12-18"
 status: active
 source_skill: 900-shipglows-core
 scope: client-measurement-clis
@@ -18,6 +18,7 @@ linked_systems:
   - skills/406-sg-seo/references/seo-audit-protocol.md
   - cli/shipglows-gsc.sh
   - cli/shipglows-seo-audit.sh
+  - cli/shipglows-content-audit.sh
   - tools/shipglows_openpagerank.py
   - shipglows_data/technical/google-search-console-cli.md
   - shipglows_data/technical/seo-aeo-audit-cli.md
@@ -52,6 +53,17 @@ When the operator asks for Google Search Console data, GSC metrics, Search Analy
 | Operator guide | `shipglows_data/technical/seo-aeo-audit-cli.md` |
 | Workflow | `skills/406-sg-seo/references/seo-audit-protocol.md` |
 
+## Deterministic Content-Tree Audit
+
+| Item | Value |
+| --- | --- |
+| Owner | `406-sg-seo` / public `sg-seo` |
+| Launcher | `$SHIPGLOWS_ROOT/cli/shipglows-content-audit.sh` (installed alias: `shipglows-content-audit`) |
+| Implementation | `tools/shipglows_content_audit.py` |
+| Reference | `skills/references/content-tree-model.md` |
+
+Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio [paths...] --workspace <dir>`) that audits editorial graph health (wikilinks, orphans, dead ends, isolated pages, broken/draft-waiting links), locale parity (`empty_locales`, `missing_translations`), hubs, freshness, and length directly from repository files.
+
 ## Google Search Console
 
 | Item | Value |
@@ -67,6 +79,7 @@ Never substitute SerpApi (`shipglows-serp`) or Parallel search for verified-prop
 ## Related Read Tools
 
 - `shipglows-seo-audit`: deterministic free technical SEO, AEO, and mobile perf audit (`page`, bounded `site` sitemap sweeps up to 100 URLs, `perf` mobile CWV + wire weights, and sequential `portfolio` radar up to 30 URLs, zero paid APIs). Optional `shipglows-seo-audit authority` (`OPENPAGERANK_API_KEY`, 30k domains/mo free tier with monthly cache and single-IPv4 lock) enriches competitor and outreach domain qualification without altering `page`/`site` zero-key defaults or replacing verified GSC data.
+- `shipglows-content-audit`: local, zero-key, read-only, 100% Python stdlib content-tree audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first), zero network access.
 - `shipglows-serp`: one-shot localized Google SERP snapshot (SerpApi), not GSC.
 - `shipglows-search` / `shipglows-fetch`: web discovery and page reading with provider fallback, not GSC performance.
 - Third-party SaaS connectors (e.g., SEOcrawl MCP): strictly optional when already connected by the operator; never required for audits and never substituted for verified GSC data.
