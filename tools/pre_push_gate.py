@@ -742,10 +742,12 @@ def _check_python_files(
     ]
     if not targets:
         return []
-    rc, out, err = runner([sys.executable, "-m", "py_compile", *targets], repo_root)
-    if rc != 0:
-        detail = (err or out).strip().splitlines()[-10:]
-        return ["Python syntax check failed: " + " | ".join(detail)]
+    base_cmd = [sys.executable, "-m", "py_compile"]
+    for batch in _chunk_args_for_cmd(base_cmd, targets):
+        rc, out, err = runner([*base_cmd, *batch], repo_root)
+        if rc != 0:
+            detail = (err or out).strip().splitlines()[-10:]
+            return ["Python syntax check failed: " + " | ".join(detail)]
     return []
 
 

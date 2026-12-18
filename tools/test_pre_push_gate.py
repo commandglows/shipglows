@@ -629,6 +629,35 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc_ok, 0, errs_ok)
         self.assertEqual(clean_err.getvalue(), "")
 
+    def test_python_large_file_list_chunks_py_compile_args(self) -> None:
+        repo = self.root / "big_python_repo"
+        _init_git_repo(repo)
+        changed: list[str] = []
+        expected_targets: list[str] = []
+        for idx in range(120):
+            rel = f"scripts/very_long_pipeline_module_directory_{idx:03d}/worker_{idx:03d}.py"
+            target = repo / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("x = 1\n", encoding="utf-8")
+            changed.append(rel)
+            expected_targets.append(str(target))
+
+        called: list[list[str]] = []
+
+        def fake_runner(cmd: Sequence[str], cwd: Path) -> tuple[int, str, str]:
+            called.append(list(cmd))
+            return (0, "", "")
+
+        rc, errs = gate.run_check(repo, explicit_changed_files=changed, runner=fake_runner)
+        self.assertEqual(rc, 0, errs)
+        self.assertGreaterEqual(len(called), 2)
+        compiled_targets: list[str] = []
+        for cmd in called:
+            self.assertEqual(cmd[1:3], ["-m", "py_compile"])
+            self.assertLessEqual(gate._estimate_cmd_chars(cmd), gate.MAX_CLI_CMD_CHARS)
+            compiled_targets.extend(cmd[3:])
+        self.assertEqual(compiled_targets, sorted(expected_targets))
+
 
 if __name__ == "__main__":
     unittest.main()
