@@ -7,10 +7,12 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from unittest.mock import patch
@@ -617,6 +619,156 @@ class SeoAuditTests(unittest.TestCase):
         self.assertEqual(port_rc, 0)
         self.assertEqual(validate_envelope(port_refused), [])
         self.assertEqual(port_refused["data"]["summary"]["error_sites"], 1)
+
+    def test_audit_history_persistence_for_page_perf_and_portfolio(self) -> None:
+        def fake_perf_runner(url: str, *, device: str, runs: int, throttle: bool, timeout: float):
+            return {
+                "ok": True,
+                "mode": "perf",
+                "device": device,
+                "throttled": throttle,
+                "runs": [
+                    {
+                        "finalUrl": url,
+                        "statusCode": 200,
+                        "ttfbMs": 140,
+                        "fcpMs": 620,
+                        "lcpMs": 1320,
+                        "lcpElement": "img",
+                        "lcpUrl": f"{self.base_url}/hero.webp",
+                        "cls": 0.012,
+                        "tbtMs": 95,
+                        "domContentLoadedMs": 740,
+                        "loadMs": 1450,
+                        "totalBytes": 180_000,
+                        "documentBytes": 20_000,
+                        "jsBytes": 62_000,
+                        "cssBytes": 16_000,
+                        "imageBytes": 72_000,
+                        "fontBytes": 10_000,
+                        "otherBytes": 0,
+                        "requestCount": 7,
+                        "thirdPartyRequestCount": 0,
+                        "thirdPartyHosts": [],
+                        "failedSubresources": [],
+                    }
+                    for _ in range(runs)
+                ],
+            }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            hist_path = Path(tmp_dir) / "nested" / "audit-metrics.v1.jsonl"
+            env_patch = {"SHIPGLOWS_AUDIT_HISTORY_PATH": str(hist_path)}
+
+            with patch.dict(os.environ, env_patch):
+                # 1. --allow-local skips recording by default.
+                out_buf = io.StringIO()
+                err_buf = io.StringIO()
+                with patch("sys.stdout", out_buf), patch("sys.stderr", err_buf):
+                    rc = seo_audit._legacy_main(
+                        ["perf", "--allow-local", "--runs", "1", f"{self.base_url}/ssr"],
+                        perf_runner=fake_perf_runner,
+                    )
+                self.assertEqual(rc, 0, err_buf.getvalue())
+                self.assertFalse(hist_path.exists())
+                json.loads(out_buf.getvalue())
+
+                # 2. --allow-local --record-history records perf with project tags.
+                out_buf = io.StringIO()
+                with patch("sys.stdout", out_buf), patch("sys.stderr", io.StringIO()):
+                    rc = seo_audit._legacy_main(
+                        [
+                            "perf",
+                            "--allow-local",
+                            "--record-history",
+                            "--project-id",
+                            "prj_demo",
+                            "--project-name",
+                            "demo",
+                            "--runs",
+                            "1",
+                            f"{self.base_url}/ssr",
+                        ],
+                        perf_runner=fake_perf_runner,
+                    )
+                self.assertEqual(rc, 0)
+                parsed_perf = json.loads(out_buf.getvalue())
+                self.assertEqual(parsed_perf["mode"], "perf")
+
+                # 3. page --allow-local --record-history records SEO snapshot.
+                out_buf = io.StringIO()
+                with patch("sys.stdout", out_buf), patch("sys.stderr", io.StringIO()):
+                    rc = seo_audit._legacy_main(
+                        [
+                            "page",
+                            "--allow-local",
+                            "--record-history",
+                            "--browser",
+                            "off",
+                            f"{self.base_url}/ssr",
+                        ],
+                    )
+                self.assertEqual(rc, 0)
+                parsed_page = json.loads(out_buf.getvalue())
+                self.assertEqual(parsed_page["mode"], "page")
+
+                # 4. portfolio --allow-local --record-history records each site.
+                out_buf = io.StringIO()
+                with patch("sys.stdout", out_buf), patch("sys.stderr", io.StringIO()):
+                    rc = seo_audit._legacy_main(
+                        [
+                            "portfolio",
+                            "--allow-local",
+                            "--record-history",
+                            "--runs",
+                            "1",
+                            f"{self.base_url}/ssr",
+                            f"{self.base_url}/spa",
+                        ],
+                        perf_runner=fake_perf_runner,
+                    )
+                self.assertEqual(rc, 0)
+                parsed_port = json.loads(out_buf.getvalue())
+                self.assertEqual(parsed_port["mode"], "portfolio")
+
+                # 5. --no-record-history suppresses recording even with --record-history.
+                lines_before = hist_path.read_text(encoding="utf-8").splitlines()
+                out_buf = io.StringIO()
+                with patch("sys.stdout", out_buf), patch("sys.stderr", io.StringIO()):
+                    rc = seo_audit._legacy_main(
+                        [
+                            "perf",
+                            "--allow-local",
+                            "--record-history",
+                            "--no-record-history",
+                            "--runs",
+                            "1",
+                            f"{self.base_url}/ssr",
+                        ],
+                        perf_runner=fake_perf_runner,
+                    )
+                self.assertEqual(rc, 0)
+                lines_after = hist_path.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(lines_after), len(lines_before))
+
+            rows = [json.loads(line) for line in hist_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(rows), 4)
+            for row in rows:
+                self.assertEqual(row["schemaVersion"], "shipglows.audit-metric-snapshot.v1")
+                self.assertEqual(row["source"], "shipglows-seo-audit")
+                self.assertTrue(row["observedAt"].endswith("Z"))
+                self.assertEqual(row["host"], "127.0.0.1")
+            self.assertEqual(rows[0]["mode"], "perf")
+            self.assertEqual(rows[0]["projectId"], "prj_demo")
+            self.assertEqual(rows[0]["projectName"], "demo")
+            self.assertEqual(rows[0]["lcpMs"], 1320)
+            self.assertEqual(rows[0]["tbtMs"], 95)
+            self.assertEqual(rows[1]["mode"], "page")
+            self.assertIsNotNone(rows[1]["seoScore"])
+            self.assertEqual(rows[2]["mode"], "portfolio")
+            self.assertEqual(rows[3]["mode"], "portfolio")
+            self.assertIsNotNone(rows[2]["perfScore"])
+            self.assertIsNotNone(rows[2]["seoScore"])
 
 
 if __name__ == "__main__":

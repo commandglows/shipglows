@@ -14,6 +14,7 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import gzip
 from html.parser import HTMLParser
 from http.client import HTTPException
@@ -28,6 +29,7 @@ import socket
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
@@ -2430,6 +2432,269 @@ def _resolve_bound_float(value: float, upper: float, name: str) -> float:
     return value
 
 
+def _add_history_flags(subparser: argparse.ArgumentParser) -> None:
+    subparser.add_argument("--no-record-history", action="store_true", help="Do not append this audit run to local audit history.")
+    subparser.add_argument("--record-history", action="store_true", help="Record audit history even when --allow-local is set.")
+    subparser.add_argument("--project-id", default=None, help="Optional project ID tag for persisted audit metrics.")
+    subparser.add_argument("--project-name", default=None, help="Optional project name tag for persisted audit metrics.")
+
+
+def _resolve_audit_history_path() -> Path:
+    override = os.environ.get("SHIPGLOWS_AUDIT_HISTORY_PATH", "").strip()
+    if override:
+        return Path(override)
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if os.name == "nt" or local_app_data:
+        base = Path(local_app_data) if local_app_data else (Path.home() / "AppData" / "Local")
+        return base / "ShipGlows" / "AuditHistory" / "audit-metrics.v1.jsonl"
+    state_home = os.environ.get("XDG_STATE_HOME", "").strip()
+    base = Path(state_home) if state_home else (Path.home() / ".local" / "state")
+    return base / "shipglows" / "audit-history" / "audit-metrics.v1.jsonl"
+
+
+def _normalized_host(url_text: Any) -> str | None:
+    if not isinstance(url_text, str) or not url_text.strip():
+        return None
+    try:
+        host = (urlsplit(url_text.strip()).hostname or "").strip().lower()
+    except ValueError:
+        return None
+    if host.startswith("www."):
+        host = host[4:]
+    return host or None
+
+
+def _clean_finite_num(value: Any) -> int | float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    num = float(value)
+    if not math.isfinite(num):
+        return None
+    if isinstance(value, int):
+        return value
+    return num
+
+
+def _clean_text(value: Any, max_len: int = 200) -> str | None:
+    if not isinstance(value, str):
+        return None
+    collapsed = " ".join(value.split())
+    if not collapsed:
+        return None
+    return collapsed[:max_len]
+
+
+def _issue_summary(issues: list[dict[str, Any]], prefix: str) -> str:
+    crit = sum(1 for item in issues if isinstance(item, dict) and item.get("severity") == "critical")
+    warn = sum(1 for item in issues if isinstance(item, dict) and item.get("severity") == "warning")
+    if crit == 0 and warn == 0:
+        return f"{prefix} · aucun point bloquant."[:200]
+    first_msg = ""
+    for item in issues:
+        if isinstance(item, dict) and item.get("severity") in ("critical", "warning"):
+            first_msg = str(item.get("message") or item.get("code") or "").strip()
+            if first_msg:
+                break
+    text = f"{prefix} · {crit} critique(s), {warn} alerte(s)"
+    if first_msg:
+        text = f"{text} ({first_msg})"
+    return " ".join(text.split())[:200]
+
+
+def _build_history_records(
+    subcommand: str,
+    result: dict[str, Any],
+    *,
+    observed_at: str,
+    project_id: str | None = None,
+    project_name: str | None = None,
+) -> list[dict[str, Any]]:
+    clean_pid = _clean_text(project_id, 128)
+    clean_pname = _clean_text(project_name, 128)
+    records: list[dict[str, Any]] = []
+
+    if subcommand == "perf":
+        medians = result.get("medians") if isinstance(result.get("medians"), dict) else {}
+        score_obj = result.get("score") if isinstance(result.get("score"), dict) else {}
+        issues = result.get("issues") if isinstance(result.get("issues"), list) else []
+        perf_score = _clean_finite_num(score_obj.get("overall"))
+        final_url = str(result.get("final_url") or result.get("url") or "")
+        url_val = str(result.get("url") or final_url)
+        lcp_val = _clean_finite_num(medians.get("lcp_ms"))
+        tbt_val = _clean_finite_num(medians.get("tbt_ms"))
+        prefix = f"Perf {perf_score}/100" if perf_score is not None else "Perf"
+        if lcp_val is not None:
+            prefix = f"{prefix} · LCP {lcp_val} ms"
+        if tbt_val is not None:
+            prefix = f"{prefix}, TBT {tbt_val} ms"
+        records.append({
+            "schemaVersion": "shipglows.audit-metric-snapshot.v1",
+            "observedAt": observed_at,
+            "source": "shipglows-seo-audit",
+            "mode": "perf",
+            "device": str(result.get("device") or "mobile"),
+            "throttled": bool(result.get("throttled", True)),
+            "url": url_val,
+            "finalUrl": final_url,
+            "host": _normalized_host(final_url) or _normalized_host(url_val),
+            "projectId": clean_pid,
+            "projectName": clean_pname,
+            "status": "ok",
+            "perfScore": perf_score,
+            "seoScore": None,
+            "lcpMs": lcp_val,
+            "tbtMs": tbt_val,
+            "cls": _clean_finite_num(medians.get("cls")),
+            "ttfbMs": _clean_finite_num(medians.get("ttfb_ms")),
+            "totalKb": _clean_finite_num(medians.get("total_kb")),
+            "jsKb": _clean_finite_num(medians.get("js_kb")),
+            "cssKb": _clean_finite_num(medians.get("css_kb")),
+            "imageKb": _clean_finite_num(medians.get("image_kb")),
+            "fontKb": _clean_finite_num(medians.get("font_kb")),
+            "warningCount": sum(1 for i in issues if isinstance(i, dict) and i.get("severity") == "warning"),
+            "criticalCount": sum(1 for i in issues if isinstance(i, dict) and i.get("severity") == "critical"),
+            "topIssues": [
+                f"[{i.get('severity')}] {i.get('code')}"
+                for i in issues[:6]
+                if isinstance(i, dict) and i.get("code")
+            ],
+            "summary": _issue_summary(issues, prefix),
+        })
+        return records
+
+    if subcommand == "page":
+        score_obj = result.get("score") if isinstance(result.get("score"), dict) else {}
+        issues = result.get("issues") if isinstance(result.get("issues"), list) else []
+        http_obj = result.get("http") if isinstance(result.get("http"), dict) else {}
+        seo_score = _clean_finite_num(score_obj.get("overall"))
+        final_url = str(result.get("final_url") or result.get("url") or "")
+        url_val = str(result.get("url") or final_url)
+        prefix = f"SEO {seo_score}/100" if seo_score is not None else "SEO"
+        records.append({
+            "schemaVersion": "shipglows.audit-metric-snapshot.v1",
+            "observedAt": observed_at,
+            "source": "shipglows-seo-audit",
+            "mode": "page",
+            "device": "desktop",
+            "throttled": False,
+            "url": url_val,
+            "finalUrl": final_url,
+            "host": _normalized_host(final_url) or _normalized_host(url_val),
+            "projectId": clean_pid,
+            "projectName": clean_pname,
+            "status": "ok",
+            "perfScore": None,
+            "seoScore": seo_score,
+            "lcpMs": None,
+            "tbtMs": None,
+            "cls": None,
+            "ttfbMs": _clean_finite_num(http_obj.get("response_time_ms")),
+            "totalKb": None,
+            "jsKb": None,
+            "cssKb": None,
+            "imageKb": None,
+            "fontKb": None,
+            "warningCount": sum(1 for i in issues if isinstance(i, dict) and i.get("severity") == "warning"),
+            "criticalCount": sum(1 for i in issues if isinstance(i, dict) and i.get("severity") == "critical"),
+            "topIssues": [
+                f"[{i.get('severity')}] {i.get('code')}"
+                for i in issues[:6]
+                if isinstance(i, dict) and i.get("code")
+            ],
+            "summary": _issue_summary(issues, prefix),
+        })
+        return records
+
+    if subcommand == "portfolio":
+        rows = result.get("ranked_sites") if isinstance(result.get("ranked_sites"), list) else []
+        single_row = len(rows) == 1
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            final_url = str(row.get("final_url") or row.get("url") or "")
+            url_val = str(row.get("url") or final_url)
+            top_issues = [str(item) for item in (row.get("top_issues") or [])[:6] if isinstance(item, str) and item.strip()]
+            errors = [str(item) for item in (row.get("errors") or []) if isinstance(item, str) and item.strip()]
+            status = str(row.get("status") or "ok")
+            if status not in ("ok", "partial", "error"):
+                status = "ok"
+            crit_count = sum(1 for item in top_issues if "[critical]" in item or ":critical]" in item)
+            warn_count = sum(1 for item in top_issues if "[warning]" in item or ":warning]" in item)
+            if status == "error" and crit_count == 0:
+                crit_count = max(1, len(errors))
+            perf_score = _clean_finite_num(row.get("perf_score"))
+            seo_score = _clean_finite_num(row.get("seo_score"))
+            if errors and status == "error":
+                summary_text = _clean_text("; ".join(errors), 200) or "Erreur d'audit"
+            else:
+                parts: list[str] = []
+                if perf_score is not None:
+                    parts.append(f"Perf {perf_score}/100")
+                if seo_score is not None:
+                    parts.append(f"SEO {seo_score}/100")
+                if top_issues:
+                    parts.append(top_issues[0])
+                summary_text = _clean_text(" · ".join(parts), 200) or "Audit portfolio"
+            records.append({
+                "schemaVersion": "shipglows.audit-metric-snapshot.v1",
+                "observedAt": observed_at,
+                "source": "shipglows-seo-audit",
+                "mode": "portfolio",
+                "device": str(result.get("device") or "mobile"),
+                "throttled": bool(result.get("throttled", True)),
+                "url": url_val,
+                "finalUrl": final_url,
+                "host": _normalized_host(final_url) or _normalized_host(url_val),
+                "projectId": clean_pid if single_row else None,
+                "projectName": clean_pname if single_row else None,
+                "status": status,
+                "perfScore": perf_score,
+                "seoScore": seo_score,
+                "lcpMs": _clean_finite_num(row.get("lcp_ms")),
+                "tbtMs": _clean_finite_num(row.get("tbt_ms")),
+                "cls": _clean_finite_num(row.get("cls")),
+                "ttfbMs": _clean_finite_num(row.get("ttfb_ms")),
+                "totalKb": _clean_finite_num(row.get("total_kb")),
+                "jsKb": _clean_finite_num(row.get("js_kb")),
+                "cssKb": _clean_finite_num(row.get("css_kb")),
+                "imageKb": _clean_finite_num(row.get("image_kb")),
+                "fontKb": None,
+                "warningCount": warn_count,
+                "criticalCount": crit_count,
+                "topIssues": top_issues,
+                "summary": summary_text,
+            })
+        return records
+
+    return records
+
+
+def _append_audit_history(records: list[dict[str, Any]], history_path: Path) -> None:
+    if not records:
+        return
+    try:
+        history_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = "".join(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n" for rec in records)
+        with history_path.open("a", encoding="utf-8") as fh:
+            fh.write(payload)
+        if history_path.stat().st_size > 512 * 1024:
+            lines = history_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if len(lines) > 5000:
+                kept = "\n".join(lines[-4000:]) + "\n"
+                fd, tmp_name = tempfile.mkstemp(dir=str(history_path.parent), prefix=".audit-hist-", suffix=".tmp")
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as tmp_f:
+                        tmp_f.write(kept)
+                    os.replace(tmp_name, history_path)
+                except OSError:
+                    try:
+                        os.unlink(tmp_name)
+                    except OSError:
+                        pass
+    except OSError:
+        return
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="shipglows-seo-audit",
@@ -2443,6 +2708,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_page.add_argument("--allow-local", action="store_true", help="Allow localhost and private/non-global IPs for local/staging audits.")
     p_page.add_argument("--skip-site-files", action="store_true", help="Skip /robots.txt, AI-bot probe, and /llms.txt checks.")
     p_page.add_argument("--timeout", type=float, default=DEFAULT_PAGE_TIMEOUT, help=f"Per-request timeout in seconds (max {MAX_PAGE_TIMEOUT:g}).")
+    _add_history_flags(p_page)
 
     p_site = sub.add_parser("site", help="Discover sitemap and run bounded technical SEO + AEO audit (up to 100 URLs).")
     p_site.add_argument("url", help="Target domain, homepage URL, or direct XML sitemap URL.")
@@ -2475,6 +2741,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_perf.add_argument("--no-throttle", action="store_true", help="Disable 4x CPU and Fast 4G network throttling.")
     p_perf.add_argument("--allow-local", action="store_true", help="Allow localhost and private/non-global IPs.")
     p_perf.add_argument("--timeout", type=float, default=DEFAULT_PERF_TIMEOUT, help=f"Per-run navigation timeout in seconds (max {MAX_PAGE_TIMEOUT:g}).")
+    _add_history_flags(p_perf)
 
     p_portfolio = sub.add_parser(
         "portfolio",
@@ -2488,6 +2755,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_portfolio.add_argument("--skip-seo", action="store_true", help="Skip companion fast HTTP SEO/AEO audit.")
     p_portfolio.add_argument("--allow-local", action="store_true", help="Allow localhost and private/non-global IPs.")
     p_portfolio.add_argument("--timeout", type=float, default=DEFAULT_PERF_TIMEOUT, help=f"Per-site timeout in seconds (max {MAX_PAGE_TIMEOUT:g}).")
+    _add_history_flags(p_portfolio)
 
     return parser
 
@@ -2695,6 +2963,21 @@ def _legacy_main(
             err_payload["operator_actions"] = list(exc.operator_actions)
         print(json.dumps(err_payload, ensure_ascii=False), file=sys.stderr)
         return exc.exit_code
+
+    if (
+        args.subcommand in ("page", "perf", "portfolio")
+        and not getattr(args, "no_record_history", False)
+        and (not getattr(args, "allow_local", False) or getattr(args, "record_history", False))
+    ):
+        observed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        records = _build_history_records(
+            args.subcommand,
+            result,
+            observed_at=observed_at,
+            project_id=getattr(args, "project_id", None),
+            project_name=getattr(args, "project_name", None),
+        )
+        _append_audit_history(records, _resolve_audit_history_path())
 
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
     return 0
