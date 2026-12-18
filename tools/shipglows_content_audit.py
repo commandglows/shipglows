@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import statistics
 import sys
+import tempfile
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,9 +33,39 @@ ARTICLES_DIR = "src/content/articles"
 CONTENT_SCHEMA = "shipglows-content/v1"
 AUDIT_SCHEMA = "shipglows-content-audit/v1"
 PORTFOLIO_SCHEMA = "shipglows-content-portfolio-audit/v1"
+CONTENT_AUDIT_HISTORY_ENV = "SHIPGLOWS_CONTENT_AUDIT_HISTORY_PATH"
+CONTENT_AUDIT_HISTORY_FILENAME = "content-audit.v1.json"
 MAX_TAXONOMY_DEPTH = 4
 MAX_PORTFOLIO_SITES_CAP = 30
 SAMPLE_LIMIT = 25
+
+ADOPTION_SKIP_DIRS = frozenset({"node_modules", ".astro", "dist", ".git", ".vercel"})
+ADOPTION_TEXT_EXTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".astro", ".mts", ".cts"})
+ADOPTION_BRICKS: tuple[tuple[str, str, str], ...] = (
+    ("shared_collection_schemas", "Schémas articles + taxonomie", "Collection partagée"),
+    ("graph_related_articles", "Articles liés (via graphe)", "getRelatedArticles()"),
+    ("shared_hub_data", "Orchestration pages Hubs", "getTopicHubData()"),
+    ("content_graph_endpoint", "Endpoint /content-graph.json", "createContentGraphEndpoint()"),
+    ("shared_breadcrumbs", "Fil d’Ariane partagé", "astro-seo/breadcrumbs"),
+    ("shared_toc", "Sommaire / TOC sans style", "<TableOfContents />"),
+    ("shared_reading_helpers", "Temps de lecture & dates UTC", "estimateReadingMinutes()"),
+    ("articles_rss_feed", "Flux RSS articles", "buildArticlesFeed()"),
+)
+BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
+HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?-->")
+LINE_COMMENT_RE = re.compile(r"^\s*//.*$", re.MULTILINE)
+CONTENT_GRAPH_HELPER_RE = re.compile(r"\b(?:createContentGraphEndpoint|contentGraphResponse)\b")
+GRAPH_RELATED_RE = re.compile(r"\b(?:getRelatedArticles|getBacklinks)\b")
+HUB_DATA_RE = re.compile(r"\bgetTopicHubData\b")
+BREADCRUMBS_IMPORT_RE = re.compile(
+    r"""(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)["']@shipglows/astro-seo/breadcrumbs(?:\.astro)?["']"""
+)
+TOC_IMPORT_RE = re.compile(
+    r"""(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)["']@shipglows/astro-content/TableOfContents\.astro["']"""
+)
+RSS_HELPER_RE = re.compile(r"\bbuildArticlesFeed\b")
+EXCLUDED_FEED_SEGMENTS = ("updates", "nouveautes", "nouveautés")
+CONFIG_CANDIDATES = ("src/content.config.ts", "src/content.config.mjs", "src/content.config.js")
 
 CATCH_ALL_SLUGS = frozenset({"autres", "autre", "divers", "misc", "other", "others"})
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -1142,6 +1173,240 @@ def _has_content_graph_endpoint(site_root: Path) -> bool:
     return any(pages_dir.glob("content-graph.json.*"))
 
 
+def _strip_source_comments(text: str) -> str:
+    cleaned = BLOCK_COMMENT_RE.sub("", text)
+    cleaned = HTML_COMMENT_RE.sub("", cleaned)
+    return LINE_COMMENT_RE.sub("", cleaned)
+
+
+def _imports_symbols_from_module(text: str, module_pattern: str, symbol_pattern: str) -> bool:
+    pattern = re.compile(
+        rf"\b(?:import|export)\s+(?:type\s+)?\{{([^}}]*)\}}\s*from\s*[\"']{module_pattern}[\"']",
+        re.DOTALL,
+    )
+    sym_re = re.compile(rf"\b(?:{symbol_pattern})\b")
+    for match in pattern.finditer(text):
+        if sym_re.search(match.group(1)):
+            return True
+    return False
+
+
+def _is_articles_feed_route(rel_posix_path: str, filename: str) -> bool:
+    lower_path = rel_posix_path.lower()
+    if any(seg in lower_path for seg in EXCLUDED_FEED_SEGMENTS):
+        return False
+    lower_name = filename.lower()
+    return (
+        lower_name in ("feed.xml", "rss.xml")
+        or lower_name.startswith("feed.xml.")
+        or lower_name.startswith("rss.xml.")
+    )
+
+
+def _scan_site_adoption(site_root: Path) -> tuple[dict[str, bool], dict[str, str]]:
+    """Read-only scan of site_root/src/ for the 8 shared ShipGlows bricks."""
+    statuses: dict[str, str] = {key: "missing" for key, _, _ in ADOPTION_BRICKS}
+    src_dir = site_root / "src"
+    if not src_dir.is_dir():
+        return ({key: False for key, _, _ in ADOPTION_BRICKS}, statuses)
+
+    for rel_cfg in CONFIG_CANDIDATES:
+        cfg_path = site_root / rel_cfg
+        if not cfg_path.is_file():
+            continue
+        try:
+            cfg_text = _strip_source_comments(cfg_path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if _imports_symbols_from_module(
+            cfg_text,
+            r"@shipglows/astro-content(?:/[^\"']*)?",
+            r"defineArticlesCollection|createArticlesSchema",
+        ):
+            statuses["shared_collection_schemas"] = "adopted"
+            break
+
+    pages_dir = src_dir / "pages"
+    if pages_dir.is_dir():
+        cg_files = sorted(p for p in pages_dir.glob("content-graph.json.*") if p.is_file())
+        if cg_files:
+            statuses["content_graph_endpoint"] = "custom"
+            for cg_file in cg_files:
+                try:
+                    cg_text = _strip_source_comments(cg_file.read_text(encoding="utf-8", errors="replace"))
+                except OSError:
+                    continue
+                if CONTENT_GRAPH_HELPER_RE.search(cg_text):
+                    statuses["content_graph_endpoint"] = "adopted"
+                    break
+
+    has_custom_feed_route = False
+    for dirpath, dirnames, filenames in os.walk(src_dir):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in ADOPTION_SKIP_DIRS]
+        cur_dir = Path(dirpath)
+        for fname in sorted(filenames):
+            fpath = cur_dir / fname
+            if pages_dir.is_dir() and not has_custom_feed_route:
+                try:
+                    rel_pages = fpath.relative_to(pages_dir).as_posix()
+                except ValueError:
+                    rel_pages = None
+                if rel_pages is not None and _is_articles_feed_route(rel_pages, fname):
+                    has_custom_feed_route = True
+            if fpath.suffix.lower() not in ADOPTION_TEXT_EXTS:
+                continue
+            try:
+                cleaned = _strip_source_comments(fpath.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+            if statuses["graph_related_articles"] != "adopted" and GRAPH_RELATED_RE.search(cleaned):
+                statuses["graph_related_articles"] = "adopted"
+            if statuses["shared_hub_data"] != "adopted" and HUB_DATA_RE.search(cleaned):
+                statuses["shared_hub_data"] = "adopted"
+            if statuses["shared_breadcrumbs"] != "adopted" and BREADCRUMBS_IMPORT_RE.search(cleaned):
+                statuses["shared_breadcrumbs"] = "adopted"
+            if statuses["shared_toc"] != "adopted" and (
+                TOC_IMPORT_RE.search(cleaned)
+                or _imports_symbols_from_module(
+                    cleaned,
+                    r"@shipglows/astro-content(?:/[^\"']*)?",
+                    r"filterTocHeadings",
+                )
+            ):
+                statuses["shared_toc"] = "adopted"
+            if statuses["shared_reading_helpers"] != "adopted" and _imports_symbols_from_module(
+                cleaned,
+                r"@shipglows/astro-content(?:/[^\"']*)?",
+                r"estimateReadingMinutes|formatArticleDate",
+            ):
+                statuses["shared_reading_helpers"] = "adopted"
+            if statuses["articles_rss_feed"] != "adopted" and RSS_HELPER_RE.search(cleaned):
+                statuses["articles_rss_feed"] = "adopted"
+
+    if statuses["articles_rss_feed"] != "adopted" and has_custom_feed_route:
+        statuses["articles_rss_feed"] = "custom"
+
+    adoption_bool = {key: statuses[key] == "adopted" for key, _, _ in ADOPTION_BRICKS}
+    return adoption_bool, statuses
+
+
+def _pl(count: int, singular: str, plural: str | None = None) -> str:
+    if count <= 1:
+        return singular
+    return plural if plural is not None else f"{singular}s"
+
+
+def _build_site_insight(
+    *,
+    regular_count: int,
+    wikilinks: int,
+    broken_wikilinks: int,
+    draft_waiting_links: int,
+    orphans: int,
+    dead_ends: int,
+    drafts: int,
+    by_pillar: dict[str, dict[str, int]],
+    active_locales: list[str],
+    by_locale: dict[str, int],
+    missing_translations: int,
+    hubs_with_intro: int,
+    topics_live: int,
+    thin_topics: int,
+    stale_180: int,
+    stale_days: int,
+) -> str:
+    """Produce a concise, factual French insight strictly from real metrics."""
+    if broken_wikilinks > 0:
+        detail = ""
+        if orphans > 0 or dead_ends > 0:
+            detail = (
+                f" ({orphans} {_pl(orphans, 'orphelin')}, "
+                f"{dead_ends} {_pl(dead_ends, 'cul-de-sac', 'culs-de-sac')})"
+            )
+        return (
+            f"{broken_wikilinks} {_pl(broken_wikilinks, 'wikilien cassé', 'wikiliens cassés')} "
+            f"à réparer en priorité{detail}."
+        )
+
+    if orphans > 0 or dead_ends > 0:
+        total_issues = orphans + dead_ends
+        top_pillar: str | None = None
+        top_stats: dict[str, int] | None = None
+        if by_pillar:
+            top_pillar, top_stats = max(
+                by_pillar.items(),
+                key=lambda item: (
+                    item[1]["orphans"] + item[1]["dead_ends"],
+                    item[1]["orphans"],
+                    -item[1]["total"],
+                    item[0],
+                ),
+            )
+        if (
+            top_pillar is not None
+            and top_stats is not None
+            and total_issues >= 2
+            and (top_stats["orphans"] + top_stats["dead_ends"]) * 2 >= total_issues
+        ):
+            p_orph = top_stats["orphans"]
+            p_dead = top_stats["dead_ends"]
+            p_total = top_stats["total"]
+            if orphans > 0 and dead_ends > 0:
+                base = (
+                    f"Concentration : {p_orph}/{orphans} {_pl(orphans, 'orphelin')} "
+                    f"et {p_dead}/{dead_ends} {_pl(dead_ends, 'cul-de-sac', 'culs-de-sac')} "
+                    f"dans le seul pilier « {top_pillar} » ({p_total} {_pl(p_total, 'fiche')})"
+                )
+            elif orphans > 0:
+                base = (
+                    f"Concentration : {p_orph}/{orphans} {_pl(orphans, 'orphelin')} "
+                    f"dans le seul pilier « {top_pillar} » ({p_total} {_pl(p_total, 'fiche')})"
+                )
+            else:
+                base = (
+                    f"Concentration : {p_dead}/{dead_ends} {_pl(dead_ends, 'cul-de-sac', 'culs-de-sac')} "
+                    f"dans le seul pilier « {top_pillar} » ({p_total} {_pl(p_total, 'fiche')})"
+                )
+        else:
+            avg_out = (wikilinks / regular_count) if regular_count > 0 else 0.0
+            avg_out_str = f"{avg_out:.1f}".replace(".", ",")
+            out_label = "liens sortants" if avg_out >= 2 else "lien sortant"
+            base = (
+                f"{orphans} {_pl(orphans, 'orphelin')} et "
+                f"{dead_ends} {_pl(dead_ends, 'cul-de-sac', 'culs-de-sac')} "
+                f"(moyenne {avg_out_str} {out_label}/article)"
+            )
+        notes: list[str] = []
+        if hubs_with_intro == 0 and topics_live > 0:
+            notes.append("aucun hub avec intro")
+        if stale_180 > 0 and regular_count > 0 and (stale_180 * 3 >= regular_count or stale_180 >= 10):
+            notes.append(f"{stale_180} {_pl(stale_180, 'article ancien', 'articles anciens')} (> {stale_days} j)")
+        return f"{base} ; {', '.join(notes)}." if notes else f"{base}."
+
+    if missing_translations > 0:
+        dist = ", ".join(f"{loc} : {by_locale.get(loc, 0)}" for loc in active_locales)
+        return (
+            f"Maillage sain, mais {missing_translations} "
+            f"{_pl(missing_translations, 'traduction manquante', 'traductions manquantes')} ({dist})."
+        )
+
+    if drafts >= 10:
+        if draft_waiting_links > 0:
+            return (
+                f"Maillage propre (0 orphelin, 0 cassé), réserve de {drafts} brouillons "
+                f"({draft_waiting_links} {_pl(draft_waiting_links, 'lien en attente', 'liens en attente')})."
+            )
+        return f"Maillage propre (0 orphelin, 0 cassé), réserve de {drafts} brouillons."
+
+    if thin_topics > 0 and topics_live > 0 and (thin_topics / topics_live) >= 0.4:
+        return (
+            f"Maillage propre mais taxonomie fine : {thin_topics}/{topics_live} "
+            f"{_pl(thin_topics, 'sujet fin', 'sujets fins')} pour {regular_count} {_pl(regular_count, 'article')}."
+        )
+
+    return f"Maillage sain (0 orphelin, 0 cassé), {hubs_with_intro}/{topics_live} hubs avec intro."
+
+
 def audit_site(
     site_path: str | Path,
     *,
@@ -1287,6 +1552,26 @@ def audit_site(
         short_articles=len(short_ids),
     )
 
+    adoption_bool, adoption_status = _scan_site_adoption(site_root)
+    insight = _build_site_insight(
+        regular_count=len(regular),
+        wikilinks=len(link_edges),
+        broken_wikilinks=len(broken_list),
+        draft_waiting_links=len(draft_waiting_list),
+        orphans=len(orphan_ids),
+        dead_ends=len(dead_end_ids),
+        drafts=len(drafts),
+        by_pillar=by_pillar,
+        active_locales=active_locales,
+        by_locale=by_locale,
+        missing_translations=missing_translations,
+        hubs_with_intro=hubs_with_intro,
+        topics_live=len(default_live_topics),
+        thin_topics=len(thin_topic_ids),
+        stale_180=stale_180,
+        stale_days=stale_days,
+    )
+
     return {
         "schema": AUDIT_SCHEMA,
         "name": _site_display_name(site_root),
@@ -1300,6 +1585,9 @@ def audit_site(
             "has_content_graph_endpoint": _has_content_graph_endpoint(site_root),
         },
         "health_score": health_score,
+        "insight": insight,
+        "adoption": adoption_bool,
+        "adoption_status": adoption_status,
         "articles": {
             "total_files": len(articles),
             "published": len(published),
@@ -1443,6 +1731,266 @@ def _discover_portfolio_targets(
     return site_roots, unmigrated, errors, truncated
 
 
+def _site_brick_status(site_report: dict[str, Any], key: str) -> str:
+    status_map = site_report.get("adoption_status")
+    if isinstance(status_map, dict) and status_map.get(key) in ("adopted", "custom", "missing"):
+        return str(status_map[key])
+    adoption_map = site_report.get("adoption")
+    if isinstance(adoption_map, dict) and adoption_map.get(key) is True:
+        return "adopted"
+    return "missing"
+
+
+def _compute_adoption_matrix(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    total_sites = len(results)
+    matrix: list[dict[str, Any]] = []
+    for key, label, target_label in ADOPTION_BRICKS:
+        adopted_count = 0
+        custom_count = 0
+        for report in results:
+            status = _site_brick_status(report, key)
+            if status == "adopted":
+                adopted_count += 1
+            elif status == "custom":
+                custom_count += 1
+        matrix.append(
+            {
+                "key": key,
+                "label": label,
+                "target_label": target_label,
+                "adopted_count": adopted_count,
+                "custom_count": custom_count,
+                "total_sites": total_sites,
+            }
+        )
+    return matrix
+
+
+def _sort_sites_worst_first(sites: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(
+        sites,
+        key=lambda r: (
+            int(r.get("health_score", 0)),
+            -int(r.get("broken_wikilinks", 0)),
+            -int(r.get("orphans", 0)),
+            -int(r.get("dead_ends", 0)),
+            str(r.get("name", "")).lower(),
+        ),
+    )
+
+
+def _compute_top_orphan_pillars(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    orphan_pillars: list[dict[str, Any]] = []
+    for res in results:
+        by_pillar = res.get("by_pillar")
+        if not isinstance(by_pillar, dict):
+            continue
+        for pillar_id, stats in by_pillar.items():
+            if not isinstance(stats, dict):
+                continue
+            orphans = int(stats.get("orphans", 0))
+            total = int(stats.get("total", 0))
+            if orphans > 0:
+                rate = round(orphans / total, 3) if total else 0.0
+                orphan_pillars.append(
+                    {
+                        "site": res["name"],
+                        "pillar": pillar_id,
+                        "orphans": orphans,
+                        "total": total,
+                        "orphan_rate": rate,
+                    }
+                )
+    orphan_pillars.sort(key=lambda p: (-p["orphans"], -p["orphan_rate"], str(p["site"]).lower(), str(p["pillar"])))
+    return orphan_pillars[:3]
+
+
+def _is_priority_site(report: dict[str, Any]) -> bool:
+    return int(report.get("health_score", 0)) < 85 or int(report.get("broken_wikilinks", 0)) > 0
+
+
+def _build_portfolio_payload(
+    *,
+    sites: list[dict[str, Any]],
+    unmigrated: list[dict[str, Any]],
+    errors: list[dict[str, Any]],
+    workspace: str | None,
+    truncated: bool,
+    audited_at: str,
+) -> dict[str, Any]:
+    ranked = _sort_sites_worst_first(sites)
+    top_orphan_pillars = _compute_top_orphan_pillars(ranked)
+    adoption_matrix = _compute_adoption_matrix(ranked)
+
+    published_articles = sum(int(r.get("articles", {}).get("regular", 0)) for r in ranked)
+    hub_intros = sum(int(r.get("articles", {}).get("hub_intros", 0)) for r in ranked)
+    drafts = sum(int(r.get("articles", {}).get("drafts", 0)) for r in ranked)
+    wikilinks = sum(int(r.get("wikilinks", 0)) for r in ranked)
+    orphans = sum(int(r.get("orphans", 0)) for r in ranked)
+    dead_ends = sum(int(r.get("dead_ends", 0)) for r in ranked)
+    isolated = sum(int(r.get("isolated", 0)) for r in ranked)
+    broken_wikilinks = sum(int(r.get("broken_wikilinks", 0)) for r in ranked)
+    draft_waiting_links = sum(int(r.get("draft_waiting_links", 0)) for r in ranked)
+    missing_translations = sum(int(r.get("missing_translations", 0)) for r in ranked)
+    stale_180 = sum(int(r.get("freshness", {}).get("stale_180", 0)) for r in ranked)
+    stale_365 = sum(int(r.get("freshness", {}).get("stale_365", 0)) for r in ranked)
+    short_articles = sum(int(r.get("length", {}).get("short_articles", 0)) for r in ranked)
+    long_without_h2 = sum(int(r.get("length", {}).get("long_without_h2", 0)) for r in ranked)
+    hubs_with_intro = sum(int(r.get("hubs_with_intro", 0)) for r in ranked)
+    topics_live = sum(int(r.get("topics_live", 0)) for r in ranked)
+    hubs_without_intro = sum(max(0, int(r.get("topics_live", 0)) - int(r.get("hubs_with_intro", 0))) for r in ranked)
+    avg_health_score = (
+        int(round(sum(int(r.get("health_score", 0)) for r in ranked) / len(ranked))) if ranked else None
+    )
+    priority_sites_count = sum(1 for r in ranked if _is_priority_site(r))
+    healthy_sites_count = len(ranked) - priority_sites_count
+
+    totals = {
+        "sites_count": len(ranked),
+        "published_articles": published_articles,
+        "drafts": drafts,
+        "hub_intros": hub_intros,
+        "wikilinks": wikilinks,
+        "broken_wikilinks": broken_wikilinks,
+        "draft_waiting_links": draft_waiting_links,
+        "orphans": orphans,
+        "dead_ends": dead_ends,
+        "isolated": isolated,
+        "hubs_with_intro": hubs_with_intro,
+        "hubs_without_intro": hubs_without_intro,
+        "topics_live": topics_live,
+        "avg_health_score": avg_health_score,
+        "priority_sites_count": priority_sites_count,
+        "healthy_sites_count": healthy_sites_count,
+    }
+
+    aggregates = {
+        "sites_audited": len(ranked),
+        "sites_failed": len(errors),
+        "unmigrated_astro_count": len(unmigrated),
+        "total_articles": published_articles,
+        "total_hub_intros": hub_intros,
+        "total_drafts": drafts,
+        "total_wikilinks": wikilinks,
+        "total_orphans": orphans,
+        "total_dead_ends": dead_ends,
+        "total_isolated": isolated,
+        "total_broken_wikilinks": broken_wikilinks,
+        "total_draft_waiting_links": draft_waiting_links,
+        "total_missing_translations": missing_translations,
+        "total_stale_180": stale_180,
+        "total_stale_365": stale_365,
+        "total_short_articles": short_articles,
+        "total_long_without_h2": long_without_h2,
+        "avg_health_score": avg_health_score,
+    }
+
+    return {
+        "schema": PORTFOLIO_SCHEMA,
+        "audited_at": audited_at,
+        "workspace": workspace,
+        "truncated": truncated,
+        "totals": totals,
+        "aggregates": aggregates,
+        "top_orphan_pillars": top_orphan_pillars,
+        "adoption_matrix": adoption_matrix,
+        "sites": ranked,
+        "unmigrated_astro_sites": sorted(unmigrated, key=lambda item: str(item.get("name", "")).lower()),
+        "errors": errors,
+    }
+
+
+def resolve_content_audit_snapshot_path() -> Path:
+    """Resolve the persistent content audit portfolio snapshot path."""
+    override = os.environ.get(CONTENT_AUDIT_HISTORY_ENV, "").strip()
+    if override:
+        return Path(override)
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if os.name == "nt" or local_app_data:
+        base = Path(local_app_data) if local_app_data else (Path.home() / "AppData" / "Local")
+        return base / "ShipGlows" / "AuditHistory" / CONTENT_AUDIT_HISTORY_FILENAME
+    state_home = os.environ.get("XDG_STATE_HOME", "").strip()
+    base = Path(state_home) if state_home else (Path.home() / ".local" / "state")
+    return base / "shipglows" / "audit-history" / CONTENT_AUDIT_HISTORY_FILENAME
+
+
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".content-audit-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as tmp_f:
+            tmp_f.write(serialized)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _load_existing_snapshot(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        raw = path.read_text(encoding="utf-8").removeprefix("\ufeff")
+        data = json.loads(raw)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"warning: ignoring unreadable content audit snapshot '{path}': {exc}", file=sys.stderr)
+        return None
+    if not isinstance(data, dict) or data.get("schema") != PORTFOLIO_SCHEMA:
+        return None
+    if not isinstance(data.get("sites"), list):
+        return None
+    return data
+
+
+def save_portfolio_snapshot(snapshot: dict[str, Any], snapshot_path: Path | None = None) -> Path | None:
+    """Atomically write the portfolio snapshot; warn on stderr without crashing."""
+    target = snapshot_path if snapshot_path is not None else resolve_content_audit_snapshot_path()
+    try:
+        _atomic_write_json(target, snapshot)
+        return target
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"warning: failed to persist content audit snapshot '{target}': {exc}", file=sys.stderr)
+        return None
+
+
+def upsert_site_snapshot(site_report: dict[str, Any], snapshot_path: Path | None = None) -> Path | None:
+    """Load existing portfolio snapshot if valid, upsert site by name, and save atomically."""
+    target = snapshot_path if snapshot_path is not None else resolve_content_audit_snapshot_path()
+    existing = _load_existing_snapshot(target)
+    site_name = site_report.get("name")
+    existing_sites: list[dict[str, Any]] = []
+    if existing is not None:
+        existing_sites = [
+            s for s in existing["sites"]
+            if isinstance(s, dict) and s.get("name") != site_name
+        ]
+    unmigrated = (
+        [u for u in existing["unmigrated_astro_sites"] if isinstance(u, dict)]
+        if existing is not None and isinstance(existing.get("unmigrated_astro_sites"), list)
+        else []
+    )
+    errors = (
+        [e for e in existing["errors"] if isinstance(e, dict) and e.get("name") != site_name]
+        if existing is not None and isinstance(existing.get("errors"), list)
+        else []
+    )
+    workspace = existing.get("workspace") if existing is not None else None
+    truncated = bool(existing.get("truncated", False)) if existing is not None else False
+    snapshot = _build_portfolio_payload(
+        sites=[*existing_sites, site_report],
+        unmigrated=unmigrated,
+        errors=errors,
+        workspace=workspace,
+        truncated=truncated,
+        audited_at=str(site_report["audited_at"]),
+    )
+    return save_portfolio_snapshot(snapshot, target)
+
+
 def audit_portfolio(
     paths: list[str],
     *,
@@ -1488,77 +2036,28 @@ def audit_portfolio(
                 }
             )
 
-    # Worst-first ranking.
-    results.sort(
-        key=lambda r: (
-            r["health_score"],
-            -r["broken_wikilinks"],
-            -r["orphans"],
-            -r["dead_ends"],
-            r["name"].lower(),
-        )
+    return _build_portfolio_payload(
+        sites=results,
+        unmigrated=unmigrated,
+        errors=errors,
+        workspace=str(Path(workspace).expanduser().resolve()) if not paths else None,
+        truncated=truncated,
+        audited_at=current_time.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     )
-
-    orphan_pillars: list[dict[str, Any]] = []
-    for res in results:
-        for pillar_id, stats in res["by_pillar"].items():
-            if stats["orphans"] > 0:
-                rate = round(stats["orphans"] / stats["total"], 3) if stats["total"] else 0.0
-                orphan_pillars.append(
-                    {
-                        "site": res["name"],
-                        "pillar": pillar_id,
-                        "orphans": stats["orphans"],
-                        "total": stats["total"],
-                        "orphan_rate": rate,
-                    }
-                )
-    orphan_pillars.sort(key=lambda p: (-p["orphans"], -p["orphan_rate"], p["site"].lower(), p["pillar"]))
-
-    aggregates = {
-        "sites_audited": len(results),
-        "sites_failed": len(errors),
-        "unmigrated_astro_count": len(unmigrated),
-        "total_articles": sum(r["articles"]["regular"] for r in results),
-        "total_hub_intros": sum(r["articles"]["hub_intros"] for r in results),
-        "total_drafts": sum(r["articles"]["drafts"] for r in results),
-        "total_wikilinks": sum(r["wikilinks"] for r in results),
-        "total_orphans": sum(r["orphans"] for r in results),
-        "total_dead_ends": sum(r["dead_ends"] for r in results),
-        "total_isolated": sum(r["isolated"] for r in results),
-        "total_broken_wikilinks": sum(r["broken_wikilinks"] for r in results),
-        "total_draft_waiting_links": sum(r["draft_waiting_links"] for r in results),
-        "total_missing_translations": sum(r["missing_translations"] for r in results),
-        "total_stale_180": sum(r["freshness"]["stale_180"] for r in results),
-        "total_stale_365": sum(r["freshness"]["stale_365"] for r in results),
-        "total_short_articles": sum(r["length"]["short_articles"] for r in results),
-        "total_long_without_h2": sum(r["length"]["long_without_h2"] for r in results),
-        "avg_health_score": (
-            int(round(sum(r["health_score"] for r in results) / len(results))) if results else None
-        ),
-    }
-
-    return {
-        "schema": PORTFOLIO_SCHEMA,
-        "audited_at": current_time.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-        "workspace": str(Path(workspace).expanduser().resolve()) if not paths else None,
-        "truncated": truncated,
-        "aggregates": aggregates,
-        "top_orphan_pillars": orphan_pillars[:3],
-        "sites": results,
-        "unmigrated_astro_sites": sorted(unmigrated, key=lambda item: item["name"].lower()),
-        "errors": errors,
-    }
 
 
 def _render_site_markdown(report: dict[str, Any]) -> str:
     art = report["articles"]
     fresh = report["freshness"]
     length = report["length"]
+    adoption = report.get("adoption") or {}
+    adopted_bricks = sum(1 for val in adoption.values() if val)
     lines = [
         f"# Content Audit — {report['name']}",
         "",
         f"- **Health score:** {report['health_score']}/100",
+        f"- **Insight:** {report.get('insight', '')}",
+        f"- **Adoption:** {adopted_bricks}/{len(ADOPTION_BRICKS)} shared bricks",
         f"- **Root:** `{report['site_root']}`",
         f"- **Regular articles:** {art['regular']} (hub intros: {art['hub_intros']}, drafts: {art['drafts']})",
         f"- **Locales:** active={', '.join(report['active_locales']) or 'none'} | empty={', '.join(report['empty_locales']) or 'none'} | missing_translations={report['missing_translations']}",
@@ -1600,6 +2099,20 @@ def _render_portfolio_markdown(report: dict[str, Any]) -> str:
                 f"| {s['name']} | {s['health_score']} | {s['articles']['regular']} | {s['wikilinks']} | "
                 f"{s['orphans']} | {s['dead_ends']} | {s['broken_wikilinks']} | {s['missing_translations']} | {empty_loc} |"
             )
+    if report.get("adoption_matrix"):
+        lines.extend(
+            [
+                "",
+                "## Shared Bricks Adoption",
+                "",
+                "| Brick | Target | Adopted | Custom | Total |",
+                "| --- | --- | ---: | ---: | ---: |",
+            ]
+        )
+        for brick in report["adoption_matrix"]:
+            lines.append(
+                f"| {brick['label']} | `{brick['target_label']}` | {brick['adopted_count']} | {brick['custom_count']} | {brick['total_sites']} |"
+            )
     if report["top_orphan_pillars"]:
         lines.extend(["", "## Top Orphan Pillars", ""])
         for item in report["top_orphan_pillars"]:
@@ -1622,6 +2135,7 @@ def _add_shared_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--short-words", type=int, default=400, help="Short-article word-count threshold (default: 400).")
     parser.add_argument("--thin-topic", type=int, default=1, help="Thin-topic regular-article threshold (default: 1).")
     parser.add_argument("--long-without-h2", type=int, default=600, help="Word threshold for articles lacking H2 (default: 600).")
+    parser.add_argument("--no-save", action="store_true", help="Do not persist the audit result into the local portfolio snapshot.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1710,6 +2224,8 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 long_without_h2=args.long_without_h2,
                 now=now,
             )
+            if not args.no_save:
+                upsert_site_snapshot(result)
             rendered = (
                 _render_site_markdown(result)
                 if args.format == "markdown"
@@ -1727,6 +2243,8 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 long_without_h2=args.long_without_h2,
                 now=now,
             )
+            if not args.no_save:
+                save_portfolio_snapshot(result)
             rendered = (
                 _render_portfolio_markdown(result)
                 if args.format == "markdown"

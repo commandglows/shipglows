@@ -7,10 +7,12 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PurePosixPath
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -320,14 +322,14 @@ class PortfolioCliAndContractTests(unittest.TestCase):
             # Markdown format
             out_md = io.StringIO()
             with redirect_stdout(out_md):
-                rc_md = ca.main(["site", str(site), "--format", "markdown"], now=FIXED_NOW)
+                rc_md = ca.main(["site", str(site), "--format", "markdown", "--no-save"], now=FIXED_NOW)
             self.assertEqual(rc_md, 0)
             self.assertIn("# Content Audit — demo", out_md.getvalue())
 
             # Success 7-key envelope
             out_env = io.StringIO()
             with redirect_stdout(out_env):
-                rc_env = ca.main(["--envelope", "site", str(site)], now=FIXED_NOW)
+                rc_env = ca.main(["--envelope", "site", str(site), "--no-save"], now=FIXED_NOW)
             self.assertEqual(rc_env, 0)
             env = json.loads(out_env.getvalue())
             self.assertEqual(validate_envelope(env), [])
@@ -340,7 +342,7 @@ class PortfolioCliAndContractTests(unittest.TestCase):
             out_err = io.StringIO()
             err_buf = io.StringIO()
             with redirect_stdout(out_err), redirect_stderr(err_buf):
-                rc_err = ca.main(["--envelope", "site", str(missing)], now=FIXED_NOW)
+                rc_err = ca.main(["--envelope", "site", str(missing), "--no-save"], now=FIXED_NOW)
             self.assertNotEqual(rc_err, 0)
             err_env = json.loads(out_err.getvalue())
             self.assertEqual(validate_envelope(err_env), [])
@@ -350,7 +352,7 @@ class PortfolioCliAndContractTests(unittest.TestCase):
             # Portfolio envelope command id routing
             out_port = io.StringIO()
             with redirect_stdout(out_port):
-                rc_port = ca.main(["--envelope", "portfolio", "--workspace", str(tmp)], now=FIXED_NOW)
+                rc_port = ca.main(["--envelope", "portfolio", "--workspace", str(tmp), "--no-save"], now=FIXED_NOW)
             self.assertEqual(rc_port, 0)
             port_env = json.loads(out_port.getvalue())
             self.assertEqual(validate_envelope(port_env), [])
@@ -374,8 +376,313 @@ class PortfolioCliAndContractTests(unittest.TestCase):
             self.assertFalse(spec.destructive)
             self.assertFalse(spec.approval_required)
             self.assertEqual(spec.side_effects, "none")
+            self.assertEqual(spec.input_schema["properties"]["no_save"], {"type": "boolean"})
             for code in spec.error_codes:
                 self.assertIn(code, ERROR_CODES)
+
+
+class SnapshotAdoptionAndInsightTests(unittest.TestCase):
+    def test_snapshot_path_resolution(self) -> None:
+        with patch.dict(os.environ, {"SHIPGLOWS_CONTENT_AUDIT_HISTORY_PATH": "  C:/custom/snap.json  "}, clear=True):
+            self.assertEqual(ca.resolve_content_audit_snapshot_path(), Path("C:/custom/snap.json"))
+
+        with patch.dict(os.environ, {"LOCALAPPDATA": "C:/Users/Test/AppData/Local"}, clear=True):
+            resolved = ca.resolve_content_audit_snapshot_path()
+            self.assertEqual(
+                resolved,
+                Path("C:/Users/Test/AppData/Local") / "ShipGlows" / "AuditHistory" / "content-audit.v1.json",
+            )
+
+        class _FakePosixPath(PurePosixPath):
+            @classmethod
+            def home(cls) -> PurePosixPath:
+                return cls("/home/tester")
+
+        with patch.dict(os.environ, {"XDG_STATE_HOME": "/tmp/xdg-state"}, clear=True), patch.object(ca.os, "name", "posix"), patch.object(ca, "Path", _FakePosixPath):
+            resolved = ca.resolve_content_audit_snapshot_path()
+            self.assertEqual(
+                resolved,
+                PurePosixPath("/tmp/xdg-state") / "shipglows" / "audit-history" / "content-audit.v1.json",
+            )
+
+        with patch.dict(os.environ, {}, clear=True), patch.object(ca.os, "name", "posix"), patch.object(ca, "Path", _FakePosixPath):
+            resolved = ca.resolve_content_audit_snapshot_path()
+            self.assertEqual(
+                resolved,
+                PurePosixPath("/home/tester/.local/state/shipglows/audit-history/content-audit.v1.json"),
+            )
+
+    def test_portfolio_snapshot_persistence_no_save_and_site_upsert(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            snap = Path(tmp) / "history" / "content-audit.v1.json"
+
+            good = ws / "good-site" / "site"
+            _create_manifest(good, ["fr"], default_locale="fr")
+            _write(good / "src/content/taxonomy.yaml", "- id: g\n  labels:\n    fr: { slug: g, title: G, description: G }\n")
+            filler = " ".join(["word"] * 420)
+            _write(good / "src/content/articles/fr/a.md", f"---\ntitle: A\ntopic: g\ntranslationKey: a\npublishDate: 2026-12-10\n---\n## H2\n[[b]] {filler}\n")
+            _write(good / "src/content/articles/fr/b.md", f"---\ntitle: B\ntopic: g\ntranslationKey: b\npublishDate: 2026-12-10\n---\n## H2\n[[a]] {filler}\n")
+            _write(good / "src/content.config.ts", 'import { defineArticlesCollection } from "@shipglows/astro-content";\n')
+
+            bad = ws / "bad-site" / "site"
+            _create_manifest(bad, ["fr"], default_locale="fr")
+            _write(bad / "src/content/taxonomy.yaml", "- id: p1\n  labels:\n    fr: { slug: p1, title: P1, description: P1 }\n")
+            _write(bad / "src/content/articles/fr/bad-1.md", "---\ntitle: Bad 1\ntopic: p1\ntranslationKey: bad-1\npublishDate: 2024-01-01\n---\n[[nope]]\n")
+            _write(bad / "src/pages/content-graph.json.ts", "export const GET = () => new Response('{}');\n")
+
+            unmig = ws / "legacy-astro" / "site"
+            _write(unmig / "package.json", json.dumps({"name": "legacy", "dependencies": {"astro": "^7.5.2"}}))
+
+            env = {**os.environ, "SHIPGLOWS_CONTENT_AUDIT_HISTORY_PATH": str(snap)}
+            with patch.dict(os.environ, env, clear=False):
+                # --no-save skips snapshot creation
+                out_nosave = io.StringIO()
+                with redirect_stdout(out_nosave):
+                    rc = ca.main(["portfolio", "--workspace", str(ws), "--no-save"], now=FIXED_NOW)
+                self.assertEqual(rc, 0)
+                self.assertFalse(snap.exists())
+
+                # portfolio saves atomically
+                out_save = io.StringIO()
+                with redirect_stdout(out_save):
+                    rc = ca.main(["portfolio", "--workspace", str(ws)], now=FIXED_NOW)
+                self.assertEqual(rc, 0)
+                self.assertTrue(snap.exists())
+                saved = json.loads(snap.read_text(encoding="utf-8"))
+                self.assertEqual(saved["schema"], "shipglows-content-portfolio-audit/v1")
+                self.assertEqual(saved["audited_at"], "2026-12-18T12:00:00Z")
+                self.assertEqual([s["name"] for s in saved["sites"]], ["bad-site", "good-site"])
+                self.assertEqual(saved["totals"]["sites_count"], 2)
+                self.assertEqual(saved["totals"]["published_articles"], 3)
+                self.assertEqual(saved["totals"]["broken_wikilinks"], 1)
+                self.assertEqual(saved["totals"]["orphans"], 1)
+                self.assertEqual(saved["totals"]["dead_ends"], 1)
+                self.assertEqual(saved["totals"]["isolated"], 1)
+                self.assertEqual(saved["totals"]["hubs_with_intro"], 0)
+                self.assertEqual(saved["totals"]["hubs_without_intro"], 2)
+                self.assertEqual(saved["totals"]["topics_live"], 2)
+                self.assertEqual(saved["totals"]["priority_sites_count"], 1)
+                self.assertEqual(saved["totals"]["healthy_sites_count"], 1)
+                self.assertEqual(saved["unmigrated_astro_sites"][0]["name"], "legacy-astro")
+                self.assertEqual(len(saved["adoption_matrix"]), 8)
+                by_key = {row["key"]: row for row in saved["adoption_matrix"]}
+                self.assertEqual(by_key["shared_collection_schemas"]["adopted_count"], 1)
+                self.assertEqual(by_key["content_graph_endpoint"]["custom_count"], 1)
+                self.assertEqual(by_key["content_graph_endpoint"]["adopted_count"], 0)
+
+                # Fix bad-site and run site --no-save first (must not update snapshot)
+                _write(bad / "src/content/articles/fr/bad-1.md", f"---\ntitle: Fixed 1\ntopic: p1\ntranslationKey: bad-1\npublishDate: 2026-12-10\n---\n## H2\n[[bad-2]] {filler}\n")
+                _write(bad / "src/content/articles/fr/bad-2.md", f"---\ntitle: Fixed 2\ntopic: p1\ntranslationKey: bad-2\npublishDate: 2026-12-10\n---\n## H2\n[[bad-1]] {filler}\n")
+                _write(bad / "src/pages/content-graph.json.ts", 'import { createContentGraphEndpoint } from "@shipglows/astro-content";\nexport const GET = createContentGraphEndpoint({});\n')
+                later = datetime(2026, 12, 18, 13, 30, 0, tzinfo=timezone.utc)
+                with redirect_stdout(io.StringIO()):
+                    rc = ca.main(["site", str(bad), "--no-save"], now=later)
+                self.assertEqual(rc, 0)
+                still_old = json.loads(snap.read_text(encoding="utf-8"))
+                self.assertEqual(still_old["audited_at"], "2026-12-18T12:00:00Z")
+                self.assertEqual(still_old["totals"]["broken_wikilinks"], 1)
+
+                # Upsert bad-site into existing snapshot
+                with redirect_stdout(io.StringIO()):
+                    rc = ca.main(["site", str(bad)], now=later)
+                self.assertEqual(rc, 0)
+                updated = json.loads(snap.read_text(encoding="utf-8"))
+                self.assertEqual(updated["audited_at"], "2026-12-18T13:30:00Z")
+                self.assertEqual(updated["totals"]["sites_count"], 2)
+                self.assertEqual(updated["totals"]["published_articles"], 4)
+                self.assertEqual(updated["totals"]["broken_wikilinks"], 0)
+                self.assertEqual(updated["totals"]["orphans"], 0)
+                self.assertEqual(updated["totals"]["priority_sites_count"], 0)
+                self.assertEqual(updated["totals"]["healthy_sites_count"], 2)
+                self.assertEqual(updated["top_orphan_pillars"], [])
+                self.assertEqual(updated["unmigrated_astro_sites"][0]["name"], "legacy-astro")
+                upd_matrix = {row["key"]: row for row in updated["adoption_matrix"]}
+                self.assertEqual(upd_matrix["content_graph_endpoint"]["adopted_count"], 1)
+                self.assertEqual(upd_matrix["content_graph_endpoint"]["custom_count"], 0)
+                # Ensure no leftover temp files remain
+                self.assertEqual([p.name for p in snap.parent.iterdir()], ["content-audit.v1.json"])
+
+    def test_snapshot_write_error_warns_stderr_and_keeps_envelope_clean(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "demo" / "site"
+            _create_manifest(site, ["fr"], default_locale="fr")
+            _write(site / "src/content/taxonomy.yaml", "- id: core\n  labels:\n    fr: { slug: core, title: Core, description: Desc }\n")
+            _write(site / "src/content/articles/fr/hello.md", "---\ntitle: Hello\ntopic: core\ntranslationKey: hello\npublishDate: 2026-12-01\n---\nBonjour.\n")
+
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with patch.object(ca, "_atomic_write_json", side_effect=OSError("disk full")):
+                with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                    rc = ca.main(["--envelope", "site", str(site)], now=FIXED_NOW)
+            self.assertEqual(rc, 0)
+            env = json.loads(out_buf.getvalue())
+            self.assertEqual(validate_envelope(env), [])
+            self.assertTrue(env["ok"])
+            self.assertIn("disk full", err_buf.getvalue())
+
+    def test_corrupt_existing_snapshot_is_ignored_with_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = Path(tmp) / "content-audit.v1.json"
+            _write(snap, "{not valid json")
+            site = Path(tmp) / "solo" / "site"
+            _create_manifest(site, ["fr"], default_locale="fr")
+            _write(site / "src/content/taxonomy.yaml", "- id: core\n  labels:\n    fr: { slug: core, title: Core, description: Desc }\n")
+            _write(site / "src/content/articles/fr/hello.md", "---\ntitle: Hello\ntopic: core\ntranslationKey: hello\npublishDate: 2026-12-01\n---\nBonjour.\n")
+
+            report = ca.audit_site(site, now=FIXED_NOW)
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                ca.upsert_site_snapshot(report, snap)
+            self.assertIn("warning:", err_buf.getvalue())
+            repaired = json.loads(snap.read_text(encoding="utf-8"))
+            self.assertEqual(repaired["schema"], "shipglows-content-portfolio-audit/v1")
+            self.assertEqual(repaired["totals"]["sites_count"], 1)
+
+    def test_all_eight_adoption_bricks_adopted_custom_and_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1) Full adoption
+            full = Path(tmp) / "full" / "site"
+            _write(full / "src/content.config.ts", 'import { defineArticlesCollection } from "@shipglows/astro-content";\n')
+            _write(full / "src/pages/content-graph.json.ts", 'import { createContentGraphEndpoint } from "@shipglows/astro-content";\nexport const GET = createContentGraphEndpoint;\n')
+            _write(full / "src/components/Article.astro", '---\nimport { getRelatedArticles, formatArticleDate } from "@shipglows/astro-content";\nimport TableOfContents from "@shipglows/astro-content/TableOfContents.astro";\nimport Breadcrumbs from "@shipglows/astro-seo/breadcrumbs";\n---\n')
+            _write(full / "src/pages/[hub].astro", '---\nimport { getTopicHubData } from "@shipglows/astro-content";\n---\n')
+            _write(full / "src/pages/rss.xml.ts", 'import { buildArticlesFeed } from "@shipglows/astro-content";\nexport const GET = buildArticlesFeed;\n')
+            bools, statuses = ca._scan_site_adoption(full)
+            self.assertTrue(all(bools.values()), bools)
+            self.assertTrue(all(v == "adopted" for v in statuses.values()), statuses)
+
+            # 2) Custom routes for content_graph_endpoint & articles_rss_feed, missing others (and ignored comments/node_modules/updates feed)
+            custom = Path(tmp) / "custom" / "site"
+            _write(custom / "src/content.config.ts", 'import { defineCollection } from "astro:content";\n// defineArticlesCollection from "@shipglows/astro-content"\n')
+            _write(custom / "src/pages/content-graph.json.ts", "export const GET = () => new Response('{}');\n")
+            _write(custom / "src/pages/fr/feed.xml.ts", "export const GET = () => new Response('<rss/>');\n")
+            _write(custom / "src/lib/local.ts", "export function estimateReadingMinutes(s: string) { return 1; }\n")
+            _write(custom / "node_modules/pkg/index.ts", 'import { getTopicHubData, getBacklinks } from "@shipglows/astro-content";\n')
+            _write(custom / "src/pages/updates/ignored.ts", 'import { filterTocHeadings } from "@shipglows/astro-content";\n')
+            _write(custom / "dist/ignored.ts", 'import "@shipglows/astro-seo/breadcrumbs";\n')
+            # Remove filterTocHeadings from src/pages/updates so we also test missing shared_toc cleanly
+            (custom / "src/pages/updates/ignored.ts").unlink()
+            _write(custom / "src/pages/.astro/ignored.ts", 'import { filterTocHeadings } from "@shipglows/astro-content";\n')
+            bools_c, statuses_c = ca._scan_site_adoption(custom)
+            self.assertFalse(any(bools_c.values()), bools_c)
+            self.assertEqual(statuses_c["content_graph_endpoint"], "custom")
+            self.assertEqual(statuses_c["articles_rss_feed"], "custom")
+            for k in (
+                "shared_collection_schemas",
+                "graph_related_articles",
+                "shared_hub_data",
+                "shared_breadcrumbs",
+                "shared_toc",
+                "shared_reading_helpers",
+            ):
+                self.assertEqual(statuses_c[k], "missing", k)
+
+            # 3) Excluded updates/nouveautes feed routes do NOT count as custom articles_rss_feed
+            upd = Path(tmp) / "upd" / "site"
+            _write(upd / "src/pages/updates/rss.xml.ts", "export const GET = () => null;\n")
+            _write(upd / "src/pages/nouveautes/feed.xml.ts", "export const GET = () => null;\n")
+            _, statuses_u = ca._scan_site_adoption(upd)
+            self.assertEqual(statuses_u["articles_rss_feed"], "missing")
+
+            # 4) Alternate symbols: createArticlesSchema, getBacklinks, contentGraphResponse, filterTocHeadings, estimateReadingMinutes
+            alt = Path(tmp) / "alt" / "site"
+            _write(alt / "src/content.config.mjs", "import {\n  createArticlesSchema,\n} from '@shipglows/astro-content';\n")
+            _write(alt / "src/pages/content-graph.json.js", "export const GET = () => contentGraphResponse({});\n")
+            _write(alt / "src/lib/helpers.ts", "import { getBacklinks, filterTocHeadings, estimateReadingMinutes } from '@shipglows/astro-content/reading';\n")
+            _, statuses_a = ca._scan_site_adoption(alt)
+            self.assertEqual(statuses_a["shared_collection_schemas"], "adopted")
+            self.assertEqual(statuses_a["content_graph_endpoint"], "adopted")
+            self.assertEqual(statuses_a["graph_related_articles"], "adopted")
+            self.assertEqual(statuses_a["shared_toc"], "adopted")
+            self.assertEqual(statuses_a["shared_reading_helpers"], "adopted")
+            self.assertEqual(statuses_a["shared_hub_data"], "missing")
+            self.assertEqual(statuses_a["shared_breadcrumbs"], "missing")
+            self.assertEqual(statuses_a["articles_rss_feed"], "missing")
+
+    def test_french_insight_variants(self) -> None:
+        base_kwargs = {
+            "regular_count": 100,
+            "wikilinks": 120,
+            "broken_wikilinks": 0,
+            "draft_waiting_links": 0,
+            "orphans": 0,
+            "dead_ends": 0,
+            "drafts": 0,
+            "by_pillar": {"guide": {"total": 50, "orphans": 0, "dead_ends": 0, "isolated": 0}},
+            "active_locales": ["fr"],
+            "by_locale": {"fr": 100},
+            "missing_translations": 0,
+            "hubs_with_intro": 3,
+            "topics_live": 4,
+            "thin_topics": 0,
+            "stale_180": 0,
+            "stale_days": 180,
+        }
+
+        # Broken wikilinks take priority
+        msg = ca._build_site_insight(**{**base_kwargs, "broken_wikilinks": 3, "orphans": 2})
+        self.assertIn("3 wikiliens cassés", msg)
+
+        # Concentrated orphans/dead-ends in a single pillar
+        msg = ca._build_site_insight(
+            **{
+                **base_kwargs,
+                "orphans": 41,
+                "dead_ends": 37,
+                "by_pillar": {
+                    "questions": {"total": 127, "orphans": 40, "dead_ends": 37, "isolated": 36},
+                    "guides": {"total": 10, "orphans": 1, "dead_ends": 0, "isolated": 0},
+                },
+            }
+        )
+        self.assertIn("40/41 orphelins et 37/37 culs-de-sac", msg)
+        self.assertIn("« questions » (127 fiches)", msg)
+
+        # Spread orphans/dead-ends across pillars with zero hub intros and stale articles
+        msg = ca._build_site_insight(
+            **{
+                **base_kwargs,
+                "orphans": 6,
+                "dead_ends": 6,
+                "hubs_with_intro": 0,
+                "stale_180": 40,
+                "by_pillar": {
+                    "a": {"total": 30, "orphans": 2, "dead_ends": 2, "isolated": 0},
+                    "b": {"total": 30, "orphans": 2, "dead_ends": 2, "isolated": 0},
+                    "c": {"total": 40, "orphans": 2, "dead_ends": 2, "isolated": 0},
+                },
+            }
+        )
+        self.assertIn("6 orphelins et 6 culs-de-sac", msg)
+        self.assertIn("1,2", msg)
+        self.assertIn("aucun hub avec intro", msg)
+        self.assertIn("40 articles anciens", msg)
+
+        # Missing translations
+        msg = ca._build_site_insight(
+            **{
+                **base_kwargs,
+                "active_locales": ["fr", "en"],
+                "by_locale": {"fr": 80, "en": 20},
+                "missing_translations": 60,
+            }
+        )
+        self.assertIn("60 traductions manquantes", msg)
+        self.assertIn("fr : 80, en : 20", msg)
+
+        # Draft-rich site
+        msg = ca._build_site_insight(**{**base_kwargs, "drafts": 14, "draft_waiting_links": 5})
+        self.assertIn("14 brouillons", msg)
+        self.assertIn("5 liens en attente", msg)
+
+        # Thin topics
+        msg = ca._build_site_insight(**{**base_kwargs, "regular_count": 12, "topics_live": 10, "thin_topics": 5})
+        self.assertIn("5/10 sujets fins", msg)
+
+        # Healthy site
+        msg = ca._build_site_insight(**base_kwargs)
+        self.assertEqual(msg, "Maillage sain (0 orphelin, 0 cassé), 3/4 hubs avec intro.")
 
 
 if __name__ == "__main__":
