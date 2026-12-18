@@ -33,6 +33,7 @@ README = ROOT / "README.md"
 CHEATSHEET = ROOT / "shipglows_data" / "technical" / "operator-guides" / "skill-launch-cheatsheet.md"
 RUNTIME = ROOT / "shipglows_data" / "technical" / "skill-runtime-and-lifecycle.md"
 HELP_CATALOG = ROOT / "skills" / "302-sg-help" / "references" / "help-modes-catalog.md"
+ASTRO_PLAYBOOK = ROOT / "skills" / "references" / "astro-site-playbook.md"
 
 
 def normalized_text(path: Path) -> str:
@@ -421,6 +422,45 @@ class DesignContractTests(unittest.TestCase):
             self.assertIn(artifact, shipglows_metadata_lint.ARTIFACT_REQUIRED)
             self.assertIn(official_path, shipglows_metadata_lint.OFFICIAL_ARTIFACT_PATHS)
             self.assertIn(artifact, metadata_doc)
+
+    def test_astro_ui_and_ui_audit_harmonized_across_design_playbooks(self) -> None:
+        astro = normalized_text(ASTRO_PLAYBOOK)
+        for token in (
+            "@shipglows/astro-ui/tokens.css",
+            "@shipglows/astro-ui/a11y.css",
+            "SkipLink.astro",
+            "@shipglows/astro-ui/brand",
+            "DesignPlayground.astro",
+            "checkPlaygroundAccess",
+            "shipglows-ui-audit",
+        ):
+            self.assertIn(token, astro)
+
+        for path in (A11Y_AUDIT, DESIGN_AUDIT, TOKEN_AUDIT, PROOF_GUIDANCE):
+            self.assertIn("shipglows-ui-audit", normalized_text(path), path)
+
+        self.assertIn("@shipglows/astro-ui/tokens.css", normalized_text(TOKEN_AUDIT))
+
+        identity = normalized_text(IDENTITY_PLAYBOOK)
+        self.assertIn("renderBrandSheetHtml", identity)
+        self.assertIn("shipglows-ui-audit brand-sheet", identity)
+
+        playground = normalized_text(PLAYGROUND_PLAYBOOK)
+        self.assertIn("DesignPlayground.astro", playground)
+        self.assertIn("checkPlaygroundAccess", playground)
+
+        for path in (
+            ASTRO_PLAYBOOK,
+            A11Y_AUDIT,
+            DESIGN_AUDIT,
+            TOKEN_AUDIT,
+            IDENTITY_PLAYBOOK,
+            PLAYGROUND_PLAYBOOK,
+            PROOF_GUIDANCE,
+        ):
+            fields, initial_errors = shipglows_metadata_lint.read_frontmatter(path)
+            errors = shipglows_metadata_lint.validate(path, fields, initial_errors)
+            self.assertEqual([], errors, f"{path}: {errors}")
 
 
 if __name__ == "__main__":

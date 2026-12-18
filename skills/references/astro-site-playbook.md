@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-18"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -242,6 +242,13 @@ Fonts (contract: `web-typography-contract.md`):
 - Prefer Astro 7's native `fonts` API (`@shipglows/astro-ui/fonts` `shipglowsFonts({ provider: fontProviders.local() })` + `<ShipGlowsFonts lcpProfile={...} />` from `@shipglows/astro-ui/fonts/ShipGlowsFonts.astro`) for self-hosted WOFF2 with automatic `_astro/fonts` immutable caching and `optimizedFallbacks` anti-CLS metrics; keep `@shipglows/astro-ui/fonts.css` / `base.css` or pinned `@fontsource-variable/*` only where sites have not migrated.
 - Declare `font-display` deliberately. Preload only when justified by the page's LCP profile: both `<SeoHead />` (`@shipglows/astro-seo/head`) and `<ShipGlowsFonts />` suppress font preloads on `lcpProfile: "hero-image"` so fonts never compete with the mobile hero image for bandwidth, and emit targeted font preloads on `lcpProfile: "text"`. Metric-compatible fallback is required when a swap would shift layout.
 - No runtime `fonts.googleapis.com` request unless privacy/consent review accepted it and CSP allows it.
+
+UI, Accessibility And Branding (shared `@shipglows/astro-ui`):
+
+- Reuse `@shipglows/astro-ui/tokens.css` (zero-specificity `:where()` semantic roles aligned 1:1 with Flutter `ShipglowsTheme` and `ShipglowsScale`) and `@shipglows/astro-ui/a11y.css` (`.sg-sr-only`, `.sg-skip-link`, `:focus-visible`, `prefers-reduced-motion`, `forced-colors`) instead of redefining base token or focus/motion rules per site.
+- Reuse zero-JS, zero-specificity primitives from `@shipglows/astro-ui/components/` (`SkipLink.astro`, `Callout.astro`, `AnnouncementBanner.astro`, `CtaSection.astro`, `FaqAccordion.astro`), plus `@shipglows/astro-ui/theme` and `@shipglows/astro-ui/icons`, before authoring per-site equivalents.
+- Generate standalone print-ready Brand Sheets with `@shipglows/astro-ui/brand` (`renderBrandSheetHtml()`, `auditBrandContrast()`) or `shipglows-ui-audit brand-sheet <repo> --out shipglows_data/branding/assets/planche-marque.html`; build production-gated `/design-system` routes on `@shipglows/astro-ui/brand/DesignPlayground.astro` and `checkPlaygroundAccess()`.
+- Audit rendered light/dark contrast, mobile touch targets (`<24px` / `<44px`), 390px overflow, skip-link/landmarks, design-system drift, and `@shipglows/astro-ui` adoption locally and free with `shipglows-ui-audit site <repo> --live` (or `portfolio --live`) alongside `shipglows stack scan -ProjectPath <repo> -Checks`.
 
 ## Data: Convex At Build Time Versus Runtime
 

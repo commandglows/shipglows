@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-10-19"
+updated: "2026-12-19"
 status: active
 source_skill: 006-sg-design
 scope: design-proof-and-reporting
@@ -56,6 +56,8 @@ Proof must match the claim:
 - auth/protected UI claim: `109-sg-auth-debug`
 - accessibility claim: `006-sg-design audit a11y` plus visible proof when the change is UI-facing
 - hosted truth claim: `405-sg-prod` or `004-sg-deploy` before browser/auth proof when the target is unknown
+
+On ShipGlows Astro sites, run `shipglows-ui-audit site <path> --live` and `shipglows stack scan -ProjectPath <path> -Checks` as baseline mechanical evidence for token, UI adoption, and accessibility claims (supporting — never replacing — visual browser or screen-reader proof).
 
 Do not claim visual non-regression without browser proof. Do not claim accessibility safety from screenshots alone.
 

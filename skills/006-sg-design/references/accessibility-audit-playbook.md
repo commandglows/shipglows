@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-08-12"
+updated: "2026-12-19"
 status: active
 source_skill: 006-sg-design
 scope: accessibility-audit
@@ -49,6 +49,8 @@ Audit source is read-only. Operational records may be written only through the a
 ## Context Probes
 
 Inventory semantic landmarks/headings, images/media, forms and labels, custom roles, dialogs/popovers, live regions, keyboard handlers, tabindex, focus styles, reduced motion, drag/drop, help surfaces, and custom Flutter interaction widgets. Identify native/headless primitives before judging custom code. Visual screenshots alone never prove accessibility. On a rendered web surface, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` for optional `audit_accessibility` evidence next to the code review; it never replaces it.
+
+On ShipGlows web/Astro surfaces, run `shipglows-ui-audit site <path> --live` (or `shipglows-ui-audit portfolio --live` in `global` mode) as the first-pass free local Playwright Chromium check (zero cloud browser) for rendered WCAG 2.2 AA light/dark contrast, `<24px` / `<44px` mobile touch targets, 390px horizontal overflow, skip-link presence, semantic landmarks, missing `alt`, unlabeled controls, Tab focus visibility, and `prefers-reduced-motion`; it complements and never replaces keyboard, W3C APG, or screen-reader review.
 
 ## Project Audit — Ten Phases
 

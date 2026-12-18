@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-12-09"
+updated: "2026-12-19"
 status: active
 source_skill: 006-sg-design
 scope: design-playground
@@ -63,6 +63,8 @@ Generate one framework-native route using existing components and styles. It inc
 
 Live editing changes preview state only. Copy and client-side export serialize the canonical format. Playground-only token names, hidden parallel state, and unrelated component/icon galleries are forbidden.
 
+On ShipGlows Astro sites, reuse `<DesignPlayground />` (`@shipglows/astro-ui/brand/DesignPlayground.astro`) bound to the canonical token authority instead of scaffolding a bespoke per-site inspector.
+
 ## Production Access Gate
 
 The route gate is server-side whenever the framework provides a server boundary:
@@ -80,6 +82,8 @@ missing production password -> 404
 - Vite SPA has no trustworthy server gate. Mark production gating unsupported and require an external access layer; client-only gating is not security.
 
 Use the native server surface: Astro middleware or Astro SSR endpoints. Do not invent a second auth system.
+
+On ShipGlows Astro sites without an existing admin auth layer, enforce the password gate with `checkPlaygroundAccess()` from `@shipglows/astro-ui/brand` (constant-time `timingSafeEqual` on `DESIGN_SYSTEM_PASSWORD`, returning `404` when unconfigured in production).
 
 ## Dev-Only Save Endpoint
 

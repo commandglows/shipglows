@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-22"
-updated: "2026-12-09"
+updated: "2026-12-19"
 status: active
 source_skill: 006-sg-design
 scope: brand-identity-creation-and-evolution
@@ -96,6 +96,8 @@ Minimum Brand Sheet contents:
 - semantic palette swatches across light and dark surfaces with measured WCAG contrast pairs;
 - live typography specimens rendered with the real project fonts alongside cross-surface open-font and non-web fallback notes;
 - representative real-surface applications.
+
+Prefer generating the baseline HTML sheet with `@shipglows/astro-ui/brand` (`renderBrandSheetHtml()` + `auditBrandContrast()`) or `shipglows-ui-audit brand-sheet <path> --out shipglows_data/branding/assets/planche-marque.html` — which provides `@media print` layout, computed WCAG 2.2 AA ratios, and safe HTML escaping — rather than hand-coding each sheet from scratch, then extend only with brand-specific examples.
 
 **Boundary with `sg-design playground`:** `playground` (`/design-system`) owns the interactive, production-gated technical token inspector (CSS/DTCG/theme tokens, spacing, radius, motion, live preview, `Copy`/`Export`/`Save`). The Brand Sheet owns human-readable brand identity rules, logo usage, and visual specimens. Neither replaces or duplicates the other.
 

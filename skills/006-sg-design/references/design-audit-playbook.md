@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-12-09"
+updated: "2026-12-19"
 status: active
 source_skill: 006-sg-design
 scope: design-audit
@@ -81,6 +81,8 @@ Score the domains that apply:
 14. content, documentation, screenshot, and public-claim mismatches
 
 Treat unexplained visual literals, component-local styling bypasses, and first-paint/theme inconsistencies as design-system findings. Screenshots alone never prove accessibility. For rendered web UI, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` for optional `inspect_element`/`get_fonts`/`get_colors`/`capture_devices` evidence.
+
+On ShipGlows web/Astro surfaces, run `shipglows-ui-audit site <path> --live` (or `shipglows-ui-audit portfolio --live` in `global` mode) as the first free local evidence pass for resolved light/dark palettes, WCAG 2.2 AA contrast failures, mobile touch targets, design-system drift counts, and `@shipglows/astro-ui` adoption alongside visual review and optional Hoverify inspection.
 
 ## Mandatory Checks
 

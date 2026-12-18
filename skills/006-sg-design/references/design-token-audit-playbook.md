@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-08-12"
+updated: "2026-12-19"
 status: active
 source_skill: 006-sg-design
 scope: design-token-audit
@@ -54,6 +54,8 @@ This audit is read-only for product source. Use the term **design tokens** throu
 Detect CSS custom properties, Tailwind/theme configuration, typed theme objects, Flutter `ThemeData`/`ColorScheme`/`TextTheme`/extensions, DTCG JSON, theme modes, component consumers, design-system drift, and relevant token-file history.
 
 Run the broad drift scan in warn-only mode. Its findings are evidence, not automatic conclusions; justify platform-bound literals and flag all unexplained visual bypasses.
+
+On web/Astro sites, pair `design_system_drift_check.py` with `shipglows-ui-audit site <path> --live` to verify local drift configuration, resolved light/dark semantic contrast, and adoption of `@shipglows/astro-ui/tokens.css` (1:1 parity with Flutter `ShipglowsTheme` / `ShipglowsScale`).
 
 ## Project Audit — Seven Phases
 
