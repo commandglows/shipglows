@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.5.0"
+artifact_version: "2.6.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-17"
+updated: "2026-12-18"
 status: active
 source_skill: 010-sg-technical
 scope: performance-audit-playbook
@@ -179,9 +179,9 @@ Score each applicable category **A/B/C/D**.
 - **Memory & cleanup**: every controller, subscription, timer, focus node and recognizer disposed (`dispose` / `ref.onDispose`); screen-scoped providers `autoDispose`.
 
 #### `.astro`
-- Zero client JS by default; every `client:*` island justified (`client:visible`/`client:idle` preferred over `client:load`); no UI framework for an interaction a small inline `<script>` handles; defer Clerk (`@shipglows/astro-perf/clerk`) and trim Sentry (`@shipglows/astro-perf/sentry`) so public pages skip auth/tracing bloat.
-- Content raster images live in `src/` and render through `astro:assets` `<Image>`/`<Picture>` (`image.layout: "constrained"`) with explicit dimensions; LCP image eager with `fetchpriority="high"`, all others lazy; YouTube embeds use `@shipglows/astro-perf/youtube` facade.
-- Fonts use Astro 7 `fonts` API (`@shipglows/astro-ui/fonts` + `<Font />` with `optimizedFallbacks`) or verified self-hosted WOFF2; zero render-blocking third-party scripts or `fonts.googleapis.com` in `<head>`.
+- Zero client JS by default; every `client:*` island justified (`client:interact` via `@shipglows/astro-perf/interact`, `client:visible`, or `client:idle` preferred over `client:load`); no UI framework for an interaction a small inline `<script>` handles; defer Clerk (`@shipglows/astro-perf/clerk`) and defer/trim Sentry (`leanSentryOptions()` + `deferSentryClient()` in `@shipglows/astro-perf/sentry`) so public pages skip auth/tracing/SDK bloat on critical load.
+- Content raster images live in `src/` and render through `astro:assets` `<Image>`/`<Picture>` (`image.layout: "constrained"`) with explicit dimensions; LCP image eager with `fetchpriority="high"`, all others lazy; zero `opacity: 0` entrance animations or fullscreen `feTurbulence` overlays on hero/LCP elements; YouTube embeds use `@shipglows/astro-perf/youtube` facade.
+- Fonts use Astro 7 `fonts` API (`@shipglows/astro-ui/fonts` + `<ShipGlowsFonts lcpProfile={...} />` with `optimizedFallbacks: true`) or verified self-hosted WOFF2; zero render-blocking third-party scripts or `fonts.googleapis.com` in `<head>`.
 - Data fetched at build time (frontmatter in prerendered pages) or cached with Astro 7 Route Caching / Server Islands (`server:defer`), not fetched eagerly on the client.
 
 #### `.vue` / `.ts` in a Tauri webview
@@ -307,10 +307,10 @@ Run `shipglows stack scan -ProjectPath <p> -Checks` first to surface shared base
 
 #### 2.1 Zero-JS default, islands, and third-party SDK weight
 - [ ] Content pages ship 0 KB of client JS unless an island is justified
-- [ ] Each `client:*` directive is the laziest that works (`client:visible`/`client:idle`/`client:media` before `client:load`); no `client:only` without reason
+- [ ] Each `client:*` directive is the laziest that works (`client:interact` via `@shipglows/astro-perf/interact`, `client:visible`, `client:idle`, `client:media` before `client:load`); no `client:only` without reason
 - [ ] Islands use the lightest option: inline `<script>` or a small Vue/vanilla component; no UI framework added for a single toggle
 - [ ] No duplicate island frameworks on the same page
-- [ ] Sites wire `@shipglows/astro-perf/site` (`defineShipGlowsSite()`) or `shipglowsPerfDefaults()`; Sentry uses `leanSentryOptions()` + named `init` via `leanSentryClientConfig()` (`@shipglows/astro-perf/sentry`); Clerk uses `deferredClerk()` + `createSelectiveClerkMiddleware()` (`@shipglows/astro-perf/clerk`) so public pages skip auth/tracing bloat
+- [ ] Sites wire `@shipglows/astro-perf/site` (`defineShipGlowsSite()`) or `shipglowsPerfDefaults()`; Sentry uses `leanSentryOptions()` + `deferSentryClient()` with `leanSentryClientConfig()` (`@shipglows/astro-perf/sentry`) off the critical mobile load path; Clerk uses `deferredClerk()` + `createSelectiveClerkMiddleware()` (`@shipglows/astro-perf/clerk`) so public pages skip auth/tracing bloat
 
 #### 2.2 Rendering mode, caching, and delivery
 - [ ] Pages prerendered (`output: 'static'` or `export const prerender = true`); on-demand rendering only with a stated reason
@@ -318,12 +318,13 @@ Run `shipglows stack scan -ProjectPath <p> -Checks` first to surface shared base
 - [ ] `vercel.json` declares and stays synced with `shipglowsVercelHeaders()` (`@shipglows/astro-perf/vercel/sync` or `shipglowsVercelHeadersGate()`) for `/_astro/`, `/fonts/`, `/images/`, and security headers; HTML revalidated
 - [ ] Built-in `prefetch` configured via `shipglowsPerfDefaults()` (`hover` opt-in, data-saver aware; not prefetching every link on large pages)
 - [ ] View Transitions / `<ClientRouter />` only when the navigation benefit outweighs its client-side cost
+- [ ] For slow builds or multi-thousand-entry collections (Astro 7.4+/7.5+), diagnose via `astro build --timings` and evaluate `experimental.collectionStorageDrivers` or `@astrojs/image-napi`
 
 #### 2.3 Images and fonts
 - [ ] Content raster images stored in `src/` (not `public/`) and rendered via `astro:assets` (`<Image>`/`<Picture>`, `image.layout: "constrained"`, `responsiveStyles: false` with Tailwind v4)
 - [ ] LCP image `loading="eager"` + `fetchpriority="high"`; all others lazy
-- [ ] Fonts use Astro 7 native `fonts` API (`@shipglows/astro-ui/fonts` + `<Font />`, `optimizedFallbacks: true`, `_astro/fonts` immutable cache) or self-hosted WOFF2; zero `fonts.googleapis.com` requests
-- [ ] SVGs optimized; no raster image where a small SVG suffices
+- [ ] Fonts use Astro 7 native `fonts` API (`@shipglows/astro-ui/fonts` `shipglowsFonts` + `<ShipGlowsFonts lcpProfile={...} />`, `optimizedFallbacks: true`, `_astro/fonts` immutable cache) or self-hosted WOFF2; zero `fonts.googleapis.com` requests
+- [ ] SVGs optimized (`experimental.svgOptimizer` when applicable); no raster image where a small SVG suffices and no fullscreen SVG filter (`feTurbulence`) overlay
 
 #### 2.4 Scripts, CSS and third parties
 - [ ] Analytics, consent, and embeds loaded `async`/`defer` or after interaction; none synchronous in `<head>`
@@ -332,7 +333,7 @@ Run `shipglows stack scan -ProjectPath <p> -Checks` first to surface shared base
 - [ ] Built static output passes `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`, broken internal links, JS/CSS/image budgets, `auditContentGraph` orphans/dead-ends, `shipglowsBuildGate`) and `shipglowsSitemapFinalize`
 
 #### 2.5 Core Web Vitals readiness
-- [ ] **LCP**: LCP element present in the initial HTML, not injected by JS; no render-blocking CSS/JS ahead of it; suppress font preloads on `hero-image` pages (`<SeoHead lcpProfile="hero-image" />`) so fonts never steal mobile LCP image bandwidth
+- [ ] **LCP**: LCP element present in initial HTML, not injected by JS or hidden behind `opacity: 0` hero entrance animations (`animate-fade-up`, `animate-text-reveal`, `data-reveal`); no render-blocking CSS/JS ahead of it; suppress font preloads on `hero-image` pages (`<SeoHead lcpProfile="hero-image" />` + `<ShipGlowsFonts lcpProfile="hero-image" />`) so fonts never steal mobile LCP image bandwidth
 - [ ] **CLS**: images/video/embeds have dimensions; no content injected above the fold after load; font swap metric-matched
 - [ ] **INP**: island event handlers short (<50 ms tasks); heavy work deferred or chunked; input debounced
 - [ ] **TTFB**: static pages served from the Vercel edge; on-demand pages avoid data waterfalls

@@ -1,0 +1,208 @@
+---
+id: astro-public-site
+name: Astro Public & SEO Site
+version: 1.0.0
+app_type: astro-public-site
+
+match_keywords:
+  - astro
+  - site
+  - landing
+  - blog
+  - seo
+  - marketing
+  - docs
+  - editorial
+  - contenu
+  - vitrine
+
+stack:
+  framework: astro
+  version: ">=7.5.2"
+  hosting: vercel
+  package_manager: pnpm
+  engine: shipglows-astro-engine
+  output: static
+  trailing_slash: never
+  markdown: satteri
+  fonts: astro-7-native-local
+  images: astro-assets-constrained
+  auth: clerk-deferred-optional
+  monitoring: sentry-deferred-optional
+
+sources:
+  - shipglows-astro-engine
+  - skills/references/astro-site-playbook.md
+---
+
+# Astro Public & SEO Site
+
+## App Anatomy
+
+Site public, éditorial, marketing ou documentaire rapide par défaut (0 Ko de JS client sur les pages de contenu), hébergé sur Vercel et assemblé sur le moteur partagé `shipglows-astro-engine`.
+
+Surfaces typiques :
+- Accueil et pages de conversion (`src/pages/index.astro`, offres, FAQ)
+- Articles, guides et hubs thématiques (`src/content/articles/<locale>/<slug>.md`)
+- Pages légales (`LegalNotice.astro`), bio (`BioPage.astro`), flux RSS, `/robots.txt`, `/llms.txt`, `/content-graph.json`
+- Zones dynamiques isolées (`export const prerender = false` ou `server:defer`) uniquement lorsqu'un besoin requête le justifie
+
+## Stack
+
+| Couche | Choix |
+|---|---|
+| Framework | Astro 7.5+ (compilateur Rust, Vite 8 / Rolldown, Lightning CSS, Sätteri Markdown) |
+| Hébergement | Vercel (site statique sans adaptateur ; `@astrojs/vercel` uniquement si rendu à la demande requis) |
+| Socle perf & sécurité | `@shipglows/astro-perf` (`defineShipGlowsSite`, `deferSentryClient`, `deferredClerk`, `client:interact`, `vercel/sync`, façade YouTube) |
+| SEO & garde-fous | `@shipglows/astro-seo` (`<SeoHead />`, `schema`, `site-files`, `breadcrumbs`, `legal`, `bio`, `sitemap`, `verify`) |
+| Polices & UI partagée | `@shipglows/astro-ui` (`shipglowsFonts`, `<ShipGlowsFonts />`, `theme`, `icons`, `base.css`) |
+| Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, wikilinks, graphe), `@shipglows/astro-i18n` |
+| Interactivité | HTML/CSS natif -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
+| Monitoring (optionnel) | `@sentry/astro` via `leanSentryOptions()` + `deferSentryClient()` (erreurs uniquement, hors chemin critique) |
+| Auth (optionnelle) | `@clerk/astro` via `deferredClerk()` + `createSelectiveClerkMiddleware()` |
+
+## Models
+
+Arborescence éditoriale canonique (sans duplication ni champ dérivé dans le frontmatter) :
+
+- `.shipglows.content.json` à la racine du site (`schema: "shipglows-content/v1"`, `locales`, `defaultLocale`, `prefixDefaultLocale: false`, `sourceLocale`).
+- `src/content.config.ts` : unique registre de collections, `glob()` + Zod importé de `astro/zod`, `rejectForbiddenFields` (aucun `slug`, `locale`, `category`, `section`, `permalink`, `url`, `parent`, `date`, `pubDate`).
+- `src/content/taxonomy.yaml` : arbre de sujets `{ id, parent?, labels: { <locale>: { slug, title, description } } }` (4 niveaux max, aucun nœud fourre-tout).
+- `src/content/articles/<locale>/<slug>.md` : champs requis `title`, `description`, `topic`, `translationKey`, `publishDate` ; optionnels `updatedDate`, `tags`, `draft`, `hubFor`, `image`, `imageAlt`.
+- `src/content/redirects.json` : redirections 301 permanentes `{ from, to, date }`, jamais effacées.
+
+## Routes
+
+- Locale par défaut sans préfixe ; locales secondaires sous `/<code>/...` (`src/pages/fr/...` ou `src/pages/en/...` selon `defaultLocale`).
+- Barre finale explicite et uniforme : `trailingSlash: "never"` par défaut (jamais `"ignore"`).
+- `output: "static"` par défaut ; exception ponctuelle via `export const prerender = false` sur une route ou un endpoint authentifié/transactionnel uniquement.
+- Fichiers techniques générés depuis les helpers partagés : `/sitemap-index.xml` (`shipglowsSitemapFinalize`), `/robots.txt` (`buildRobotsTxt`), `/llms.txt` (`buildLlmsTxt`), `/content-graph.json` (`buildContentGraph`).
+- Prévisualisations Vercel non indexables (`noindex`).
+
+## Conventions
+
+Fichiers de démarrage jour 1 (aucun copier-coller de logique perf/SEO d'un autre site) :
+
+### `site/astro.config.mjs`
+
+```js
+import { fileURLToPath } from "node:url";
+import { defineConfig, fontProviders } from "astro/config";
+import sitemap from "@astrojs/sitemap";
+import sentry from "@sentry/astro";
+import { satteri } from "@astrojs/markdown-satteri";
+import { defineShipGlowsSite, createYoutubeFacadePlugin } from "@shipglows/astro-perf";
+import { shipglowsFonts } from "@shipglows/astro-ui/fonts";
+import { shipglowsSitemapFinalize } from "@shipglows/astro-seo/sitemap";
+import { shipglowsBuildGate } from "@shipglows/astro-seo/verify";
+import { createContentModel, createWikilinkPlugin, loadRedirects } from "./src/lib/content-model/model.mjs";
+import { shipglowsContent } from "@shipglows/astro-content/integration";
+
+const site = process.env.SITE_URL?.trim() || "https://example.com";
+const siteRoot = fileURLToPath(new URL(".", import.meta.url));
+const loadModel = createContentModel(siteRoot);
+
+export default defineConfig(
+  defineShipGlowsSite({
+    site,
+    output: "static",
+    trailingSlash: "never",
+    fonts: shipglowsFonts({ provider: fontProviders.local() }),
+    redirects: loadRedirects(siteRoot),
+    sentry: { integration: sentry },
+    sitemap: { integration: sitemap, finalize: shipglowsSitemapFinalize() },
+    vercelHeaders: { mode: "error" },
+    markdown: {
+      processor: satteri({
+        features: { wikilinks: true },
+        mdastPlugins: [createWikilinkPlugin(loadModel), createYoutubeFacadePlugin()],
+      }),
+    },
+    integrations: [
+      shipglowsContent({ loadModel }),
+      shipglowsBuildGate({ site, requireRobotsTxt: true, requireLlmsTxt: true }),
+    ],
+  }),
+);
+```
+
+### `site/src/layouts/BaseLayout.astro`
+
+```astro
+---
+import SeoHead from "@shipglows/astro-seo/head/SeoHead.astro";
+import ShipGlowsFonts from "@shipglows/astro-ui/fonts/ShipGlowsFonts.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  lcpProfile?: "hero-image" | "text";
+  noindex?: boolean;
+}
+
+const { title, description, lcpProfile = "hero-image", noindex = false } = Astro.props;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <SeoHead
+      title={title}
+      description={description}
+      lcpProfile={lcpProfile}
+      noindex={noindex}
+      trailingSlash="never"
+    />
+    <ShipGlowsFonts lcpProfile={lcpProfile} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a href="#main-content" class="sr-only">Aller au contenu</a>
+    <main id="main-content"><slot /></main>
+  </body>
+</html>
+```
+
+### `site/sentry.client.config.ts`
+
+```ts
+import {
+  deferSentryClient,
+  leanSentryClientConfig,
+  withClerkErrorGrouping,
+} from "@shipglows/astro-perf/sentry";
+
+deferSentryClient({
+  load: () => import("@sentry/astro"),
+  config: leanSentryClientConfig({
+    dsn: import.meta.env.PUBLIC_SENTRY_DSN,
+    isProd: import.meta.env.PROD,
+    beforeSend: withClerkErrorGrouping(),
+  }),
+});
+```
+
+### `site/vercel.json` et `site/engine-refs`
+
+- `vercel.json` : `installCommand` exécutant `bash tool/run-provide-engines.sh astro-engine . && pnpm install`, puis synchronisation des en-têtes cache/sécurité via `@shipglows/astro-perf/vercel/sync --write` (préserve les règles CSP propres au site ; `--referrer-policy no-referrer` sur sites sensibles).
+- `engine-refs` : épingle le commit exact `astro-engine <sha>` aligné avant tout push via `pre_push_gate.py engine-refs update`.
+- Serveur local uniquement via `s start -ProjectPath <repo>` (jamais `pnpm dev` ni `astro dev` à la main).
+
+## Theme
+
+- Tokens CSS comme source unique de vérité ; styles de composants scopés dans `<style>` `.astro`.
+- Polices auto-hébergées via l'API native Astro 7 (`shipglowsFonts` + `<ShipGlowsFonts />`) avec `optimizedFallbacks: true` et zéro requête `fonts.googleapis.com`.
+- Images raster de contenu stockées dans `src/` (jamais `public/`) et rendues via `<Image>`/`<Picture>` (`image.layout: "constrained"`, `responsiveStyles: false` avec Tailwind v4) ; l'image LCP en `loading="eager"` + `fetchpriority="high"`, toutes les autres en `lazy`.
+- **Aucune animation d'apparition `opacity: 0`** (`animate-fade-up`, `animate-text-reveal`, `animate-slide-down`, `data-reveal`) sur le titre `<h1>` ou le héros au-dessus de la ligne de flottaison.
+- **Aucun calque SVG de bruit plein écran** (`feTurbulence`) ni d'iframe YouTube brute (utiliser `@shipglows/astro-perf/youtube`).
+
+## States
+
+- **404** : page `src/pages/404.astro` marquée `noindex`, sans fuite de pile d'erreur ni d'URL interne.
+- **Brouillons (`draft: true`)** : filtrés explicitement dans listings, sitemap, flux RSS, related et `/content-graph.json`.
+- **Sans JS (`<noscript>`)** : contenu lisible sans blocage d'opacité ; formulaires avec amélioration progressive (Turnstile affiche un avis `<noscript>` clair).
+- **Routes sensibles / authentifiées** : zéro tracker/analytics tiers et `Referrer-Policy: no-referrer`.
+- **Porte de vérification avant mise en ligne** :
+  1. `shipglows stack scan -ProjectPath <repo> -Checks` -> `0` erreur, `0` alerte non justifiée.
+  2. `astro check` + build local vérifié par `shipglowsBuildGate` (puis suppression immédiate de `dist/` / `.vercel/output/`).
+  3. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
+  4. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).

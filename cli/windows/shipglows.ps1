@@ -609,6 +609,46 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         & $add 'info' 'prefetch-unconfigured' $astroConfigName '@shipglows/astro-perf' 'prefetch is unconfigured; enable opt-in hover prefetch via shipglowsPerfDefaults() or defineShipGlowsSite()'
     }
 
+    if ($astroConfig -and $astroConfig -match '\btrailingSlash\s*:\s*[''"]ignore[''"]') {
+        & $add 'warn' 'trailing-slash-ignore' $astroConfigName '@shipglows/astro-perf' 'trailingSlash is set to "ignore"; choose "never" or "always" explicitly to avoid duplicate URLs'
+    }
+    if ($sentryClientText -and $sentryClientText -notmatch '\bdeferSentryClient\s*\(' -and $sentryClientText -notmatch '\bimport\s*\(' -and $sentryClientText -match '(?s)import\s*\{[^}]*\binit\b[^}]*\}\s*from\s*[''"]@sentry/astro[''"]') {
+        & $add 'warn' 'sentry-eager-client' $sentryClientRel '@shipglows/astro-perf' 'Sentry client SDK initializes eagerly; defer it off the mobile critical path with deferSentryClient() from @shipglows/astro-perf/sentry'
+    }
+    if (($depNames -notcontains '@shipglows/astro-perf') -and ($astroConfig -notmatch '@shipglows/astro-perf')) {
+        & $add 'warn' 'astro-perf-not-adopted' 'package.json' '@shipglows/astro-perf' 'site does not depend on @shipglows/astro-perf; adopt defineShipGlowsSite() and shared perf/header helpers'
+    }
+    if ($astroConfig -match '\boutput\s*:\s*[''"]server[''"]') {
+        & $add 'info' 'output-server-wide' $astroConfigName '@shipglows/astro-perf' 'site uses output: "server" globally; prefer output: "static" with per-route export const prerender = false'
+    }
+
+    $clientLoadHits = 0
+    $firstClientLoadFile = ''
+    $heroAnimHits = 0
+    $firstHeroAnimFile = ''
+    foreach ($file in $sourceFiles) {
+        if (-not $file.EndsWith('.astro', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $relFile = Get-SgStackRelative -Root $root -Path $file
+        $text = Read-SgStackFileText $file
+        $clientLoadMatches = [regex]::Matches($text, '\bclient:load\b')
+        if ($clientLoadMatches.Count -gt 0) {
+            $clientLoadHits += $clientLoadMatches.Count
+            if (-not $firstClientLoadFile) { $firstClientLoadFile = $relFile }
+        }
+        if ($relFile -match '(?:^|/)(?:Hero|Home|HomePage|Landing|Banner)[^/]*\.astro$|^src/pages/index\.astro$') {
+            if ($text -match '\b(?:animate-fade-up|animate-text-reveal|animate-slide-down|data-reveal)\b') {
+                $heroAnimHits += 1
+                if (-not $firstHeroAnimFile) { $firstHeroAnimFile = $relFile }
+            }
+        }
+    }
+    if ($clientLoadHits -gt 0) {
+        & $add 'info' 'client-load-eager' $firstClientLoadFile '@shipglows/astro-perf' "$clientLoadHits client:load directive(s) found; prefer client:interact (@shipglows/astro-perf/interact), client:visible, or client:idle"
+    }
+    if ($heroAnimHits -gt 0) {
+        & $add 'info' 'hero-animation-blocks-lcp' $firstHeroAnimFile '@shipglows/astro-perf' "opacity-0 entrance animation or data-reveal in $heroAnimHits hero/landing file(s) may delay mobile LCP"
+    }
+
     return ,$findings
 }
 

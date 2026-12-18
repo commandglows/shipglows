@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-12-17"
+updated: "2026-12-18"
 status: draft
 source_skill: sg-docs
 scope: external-platform-astro
@@ -27,7 +27,8 @@ evidence:
   - "Fresh external docs checked on 2026-05-24 against Astro deploy, content collections, environment variables, Firebase deploy, and v6 upgrade docs."
   - "2026-08-02 recovery-flow incident: an Astro script using define:vars emitted a classic browser script while retaining an ES-module import; a browser console smoke check caught the failure after static checks passed."
   - "Official Astro 7 docs checked on 2026-12-17: upgrade-to/v7, fonts, images, prefetch, caching, server-islands, and integrations-guide/vercel alongside ShipGlows astro-engine harmonization."
-next_review: "2027-06-17"
+  - "Official Astro 7.5.2 docs checked on 2026-12-18: astro.build/blog/astro-750/ (portable build output, @astrojs/image-napi, astro build --timings from 7.4+, experimental.collectionStorageDrivers, experimental.svgOptimizer) alongside deferSentryClient, client:interact, <ShipGlowsFonts />, and astro-public-site blueprint."
+next_review: "2027-06-18"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -51,6 +52,7 @@ Primary sources for Freshness Gate:
 | Deploy to Firebase Hosting | https://docs.astro.build/en/guides/deploy/firebase/ |
 | Upgrade to Astro v6 | https://docs.astro.build/en/guides/upgrade-to/v6/ |
 | Upgrade to Astro v7 | https://docs.astro.build/en/guides/upgrade-to/v7/ |
+| Astro 7.5 release & new primitives | https://astro.build/blog/astro-750/ |
 | Custom fonts API | https://docs.astro.build/en/guides/fonts/ |
 | Images & responsive assets | https://docs.astro.build/en/guides/images/ |
 | Built-in prefetch | https://docs.astro.build/en/guides/prefetch/ |
@@ -66,7 +68,8 @@ Freshness evidence on 2026-12-17 (Astro 7):
 - `astro:assets` processes local images stored under `src/` (never `public/`), supports global `image.layout: 'constrained'` responsive `srcset`/`sizes`, and defaults `image.responsiveStyles: false` so Tailwind v4 `@layer` rules are not overridden.
 - Built-in `prefetch` respects data-saver / slow-connection modes (`hover` default opt-in via `data-astro-prefetch`); Firefox and Safari rely on HTTP `Cache-Control` / `ETag` headers for effective prefetching.
 - Route Caching (`cache` provider + `@astrojs/vercel/cache` `cacheVercel()` + `routeRules`, with `Astro.cache.set(false)` for personalized requests) and Server Islands (`server:defer` + `ASTRO_KEY`) isolate dynamic regions from static/cached HTML.
-- ShipGlows harmonizes Astro 7 perf/SEO primitives in `shipglows-astro-engine` (`@shipglows/astro-perf`, `@shipglows/astro-ui/fonts`, `@shipglows/astro-seo/sitemap`, `@shipglows/astro-seo/verify`) and enforces baseline checks via `shipglows stack scan -ProjectPath <p> -Checks`.
+- ShipGlows harmonizes Astro 7 perf/SEO primitives in `shipglows-astro-engine` (`@shipglows/astro-perf` incl. `defineShipGlowsSite`, `deferSentryClient`, `client:interact`, `@shipglows/astro-ui/fonts` incl. `<ShipGlowsFonts />`, `@shipglows/astro-seo/sitemap`, `@shipglows/astro-seo/verify`), scaffolds new sites from `skills/app-blueprints/astro-public-site/blueprint.md`, and enforces baseline checks via `shipglows stack scan -ProjectPath <p> -Checks`.
+- Freshness evidence on 2026-12-18 (Astro 7.4–7.5.2): `astro build --timings` profiles plugin/Markdown/image bottlenecks; Astro 7.5 adds portable `dist/` paths, `@astrojs/image-napi` (Rust image service), custom `serverIslands.routePrefix`, `experimental.collectionStorageDrivers` (to avoid loading multi-thousand-entry collections into RAM), and `experimental.svgOptimizer`.
 
 ## Freshness Gate Use
 

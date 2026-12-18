@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-17"
+updated: "2026-12-18"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -55,7 +55,8 @@ evidence:
   - "Official docs fetched 2026-10-20: docs.astro.build/en/guides/integrations-guide/vercel/ (adapter v11.0.16, isr option, middlewareMode edge, imageService)."
   - "Official docs fetched 2026-10-20: docs.astro.build/en/reference/configuration-reference/ (security.csp opt-in and not active in dev, security.checkOrigin default true, trailingSlash default ignore)."
   - "Official docs fetched 2026-12-17: docs.astro.build/en/guides/upgrade-to/v7/, /fonts/, /images/, /prefetch/, /caching/, /server-islands/, /integrations-guide/vercel/, and /reference/configuration-reference/ (Vite 8 Lightning CSS vite.build.cssTarget; native fonts API + optimizedFallbacks; responsive image.layout constrained; opt-in hover prefetch requiring HTTP cache/ETag headers; route caching cacheVercel + routeRules; @shipglows/astro-perf & @shipglows/astro-seo harmonization)."
-next_review: "2027-06-17"
+  - "Official docs fetched 2026-12-18: astro.build/blog/astro-750/ & npm registry astro@7.5.2 (portable dist output, @astrojs/image-napi Rust image service, astro build --timings from 7.4+, experimental.collectionStorageDrivers, experimental.svgOptimizer; harmonized with deferSentryClient, client:interact, <ShipGlowsFonts />, and astro-public-site blueprint)."
+next_review: "2027-06-18"
 next_step: "/103-sg-verify astro site playbook"
 ---
 
@@ -96,7 +97,7 @@ These rules win over any Astro tutorial, skill default, scaffold template or age
 
 ## Project Structure
 
-Use this layout for a ShipGlows Astro site. Source paths are relative to the site root (`site/` in a monorepo).
+Use the `astro-public-site` blueprint (`skills/app-blueprints/astro-public-site/blueprint.md`) as the canonical day-1 starter for any new ShipGlows Astro site. Source paths are relative to the site root (`site/` in a monorepo).
 
 ```text
 site/
@@ -133,7 +134,7 @@ Rules:
 - Set `output` explicitly in every config even when it matches the default (`'static'`). A missing `output` is not a decision record.
 - Declare `compressHTML` deliberately. Astro 7 changed the default to `'jsx'`. Inline-element spacing can change; treat any text-spacing change as visual regression.
 - Use `redirects` in config for permanent path moves (observed pattern in `shipglows_app/site`: 301 entries for retired pricing and skill names). Each redirect entry must trace to a real moved URL. Do not use redirects to hide broken links.
-- Keep integrations minimal and reuse `shipglows-astro-engine` instead of per-site boilerplate: `@shipglows/astro-perf` (`defineShipGlowsSite()` one-call config builder merging `output: 'static'`, `trailingSlash`, `shipglowsPerfDefaults`, `leanSentryOptions`, `deferredClerk`, sitemap finalize, and `shipglowsVercelHeadersGate`), `@shipglows/astro-perf/vercel` (`shipglowsVercelHeaders`, `syncVercelJsonFile` / CLI `@shipglows/astro-perf/vercel/sync` preserving custom CSP/non-managed headers), `@shipglows/astro-seo/sitemap` (`shipglowsSitemapFinalize`), `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`, `auditContentGraph`, `shipglowsBuildGate`), and `@astrojs/sitemap`. Add `@astrojs/vercel` only when on-demand rendering or Vercel adapter features are required. Run `shipglows stack scan -ProjectPath <p> -Checks` to catch missing baseline hardening early.
+- Keep integrations minimal and reuse `shipglows-astro-engine` instead of per-site boilerplate: `@shipglows/astro-perf` (`defineShipGlowsSite()` one-call config builder merging `output: 'static'`, `trailingSlash`, `shipglowsPerfDefaults`, `shipglowsInteractDirective()` for `client:interact`, optional `svgOptimizer`, `leanSentryOptions`, `deferredClerk`, sitemap finalize, and `shipglowsVercelHeadersGate`), `deferSentryClient()` + `withClerkErrorGrouping()` (`@shipglows/astro-perf/sentry`) to keep Sentry off the critical mobile load path, `@shipglows/astro-perf/vercel` (`shipglowsVercelHeaders`, `syncVercelJsonFile` / CLI `@shipglows/astro-perf/vercel/sync` preserving custom CSP/non-managed headers), `@shipglows/astro-seo/sitemap` (`shipglowsSitemapFinalize`), `@shipglows/astro-seo/verify` (`verifyStaticSiteOutput`, `auditContentGraph`, `shipglowsBuildGate`), and `@astrojs/sitemap`. Add `@astrojs/vercel` only when on-demand rendering or Vercel adapter features are required. Run `shipglows stack scan -ProjectPath <p> -Checks` to catch missing baseline hardening early.
 - Set `vite.build.cssTarget` explicitly (handled by `shipglowsPerfDefaults()` via `ASTRO7_CSS_TARGET`) because Astro 7 / Vite 8 minifies CSS with Lightning CSS targeting `esnext` by default.
 - A custom integration that injects preview, studio or debug UI must be excluded from production output by a verifiable rule. `shipglows_app/site` pairs its studio integration with a production-exclusion assertion in its build script; that assertion runs only when the operator asks for a build.
 - Sitemap filters must exclude `noindex` pages, draft and preview routes, tag listings that are intentionally thin, and placeholder pages. Observed `contentglows/site` pattern: a `NOINDEX_PATHS` set kept in sync with page-level `noindex`. Adopt the same pattern: one list, one owner, a comment naming the pages.
@@ -203,13 +204,13 @@ Order of preference:
 
 Directive rules when a framework island is used:
 
-- `client:visible` is the default for below-the-fold islands. `client:idle` for non-urgent work. `client:media` for viewport-specific UI, with `client:visible` preferred when a CSS media query already hides the element. `client:load` only for above-the-fold interaction that cannot wait. `client:only="<framework>"` only when server rendering is impossible, and it needs a written reason.
+- `client:interact` (registered automatically by `defineShipGlowsSite()` via `@shipglows/astro-perf/interact`) is the default for interactive above-the-fold widgets (search bars, filters, counters, calculators): it defers hydration until first pointer/keyboard/focus/scroll interaction while preserving input text and replaying the triggering click. Use `client:visible` for below-the-fold islands, `client:idle` for non-urgent work, `client:media` for viewport-specific UI (`client:visible` preferred when a CSS media query already hides the element), `client:load` only for above-the-fold interaction that cannot wait for first interaction, and `client:only="<framework>"` only when server rendering is impossible (with a written reason).
 - Never two island frameworks on the same page.
 - Island event handlers stay short. Heavy work is deferred or chunked (INP target from the performance playbook).
 
 Other rules:
 
-- Do not hydrate for decoration. Animations use CSS; motion respects `prefers-reduced-motion`.
+- Do not hydrate for decoration, and never put `opacity: 0` entrance animations (`animate-fade-up`, `animate-text-reveal`, `animate-slide-down`, `data-reveal`) on above-the-fold hero headings/LCP elements or full-viewport SVG filter overlays (`feTurbulence`). Animations use GPU-composited CSS (`transform`, `opacity`) and respect `prefers-reduced-motion`.
 - Keyboard and focus behavior of every island is part of the component contract, not a later polish step.
 - Scripts never run synchronously in `<head>` for analytics or consent. Load them after consent or interaction, using `defer` or `async`.
 - Use `ClientRouter` (imported from `astro:transitions`; the older `ViewTransitions` name is unverified in this pass, so check the current export name before writing code) only when the navigation benefit outweighs the client-side cost. `transition:persist` is for stateful media that must survive navigation, not for layout polish. Prove with rendered navigation, back/forward and reduced-motion checks.
@@ -233,13 +234,13 @@ Images (contract: `web-image-performance-contract.md`):
 - Astro defaults to `loading="lazy"` and `decoding="async"`. The LCP image overrides this explicitly: `loading="eager"` and `fetchpriority="high"`. Apply it only to the measured LCP candidate.
 - Remote images are processed only from sources listed in `image.domains` or `image.remotePatterns`. Unlisted remote images render without processing. Keep the list short and reviewed.
 - `image.dangerouslyProcessSVG` stays `false` unless SVG input is trusted and reviewed. SVG from users is never processed.
-- Image service: Astro 7.4+ supports separate build and runtime services. Keep the default unless the image contract names a measured gap; adding a hosted optimizer needs the operator's approval and a data-processing review.
+- Image service: Astro 7.4+ supports separate build and runtime services, and Astro 7.5+ adds `@astrojs/image-napi` (Rust-based image processor) plus `experimental.svgOptimizer` for build-time SVG optimization. Keep the default Sharp service unless the image contract or measured timings (`astro build --timings`) justify switching; adding a hosted optimizer needs the operator's approval and a data-processing review.
 - Vercel Image Optimization through the adapter (`imageService`) is a hosting choice. It is not automatically better than the build-time pipeline; record which one serves each image class.
 
 Fonts (contract: `web-typography-contract.md`):
 
-- Prefer Astro 7's native `fonts` API (`@shipglows/astro-ui/fonts` `shipglowsFonts({ provider: fontProviders.local() })` + `<Font />`) for self-hosted WOFF2 with automatic `_astro/fonts` immutable caching and `optimizedFallbacks` anti-CLS metrics; keep `@shipglows/astro-ui/fonts.css` / `base.css` or pinned `@fontsource-variable/*` only where sites have not migrated.
-- Declare `font-display` deliberately. Preload only when justified by the page's LCP profile: use `@shipglows/astro-seo/head` (`lcpProfile: "hero-image"` suppresses font preloads so fonts never compete with the mobile hero image for bandwidth; pass `lcpProfile: "text"` on text-first pages). Metric-compatible fallback is required when a swap would shift layout.
+- Prefer Astro 7's native `fonts` API (`@shipglows/astro-ui/fonts` `shipglowsFonts({ provider: fontProviders.local() })` + `<ShipGlowsFonts lcpProfile={...} />` from `@shipglows/astro-ui/fonts/ShipGlowsFonts.astro`) for self-hosted WOFF2 with automatic `_astro/fonts` immutable caching and `optimizedFallbacks` anti-CLS metrics; keep `@shipglows/astro-ui/fonts.css` / `base.css` or pinned `@fontsource-variable/*` only where sites have not migrated.
+- Declare `font-display` deliberately. Preload only when justified by the page's LCP profile: both `<SeoHead />` (`@shipglows/astro-seo/head`) and `<ShipGlowsFonts />` suppress font preloads on `lcpProfile: "hero-image"` so fonts never compete with the mobile hero image for bandwidth, and emit targeted font preloads on `lcpProfile: "text"`. Metric-compatible fallback is required when a swap would shift layout.
 - No runtime `fonts.googleapis.com` request unless privacy/consent review accepted it and CSP allows it.
 
 ## Data: Convex At Build Time Versus Runtime
@@ -310,8 +311,8 @@ Discovery audits, remediation, GSC evidence and indexation decisions belong to `
 
 Astro is upgraded deliberately, one major version at a time.
 
-- Read the official upgrade guide for each major version crossed before editing. The current major is Astro 7 (upgrade guide reviewed 2026-10-20).
-- Astro 7 facts to check on every upgrade: Vite 8 is the bundler, the Rust compiler is stricter about invalid HTML (unclosed tags and invalid nesting now error), `compressHTML` defaults to `'jsx'`, Sätteri is the default Markdown processor (remark and rehype plugins need porting or an explicit `unified()` route), `src/fetch.ts` is reserved for advanced routing, `@astrojs/db` is removed, and several experimental flags are stable (cache and routeRules moved out of the experimental block).
+- Read the official upgrade guide for each major version crossed before editing. The current major is Astro 7 (7.5.2 checked 2026-12-18).
+- Astro 7 facts to check on every upgrade: Vite 8 is the bundler, the Rust compiler is stricter about invalid HTML (unclosed tags and invalid nesting now error), `compressHTML` defaults to `'jsx'`, Sätteri is the default Markdown processor (remark and rehype plugins need porting or an explicit `unified()` route), `src/fetch.ts` is reserved for advanced routing, `@astrojs/db` is removed, `cache` and `routeRules` are stable, and Astro 7.4+/7.5+ add `astro build --timings`, portable `dist/` outputs, `@astrojs/image-napi`, `experimental.collectionStorageDrivers` (for multi-thousand-entry collections), and `experimental.svgOptimizer`.
 - Pin exact versions for Astro and first-party integrations used together. Keep the adapter version compatible with the Astro major.
 - An upgrade is a code change. Run proportional `astro check`, lint, tests, and (when genuinely verifying the upgrade output) a cleaned-up local `astro build`; hosted-preview proof or push remains operator-gated. Report any unapproved preview/push gap.
 - Do not batch an upgrade with a content change or a redesign.

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-06-23"
-updated: "2026-08-02"
+updated: "2026-12-18"
 status: draft
 source_skill: 001-sg-build
 scope: app-blueprints-index
@@ -34,6 +34,7 @@ Blueprints are global spec skeletons for recurring app archetypes. Each blueprin
 | ID | Name | Source Repo | Keywords |
 |---|---|---|---|
 | `flutter-crud-content` | Flutter CRUD Content App | https://github.com/dianedefores/shipglows-blueprint-flutter-crud-content | content, crud, carnet, gestion, flutter, mobile |
+| `astro-public-site` | Astro Public & SEO Site | https://github.com/commandglows/shipglows | astro, site, landing, blog, seo, marketing, docs |
 
 ## Résolution
 

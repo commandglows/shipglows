@@ -77,6 +77,7 @@ import "@shipglows/astro-ui/base.css";
   </body>
 </html>
 '@)
+    [IO.File]::WriteAllText((Join-Path $unSite 'src\components\Hero.astro'), '<section data-reveal><h1 class="animate-fade-up">Hero</h1><Widget client:load /></section>')
     [IO.File]::WriteAllText((Join-Path $unSite 'public\fonts\inter.woff2'), 'woff2')
     for ($i = 1; $i -le 5; $i++) {
         [IO.File]::WriteAllText((Join-Path $unSite "public\images\hero-$i.png"), 'png')
@@ -99,7 +100,11 @@ import "@shipglows/astro-ui/base.css";
         'prefetch-unconfigured',
         'trailing-slash-unset',
         'llms-txt-missing',
-        'seo-head-custom'
+        'seo-head-custom',
+        'astro-perf-not-adopted',
+        'output-server-wide',
+        'client-load-eager',
+        'hero-animation-blocks-lcp'
     )) {
         Assert-Sg ($codes1 -contains $expected) "Fixture 1 missing expected check '$expected'. Found: $($codes1 -join ', ')"
     }
@@ -158,9 +163,11 @@ export default defineConfig({
 });
 '@)
     [IO.File]::WriteAllText((Join-Path $hSite 'sentry.client.config.ts'), @'
-import { init } from "@sentry/astro";
-import { leanSentryClientConfig } from "@shipglows/astro-perf/sentry";
-init(leanSentryClientConfig({ dsn: "https://example@sentry.io/1", isProd: import.meta.env.PROD }));
+import { deferSentryClient, leanSentryClientConfig } from "@shipglows/astro-perf/sentry";
+deferSentryClient({
+  load: () => import("@sentry/astro"),
+  config: leanSentryClientConfig({ dsn: "https://example@sentry.io/1", isProd: import.meta.env.PROD }),
+});
 '@)
     [IO.File]::WriteAllText((Join-Path $hSite 'src\pages\index.astro'), '<html><body><h1>Hardened</h1></body></html>')
     [IO.File]::WriteAllText((Join-Path $hSite 'public\favicon.png'), 'png')
@@ -213,6 +220,41 @@ export default defineConfig(defineShipGlowsSite({
     $res3 = Invoke-StackScanChecks $oneCall
     Assert-Sg ($res3.astro_sites -eq 1) "Expected 1 Astro site in fixture 3, got $($res3.astro_sites)"
     Assert-Sg ($res3.errors -eq 0 -and $res3.warns -eq 0 -and $res3.infos -eq 0) "Fixture 3 expected zero findings, got: $($res3.checks | ConvertTo-Json -Compress)"
+
+    # Fixture 4: trailingSlash: "ignore" + eager named Sentry client init.
+    $drift = Join-Path $tmpRoot 'drift'
+    $dSite = Join-Path $drift 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $dSite 'src\pages')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $dSite 'public')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $dSite 'package.json'), @'
+{
+  "name": "drift-site",
+  "dependencies": {
+    "astro": "^7.5.2",
+    "@sentry/astro": "^10.0.0",
+    "@shipglows/astro-perf": "link:../../shipglows-astro-engine/packages/perf"
+  }
+}
+'@)
+    [IO.File]::WriteAllText((Join-Path $dSite 'astro.config.mjs'), @'
+import { defineConfig } from "astro/config";
+import { defineShipGlowsSite } from "@shipglows/astro-perf";
+export default defineConfig(defineShipGlowsSite({
+  site: "https://drift.example",
+  trailingSlash: "ignore",
+}));
+'@)
+    [IO.File]::WriteAllText((Join-Path $dSite 'sentry.client.config.ts'), @'
+import { init } from "@sentry/astro";
+init({ dsn: "https://example@sentry.io/1" });
+'@)
+    [IO.File]::WriteAllText((Join-Path $dSite 'src\pages\index.astro'), '<html><body><h1>Drift</h1></body></html>')
+    $res4 = Invoke-StackScanChecks $drift
+    Assert-Sg ($res4.astro_sites -eq 1) "Expected 1 Astro site in fixture 4, got $($res4.astro_sites)"
+    $codes4 = @($res4.checks | ForEach-Object { [string]$_.code })
+    foreach ($expected in @('trailing-slash-ignore', 'sentry-eager-client')) {
+        Assert-Sg ($codes4 -contains $expected) "Fixture 4 missing expected check '$expected'. Found: $($codes4 -join ', ')"
+    }
 
     Write-Host 'Astro perf & SEO stack scan checks: OK'
 } finally {
