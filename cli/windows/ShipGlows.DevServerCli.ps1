@@ -205,6 +205,8 @@ function Initialize-SgGitTools([switch]$IncludeGitHub) {
 function Import-SgAuthenticationModule {
     if ($script:authenticationModuleLoaded) { return }
     Import-Module $authModule -Force -DisableNameChecking
+    # Get-SgDisabledServices lives with the machine toolbox it governs.
+    if (-not (Get-Command Get-SgDisabledServices -ErrorAction SilentlyContinue)) { Import-Module (Join-Path $PSScriptRoot 'ShipGlows.MobileToolchain.psm1') -DisableNameChecking }
     $script:authenticationModuleLoaded = $true
 }
 
@@ -890,8 +892,10 @@ function Get-SgAuthenticationMenuState {
 
 function Invoke-SgAuthenticationMenu {
     Import-SgAuthenticationModule
+    # Services switched off in ~/.shipglows/services.json have no CLI to sign in with.
+    $disabledServices = @(Get-SgDisabledServices)
     while ($true) {
-        $definitions = @(Get-SgAuthenticationDefinitions)
+        $definitions = @(Get-SgAuthenticationDefinitions | Where-Object { $disabledServices -notcontains $_.Name })
         $labels = New-Object 'System.Collections.Generic.List[string]'
         $byLabel = @{}
         foreach ($definition in $definitions) {

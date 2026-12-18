@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.49.0"
+artifact_version: "1.50.0"
 project: ShipGlows
 created: "2026-08-11"
 updated: "2026-12-18"
@@ -244,6 +244,15 @@ version la plus récente déjà installée, l'épingle dans `mise.toml` et l'ann
 `environment.md` indique alors `ready (3.5.0; 3.6.0 could not be installed)`. La
 version publiée est retentée à chaque mise à jour. Sans version antérieure
 installée, la CLI reste `pending`.
+
+Un service inutilisé se désactive pour la machine dans `~/.shipglows/services.json` :
+`{"schemaVersion":1,"disabledServices":["supabase"]}` (valeurs admises : firebase,
+supabase, convex, vercel, clerk, auth0). À la mise à jour suivante, sa CLI sort de
+la boîte à outils et son lanceur `.cmd` est retiré. Les agents ne reçoivent plus son
+MCP, même si un projet contient encore sa configuration, et le menu de connexion ne
+le propose plus. `environment.md` affiche `disabled (~/.shipglows/services.json)`.
+Retirer le nom du fichier puis relancer `s update` réactive le service. Un fichier
+illisible est ignoré avec un avertissement.
 
 Si le diagnostic est `blocked`, le clone reste sur disque mais la commande échoue avec une erreur contextuelle. Corriger manuellement la source invalide puis relancer `s env prepare`; toute configuration existante inconnue ou invalide est préservée plutôt que remplacée.
 

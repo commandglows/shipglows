@@ -36,15 +36,16 @@ function Get-TestFunction([string]$Name) {
     $script:statusQueries = @()
     function Import-SgAuthenticationModule {}
     function Get-SgAuthenticationDefinitions {
-        foreach ($name in @('ToolA','ToolB')) { [pscustomobject]@{Name=$name;Category='Service';Command='fixture.exe';LoginMode='command'} }
+        foreach ($name in @('ToolA','ToolB','ToolOff')) { [pscustomobject]@{Name=$name;Category='Service';Command='fixture.exe';LoginMode='command'} }
     }
+    function Get-SgDisabledServices { @('ToolOff') }
     function Get-SgAuthenticationMenuState { param($Definition) $script:statusQueries += $Definition.Name; return [pscustomobject]@{Status='connected'} }
     function Get-SgApplication { param($Name,$KnownPaths) return 'fixture.exe' }
     function Read-SgChoice {
         param($Header,$Options)
         $script:authReads++
         switch ($script:authReads) {
-            1 { if ($script:statusQueries.Count) { throw 'Opening authentication probed providers.' }; return 'Service - ToolB' }
+            1 { if ($script:statusQueries.Count) { throw 'Opening authentication probed providers.' }; if (@($Options) -contains 'Service - ToolOff') { throw 'A disabled service was offered for sign-in.' }; return 'Service - ToolB' }
             2 { if ($Header -notmatch 'ToolB.*connected') { throw 'Selected provider status missing.' }; return 'Back' }
             3 { return '0  Back to menu' }
             default { throw 'Authentication failed to return.' }

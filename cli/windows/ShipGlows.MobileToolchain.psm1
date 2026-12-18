@@ -417,6 +417,39 @@ function Read-SgBoundedManifestText([string]$Path, [long]$MaxBytes = 2097152) {
     return ''
 }
 
+# Services the operator switched off on this machine, in ~/.shipglows/services.json:
+# {"schemaVersion":1,"disabledServices":["supabase"]}. A disabled service gets no machine
+# CLI, no agent MCP entry and no sign-in entry, whatever the projects contain.
+$script:SgDisableableServices = @('Firebase','Supabase','Convex','Vercel','Clerk','Auth0')
+
+function Get-SgDisabledServices {
+    param([string]$Path = (Join-Path $env:USERPROFILE '.shipglows\services.json'))
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not [IO.File]::Exists($Path)) { return @() }
+    try {
+        $document = [IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop
+        if (-not $document -or -not $document.PSObject.Properties['disabledServices']) { return @() }
+        $requested = @($document.disabledServices | ForEach-Object { [string]$_ })
+    } catch {
+        Write-Warning "Service settings are unreadable and were ignored: $Path"
+        return @()
+    }
+    $disabled = New-Object Collections.Generic.List[string]
+    foreach ($name in $requested) {
+        $canonical = @($script:SgDisableableServices | Where-Object { $_ -ieq $name.Trim() })
+        if ($canonical.Count -eq 0) { Write-Warning "Unknown service in ${Path} ignored: $name"; continue }
+        if (-not $disabled.Contains($canonical[0])) { $disabled.Add($canonical[0]) }
+    }
+    return $disabled.ToArray()
+}
+
+# The detected needs with every disabled service turned off; detection itself stays unchanged.
+function Remove-SgDisabledServiceNeeds {
+    param([Parameter(Mandatory=$true)]$Needs, [string[]]$Disabled = @())
+    $copy = $Needs.PSObject.Copy()
+    foreach ($name in @($Disabled)) { if ($copy.PSObject.Properties[$name]) { $copy.$name = $false } }
+    return $copy
+}
+
 function Get-SgProjectServiceNeeds {
     param([Parameter(Mandatory=$true)][string]$Workspace, [int]$MaxDirectories = 5000)
     $root = [IO.Path]::GetFullPath($Workspace)
@@ -631,7 +664,7 @@ function Get-SgServiceCliPlan {
 }
 
 function Get-SgMachineToolboxPlan {
-    param([Parameter(Mandatory=$true)][hashtable]$Versions)
+    param([Parameter(Mandatory=$true)][hashtable]$Versions, [string[]]$Disabled = @())
     $plan = New-Object Collections.Generic.List[object]
     foreach ($definition in @(
         @{ Name='firebase';  Tool=('npm:' + [string](Get-SgMcpCatalogServer 'firebase' -RequiredField cliPackage).cliPackage); Command='firebase';   VersionKey='Firebase'; Optional=$false },
@@ -641,6 +674,7 @@ function Get-SgMachineToolboxPlan {
         @{ Name='clerk';     Tool=('npm:' + [string](Get-SgMcpCatalogServer 'clerk' -RequiredField cliPackage).cliPackage);          Command='clerk';       VersionKey='Clerk'; Optional=$false },
         @{ Name='auth0';     Tool='aqua:auth0/auth0-cli'; Command='auth0';      VersionKey='Auth0'; Optional=$true }
     )) {
+        if (@($Disabled) -contains $definition.VersionKey) { continue }
         if ($definition.Optional -and -not $Versions.ContainsKey($definition.VersionKey)) { continue }
         $version = [string]$Versions[$definition.VersionKey]
         $versionPattern = if ($definition.Name -eq 'auth0') { '^\d+\.\d+\.\d+$' } else { '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$' }
@@ -672,9 +706,9 @@ function Select-SgMachineToolboxFallbackVersion {
 }
 
 function Get-SgMachineToolboxMiseConfig {
-    param([Parameter(Mandatory=$true)][object[]]$Plan)
-    $legacyNames = @('firebase','supabase','convex','vercel','clerk')
-    $currentNames = @('firebase','supabase','convex','vercel','clerk','auth0')
+    param([Parameter(Mandatory=$true)][object[]]$Plan, [string[]]$Disabled = @())
+    $legacyNames = @('firebase','supabase','convex','vercel','clerk' | Where-Object { @($Disabled) -notcontains $_ })
+    $currentNames = @('firebase','supabase','convex','vercel','clerk','auth0' | Where-Object { @($Disabled) -notcontains $_ })
     $actualNames = $Plan.Name -join '|'
     if ($actualNames -cne ($legacyNames -join '|') -and $actualNames -cne ($currentNames -join '|')) { throw 'Machine toolbox plan is incomplete or out of canonical order.' }
     $lines = New-Object Collections.Generic.List[string]
@@ -1805,7 +1839,7 @@ function Get-SgFlutterAndroidDiagnostic {
     }
 }
 
-Export-ModuleMember -Function Move-SgAtomicReplace,Get-SgTauriAndroidBaseline,Get-SgTauriAndroidProjectState,New-SgTauriAndroidMigrationHandoff,Get-SgTauriMiseConfig,Get-SgTauriAndroidHostPlan,Get-SgTauriRustWrapperContent,Get-SgTauriRustTargetAddArguments,Test-SgTauriRustTargetAddResult,Get-SgTauriDesktopBaseline,Get-SgTauriDesktopMiseConfig,Resolve-SgTrustedMisePath,Invoke-SgIsolatedTauriMise,Test-SgTauriDesktopRustToolchain,Test-SgTauriDesktopRustWrappers,Install-SgTauriDesktopRustToolchain,Get-SgWindowsWebView2State,Get-SgTauriWindowsEnvironmentObservation,Get-SgAndroidCoordinates,Test-SgSupportedAndroidArchitecture,Get-SgAndroidInstallPlan,Get-SgWindowsIdeInstallPlan,Get-SgAndroidStudioState,Get-SgVisualStudioCppState,Get-SgAndroidProvisionPlan,Test-SgAndroidLicenseResult,Test-SgWindowsDeveloperMode,Get-SgDeveloperModeGuidancePlan,Test-SgWindowsHypervisorEvidence,Test-SgAndroidAcceleration,Get-SgEmulatorProvisionPlan,Get-SgAndroidEmulatorProvisionState,Get-SgFlutterInstallState,Get-SgProjectServiceNeeds,Resolve-SgAndroidCommandLineToolsPackage,Resolve-SgAdoptiumJdkPackage,Get-SgServiceCliPlan,Get-SgMachineToolboxPlan,Get-SgMachineToolboxMiseConfig,Get-SgMachineToolboxWrapperContent,Get-SgAgentInstallPlan,Get-SgGeminiMcpAddArguments,Get-SgGeminiMcpConfigState,Get-SgStackMcpDefinitions,Get-SgHoverifyExtensionState,Get-SgProjectMcpDefinitions,Get-SgProjectAgentMcpConfigPlan,Get-SgManagedProjectConfigWritePlan,Write-SgManagedProjectConfig,Get-SgStringSha256,Test-SgServiceCliResult,Test-SgMiseVersionResult,Test-SgCodexMcpResult,Test-SgChromiumExecutableResult,Resolve-SgKiloCommand,Get-SgAgentMcpPlan,Get-SgAgentConfigWritePlan,Resolve-SgAgentConfigPath,Write-SgNewAgentConfig,Test-SgVersionCommand,Resolve-SgExistingJdk17,Resolve-SgExistingAndroidSdk,Set-SgResolvedToolProcessEnvironment,Expand-SgVerifiedZip,Invoke-SgBoundedProcess,Invoke-SgInteractiveBoundedProcess,Get-SgFlutterAndroidDiagnostic
+Export-ModuleMember -Function Move-SgAtomicReplace,Get-SgTauriAndroidBaseline,Get-SgTauriAndroidProjectState,New-SgTauriAndroidMigrationHandoff,Get-SgTauriMiseConfig,Get-SgTauriAndroidHostPlan,Get-SgTauriRustWrapperContent,Get-SgTauriRustTargetAddArguments,Test-SgTauriRustTargetAddResult,Get-SgTauriDesktopBaseline,Get-SgTauriDesktopMiseConfig,Resolve-SgTrustedMisePath,Invoke-SgIsolatedTauriMise,Test-SgTauriDesktopRustToolchain,Test-SgTauriDesktopRustWrappers,Install-SgTauriDesktopRustToolchain,Get-SgWindowsWebView2State,Get-SgTauriWindowsEnvironmentObservation,Get-SgAndroidCoordinates,Test-SgSupportedAndroidArchitecture,Get-SgAndroidInstallPlan,Get-SgWindowsIdeInstallPlan,Get-SgAndroidStudioState,Get-SgVisualStudioCppState,Get-SgAndroidProvisionPlan,Test-SgAndroidLicenseResult,Test-SgWindowsDeveloperMode,Get-SgDeveloperModeGuidancePlan,Test-SgWindowsHypervisorEvidence,Test-SgAndroidAcceleration,Get-SgEmulatorProvisionPlan,Get-SgAndroidEmulatorProvisionState,Get-SgFlutterInstallState,Get-SgDisabledServices,Remove-SgDisabledServiceNeeds,Get-SgProjectServiceNeeds,Resolve-SgAndroidCommandLineToolsPackage,Resolve-SgAdoptiumJdkPackage,Get-SgServiceCliPlan,Get-SgMachineToolboxPlan,Get-SgMachineToolboxMiseConfig,Get-SgMachineToolboxWrapperContent,Get-SgAgentInstallPlan,Get-SgGeminiMcpAddArguments,Get-SgGeminiMcpConfigState,Get-SgStackMcpDefinitions,Get-SgHoverifyExtensionState,Get-SgProjectMcpDefinitions,Get-SgProjectAgentMcpConfigPlan,Get-SgManagedProjectConfigWritePlan,Write-SgManagedProjectConfig,Get-SgStringSha256,Test-SgServiceCliResult,Test-SgMiseVersionResult,Test-SgCodexMcpResult,Test-SgChromiumExecutableResult,Resolve-SgKiloCommand,Get-SgAgentMcpPlan,Get-SgAgentConfigWritePlan,Resolve-SgAgentConfigPath,Write-SgNewAgentConfig,Test-SgVersionCommand,Resolve-SgExistingJdk17,Resolve-SgExistingAndroidSdk,Set-SgResolvedToolProcessEnvironment,Expand-SgVerifiedZip,Invoke-SgBoundedProcess,Invoke-SgInteractiveBoundedProcess,Get-SgFlutterAndroidDiagnostic
 Export-ModuleMember -Function Get-SgMcpCatalogServer
 Export-ModuleMember -Function Select-SgMachineToolboxFallbackVersion
 Export-ModuleMember -Function Start-SgNpmVersionPrefetch,Receive-SgNpmVersionPrefetch,Stop-SgNpmVersionPrefetch

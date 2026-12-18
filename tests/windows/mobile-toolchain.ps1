@@ -151,7 +151,30 @@ $auth0PendingVersions = $toolboxVersions.Clone(); $auth0PendingVersions.Remove('
 $auth0PendingPlan = @(Get-SgMachineToolboxPlan -Versions $auth0PendingVersions)
 Assert-Sg (($auth0PendingPlan.Name -join '|') -eq 'firebase|supabase|convex|vercel|clerk') 'A pending Auth0 resolution must not block the established provider toolbox plan.'
 Assert-Sg ((Get-SgMachineToolboxMiseConfig -Plan $auth0PendingPlan) -notmatch 'auth0') 'A fresh unresolved Auth0 release must remain absent rather than use a mutable fallback.'
+$supabaseOffPlan = @(Get-SgMachineToolboxPlan -Versions $toolboxVersions -Disabled @('Supabase'))
+Assert-Sg (($supabaseOffPlan.Name -join '|') -eq 'firebase|convex|vercel|clerk|auth0') 'A service disabled by the operator must leave the machine toolbox plan.'
+$supabaseOffConfig = Get-SgMachineToolboxMiseConfig -Plan $supabaseOffPlan -Disabled @('Supabase')
+Assert-Sg ($supabaseOffConfig -notmatch 'supabase' -and $supabaseOffConfig.Contains('"npm:firebase-tools"')) 'A disabled service must be absent from the toolbox config while the others stay.'
+$incompleteRejected = $false
+try { [void](Get-SgMachineToolboxMiseConfig -Plan $supabaseOffPlan) } catch { $incompleteRejected = $true }
+Assert-Sg $incompleteRejected 'A toolbox plan missing a service that was not disabled must still be rejected.'
+$serviceSettingsRoot = Join-Path ([IO.Path]::GetTempPath()) ("sg-services-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $serviceSettingsRoot -Force | Out-Null
+try {
+    $serviceSettings = Join-Path $serviceSettingsRoot 'services.json'
+    Assert-Sg (@(Get-SgDisabledServices -Path $serviceSettings).Count -eq 0) 'No service settings file must disable nothing.'
+    [IO.File]::WriteAllText($serviceSettings, '{"schemaVersion":1,"disabledServices":["supabase","SUPABASE","unknown"]}')
+    $disabledServices = @(Get-SgDisabledServices -Path $serviceSettings -WarningAction SilentlyContinue)
+    Assert-Sg (($disabledServices -join '|') -ceq 'Supabase') 'Service settings must yield canonical, unique, known service names only.'
+    [IO.File]::WriteAllText($serviceSettings, '{broken')
+    Assert-Sg (@(Get-SgDisabledServices -Path $serviceSettings -WarningAction SilentlyContinue).Count -eq 0) 'Unreadable service settings must disable nothing.'
+} finally { Remove-Item -LiteralPath $serviceSettingsRoot -Recurse -Force -ErrorAction SilentlyContinue }
+$detectedServiceNeeds = [pscustomobject]@{ Supabase=$true; Vercel=$true; Dart=$false }
+$filteredServiceNeeds = Remove-SgDisabledServiceNeeds $detectedServiceNeeds @('Supabase')
+Assert-Sg (-not $filteredServiceNeeds.Supabase -and $filteredServiceNeeds.Vercel -and $detectedServiceNeeds.Supabase) 'Disabling a service must turn off only that need, on a copy of the detection.'
+Assert-Sg (@(Get-SgProjectMcpDefinitions -Needs $filteredServiceNeeds -Versions @{} -DartPath 'dart.exe' -NpxPath 'npx.cmd' -Playwright $null).Name -notcontains 'supabase') 'A disabled service must get no agent MCP entry.'
 $installerSource = [IO.File]::ReadAllText((Join-Path $root 'cli\windows\install-devserver.ps1'))
+Assert-Sg ($installerSource -match [regex]::Escape('$needs=Remove-SgDisabledServiceNeeds (Get-SgProjectServiceNeeds -Workspace $projectPath) $disabledServices')) 'Project MCP activation must honor the operator service settings.'
 $exactToolRetry = '@(''install'',"$($item.Tool)@$($item.Version)")'
 Assert-Sg ($installerSource.Contains($exactToolRetry)) 'A partially installed machine toolbox must retry each missing CLI by exact mise coordinate.'
 Assert-Sg ($installerSource.Contains("@('lock','--platform','windows-x64')")) 'The installer must resolve Windows toolbox integrity metadata into mise.lock after installation.'

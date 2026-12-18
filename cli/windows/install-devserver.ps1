@@ -1883,9 +1883,10 @@ function Install-SgAgentMcpConfigs([hashtable]$AgentReady, [string]$DartPath, [s
     # Resolve every project before cleanup or writes so an invalid catalog cannot
     # remove global entries or discard previously recorded project ownership.
     $projectServers=@{}
+    $disabledServices=@(Get-SgDisabledServices)
     try {
         foreach($projectPath in @($ProjectPaths|Where-Object{$_}|Select-Object -Unique)){
-            $needs=Get-SgProjectServiceNeeds -Workspace $projectPath
+            $needs=Remove-SgDisabledServiceNeeds (Get-SgProjectServiceNeeds -Workspace $projectPath) $disabledServices
             $projectServers[$projectPath]=@(Get-SgProjectMcpDefinitions -Needs $needs -Versions $ServiceVersions -DartPath $DartPath -NpxPath $NpxPath -Playwright $Playwright -Hoverify $Hoverify)
         }
     } catch {
@@ -2011,10 +2012,13 @@ function Resolve-SgNpmVersion([string]$NpmPath, [string]$PackageName) {
 }
 
 function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [string]$NpmPath, [bool]$GoogleCloudReady) {
-    $needs = Get-SgProjectServiceNeeds -Workspace $WorkspacePath
+    $detectedNeeds = Get-SgProjectServiceNeeds -Workspace $WorkspacePath
+    $disabled = @(Get-SgDisabledServices)
+    $needs = Remove-SgDisabledServiceNeeds $detectedNeeds $disabled
     $versions = @{}
     $resolvedNeeds = [pscustomobject]@{ Firebase=$false; FlutterFire=$false; Supabase=$false; Convex=$false; Vercel=$false; Clerk=$false; Auth0=$false; AndroidNative=$needs.AndroidNative }
     $states = [ordered]@{ Firebase='pending'; FlutterFire='pending'; Convex='pending'; Vercel='pending'; Supabase='pending'; Clerk='pending'; Auth0='pending'; GoogleCloud=if($GoogleCloudReady){'ready'}else{'pending'}; AndroidNative=if($needs.AndroidNative){'detected; project-specific NDK/CMake versions must be reviewed'}else{'not detected'} }
+    foreach ($name in $disabled) { $states[$name] = 'disabled (~/.shipglows/services.json)' }
     $mise = Resolve-SgTrustedMisePath
     if (-not $mise) { $mise = Install-SgOfficialMise }
     $root = Join-Path $env:LOCALAPPDATA 'ShipGlows\Toolchains\machine-toolbox'
@@ -2029,6 +2033,7 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
             @{ Need='Vercel'; CatalogId='vercel' },
             @{ Need='Clerk'; CatalogId='clerk' }
         )) {
+            if ($disabled -contains $definition.Need) { continue }
             try { $package = [string](Get-SgMcpCatalogServer $definition.CatalogId -RequiredField cliPackage).cliPackage; $versions[$definition.Need] = Resolve-SgNpmVersion $NpmPath $package; $resolvedNeeds.($definition.Need) = $true }
             catch { Write-SgInstallerWarning "$($definition.Need) exact-version resolution failed; its machine CLI remains pending." }
         }
@@ -2036,6 +2041,7 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
             @{ Need='Supabase'; Tool='aqua:supabase/cli'; StableOnly=$false },
             @{ Need='Auth0'; Tool='aqua:auth0/auth0-cli'; StableOnly=$true }
         )) {
+            if ($disabled -contains $definition.Need) { continue }
             try {
                 $latest = Invoke-SgManagedTauriMise $mise $root @('latest',$definition.Tool) 120
                 $version = if (-not $latest.TimedOut -and $latest.ExitCode -eq 0) { $latest.Output.Trim() -replace '^v','' } else { '' }
@@ -2045,12 +2051,18 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
             } catch { Write-SgInstallerWarning "$($definition.Need) exact-version resolution failed; its machine CLI remains pending." }
         }
 
-        if (@('Firebase','Supabase','Convex','Vercel','Clerk' | Where-Object { -not $versions.ContainsKey($_) }).Count -eq 0) {
-            $plan = @(Get-SgMachineToolboxPlan -Versions $versions)
+        # A disabled service leaves the toolbox and loses its wrapper (only one this installer wrote).
+        foreach ($name in $disabled) {
+            $command = $name.ToLowerInvariant()
+            $wrapper = Join-Path $runtimeDir "$command.cmd"
+            if ((Test-Path -LiteralPath $wrapper -PathType Leaf) -and [IO.File]::ReadAllText($wrapper) -ceq (Get-SgMachineToolboxWrapperContent -MisePath $mise -ToolboxRoot $root -Command $command)) { Remove-Item -LiteralPath $wrapper -Force }
+        }
+        if (@('Firebase','Supabase','Convex','Vercel','Clerk' | Where-Object { $disabled -notcontains $_ -and -not $versions.ContainsKey($_) }).Count -eq 0) {
+            $plan = @(Get-SgMachineToolboxPlan -Versions $versions -Disabled $disabled)
             $configPath = Join-Path $root 'mise.toml'
-            $expected = Get-SgMachineToolboxMiseConfig -Plan $plan
+            $expected = Get-SgMachineToolboxMiseConfig -Plan $plan -Disabled $disabled
             $existingConfig = if (Test-Path -LiteralPath $configPath -PathType Leaf) { [IO.File]::ReadAllText($configPath) } else { '' }
-            $preservePinnedAuth0 = -not $versions.ContainsKey('Auth0') -and $existingConfig -match '(?m)^"aqua:auth0/auth0-cli"\s*=\s*"\d+\.\d+\.\d+"\s*$'
+            $preservePinnedAuth0 = $disabled -notcontains 'Auth0' -and -not $versions.ContainsKey('Auth0') -and $existingConfig -match '(?m)^"aqua:auth0/auth0-cli"\s*=\s*"\d+\.\d+\.\d+"\s*$'
             if (-not $preservePinnedAuth0 -and $existingConfig.Replace("`r`n","`n") -cne $expected.Replace("`r`n","`n")) {
                 $temporary = "$configPath.tmp-$([guid]::NewGuid().ToString('N'))"
                 [IO.File]::WriteAllText($temporary,$expected,[Text.UTF8Encoding]::new($false)); Move-SgAtomicReplace $temporary $configPath
@@ -2085,7 +2097,7 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
             if ($fallbacks.Count) {
                 $pinned = @{}; foreach ($key in $versions.Keys) { $pinned[$key] = $versions[$key] }
                 foreach ($key in $fallbacks.Keys) { $pinned[$key] = $fallbacks[$key] }
-                $fallbackConfig = Get-SgMachineToolboxMiseConfig -Plan @(Get-SgMachineToolboxPlan -Versions $pinned)
+                $fallbackConfig = Get-SgMachineToolboxMiseConfig -Plan @(Get-SgMachineToolboxPlan -Versions $pinned -Disabled $disabled) -Disabled $disabled
                 $temporary = "$configPath.tmp-$([guid]::NewGuid().ToString('N'))"
                 [IO.File]::WriteAllText($temporary,$fallbackConfig,[Text.UTF8Encoding]::new($false)); Move-SgAtomicReplace $temporary $configPath
                 $relocked = Invoke-SgManagedTauriMise $mise $root @('lock','--platform','windows-x64') 300 -OperationId 'tool.machine-toolbox.lock' -Label 'Locking the ShipGlows machine CLI toolbox'
@@ -2125,7 +2137,7 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
         } catch { Write-SgInstallerWarning "FlutterFire machine CLI remains pending: $($_.Exception.Message)" }
     }
 
-    return [pscustomobject]@{ Needs=$needs; DetectedNeeds=$needs; Versions=$versions; Mise=if($mise){'ready'}else{'pending'}; ToolboxRoot=$root; Firebase=$states.Firebase; FlutterFire=$states.FlutterFire; Convex=$states.Convex; Vercel=$states.Vercel; Supabase=$states.Supabase; Clerk=$states.Clerk; Auth0=$states.Auth0; GoogleCloud=$states.GoogleCloud; AndroidNative=$states.AndroidNative }
+    return [pscustomobject]@{ Needs=$needs; DetectedNeeds=$detectedNeeds; Versions=$versions; Mise=if($mise){'ready'}else{'pending'}; ToolboxRoot=$root; Firebase=$states.Firebase; FlutterFire=$states.FlutterFire; Convex=$states.Convex; Vercel=$states.Vercel; Supabase=$states.Supabase; Clerk=$states.Clerk; Auth0=$states.Auth0; GoogleCloud=$states.GoogleCloud; AndroidNative=$states.AndroidNative }
 }
 
 function Install-SgDetectedServiceClis([string]$WorkspacePath, [string]$DartPath, [string]$NpmPath, [string]$NpxPath, [bool]$GoogleCloudReady = $false) {
