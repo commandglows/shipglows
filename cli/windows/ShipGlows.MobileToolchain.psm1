@@ -443,20 +443,33 @@ function Get-SgProjectServiceNeeds {
         if (-not $parent -or $parent -eq $gitProbe) { break }
         $gitProbe = $parent
     }
+    # Each directory is listed once and every marker is checked against that listing:
+    # one Test-Path per marker cost 36 s on a 5000-directory workspace (2026-12-18).
+    $skippedDirectories = [Collections.Generic.HashSet[string]]::new([string[]]@('.git','node_modules','.dart_tool','build','.venv','.idea'),[StringComparer]::OrdinalIgnoreCase)
     while ($queue.Count -gt 0) {
         if ($visited -ge $MaxDirectories) { $limitReached = $true; break }
         $current = $queue.Dequeue()
         $visited++
-        if ((Test-Path -LiteralPath (Join-Path $current.Path 'firebase.json') -PathType Leaf) -or (Test-Path -LiteralPath (Join-Path $current.Path '.firebaserc') -PathType Leaf)) { $firebase = $true }
-        if (Test-Path -LiteralPath (Join-Path $current.Path 'supabase\config.toml') -PathType Leaf) { $supabase = $true }
-        if ((Test-Path -LiteralPath (Join-Path $current.Path 'convex') -PathType Container) -or (Test-Path -LiteralPath (Join-Path $current.Path 'convex.json') -PathType Leaf)) { $convex = $true }
-        if ((Test-Path -LiteralPath (Join-Path $current.Path 'vercel.json') -PathType Leaf) -or (Test-Path -LiteralPath (Join-Path $current.Path '.vercel\project.json') -PathType Leaf)) { $vercel = $true }
-        if ((Test-Path -LiteralPath (Join-Path $current.Path 'doppler.yaml') -PathType Leaf) -or (Test-Path -LiteralPath (Join-Path $current.Path '.doppler.yaml') -PathType Leaf)) { $doppler = $true }
-        if ((Test-Path -LiteralPath (Join-Path $current.Path 'CMakeLists.txt') -PathType Leaf) -and $current.Path -match '(?i)[\\/]android(?:[\\/]|$)') { $androidNative = $true }
-        $packageJson = Join-Path $current.Path 'package.json'
-        if (Test-Path -LiteralPath $packageJson -PathType Leaf) {
+        $files = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $directories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $children = New-Object Collections.Generic.List[string]
+        try {
+            foreach ($entry in ([IO.DirectoryInfo]::new($current.Path)).EnumerateFileSystemInfos()) {
+                if (($entry.Attributes -band [IO.FileAttributes]::Directory) -eq 0) { [void]$files.Add($entry.Name); continue }
+                [void]$directories.Add($entry.Name)
+                if ($skippedDirectories.Contains($entry.Name) -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                $children.Add($entry.FullName)
+            }
+        } catch { }
+        if ($files.Contains('firebase.json') -or $files.Contains('.firebaserc')) { $firebase = $true }
+        if ($directories.Contains('supabase') -and [IO.File]::Exists((Join-Path $current.Path 'supabase\config.toml'))) { $supabase = $true }
+        if ($directories.Contains('convex') -or $files.Contains('convex.json')) { $convex = $true }
+        if ($files.Contains('vercel.json') -or ($directories.Contains('.vercel') -and [IO.File]::Exists((Join-Path $current.Path '.vercel\project.json')))) { $vercel = $true }
+        if ($files.Contains('doppler.yaml') -or $files.Contains('.doppler.yaml')) { $doppler = $true }
+        if ($files.Contains('CMakeLists.txt') -and $current.Path -match '(?i)[\\/]android(?:[\\/]|$)') { $androidNative = $true }
+        if ($files.Contains('package.json')) {
             try {
-                $packageText = Read-SgBoundedManifestText $packageJson
+                $packageText = Read-SgBoundedManifestText (Join-Path $current.Path 'package.json')
                 $playwright = $playwright -or $packageText -match '(?i)"(?:@playwright/test|playwright|astro|next|nuxt|react|react-dom|svelte|vue|vite|@angular/core|@remix-run/[^"/]+)"\s*:'
                 $convex = $convex -or $packageText -match '(?i)"convex"\s*:'
                 $vercel = $vercel -or $packageText -match '(?i)"(?:vercel|@astrojs/vercel)"\s*:|"[^"\r\n]*"\s*:\s*"[^"]*\bvercel\b'
@@ -466,25 +479,19 @@ function Get-SgProjectServiceNeeds {
             } catch { }
         }
         foreach ($gradleName in @('build.gradle','build.gradle.kts')) {
-            $gradle = Join-Path $current.Path $gradleName
-            if (Test-Path -LiteralPath $gradle -PathType Leaf) {
-                try { $androidNative = $androidNative -or (Read-SgBoundedManifestText $gradle) -match '(?i)externalNativeBuild|ndkVersion|cmake\s*\{' } catch { }
+            if ($files.Contains($gradleName)) {
+                try { $androidNative = $androidNative -or (Read-SgBoundedManifestText (Join-Path $current.Path $gradleName)) -match '(?i)externalNativeBuild|ndkVersion|cmake\s*\{' } catch { }
             }
         }
-        $pubspec = Join-Path $current.Path 'pubspec.yaml'
-        if (Test-Path -LiteralPath $pubspec -PathType Leaf) {
-            $pubspecText = Read-SgBoundedManifestText $pubspec
+        if ($files.Contains('pubspec.yaml')) {
+            $pubspecText = Read-SgBoundedManifestText (Join-Path $current.Path 'pubspec.yaml')
             $dart = $true
             $playwright = $playwright -or $pubspecText -match '(?m)^\s*flutter\s*:\s*$|^\s*sdk\s*:\s*flutter\s*$'
             $flutterFire = $flutterFire -or [regex]::IsMatch($pubspecText, '(?m)^\s*(firebase_core|cloud_firestore|firebase_auth|firebase_[a-z0-9_]+)\s*:')
             $auth0 = $auth0 -or [regex]::IsMatch($pubspecText, '(?m)^\s*auth0_flutter\s*:')
         }
         if ($current.Depth -ge 4) { continue }
-        foreach ($directory in @(Get-ChildItem -LiteralPath $current.Path -Directory -Force -ErrorAction SilentlyContinue)) {
-            if ($directory.Name -in @('.git','node_modules','.dart_tool','build','.venv','.idea')) { continue }
-            if (($directory.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
-            $queue.Enqueue([pscustomobject]@{ Path=$directory.FullName; Depth=$current.Depth + 1 })
-        }
+        foreach ($child in $children) { $queue.Enqueue([pscustomobject]@{ Path=$child; Depth=$current.Depth + 1 }) }
     }
     [pscustomobject]@{ Dart=[bool]$dart; Playwright=[bool]$playwright; GitHub=[bool]$github; Firebase=[bool]$firebase; FlutterFire=[bool]$flutterFire; Supabase=[bool]$supabase; Convex=[bool]$convex; Vercel=[bool]$vercel; Clerk=[bool]$clerk; Auth0=[bool]$auth0; Doppler=[bool]$doppler; AndroidNative=[bool]$androidNative; DirectoriesVisited=$visited; ScanLimitReached=$limitReached }
 }

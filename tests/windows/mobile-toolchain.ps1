@@ -369,6 +369,21 @@ exit /b 23
     Set-Content -LiteralPath (Join-Path $fixture 'supabase\config.toml') -Value 'project_id = "fixture"'
     $many = Get-SgProjectServiceNeeds -Workspace $fixture
     Assert-Sg ($many.Dart -and -not $many.Playwright -and $many.GitHub -and $many.Firebase -and $many.FlutterFire -and $many.Supabase -and $many.Convex -and $many.Vercel -and $many.Clerk -and $many.Auth0 -and $many.Doppler -and $many.AndroidNative) 'Many-service workspace detection is incomplete.'
+    $skipFixture = Join-Path $fixture 'skip-scan'
+    foreach ($skipped in @('node_modules\pkg','.dart_tool\pkg','build\pkg','.venv\pkg','.idea\pkg')) {
+        New-Item -ItemType Directory -Path (Join-Path $skipFixture $skipped) -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path (Join-Path $skipFixture $skipped) 'firebase.json') -Value '{}'
+    }
+    New-Item -ItemType Directory -Path (Join-Path $skipFixture '.vercel') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $skipFixture 'supabase') -Force | Out-Null
+    $skipNeeds = Get-SgProjectServiceNeeds -Workspace $skipFixture
+    Assert-Sg (-not $skipNeeds.Firebase -and -not $skipNeeds.Vercel -and -not $skipNeeds.Supabase) 'Service scanning must skip dependency and build folders, and an empty .vercel or supabase folder declares nothing.'
+    Set-Content -LiteralPath (Join-Path $skipFixture '.vercel\project.json') -Value '{}'
+    Set-Content -LiteralPath (Join-Path $skipFixture 'supabase\config.toml') -Value 'project_id = "fixture"'
+    New-Item -ItemType Directory -Path (Join-Path $skipFixture 'convex') -Force | Out-Null
+    $nestedMarkers = Get-SgProjectServiceNeeds -Workspace $skipFixture
+    Assert-Sg ($nestedMarkers.Vercel -and $nestedMarkers.Supabase -and $nestedMarkers.Convex -and -not $nestedMarkers.Firebase) 'Nested Vercel and Supabase markers and a convex folder must be detected from one folder listing.'
+    Remove-Item -LiteralPath $skipFixture -Recurse -Force
     $bounded = Get-SgProjectServiceNeeds -Workspace $fixture -MaxDirectories 1
     Assert-Sg ($bounded.ScanLimitReached) 'Service scanning must stop at its directory bound.'
 
