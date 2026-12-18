@@ -1693,6 +1693,53 @@ function Invoke-SgBoundedProcess {
     }
 }
 
+# npm registry lookups take 1.5 to 3 s each and an update needs a dozen of them.
+# They are started together early and collected where each version is needed;
+# a lookup that failed or is missing is simply run again by the caller.
+function Start-SgNpmVersionPrefetch {
+    param([string]$NpmPath, [string[]]$Packages, [int]$Throttle = 6, [int]$TimeoutSeconds = 45)
+    $prefetch = [pscustomobject]@{ Pool=$null; Jobs=@{} }
+    if ([string]::IsNullOrWhiteSpace($NpmPath) -or -not (Test-Path -LiteralPath $NpmPath -PathType Leaf)) { return $prefetch }
+    try {
+        $state = [Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+        $state.ImportPSModule([string[]]@($PSCommandPath))
+        $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Max(1,$Throttle), $state, $Host)
+        $pool.Open()
+        $prefetch.Pool = $pool
+        foreach ($package in @($Packages | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)) {
+            $shell = [powershell]::Create()
+            $shell.RunspacePool = $pool
+            [void]$shell.AddCommand('Invoke-SgBoundedProcess').AddParameter('File',$NpmPath).AddParameter('Arguments',[string[]]@('view',$package,'version','--json','--registry=https://registry.npmjs.org/')).AddParameter('TimeoutSeconds',$TimeoutSeconds)
+            $prefetch.Jobs[$package] = [pscustomobject]@{ Shell=$shell; Async=$shell.BeginInvoke() }
+        }
+    } catch { Stop-SgNpmVersionPrefetch $prefetch; return [pscustomobject]@{ Pool=$null; Jobs=@{} } }
+    return $prefetch
+}
+
+function Receive-SgNpmVersionPrefetch {
+    param($Prefetch, [string]$Package, [int]$TimeoutSeconds = 60)
+    if (-not $Prefetch -or -not $Prefetch.Jobs -or -not $Prefetch.Jobs.ContainsKey($Package)) { return $null }
+    $job = $Prefetch.Jobs[$Package]
+    $Prefetch.Jobs.Remove($Package)
+    try {
+        if (-not $job.Async.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($TimeoutSeconds))) { $job.Shell.Stop(); return $null }
+        $result = @($job.Shell.EndInvoke($job.Async)) | Select-Object -Last 1
+        if ($result -and $result.PSObject.Properties['ExitCode'] -and $result.PSObject.Properties['Output'] -and $result.PSObject.Properties['TimedOut']) { return $result }
+        return $null
+    } catch { return $null }
+    finally { $job.Shell.Dispose() }
+}
+
+function Stop-SgNpmVersionPrefetch {
+    param($Prefetch)
+    if (-not $Prefetch) { return }
+    foreach ($package in @($Prefetch.Jobs.Keys)) {
+        try { $Prefetch.Jobs[$package].Shell.Stop(); $Prefetch.Jobs[$package].Shell.Dispose() } catch { }
+    }
+    $Prefetch.Jobs.Clear()
+    if ($Prefetch.Pool) { try { $Prefetch.Pool.Close(); $Prefetch.Pool.Dispose() } catch { } }
+}
+
 function Invoke-SgInteractiveBoundedProcess {
     param([string]$File, [string[]]$Arguments, [int]$TimeoutSeconds)
     $process = $null
@@ -1761,6 +1808,7 @@ function Get-SgFlutterAndroidDiagnostic {
 Export-ModuleMember -Function Move-SgAtomicReplace,Get-SgTauriAndroidBaseline,Get-SgTauriAndroidProjectState,New-SgTauriAndroidMigrationHandoff,Get-SgTauriMiseConfig,Get-SgTauriAndroidHostPlan,Get-SgTauriRustWrapperContent,Get-SgTauriRustTargetAddArguments,Test-SgTauriRustTargetAddResult,Get-SgTauriDesktopBaseline,Get-SgTauriDesktopMiseConfig,Resolve-SgTrustedMisePath,Invoke-SgIsolatedTauriMise,Test-SgTauriDesktopRustToolchain,Test-SgTauriDesktopRustWrappers,Install-SgTauriDesktopRustToolchain,Get-SgWindowsWebView2State,Get-SgTauriWindowsEnvironmentObservation,Get-SgAndroidCoordinates,Test-SgSupportedAndroidArchitecture,Get-SgAndroidInstallPlan,Get-SgWindowsIdeInstallPlan,Get-SgAndroidStudioState,Get-SgVisualStudioCppState,Get-SgAndroidProvisionPlan,Test-SgAndroidLicenseResult,Test-SgWindowsDeveloperMode,Get-SgDeveloperModeGuidancePlan,Test-SgWindowsHypervisorEvidence,Test-SgAndroidAcceleration,Get-SgEmulatorProvisionPlan,Get-SgAndroidEmulatorProvisionState,Get-SgFlutterInstallState,Get-SgProjectServiceNeeds,Resolve-SgAndroidCommandLineToolsPackage,Resolve-SgAdoptiumJdkPackage,Get-SgServiceCliPlan,Get-SgMachineToolboxPlan,Get-SgMachineToolboxMiseConfig,Get-SgMachineToolboxWrapperContent,Get-SgAgentInstallPlan,Get-SgGeminiMcpAddArguments,Get-SgGeminiMcpConfigState,Get-SgStackMcpDefinitions,Get-SgHoverifyExtensionState,Get-SgProjectMcpDefinitions,Get-SgProjectAgentMcpConfigPlan,Get-SgManagedProjectConfigWritePlan,Write-SgManagedProjectConfig,Get-SgStringSha256,Test-SgServiceCliResult,Test-SgMiseVersionResult,Test-SgCodexMcpResult,Test-SgChromiumExecutableResult,Resolve-SgKiloCommand,Get-SgAgentMcpPlan,Get-SgAgentConfigWritePlan,Resolve-SgAgentConfigPath,Write-SgNewAgentConfig,Test-SgVersionCommand,Resolve-SgExistingJdk17,Resolve-SgExistingAndroidSdk,Set-SgResolvedToolProcessEnvironment,Expand-SgVerifiedZip,Invoke-SgBoundedProcess,Invoke-SgInteractiveBoundedProcess,Get-SgFlutterAndroidDiagnostic
 Export-ModuleMember -Function Get-SgMcpCatalogServer
 Export-ModuleMember -Function Select-SgMachineToolboxFallbackVersion
+Export-ModuleMember -Function Start-SgNpmVersionPrefetch,Receive-SgNpmVersionPrefetch,Stop-SgNpmVersionPrefetch
 Export-ModuleMember -Function Get-SgToolCatalogEntry
 Export-ModuleMember -Function Resolve-SgTrustedWingetIdentity
 Export-ModuleMember -Function Get-SgAndroidSdkRoot,Get-SgFlutterSdkRoot,Get-SgFlutterGradleDefaults,Get-SgFlutterAndroidBuildRequirements,Get-SgFlutterAndroidSdkVerdict

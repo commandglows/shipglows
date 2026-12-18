@@ -1096,6 +1096,10 @@ function Install-SgMissingAgentClis([string]$NpmPath, [hashtable]$CurrentReady, 
             Write-SgInstallerWarning "$name CLI remains pending: $($_.Exception.Message)"
         }
     }
+    # Nothing was installed: the readiness probed by the caller still holds (five probes saved).
+    if (@($plan.Install).Count -eq 0) {
+        return @{ Codex=[bool]$CurrentReady['Codex']; Claude=[bool]$CurrentReady['Claude']; OpenCode=[bool]$CurrentReady['OpenCode']; Kilo=[bool]$CurrentReady['Kilo']; Gemini=[bool]$CurrentReady['Gemini'] }
+    }
     return @{
         Codex = Test-SgToolRuns 'codex.cmd' $codexPaths
         Claude = Test-SgToolRuns 'claude.cmd' $claudePaths
@@ -1976,8 +1980,23 @@ function Set-SgFlutterChromeExecutable([string]$BrowserPath) {
     return $true
 }
 
+# Every npm package an update resolves; a package missing here is only resolved later, serially.
+function Get-SgInstallerNpmPrefetchPackages {
+    $packages = [Collections.Generic.List[string]]::new()
+    foreach ($package in @('@openai/codex','@anthropic-ai/claude-code','opencode-ai','@kilocode/cli','@google/gemini-cli','playwright')) { $packages.Add($package) }
+    foreach ($id in @('firebase','convex','vercel','clerk')) { try { $packages.Add([string](Get-SgMcpCatalogServer $id -RequiredField cliPackage).cliPackage) } catch { } }
+    foreach ($id in @('playwright','hoverify')) { try { $packages.Add([string](Get-SgMcpCatalogServer $id -RequiredField package).package) } catch { } }
+    return $packages.ToArray()
+}
+$script:SgNpmVersionCache = @{}
+$script:SgNpmVersionPrefetch = $null
 function Resolve-SgNpmVersion([string]$NpmPath, [string]$PackageName) {
-    $result = Invoke-SgBoundedProcess $NpmPath @('view',$PackageName,'version','--json','--registry=https://registry.npmjs.org/') 45
+    if ($script:SgNpmVersionCache.ContainsKey($PackageName)) { return $script:SgNpmVersionCache[$PackageName] }
+    # A prefetched lookup is used when it succeeded; otherwise the lookup runs again here.
+    $result = Receive-SgNpmVersionPrefetch $script:SgNpmVersionPrefetch $PackageName
+    if (-not $result -or $result.TimedOut -or $result.ExitCode -ne 0) {
+        $result = Invoke-SgBoundedProcess $NpmPath @('view',$PackageName,'version','--json','--registry=https://registry.npmjs.org/') 45
+    }
     if ($result.TimedOut -or $result.ExitCode -ne 0) { throw "Exact version resolution failed for $PackageName." }
     try {
         # npm writes config warnings (e.g. a project .npmrc carrying pnpm keys) to stderr,
@@ -1987,6 +2006,7 @@ function Resolve-SgNpmVersion([string]$NpmPath, [string]$PackageName) {
         $version = if ($resolved.Count -eq 1) { [string]$resolved[0] } else { '' }
     } catch { $version = '' }
     if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') { throw "Exact version resolution failed for $PackageName." }
+    $script:SgNpmVersionCache[$PackageName] = $version
     return $version
 }
 
@@ -2182,6 +2202,7 @@ if ($UpdateDeveloperTools) {
     Invoke-SgManagedDeveloperToolUpdates $developerToolDefinitions $npmPaths $corepackPaths $pnpmPaths
 }
 [void](Complete-SgInstallerPhase $corePhase)
+$script:SgNpmVersionPrefetch = Start-SgNpmVersionPrefetch (Get-SgToolPath 'npm.cmd' $npmPaths) (Get-SgInstallerNpmPrefetchPackages)
 
 $wslPhase = Start-SgInstallerPhase -Operation (New-SgInstallerOperation -Id 'phase.wsl-turso' -Label 'Inspecting optional WSL and Turso capabilities' -TimeoutSeconds 7200) -EventSink $installerEventSink
 $script:activeInstallerPhase = $wslPhase
@@ -2348,6 +2369,7 @@ $kiloShortcutTarget = if (Test-SgToolRuns 'kilo.cmd' $kiloPaths) { 'kilo' } else
 Add-SgRuntimeToUserPath
 [void](Complete-SgInstallerPhase $activationPhase)
 $script:activeInstallerPhase = $null
+Stop-SgNpmVersionPrefetch $script:SgNpmVersionPrefetch
 
 Write-Host "ShipGlows Windows DevServer installed." -ForegroundColor Green
 Write-Host "Workspace: $Workspace"

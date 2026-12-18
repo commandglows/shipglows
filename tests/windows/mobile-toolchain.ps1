@@ -747,6 +747,44 @@ foreach ($value in $Values) { [Console]::Out.WriteLine([Convert]::ToBase64String
         }
     }
     Assert-Sg $partialToolboxConverges 'A successful aggregate install with only Clerk missing must retry exactly npm:clerk@3.2.0 and become ready after re-probe.'
+    # npm lookups run together: a fake npm that sleeps 2 s per call must answer four packages in well under 8 s.
+    $fakeNpm = Join-Path $fixture 'fake-npm.cmd'
+    Set-Content -LiteralPath $fakeNpm -Encoding ASCII -Value "@echo off`r`nif ""%~2""==""broken-pkg"" exit /b 3`r`nping -n 3 127.0.0.1 >nul`r`necho [""9.8.%~2""]"
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $prefetch = Start-SgNpmVersionPrefetch $fakeNpm @('1','2','3','4','broken-pkg','2')
+    $first = Receive-SgNpmVersionPrefetch $prefetch '1'
+    $others = @('2','3','4' | ForEach-Object { Receive-SgNpmVersionPrefetch $prefetch $_ })
+    $elapsed = $watch.Elapsed.TotalSeconds
+    $broken = Receive-SgNpmVersionPrefetch $prefetch 'broken-pkg'
+    Assert-Sg ($first.ExitCode -eq 0 -and $first.Output -match '9\.8\.1' -and @($others | Where-Object { $_.ExitCode -eq 0 }).Count -eq 3 -and $others[2].Output -match '9\.8\.4') 'Prefetched npm lookups must return each package''s own bounded-process result.'
+    Assert-Sg ($elapsed -lt 7) "Prefetched npm lookups must run together (took $([int]$elapsed) s for four 2 s lookups)."
+    Assert-Sg ($broken.ExitCode -eq 3) 'A failed prefetched lookup must surface its exit code so the caller retries it.'
+    Assert-Sg ($null -eq (Receive-SgNpmVersionPrefetch $prefetch '1') -and $null -eq (Receive-SgNpmVersionPrefetch $prefetch 'never-started') -and $null -eq (Receive-SgNpmVersionPrefetch $null '1')) 'A lookup is handed out once; an unknown or absent prefetch yields nothing.'
+    Stop-SgNpmVersionPrefetch $prefetch
+    Assert-Sg ((Start-SgNpmVersionPrefetch (Join-Path $fixture 'missing-npm.cmd') @('1')).Jobs.Count -eq 0) 'Without npm no lookup is started.'
+    $npmResolver = @($installerAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in @('Resolve-SgNpmVersion','Install-SgMissingAgentClis','Get-SgInstallerNpmPrefetchPackages') },$true))
+    Assert-Sg ($npmResolver.Count -eq 3) 'npm resolution functions must resolve uniquely.'
+    $resolverUsesPrefetch = & {
+        $calls = [Collections.Generic.List[string]]::new()
+        $script:SgNpmVersionCache = @{}
+        $script:SgNpmVersionPrefetch = Start-SgNpmVersionPrefetch $fakeNpm @('5','broken-pkg')
+        function Invoke-SgBoundedProcess([string]$File,[string[]]$Arguments,[int]$TimeoutSeconds) { [void]$calls.Add($Arguments[1]); [pscustomobject]@{ ExitCode=0; Output='"7.7.7"'; TimedOut=$false } }
+        Invoke-Expression @($npmResolver | Where-Object Name -eq 'Resolve-SgNpmVersion')[0].Extent.Text
+        $fromPrefetch = Resolve-SgNpmVersion $fakeNpm '5'
+        $cached = Resolve-SgNpmVersion $fakeNpm '5'
+        $retried = Resolve-SgNpmVersion $fakeNpm 'broken-pkg'
+        $direct = Resolve-SgNpmVersion $fakeNpm 'not-prefetched'
+        Stop-SgNpmVersionPrefetch $script:SgNpmVersionPrefetch
+        return $fromPrefetch -eq '9.8.5' -and $cached -eq '9.8.5' -and $retried -eq '7.7.7' -and $direct -eq '7.7.7' -and ($calls -join '|') -eq 'broken-pkg|not-prefetched'
+    }
+    Assert-Sg $resolverUsesPrefetch 'npm resolution must use a successful prefetch once, cache it, and rerun a failed or missing lookup itself.'
+    $prefetchPackages = & {
+        Invoke-Expression @($npmResolver | Where-Object Name -eq 'Get-SgInstallerNpmPrefetchPackages')[0].Extent.Text
+        Get-SgInstallerNpmPrefetchPackages
+    }
+    $agentPackages = @([regex]::Matches(@($npmResolver | Where-Object Name -eq 'Install-SgMissingAgentClis')[0].Extent.Text,"Package='([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+    $toolboxPackages = @('firebase','convex','vercel','clerk' | ForEach-Object { [string](Get-SgMcpCatalogServer $_ -RequiredField cliPackage).cliPackage }) + @('playwright','hoverify' | ForEach-Object { [string](Get-SgMcpCatalogServer $_ -RequiredField package).package }) + @('playwright')
+    Assert-Sg ($agentPackages.Count -eq 5 -and @(($agentPackages + $toolboxPackages) | Where-Object { $prefetchPackages -notcontains $_ }).Count -eq 0) 'Every npm package an update resolves must be prefetched.'
     $installedListing = '[{"version":"2.113.9","installed":true},{"version":"2.114.0","installed":true},{"version":"2.115.0","installed":false},{"version":"2.116.0-beta.1","installed":true}]'
     Assert-Sg ((Select-SgMachineToolboxFallbackVersion -Json $installedListing -FailedVersion '2.115.0') -eq '2.114.0') 'The toolbox fallback must be the newest installed stable version other than the failed one.'
     Assert-Sg ((Select-SgMachineToolboxFallbackVersion -Json "mise WARN noise`n$installedListing" -FailedVersion '2.114.0') -eq '2.113.9') 'The toolbox fallback must skip the failed version and tolerate warning lines.'
