@@ -2040,6 +2040,7 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
             $installed = Invoke-SgManagedTauriMise $mise $root @('install') 1800 -Visible -OperationId 'tool.machine-toolbox' -Label 'Installing the ShipGlows machine CLI toolbox'
             $toolboxInstalled = -not $installed.TimedOut -and $installed.ExitCode -eq 0
             if (-not $toolboxInstalled) { Write-SgInstallerWarning "Machine CLI toolbox installation failed or timed out (exit=$($installed.ExitCode)); each CLI will be converged independently." }
+            $fallbacks = @{}
             foreach ($item in $plan) {
                 $wrapper = Join-Path $runtimeDir "$($item.Command).cmd"
                 $content = Get-SgMachineToolboxWrapperContent -MisePath $mise -ToolboxRoot $root -Command $item.Command
@@ -2052,7 +2053,33 @@ function Install-SgMachineToolbox([string]$WorkspacePath, [string]$DartPath, [st
                 $property = $item.Name.Substring(0,1).ToUpperInvariant() + $item.Name.Substring(1)
                 $ready = Test-SgServiceCliResult $repair $verify $wrapper $item.Version
                 $states[$property] = if($ready){"ready ($($item.Version))"}else{"pending ($($item.Version))"}
-                if (-not $ready) { Write-SgInstallerWarning "$($item.Name) machine CLI executable verification failed." }
+                if (-not $ready) {
+                    # A published version that cannot be installed must not take the CLI
+                    # away: fall back to the newest version mise already holds.
+                    $listed = Invoke-SgManagedTauriMise $mise $root @('ls','--installed','--json',$item.Tool) 60
+                    $fallback = if ($listed -and -not $listed.TimedOut -and $listed.ExitCode -eq 0) { Select-SgMachineToolboxFallbackVersion -Json ([string]$listed.Output) -FailedVersion $item.Version } else { '' }
+                    if ($fallback) { $fallbacks[$property] = $fallback }
+                    else { Write-SgInstallerWarning "$($item.Name) machine CLI executable verification failed." }
+                }
+            }
+            if ($fallbacks.Count) {
+                $pinned = @{}; foreach ($key in $versions.Keys) { $pinned[$key] = $versions[$key] }
+                foreach ($key in $fallbacks.Keys) { $pinned[$key] = $fallbacks[$key] }
+                $fallbackConfig = Get-SgMachineToolboxMiseConfig -Plan @(Get-SgMachineToolboxPlan -Versions $pinned)
+                $temporary = "$configPath.tmp-$([guid]::NewGuid().ToString('N'))"
+                [IO.File]::WriteAllText($temporary,$fallbackConfig,[Text.UTF8Encoding]::new($false)); Move-SgAtomicReplace $temporary $configPath
+                $relocked = Invoke-SgManagedTauriMise $mise $root @('lock','--platform','windows-x64') 300 -OperationId 'tool.machine-toolbox.lock' -Label 'Locking the ShipGlows machine CLI toolbox'
+                if ($relocked.TimedOut -or $relocked.ExitCode -ne 0) { Write-SgInstallerWarning "Machine CLI toolbox lockfile refresh failed or timed out (exit=$($relocked.ExitCode)); exact config pins remain active." }
+                foreach ($item in $plan) {
+                    $property = $item.Name.Substring(0,1).ToUpperInvariant() + $item.Name.Substring(1)
+                    if (-not $fallbacks.ContainsKey($property)) { continue }
+                    $wrapper = Join-Path $runtimeDir "$($item.Command).cmd"
+                    $verify = Invoke-SgBoundedProcess $wrapper @('--version') 60
+                    if (Test-SgServiceCliResult $null $verify $wrapper $fallbacks[$property]) {
+                        $states[$property] = "ready ($($fallbacks[$property]); $($item.Version) could not be installed)"
+                        Write-SgInstallerWarning "$($item.Name) $($item.Version) could not be installed; the machine CLI stays on $($fallbacks[$property])."
+                    } else { Write-SgInstallerWarning "$($item.Name) machine CLI executable verification failed." }
+                }
             }
         }
     }

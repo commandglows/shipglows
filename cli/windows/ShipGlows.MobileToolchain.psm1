@@ -643,6 +643,27 @@ function Get-SgMachineToolboxPlan {
     return $plan.ToArray()
 }
 
+function Select-SgMachineToolboxFallbackVersion {
+    # A published version can be uninstallable (2026-12-18: aqua:supabase/cli 3.6.0,
+    # "no checksum entry found"). The newest other version mise already holds keeps
+    # the CLI in service. Input is the output of `mise ls --installed --json <tool>`.
+    param([string]$Json, [string]$FailedVersion)
+    if ([string]::IsNullOrWhiteSpace($Json) -or $Json.Length -gt 65536) { return '' }
+    $start = $Json.IndexOf('['); $end = $Json.LastIndexOf(']')
+    if ($start -lt 0 -or $end -le $start) { return '' }
+    # Windows PowerShell 5.1 emits a JSON array as one object: unroll it explicitly.
+    try { $parsed = ConvertFrom-Json -InputObject $Json.Substring($start, $end - $start + 1); $entries = @($parsed | ForEach-Object { $_ }) } catch { return '' }
+    $candidates = foreach ($entry in $entries) {
+        if (-not $entry -or -not $entry.PSObject.Properties['version'] -or -not $entry.PSObject.Properties['installed'] -or $entry.installed -ne $true) { continue }
+        $version = [string]$entry.version
+        if ($version -ceq $FailedVersion -or $version -notmatch '^(\d+)\.(\d+)\.(\d+)$') { continue }
+        [pscustomobject]@{ Version=$version; Key=[version]$version }
+    }
+    $newest = @($candidates | Sort-Object Key -Descending | Select-Object -First 1)
+    if ($newest.Count) { return $newest[0].Version }
+    return ''
+}
+
 function Get-SgMachineToolboxMiseConfig {
     param([Parameter(Mandatory=$true)][object[]]$Plan)
     $legacyNames = @('firebase','supabase','convex','vercel','clerk')
@@ -1732,6 +1753,7 @@ function Get-SgFlutterAndroidDiagnostic {
 
 Export-ModuleMember -Function Move-SgAtomicReplace,Get-SgTauriAndroidBaseline,Get-SgTauriAndroidProjectState,New-SgTauriAndroidMigrationHandoff,Get-SgTauriMiseConfig,Get-SgTauriAndroidHostPlan,Get-SgTauriRustWrapperContent,Get-SgTauriRustTargetAddArguments,Test-SgTauriRustTargetAddResult,Get-SgTauriDesktopBaseline,Get-SgTauriDesktopMiseConfig,Resolve-SgTrustedMisePath,Invoke-SgIsolatedTauriMise,Test-SgTauriDesktopRustToolchain,Test-SgTauriDesktopRustWrappers,Install-SgTauriDesktopRustToolchain,Get-SgWindowsWebView2State,Get-SgTauriWindowsEnvironmentObservation,Get-SgAndroidCoordinates,Test-SgSupportedAndroidArchitecture,Get-SgAndroidInstallPlan,Get-SgWindowsIdeInstallPlan,Get-SgAndroidStudioState,Get-SgVisualStudioCppState,Get-SgAndroidProvisionPlan,Test-SgAndroidLicenseResult,Test-SgWindowsDeveloperMode,Get-SgDeveloperModeGuidancePlan,Test-SgWindowsHypervisorEvidence,Test-SgAndroidAcceleration,Get-SgEmulatorProvisionPlan,Get-SgAndroidEmulatorProvisionState,Get-SgFlutterInstallState,Get-SgProjectServiceNeeds,Resolve-SgAndroidCommandLineToolsPackage,Resolve-SgAdoptiumJdkPackage,Get-SgServiceCliPlan,Get-SgMachineToolboxPlan,Get-SgMachineToolboxMiseConfig,Get-SgMachineToolboxWrapperContent,Get-SgAgentInstallPlan,Get-SgGeminiMcpAddArguments,Get-SgGeminiMcpConfigState,Get-SgStackMcpDefinitions,Get-SgHoverifyExtensionState,Get-SgProjectMcpDefinitions,Get-SgProjectAgentMcpConfigPlan,Get-SgManagedProjectConfigWritePlan,Write-SgManagedProjectConfig,Get-SgStringSha256,Test-SgServiceCliResult,Test-SgMiseVersionResult,Test-SgCodexMcpResult,Test-SgChromiumExecutableResult,Resolve-SgKiloCommand,Get-SgAgentMcpPlan,Get-SgAgentConfigWritePlan,Resolve-SgAgentConfigPath,Write-SgNewAgentConfig,Test-SgVersionCommand,Resolve-SgExistingJdk17,Resolve-SgExistingAndroidSdk,Set-SgResolvedToolProcessEnvironment,Expand-SgVerifiedZip,Invoke-SgBoundedProcess,Invoke-SgInteractiveBoundedProcess,Get-SgFlutterAndroidDiagnostic
 Export-ModuleMember -Function Get-SgMcpCatalogServer
+Export-ModuleMember -Function Select-SgMachineToolboxFallbackVersion
 Export-ModuleMember -Function Get-SgToolCatalogEntry
 Export-ModuleMember -Function Resolve-SgTrustedWingetIdentity
 Export-ModuleMember -Function Get-SgAndroidSdkRoot,Get-SgFlutterSdkRoot,Get-SgFlutterGradleDefaults,Get-SgFlutterAndroidBuildRequirements,Get-SgFlutterAndroidSdkVerdict

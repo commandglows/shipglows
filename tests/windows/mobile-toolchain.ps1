@@ -732,6 +732,54 @@ foreach ($value in $Values) { [Console]::Out.WriteLine([Convert]::ToBase64String
         }
     }
     Assert-Sg $partialToolboxConverges 'A successful aggregate install with only Clerk missing must retry exactly npm:clerk@3.2.0 and become ready after re-probe.'
+    $installedListing = '[{"version":"2.113.9","installed":true},{"version":"2.114.0","installed":true},{"version":"2.115.0","installed":false},{"version":"2.116.0-beta.1","installed":true}]'
+    Assert-Sg ((Select-SgMachineToolboxFallbackVersion -Json $installedListing -FailedVersion '2.115.0') -eq '2.114.0') 'The toolbox fallback must be the newest installed stable version other than the failed one.'
+    Assert-Sg ((Select-SgMachineToolboxFallbackVersion -Json "mise WARN noise`n$installedListing" -FailedVersion '2.114.0') -eq '2.113.9') 'The toolbox fallback must skip the failed version and tolerate warning lines.'
+    Assert-Sg ((Select-SgMachineToolboxFallbackVersion -Json '[]' -FailedVersion '2.115.0') -eq '' -and (Select-SgMachineToolboxFallbackVersion -Json 'not json' -FailedVersion '2.115.0') -eq '') 'The toolbox fallback must be empty when nothing usable is installed.'
+    $uninstallableToolboxFallsBack = & {
+        $savedLocalAppData = $env:LOCALAPPDATA
+        $env:LOCALAPPDATA = Join-Path $fixture 'toolbox-fallback-local'
+        $script:runtimeDir = Join-Path $fixture 'toolbox-fallback-runtime'
+        New-Item -ItemType Directory -Path $script:runtimeDir -Force | Out-Null
+        $misePath = Join-Path $fixture 'mise.exe'; New-Item -ItemType File -Path $misePath -Force | Out-Null
+        $warnings = [Collections.Generic.List[string]]::new()
+        function Get-SgProjectServiceNeeds { [pscustomobject]@{ AndroidNative=$false } }
+        function Resolve-SgTrustedMisePath { $misePath }
+        function Resolve-SgNpmVersion([string]$NpmPath,[string]$PackageName) {
+            return @{ 'firebase-tools'='15.28.1'; convex='1.45.0'; vercel='59.5.0'; clerk='3.2.0' }[$PackageName]
+        }
+        function Invoke-SgManagedTauriMise {
+            param([string]$MisePath,[string]$ToolchainRoot,[string[]]$Arguments,[int]$TimeoutSeconds,[switch]$Visible,[string]$OperationId,[string]$Label)
+            if ($Arguments[0] -eq 'latest') {
+                $latestVersion = if ($Arguments[1] -eq 'aqua:auth0/auth0-cli') { '1.33.0' } else { '2.115.0' }
+                return [pscustomobject]@{TimedOut=$false;ExitCode=0;Output=$latestVersion}
+            }
+            if ($Arguments[0] -eq 'ls') { return [pscustomobject]@{TimedOut=$false;ExitCode=0;Output='[{"version":"2.114.0","installed":true},{"version":"2.115.0","installed":false}]'} }
+            if ($Arguments[0] -eq 'install') { return [pscustomobject]@{TimedOut=$false;ExitCode=1;Output='no checksum entry found'} }
+            return [pscustomobject]@{TimedOut=$false;ExitCode=0;Output=''}
+        }
+        function Invoke-SgBoundedProcess([string]$File,[string[]]$Arguments,[int]$TimeoutSeconds) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($File)
+            if ($name -eq 'supabase') {
+                $config = [IO.File]::ReadAllText((Join-Path $env:LOCALAPPDATA 'ShipGlows\Toolchains\machine-toolbox\mise.toml'))
+                if ($config -match '"aqua:supabase/cli" = "2\.114\.0"') { return [pscustomobject]@{TimedOut=$false;ExitCode=0;Output='2.114.0'} }
+                return [pscustomobject]@{TimedOut=$false;ExitCode=127;Output=''}
+            }
+            $version = @{ firebase='15.28.1'; convex='1.45.0'; vercel='59.5.0'; clerk='3.2.0'; auth0='1.33.0' }[$name]
+            return [pscustomobject]@{TimedOut=$false;ExitCode=0;Output=$version}
+        }
+        function Move-SgAtomicReplace([string]$Source,[string]$Destination) { Move-Item -LiteralPath $Source -Destination $Destination -Force }
+        function Write-SgInstallerWarning([string]$Message) { [void]$warnings.Add($Message) }
+        try {
+            Invoke-Expression $serviceInstaller[0].Extent.Text
+            $result = Install-SgMachineToolbox $fixture '' 'npm.cmd' $true
+            return $result.Supabase -eq 'ready (2.114.0; 2.115.0 could not be installed)' -and $result.Versions.Supabase -eq '2.115.0' -and $result.Clerk -eq 'ready (3.2.0)' -and @($warnings | Where-Object { $_ -match 'supabase 2\.115\.0 could not be installed; the machine CLI stays on 2\.114\.0' }).Count -eq 1
+        } finally {
+            $env:LOCALAPPDATA = $savedLocalAppData
+            Remove-Variable runtimeDir -Scope Script -ErrorAction SilentlyContinue
+        }
+    }
+    Assert-Sg $uninstallableToolboxFallsBack 'An uninstallable published CLI version must leave the machine CLI on the newest installed version and say so.'
     Assert-Sg ($serviceInstallerSource -match 'preservePinnedAuth0') 'A transient Auth0 resolution failure must preserve a previously pinned Auth0 toolbox entry.'
     Assert-Sg ($serviceInstallerSource -match 'FlutterFire is a Dart Pub tool' -and $serviceInstallerSource -match "pub','global','activate','flutterfire_cli") 'FlutterFire must remain a machine-scoped Dart Pub tool independent of project detection.'
     $playwrightInstaller = @($installerAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Install-SgManagedPlaywrightRuntimes' },$true))

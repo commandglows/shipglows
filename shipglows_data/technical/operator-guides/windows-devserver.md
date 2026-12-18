@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.47.0"
+artifact_version: "1.48.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-12-17"
+updated: "2026-12-18"
 status: reviewed
 source_skill: 300-sg-docs
 scope: windows-devserver-operator-guide
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-18, `s update` a laissé la machine sans CLI Supabase : `mise install aqua:supabase/cli@3.6.0` échoue (« no checksum entry found for supabase_windows_amd64.tar.gz in checksum file », reproduit avec mise 2026.12.6 et 2026.12.11 ; le `checksums.txt` de la release ne liste que les archives nommées avec la version, 3.5.0 s'installe), ce qui faisait aussi échouer l'installation groupée de la boîte à outils. La boîte à outils retombe désormais sur la version installée la plus récente ; preuve `tests/windows/mobile-toolchain.ps1`."
   - "Le 2026-12-17, ShipGlows.BackendSupervisor.ps1 lance désormais la commande du backend avant d'importer ShipGlows.DevServer.psm1 afin de démarrer le backend en parallèle du chargement du module, sous garde try/catch/finally (arrêt du Job Windows vérifié via repli natif si l'import échoue, sinon arbre du processus enfant, et détection rapide d'une sortie précoce sous verrou). Mesuré sur 5 démarrages isolés : médiane lancement->enfant ramenée de 13 120,5 ms à 11 894,2 ms (-1,23 s) et médiane lancement->prêt de 16 660,5 ms à 14 462,5 ms (-2,20 s ; import isolé médian 9 859 ms avant / 6 434 ms après, min 823 ms) ; preuve tests/windows/devserver-backend-supervision.ps1."
   - "Le 2026-12-15, le contrat `tests/windows/devserver-contract.sh` échouait sur un poste saturé (démarrage nu de pwsh 1,8 à 4 s contre 153 à 261 ms sur les runners hébergés) dans cinq cas de budget de temps, sans défaut de comportement : `start-detach` restait `reserved` parce que `npm ci` dépassait à lui seul l'échéance unique de 90 s (PID vu à 38–86 s, arrêt 24–37 s), une sonde de port isolée prenait ~1,9 s, l'import du module dans un job dépassait 30 s, la première réconciliation compilait le module (~1,2 s à froid). Les tests attendent désormais une condition avec un garde-fou et `devserver-cli-performance.ps1` met ses budgets à l'échelle de la vitesse de démarrage mesurée."
   - "Le 2026-12-15 vers 04:18–04:30, `tests/windows/devserver-backend.ps1` a échoué sur « Backend readiness failed » sans préfixe de remplacement, poste très chargé. Mesure : la commande du backend local ne démarrait que 24 à 35 s après le lancement de son superviseur (32 processus saturant 16 cœurs ; environ 3 s au repos), la chaîne de lancement ShipGlows consommant les 15 s du délai déclaré ; ni faux port libre ni arrêt d'un backend sain par le superviseur observés. Le délai déclaré part désormais du démarrage de l'exécutable déclaré dans le Job, la chaîne de lancement ayant sa propre borne de 120 s ; preuve `tests/windows/devserver-backend.ps1`."
@@ -234,6 +235,13 @@ La boîte à outils CLI installée pour toute la machine est un projet `mise`
 isolé de vos dépôts. Son `mise.lock` est régénéré pour `windows-x64` après
 l'installation des versions exactes ; il ne remplace ni ne modifie le lockfile
 d'une application et ne déclenche aucune authentification fournisseur.
+
+Si la dernière version publiée d'une CLI ne s'installe pas, `s update` garde la
+version la plus récente déjà installée, l'épingle dans `mise.toml` et l'annonce
+(« supabase 3.6.0 could not be installed; the machine CLI stays on 3.5.0 ») ;
+`environment.md` indique alors `ready (3.5.0; 3.6.0 could not be installed)`. La
+version publiée est retentée à chaque mise à jour. Sans version antérieure
+installée, la CLI reste `pending`.
 
 Si le diagnostic est `blocked`, le clone reste sur disque mais la commande échoue avec une erreur contextuelle. Corriger manuellement la source invalide puis relancer `s env prepare`; toute configuration existante inconnue ou invalide est préservée plutôt que remplacée.
 
