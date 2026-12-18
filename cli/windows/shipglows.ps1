@@ -666,6 +666,33 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         & $add 'info' 'hero-animation-blocks-lcp' $firstHeroAnimFile '@shipglows/astro-perf' "opacity-0 entrance animation or data-reveal in $heroAnimHits hero/landing file(s) may delay mobile LCP"
     }
 
+    $hasSkipLink = $false
+    $hasReducedMotion = $false
+    $hasFocusVisible = $false
+    foreach ($file in $sourceFiles) {
+        $text = Read-SgStackFileText $file
+        if (-not $hasSkipLink -and $text -match '(?i)skip-to-content|skip-link|SkipLink|aller au contenu|skip to content|skip to main|#main-content') { $hasSkipLink = $true }
+        if (-not $hasReducedMotion -and $text -match 'prefers-reduced-motion') { $hasReducedMotion = $true }
+        if (-not $hasFocusVisible -and $text -match 'focus-visible') { $hasFocusVisible = $true }
+    }
+    if (-not $hasSkipLink) {
+        & $add 'warn' 'a11y-skip-link-missing' 'src/' '@shipglows/astro-ui' 'no skip-to-content link detected; add <SkipLink /> from @shipglows/astro-ui/components/SkipLink.astro'
+    }
+    if (-not $hasReducedMotion) {
+        & $add 'warn' 'a11y-reduced-motion-missing' 'src/' '@shipglows/astro-ui' 'no prefers-reduced-motion rule detected; import @shipglows/astro-ui/a11y.css'
+    }
+    if (-not $hasFocusVisible) {
+        & $add 'info' 'a11y-focus-visible-missing' 'src/' '@shipglows/astro-ui' 'no :focus-visible style detected; import @shipglows/astro-ui/a11y.css'
+    }
+    if ($depNames -notcontains '@shipglows/astro-ui') {
+        & $add 'warn' 'astro-ui-not-adopted' 'package.json' '@shipglows/astro-ui' 'site does not depend on @shipglows/astro-ui; adopt shared tokens, theme, icons, fonts, and a11y components'
+    }
+    $authorityRoot = if ((Split-Path -Leaf $root) -ieq 'site') { Split-Path -Parent $root } else { $root }
+    $hasDsAuthority = (Test-SgStackPath $authorityRoot 'shipglows_data\technical\design-system-authority.md' 'Leaf') -or (Test-SgStackPath $authorityRoot 'shipglows_data\technical\site\design-system-authority.md' 'Leaf')
+    if (-not $hasDsAuthority) {
+        & $add 'warn' 'design-system-authority-missing' 'shipglows_data/technical/design-system-authority.md' 'sg-design' 'missing canonical design-system-authority.md declaration'
+    }
+
     # Audience measurement & CNIL compliance checks (@shipglows/astro-analytics).
     $usesSgAnalytics = $false
     $hasSgOptOut = $false

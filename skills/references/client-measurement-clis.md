@@ -20,6 +20,7 @@ linked_systems:
   - cli/shipglows-seo-audit.sh
   - cli/shipglows-content-audit.sh
   - cli/shipglows-analytics-audit.sh
+  - cli/shipglows-ui-audit.sh
   - tools/shipglows_openpagerank.py
   - shipglows_data/technical/google-search-console-cli.md
   - shipglows_data/technical/seo-aeo-audit-cli.md
@@ -76,6 +77,17 @@ Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio
 
 Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio [paths...] --workspace <dir>`) that checks CNIL consent-exempt analytics adoption (`<Analytics />`, `<AnalyticsOptOut />`, `<AnalyticsPrivacyNotice />`, `data-sg-checkout`, `shipglowsAnalyticsGate`), detects non-exempt third-party trackers (`onthe.io`, GA, Meta…) and legacy `/a/s.js`, checks duplicate `@vercel/analytics`, verifies `vercel.json` CSP compatibility with `https://api.contentglows.com`, and flags privacy-policy contradictions.
 
+## Deterministic Branding, Design-System & Accessibility Audit
+
+| Item | Value |
+| --- | --- |
+| Owner | `006-sg-design` / public `sg-design` |
+| Launcher | `$SHIPGLOWS_ROOT/cli/shipglows-ui-audit.sh` (installed alias: `shipglows-ui-audit`) |
+| Implementation | `tools/shipglows_ui_audit.py` + `tools/shipglows_ui_audit_playwright.js` |
+| References | `skills/references/design-system-token-contract.md`, `skills/006-sg-design/references/accessibility-audit-playbook.md` |
+
+Local, zero-key, read-only CLI (`site <path>`, `portfolio [paths...] --workspace <dir>`, and `brand-sheet <path>`) that extracts brand palettes/fonts/logos, measures WCAG 2.2 AA contrast and mobile touch targets when `--live` is enabled via local Playwright Chromium, counts design-system drift defects, and tracks `@shipglows/astro-ui` adoption.
+
 ## Google Search Console
 
 | Item | Value |
@@ -93,6 +105,7 @@ Never substitute SerpApi (`shipglows-serp`) or Parallel search for verified-prop
 - `shipglows-seo-audit`: deterministic free technical SEO, AEO, and mobile perf audit (`page`, bounded `site` sitemap sweeps up to 100 URLs, `perf` mobile CWV + wire weights, and sequential `portfolio` radar up to 30 URLs, zero paid APIs). Optional `shipglows-seo-audit authority` (`OPENPAGERANK_API_KEY`, 30k domains/mo free tier with monthly cache and single-IPv4 lock) enriches competitor and outreach domain qualification without altering `page`/`site` zero-key defaults or replacing verified GSC data.
 - `shipglows-content-audit`: local, zero-key, read-only, 100% Python stdlib content-tree audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first), zero network access.
 - `shipglows-analytics-audit`: local, zero-key, read-only, 100% Python stdlib audience measurement & CNIL compliance audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first), zero network access.
+- `shipglows-ui-audit`: local, zero-key, read-only branding, design-system drift, and WCAG 2.2 AA accessibility audit (`site <path>`, `portfolio [paths...] --workspace <dir>`, `brand-sheet <path>`); `--live` uses strictly local Playwright Chromium.
 - `shipglows-serp`: one-shot localized Google SERP snapshot (SerpApi), not GSC.
 - `shipglows-search` / `shipglows-fetch`: web discovery and page reading with provider fallback, not GSC performance.
 - Third-party SaaS connectors (e.g., SEOcrawl MCP): strictly optional when already connected by the operator; never required for audits and never substituted for verified GSC data.

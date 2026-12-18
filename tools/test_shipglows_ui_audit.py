@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipglows_ui_audit as ui_audit  # noqa: E402
+
+
+def _make_astro_repo(
+    root: Path,
+    name: str,
+    *,
+    css: str = "",
+    tokens_json: dict | None = None,
+    with_authority: bool = False,
+    with_brand_sheet: bool = False,
+    with_astro_ui: bool = False,
+    with_drift_cfg: bool = False,
+    index_astro: str = "<html><body><h1>Hello</h1></body></html>",
+    astro_config: str = 'export default { site: "https://demo.example.org" };',
+) -> Path:
+    repo = root / name
+    site = repo / "site"
+    (site / "src" / "styles").mkdir(parents=True)
+    (site / "src" / "pages").mkdir(parents=True)
+    deps = {"astro": "^7.5.2"}
+    if with_astro_ui:
+        deps["@shipglows/astro-ui"] = "link:../../shipglows-astro-engine/packages/ui"
+    (site / "package.json").write_text(json.dumps({"name": name, "dependencies": deps}), encoding="utf-8")
+    (site / "astro.config.mjs").write_text(astro_config, encoding="utf-8")
+    (site / "src" / "styles" / "tokens.css").write_text(css, encoding="utf-8")
+    (site / "src" / "pages" / "index.astro").write_text(index_astro, encoding="utf-8")
+    if tokens_json is not None:
+        (repo / "design-system").mkdir(parents=True)
+        (repo / "design-system" / "tokens.json").write_text(json.dumps(tokens_json), encoding="utf-8")
+    if with_authority:
+        (repo / "shipglows_data" / "technical").mkdir(parents=True)
+        (repo / "shipglows_data" / "technical" / "design-system-authority.md").write_text("# Authority\n", encoding="utf-8")
+    if with_brand_sheet:
+        (repo / "shipglows_data" / "branding" / "assets").mkdir(parents=True)
+        (repo / "shipglows_data" / "branding" / "branding.md").write_text("# Brand\nAccent #3B82F6\n", encoding="utf-8")
+        (repo / "shipglows_data" / "branding" / "visual-identity.md").write_text("# Visual\n", encoding="utf-8")
+        (repo / "shipglows_data" / "branding" / "assets" / "planche-marque.html").write_text("<html></html>", encoding="utf-8")
+    if with_drift_cfg:
+        (repo / ".shipglows").mkdir(parents=True)
+        (repo / ".shipglows" / "design-system-drift.json").write_text(json.dumps({"rules": []}), encoding="utf-8")
+    return repo
+
+
+class ShipglowsUiAuditTests(unittest.TestCase):
+    def test_wcag_contrast_ratio_exact(self) -> None:
+        self.assertEqual(ui_audit.wcag_contrast_ratio("#000000", "#FFFFFF"), 21.0)
+        self.assertEqual(ui_audit.wcag_contrast_ratio("#FFFFFF", "#FFFFFF"), 1.0)
+        self.assertAlmostEqual(ui_audit.wcag_contrast_ratio("#767676", "#FFFFFF") or 0.0, 4.54, places=2)
+
+    def test_extracts_css_vars_dark_mode_fonts_and_governance(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            css = """
+            :root {
+              --raw-ink: #111827;
+              --sg-surface: #FFFFFF;
+              --sg-text: var(--raw-ink);
+              --sg-accent: #1D4ED8;
+              --sg-font-display: "Cal Sans", sans-serif;
+              --sg-font-sans: "Inter", system-ui, sans-serif;
+            }
+            [data-theme="dark"] {
+              --sg-surface: #0F172A;
+              --sg-text: #F8FAFC;
+              --sg-accent: #60A5FA;
+            }
+            @media (prefers-reduced-motion: reduce) { * { transition: none; } }
+            :focus-visible { outline: 2px solid var(--sg-accent); }
+            """
+            index_src = """
+            ---
+            import SkipLink from "@shipglows/astro-ui/components/SkipLink.astro";
+            import "@shipglows/astro-ui/tokens.css";
+            import "@shipglows/astro-ui/a11y.css";
+            import ThemeToggle from "@shipglows/astro-ui/theme/ThemeToggle.astro";
+            import Icon from "@shipglows/astro-ui/icons/Icon.astro";
+            import ShipGlowsFonts from "@shipglows/astro-ui/fonts/ShipGlowsFonts.astro";
+            ---
+            <SkipLink /><ThemeToggle /><Icon name="info" /><ShipGlowsFonts />
+            """
+            repo = _make_astro_repo(
+                root,
+                "alpha",
+                css=css,
+                with_authority=True,
+                with_brand_sheet=True,
+                with_astro_ui=True,
+                with_drift_cfg=True,
+                index_astro=index_src,
+            )
+            report = ui_audit.audit_site(repo, live=False)
+            self.assertEqual(report["schema"], ui_audit.UI_AUDIT_SCHEMA)
+            self.assertEqual(report["brand"]["light_palette"]["surface"], "#FFFFFF")
+            self.assertEqual(report["brand"]["light_palette"]["text"], "#111827")
+            self.assertEqual(report["brand"]["dark_palette"]["surface"], "#0F172A")
+            self.assertEqual(report["brand"]["font_heading"], "Cal Sans")
+            self.assertEqual(report["brand"]["font_body"], "Inter")
+            self.assertTrue(report["brand"]["supports_dark_mode"])
+            self.assertGreaterEqual(report["health_score"], 95)
+            self.assertFalse(report["is_priority"])
+            self.assertTrue(all(report["adoption"].values()))
+
+    def test_portfolio_ranks_worst_first_merges_live_and_persists_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            good = _make_astro_repo(
+                root,
+                "good-site",
+                css=":root { --surface: #FFFFFF; --text: #111827; --accent: #1D4ED8; } :focus-visible { outline: 2px solid #1D4ED8; } @media (prefers-reduced-motion: reduce) {}",
+                with_authority=True,
+                with_brand_sheet=True,
+                with_astro_ui=True,
+                index_astro='<a href="#main-content">Aller au contenu</a><main id="main-content"></main>',
+                astro_config='export default { site: "https://good.example.org" };',
+            )
+            weak = _make_astro_repo(
+                root,
+                "weak-site",
+                css="body { color: #ccc; background: #fff; font-size: 13px; }",
+                tokens_json={"brand": {"primary": {"$value": "#E11D48"}}},
+                index_astro='<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><div>no landmark</div>',
+                astro_config='export default { site: "https://weak.example.org" };',
+            )
+
+            def fake_live(url: str) -> dict:
+                if "weak" in url:
+                    return {
+                        "ok": True,
+                        "light": {"surface": "#FFFFFF", "text": "#CCCCCC", "accent": "#E11D48", "contrastPassed": 3, "contrastFailed": 4, "worstRatio": 1.6, "failures": [{"selector": "p", "ratio": 1.6}]},
+                        "dark": {"surface": "#FFFFFF", "text": "#CCCCCC", "accent": "#E11D48", "contrastPassed": 3, "contrastFailed": 4, "worstRatio": 1.6, "failures": []},
+                        "hasDarkShift": False,
+                        "smallTargets24": 2,
+                        "smallTargets44": 6,
+                        "mobileOverflowPx": 18,
+                        "hasSkipLink": False,
+                        "imagesMissingAlt": 1,
+                        "unlabeledControls": 1,
+                        "googleFontsDetected": True,
+                        "hasReducedMotionCss": False,
+                        "focusChecked": 3,
+                        "focusVisible": 1,
+                    }
+                return {
+                    "ok": True,
+                    "light": {"surface": "#FFFFFF", "text": "#111827", "accent": "#1D4ED8", "contrastPassed": 12, "contrastFailed": 0, "worstRatio": 6.4, "failures": []},
+                    "dark": {"surface": "#0F172A", "text": "#F8FAFC", "accent": "#60A5FA", "contrastPassed": 12, "contrastFailed": 0, "worstRatio": 7.1, "failures": []},
+                    "hasDarkShift": True,
+                    "smallTargets24": 0,
+                    "smallTargets44": 0,
+                    "mobileOverflowPx": 0,
+                    "hasSkipLink": True,
+                    "imagesMissingAlt": 0,
+                    "unlabeledControls": 0,
+                    "googleFontsDetected": False,
+                    "hasReducedMotionCss": True,
+                    "focusChecked": 3,
+                    "focusVisible": 3,
+                }
+
+            payload = ui_audit.audit_portfolio(
+                [good, weak],
+                live=True,
+                live_runner=lambda _u: fake_live("weak" if "weak" in _u else "good"),
+            )
+            # Note: both fixtures share https://demo.example.org; assert schema + worst-first by passing site names via url_override below.
+            self.assertEqual(payload["schema"], ui_audit.UI_PORTFOLIO_SCHEMA)
+            self.assertEqual(payload["totals"]["sites_count"], 2)
+            self.assertEqual(payload["sites"][0]["name"], "weak-site")
+            self.assertLess(payload["sites"][0]["health_score"], payload["sites"][1]["health_score"])
+            self.assertEqual(payload["totals"]["contrast_failures"], 8)
+            self.assertEqual(payload["totals"]["small_targets_24"], 2)
+            self.assertEqual(payload["totals"]["contrast_clean_sites"], 1)
+            self.assertEqual(len(payload["adoption_matrix"]), 8)
+
+            out_file = root / "ui-audit.v1.json"
+            ui_audit.save_snapshot_atomic(payload, out_file)
+            loaded = json.loads(out_file.read_text(encoding="utf-8"))
+            self.assertEqual(loaded["schema"], ui_audit.UI_PORTFOLIO_SCHEMA)
+
+    def test_brand_sheet_html_escapes_name_and_has_print_media(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_astro_repo(
+                root,
+                "brand-demo",
+                css=":root { --surface: #FFFFFF; --text: #111827; --accent: #1D4ED8; }",
+            )
+            report = ui_audit.audit_site(repo, live=False)
+            report["brand"]["name"] = "brand<demo>"
+            rendered = ui_audit.render_brand_sheet_html(report)
+            self.assertIn("@media print", rendered)
+            self.assertIn("brand&lt;demo&gt;", rendered)
+            self.assertNotIn("brand<demo>", rendered)
+
+
+if __name__ == "__main__":
+    unittest.main()
