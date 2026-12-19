@@ -60,8 +60,9 @@ async function collectModeMetrics(page, mode) {
       return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
     }
 
-    function resolveBg(el) {
+    function resolveBgInfo(el) {
       const layers = [];
+      let hasPhotoBg = false;
       let cur = el;
       while (cur && cur.nodeType === 1) {
         const cs = getComputedStyle(cur);
@@ -69,6 +70,17 @@ async function collectModeMetrics(page, mode) {
         if (bg && bg.a > 0) {
           layers.push(bg);
           if (bg.a >= 0.99) break;
+        } else if (cs.backgroundImage && cs.backgroundImage !== "none") {
+          if (/gradient\(/i.test(cs.backgroundImage)) {
+            const stops = cs.backgroundImage.match(/rgba?\(\s*[0-9.]+[,\s]+[0-9.]+[,\s]+[0-9.]+(?:[,\s/]+[0-9.]+)?\s*\)/gi) || [];
+            const stop = stops.map(parseRgba).find((c) => c && c.a > 0.2);
+            if (stop) {
+              layers.push(stop);
+              if (stop.a >= 0.99) break;
+            }
+          } else if (/url\(/i.test(cs.backgroundImage)) {
+            hasPhotoBg = true;
+          }
         }
         cur = cur.parentElement;
       }
@@ -76,7 +88,11 @@ async function collectModeMetrics(page, mode) {
       for (let i = layers.length - 1; i >= 0; i -= 1) {
         base = composite(layers[i], base);
       }
-      return base;
+      return { color: base, hasPhotoBg };
+    }
+
+    function resolveBg(el) {
+      return resolveBgInfo(el).color;
     }
 
     function isVisible(el) {
@@ -146,7 +162,9 @@ async function collectModeMetrics(page, mode) {
       const cs = getComputedStyle(el);
       const fgRaw = parseRgba(cs.color);
       if (!fgRaw || fgRaw.a <= 0.05) continue;
-      const bg = resolveBg(el);
+      const bgInfo = resolveBgInfo(el);
+      if (bgInfo.hasPhotoBg) continue;
+      const bg = bgInfo.color;
       const fg = composite(fgRaw, bg);
       const ratio = contrastRatio(fg, bg);
       const fontSize = parseFloat(cs.fontSize) || 16;
@@ -220,6 +238,14 @@ async function collectAccessibilityAndMobile(page) {
       return "";
     }
 
+    function isVisuallyHidden(cs, rect) {
+      return (
+        (rect.width <= 1 && rect.height <= 1) ||
+        cs.clip === "rect(0px, 0px, 0px, 0px)" ||
+        cs.clipPath === "inset(50%)"
+      );
+    }
+
     // Touch targets (mobile 390px, excluding inline links inside paragraphs/lists)
     let smallTargets24 = 0;
     let smallTargets44 = 0;
@@ -234,23 +260,36 @@ async function collectAccessibilityAndMobile(page) {
         el.closest("nav, header") === null;
       if (isInlineLink) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.width < 24 || rect.height < 24) {
+      if (isVisuallyHidden(cs, rect)) continue;
+      let effWidth = rect.width;
+      let effHeight = rect.height;
+      if (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio")) {
+        const labelEl =
+          el.closest("label") ||
+          (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+        if (labelEl && isVisible(labelEl)) {
+          const lRect = labelEl.getBoundingClientRect();
+          effWidth = Math.max(effWidth, lRect.width);
+          effHeight = Math.max(effHeight, lRect.height);
+        }
+      }
+      if (effWidth < 24 || effHeight < 24) {
         smallTargets24 += 1;
         smallTargets44 += 1;
         smallSamples.push({
           tag: el.tagName.toLowerCase(),
           label: accessibleName(el).slice(0, 42) || el.getAttribute("href") || "(sans nom)",
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
+          width: Math.round(effWidth),
+          height: Math.round(effHeight),
         });
-      } else if (rect.width < 44 || rect.height < 44) {
+      } else if (effWidth < 44 || effHeight < 44) {
         smallTargets44 += 1;
         if (smallSamples.length < 10) {
           smallSamples.push({
             tag: el.tagName.toLowerCase(),
             label: accessibleName(el).slice(0, 42) || el.getAttribute("href") || "(sans nom)",
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
+            width: Math.round(effWidth),
+            height: Math.round(effHeight),
           });
         }
       }

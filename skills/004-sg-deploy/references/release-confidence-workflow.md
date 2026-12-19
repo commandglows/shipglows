@@ -77,7 +77,7 @@ Unless `skip-check` is present, run or route through:
 /105-sg-check nofix
 ```
 
-When built client artifacts already exist (`dist/`, `build/web/`, `.output/public/`, `.vercel/output/static/`), also run read-only `python tools/security_pattern_probe.py --project-root <repo> bundle-scan --auto --fail-on high --format markdown` without triggering an unasked build solely to scan.
+When built client artifacts already exist (`dist/`, `build/web/`, `.output/public/`, `.vercel/output/static/`), also run read-only `python tools/security_pattern_probe.py --project-root <repo> bundle-scan --auto --fail-on high --format markdown` without triggering an unasked build solely to scan. On product repositories declaring `.shipglows.product-updates.json`, also run read-only `shipglows-product-audit site <repo>` (and `--live` after deploy) to verify `/updates.json` + `/roadmap.json` CORS, `shippedIn`/`relatedRoadmap` cross-links, expired `actionRequired.deadline`, and `app/pubspec.yaml` version parity with published site updates.
 
 Use `nofix` by default because deploy orchestration should not silently widen into an implementation pass.
 

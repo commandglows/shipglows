@@ -117,7 +117,7 @@ Projection is automatic: when the repository has `.shipglows.product-updates.jso
 
 The tool writes `src/content/updates/<locale>/<id>.md` with `status: draft`, `source: { producer: agent, ref: <event id> }` (`shared/updates` contract) and never overwrites. Roadmap: it appends to `statusHistory` (never rewrites it), sets `status`, and on `shipped` links `relatedRoadmap[]` and `shippedIn[]` in every locale; a new item needs `title`/`summary` copy and is created `visibility: hidden`. Agents never set `status: published` nor `visibility: public`, nor write vote counts or requester identities: the operator reviews `pending` and runs `publish --id <id>` or `--all`, or `sg-release` after explicit review. `shipglows_app/site` still exports `shipglows.public-changelog/v1` and accepts changelog-only `public` objects.
 
-Triage of one product's stored feedback, requests and votes (`tools/feedback_triage.py`, items created hidden through this projection): `product-feedback-triage.md`.
+Triage of one product's stored feedback, requests, pending roadmap comments and votes (`tools/feedback_triage.py`, items created hidden through this projection): `product-feedback-triage.md`; verify projected updates/roadmap cross-links and site-to-app parity with `shipglows-product-audit site <repo>`.
 
 ## Recovery And Growth
 

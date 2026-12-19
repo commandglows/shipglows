@@ -57,7 +57,7 @@ Load at gate:
 | `question-contract.md` | A material question. |
 | `documentation-freshness-gate.md` | Guidance depends on current permissions/billing/accessibility/SDK/provider/policy. |
 | `source-intake-classification.md` | External competitor/customer feedback informs advice/audit. |
-| `product-feedback-triage.md` | Read or triage one product's stored feedback, feature requests or roadmap votes. |
+| `product-feedback-triage.md` | Read or triage one product's stored feedback, feature requests, roadmap votes, or pending comments. |
 | `skills/references/ux-reference-intelligence.md` | A material journey needs cross-source conventions; `skills/references/ux-reference-connectors.md` only before external source selection/use. |
 | `authenticated-experience-ui-contract.md` | Design or review sign-in, account menus, private navigation, session loss, or recovery in signed-in UI. |
 | `human-centered-interaction-heuristics.md` | An audit or recommendation explicitly uses cognitive laws, heuristics, checklists, principles, or pattern libraries. |

@@ -66,7 +66,7 @@ This chain is required for code-changing work even when no public promise change
 
 ## Delivery Records
 
-A delivered feature or behavior change also updates, unprompted, each record the project has (never filler): the `CHANGELOG.md` `[Unreleased]` entry; the declared public roadmap item (e.g. `site/src/content/roadmap/<locale>/<id>.md`, same `id` per locale, appended `statusHistory`, `visibility` untouched), `in_progress` until released and `shipped` only once published in a release (`append --roadmap` with `.shipglows.product-updates.json`); the `TASKS.md` row. `updates` entries wait for release publication. A stale applicable record is `needs review`. These content edits need no build or test.
+A delivered feature or behavior change also updates, unprompted, each record the project has (never filler): the `CHANGELOG.md` `[Unreleased]` entry; the declared public roadmap item (e.g. `site/src/content/roadmap/<locale>/<id>.md`, same `id` per locale, appended `statusHistory`, `visibility` untouched), `in_progress` until released and `shipped` only once published in a release (`append --roadmap` with `.shipglows.product-updates.json`, keeping `shippedIn[]`/`relatedRoadmap[]` symmetric and checking product repos with read-only `shipglows-product-audit site <repo>`); the `TASKS.md` row. `updates` entries wait for release publication. A stale applicable record is `needs review`. These content edits need no build or test.
 
 ## Required Classification
 

@@ -274,6 +274,10 @@ is accepted or release-device proved:
   and tested release APK commit. Do not start implementation until this record
   is complete. Add Google SHA-1 only for an explicitly approved departure.
 
+### Vie produit partagée (`shipglows_product_lifecycle`)
+
+Pour une app produit adossée à un site Astro ShipGlows (`.shipglows.product-updates.json`), brancher la vie produit via la façade unique `shipglows_product_lifecycle` (`ShipglowsProductLifecycle`, `ShipglowsProductLifecycleConfig`, `ShipglowsProductLifecycleSettingsSection`) plutôt que câbler séparément `shipglows_updates`, `shipglows_user_feedback` et `shipglows_updater`. Les alertes de statut et commentaires modérés (RF-UPV-01/02) restent opt-in (`enableRoadmapNotifications`, `enableRoadmapComments`). Vérifier la parité de version entre `pubspec.yaml` et les nouveautés publiées du site avec `shipglows-product-audit site <repo>`.
+
 ## États d'implémentation manquants
 
 Ce blueprint ne couvre pas encore :

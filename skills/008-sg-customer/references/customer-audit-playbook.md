@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-09"
+updated: "2026-12-19"
 status: active
 source_skill: 008-sg-customer
 scope: customer-audit-playbook
@@ -28,7 +28,7 @@ Use only for `008-sg-customer audit [scope]`: an existing customer journey, scre
 
 ## Audit Contract
 
-Report target user, primary task, immediate comprehension & mental model, cognitive load & choice clarity, first meaningful success, usefulness, friction, trust, visible states, recovery, accessibility/device-fit, doc/editorial status, and smallest owner/proof route. If customer feedback or competitor claims are material, load source-intake classification and separate customer voice from verified fact.
+Report target user, primary task, immediate comprehension & mental model, cognitive load & choice clarity, first meaningful success, usefulness, friction, trust, visible states, recovery, accessibility/device-fit, doc/editorial status, and smallest owner/proof route. If customer feedback or competitor claims are material, load source-intake classification and separate customer voice from verified fact. When auditing a ShipGlows product with `.shipglows.product-updates.json` (What's New, roadmap, feedback, or release communication), run read-only `shipglows-product-audit site <repo>` (and `tools/feedback_triage.py inbox` per `product-feedback-triage.md` when stored feedback, requests, or pending roadmap comments are in scope) as baseline evidence alongside journey review.
 
 ## Verdict And Scope Boundary
 

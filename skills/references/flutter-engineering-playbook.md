@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-engineering-playbook
@@ -114,6 +114,7 @@ lib/
 - **FE-STRUCT-7** `test/` mirrors `lib/` one to one. Shared fakes live in `test/support/`.
 - **FE-STRUCT-8** No `lib/src/` and no barrel file in the app package. Those are package conventions only.
 - **FE-STRUCT-9** A workspace package exposes one public barrel over `lib/src/`. A pure core depends on `meta` only, so a stray Flutter or `DateTime.now()` import becomes a build error.
+- **FE-STRUCT-10** Product apps paired with a ShipGlows Astro site (`.shipglows.product-updates.json`) wire What's New, Roadmap registry/votes/opt-in notifications & moderated comments (RF-UPV-01/02), Feedback, and Release Updater through the unified `shipglows_product_lifecycle` facade (`ShipglowsProductLifecycle`, `ShipglowsProductLifecycleConfig`, `ShipglowsProductLifecycleSettingsSection`) instead of wiring `shipglows_updates`, `shipglows_user_feedback`, and `shipglows_updater` piecemeal; keep `pubspec.yaml` version aligned with published site updates (`shipglows-product-audit site <repo>`).
 
 ## 3. State Management (Riverpod)
 

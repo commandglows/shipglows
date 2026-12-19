@@ -60,6 +60,7 @@ Surfaces typiques :
 | Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, `defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`, wikilinks, graphe), `@shipglows/astro-i18n` |
 | Mesure d’audience | `@shipglows/astro-analytics` (`<Analytics />`, `<AnalyticsPrivacyNotice />`, `<AnalyticsOptOut />`, `data-sg-checkout`, `shipglowsAnalyticsGate`) — exemptée CNIL, sans cookie |
 | Newsletter & email (optionnel) | `@shipglows/astro-email` (`resolveNewsletterConfig`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />`, `cspAllowsNewsletter`, `shipglowsEmailGate`) — centralisé via CommandGlows + Turnstile |
+| Vie produit (optionnel) | `@shipglows/astro-updates` + `@shipglows/astro-roadmap` (`createUpdatesJsonEndpoint`, `createUpdatesFeedEndpoint`, `createRoadmapJsonEndpoint`, `<RoadmapRequestDialog />`, `<RoadmapNotify />` / `<RoadmapComments />` opt-in, `shipglowsProductLifecycleGate`) + `includeUpdatesCors` / `includeRoadmapCors` (`@shipglows/astro-perf/vercel`) |
 | Interactivité | HTML/CSS natif -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
 | Monitoring (optionnel) | `@sentry/astro` via `leanSentryOptions()` + `deferSentryClient()` (erreurs uniquement, hors chemin critique) |
 | Auth (optionnelle) | `@clerk/astro` via `deferredClerk()` + `createSelectiveClerkMiddleware()` |

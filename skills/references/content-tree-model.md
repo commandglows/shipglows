@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-11-01"
-updated: "2026-12-18"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: content-tree-model
@@ -92,6 +92,7 @@ Rules:
 - Rendering, collection schemas and agent producer rules: `@shipglows/astro-updates` and `@shipglows/astro-roadmap` (`shipglows-astro-engine/packages/{updates,roadmap}/README.md`).
 - Feature Map (`RoadmapMatrix` + `RoadmapViewSwitch`): optional `value` (`1..5`), `effort` (`1..5`), and `level` (`1..12`) coordinates, plus `visibility: teaser` (human-only; rendered only as a redacted placeholder on the Feature Map without exposing `id`, `title`, `summary`, or `body` in pages, registries, or votes).
 - Agent drafts from public history events: `context-history-and-head.md`.
+- Shared endpoints, CORS, build gate, and engagement: export `/updates.json`, Atom feed, and `/roadmap.json` via `createUpdatesJsonEndpoint()`, `createUpdatesFeedEndpoint()`, and `createRoadmapJsonEndpoint()`, expose CORS via `includeUpdatesCors` / `includeRoadmapCors` (`@shipglows/astro-perf/vercel`), enforce cross-links (`shippedIn`/`relatedRoadmap`) with `shipglowsProductLifecycleGate()`, opt into RF-UPV-01/02 via `<RoadmapNotify />` and `<RoadmapComments />` (plus `<RoadmapRequestDialog />`), and audit repos with `shipglows-product-audit site <repo>`.
 
 ## Taxonomy
 

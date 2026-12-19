@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-06-10"
-updated: "2026-06-10"
+updated: "2026-12-19"
 status: active
 source_skill: 602-sg-platform-parity
 scope: platform-parity-matrix
@@ -70,6 +70,10 @@ Record adaptations explicitly:
 | --- | --- | --- | --- | --- | --- | --- |
 
 An adaptation is acceptable when it is either materially better for that platform or required by OS, browser, store, hardware, permission, or distribution constraints. Equivalent alternatives should keep the same user experience.
+
+## Product Lifecycle Parity Evidence
+
+For products pairing an Astro site with a Flutter app (`.shipglows.product-updates.json`), run read-only `shipglows-product-audit site <repo>` to gather objective evidence on `app/pubspec.yaml` vs site `version` parity, `/updates.json` & `/roadmap.json` CORS, and shared Flutter package adoption (`shipglows_product_lifecycle`, `shipglows_updates`, `shipglows_user_feedback`, `RoadmapVotesView`, `shipglows_updater`).
 
 ## Report Shape
 

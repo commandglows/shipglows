@@ -99,6 +99,13 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 - [ ] CSP `connect-src` allows `https://api.contentglows.com` when a restrictive CSP is declared, and the production domain is verified in ContentGlows
 - [ ] `data-sg-checkout` is set on purchase links/forms (UTMs strictly gated by consent)
 
+### 4c. Product Lifecycle & App Parity (when `.shipglows.product-updates.json` is present)
+
+- [ ] `shipglows-product-audit site <repo> --live` passes with zero broken `shippedIn`/`relatedRoadmap` links and zero expired `actionRequired.deadline`
+- [ ] `/updates.json` and (when `@shipglows/astro-roadmap` is used) `/roadmap.json` return `200` with `Access-Control-Allow-Origin: *` (`includeUpdatesCors` / `includeRoadmapCors`)
+- [ ] `shipglowsProductLifecycleGate()` is enabled in Astro config and shipped roadmap items reference their update in `shippedIn`
+- [ ] Companion Flutter app (when `app/` exists) wires `shipglows_product_lifecycle` (or `shipglows_updates` + `shipglows_user_feedback`) and stays aligned on version
+
 ### 5. Search Console Property
 
 - [ ] Search Console property created or confirmed
