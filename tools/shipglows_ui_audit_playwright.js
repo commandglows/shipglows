@@ -16,16 +16,59 @@ async function readInput() {
 
 async function collectModeMetrics(page, mode) {
   return page.evaluate((colorMode) => {
+    const colorCache = new Map();
+    let colorCanvas = null;
+    let colorCtx = null;
+
     function parseRgba(raw) {
       if (!raw || typeof raw !== "string") return null;
-      const m = raw.trim().match(/^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:[,\s/]+([0-9.]+))?\s*\)$/i);
-      if (!m) return null;
-      return {
-        r: Math.max(0, Math.min(255, Number(m[1]))),
-        g: Math.max(0, Math.min(255, Number(m[2]))),
-        b: Math.max(0, Math.min(255, Number(m[3]))),
-        a: m[4] === undefined ? 1 : Math.max(0, Math.min(1, Number(m[4]))),
-      };
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      if (trimmed.toLowerCase() === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
+      const m = trimmed.match(/^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:[,\s/]+([0-9.]+)(%)?)?\s*\)$/i);
+      if (m) {
+        const rawAlpha = m[4] === undefined ? 1 : m[5] ? Number(m[4]) / 100 : Number(m[4]);
+        return {
+          r: Math.max(0, Math.min(255, Number(m[1]))),
+          g: Math.max(0, Math.min(255, Number(m[2]))),
+          b: Math.max(0, Math.min(255, Number(m[3]))),
+          a: Math.max(0, Math.min(1, rawAlpha)),
+        };
+      }
+      if (colorCache.has(trimmed)) return colorCache.get(trimmed);
+      if (typeof document === "undefined") return null;
+      if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && !CSS.supports("color", trimmed)) {
+        colorCache.set(trimmed, null);
+        return null;
+      }
+      if (!colorCtx) {
+        try {
+          colorCanvas = document.createElement("canvas");
+          colorCanvas.width = 1;
+          colorCanvas.height = 1;
+          colorCtx = colorCanvas.getContext("2d", { willReadFrequently: true });
+        } catch {
+          colorCtx = null;
+        }
+      }
+      if (!colorCtx) return null;
+      try {
+        colorCtx.clearRect(0, 0, 1, 1);
+        colorCtx.fillStyle = trimmed;
+        colorCtx.fillRect(0, 0, 1, 1);
+        const d = colorCtx.getImageData(0, 0, 1, 1).data;
+        const resolved = {
+          r: d[0],
+          g: d[1],
+          b: d[2],
+          a: Math.round((d[3] / 255) * 1000) / 1000,
+        };
+        colorCache.set(trimmed, resolved);
+        return resolved;
+      } catch {
+        colorCache.set(trimmed, null);
+        return null;
+      }
     }
 
     function composite(fg, bg) {
@@ -73,7 +116,7 @@ async function collectModeMetrics(page, mode) {
         }
         if (cs.backgroundImage && cs.backgroundImage !== "none") {
           if (/gradient\(/i.test(cs.backgroundImage)) {
-            const stops = cs.backgroundImage.match(/rgba?\(\s*[0-9.]+[,\s]+[0-9.]+[,\s]+[0-9.]+(?:[,\s/]+[0-9.]+)?\s*\)/gi) || [];
+            const stops = cs.backgroundImage.match(/(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]+\)/gi) || [];
             const stop = stops.map(parseRgba).find((c) => c && c.a > 0.2);
             if (stop) {
               layers.push(stop);

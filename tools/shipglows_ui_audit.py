@@ -91,9 +91,9 @@ TEXT_KEYS = (
     "--encre", "--creme", "--gc-surface-web-palette-text",
 )
 TEXT_MUTED_KEYS = (
-    "--sg-text-muted", "--text-muted", "--muted", "--muted-foreground",
+    "--sg-text-muted", "--sg-color-text-muted", "--text-muted", "--muted-foreground",
     "--color-text-muted", "--color-text-secondary", "--color-muted-foreground",
-    "--text-secondary", "--gc-surface-web-palette-text-muted",
+    "--text-secondary", "--site-muted", "--gc-surface-web-palette-text-muted",
 )
 ACCENT_KEYS = (
     "--sg-accent", "--sg-color-action", "--accent", "--primary", "--brand",
@@ -216,6 +216,8 @@ def _extract_font_family(raw: Any) -> str | None:
         low = candidate.lower()
         if low in GENERIC_FONT_FAMILIES or low.endswith("fallback"):
             continue
+        if "(" in candidate or ")" in candidate or low.startswith("var("):
+            continue
         if len(candidate) <= 80:
             return candidate
     return None
@@ -272,7 +274,8 @@ def _iter_source_files(site_dir: Path) -> list[Path]:
 
 
 def _extract_css_tokens(site_dir: Path) -> tuple[dict[str, str], dict[str, str], list[str]]:
-    light_map: dict[str, str] = {}
+    root_map: dict[str, str] = {}
+    explicit_light_map: dict[str, str] = {}
     dark_map: dict[str, str] = {}
     sources: list[str] = []
 
@@ -283,6 +286,9 @@ def _extract_css_tokens(site_dir: Path) -> tuple[dict[str, str], dict[str, str],
             for p in sorted(sdir.rglob("*.css")):
                 if not any(part in SKIP_DIRS for part in p.parts):
                     css_files.append(p)
+    for extra in (site_dir / "src" / "index.css", site_dir / "src" / "global.css"):
+        if extra.is_file() and extra not in css_files:
+            css_files.append(extra)
 
     # Prioritize files with "token" in their name first, then globals, then others.
     css_files.sort(key=lambda p: (0 if "token" in p.name.lower() else 1 if "global" in p.name.lower() else 2, p.name.lower()))
@@ -302,15 +308,45 @@ def _extract_css_tokens(site_dir: Path) -> tuple[dict[str, str], dict[str, str],
             if not decls:
                 continue
             found_any = True
-            is_dark_sel = bool(re.search(r"data-theme\s*=\s*['\"]?dark|\.dark\b|data-mode\s*=\s*['\"]?dark|theme-dark", selector))
-            is_light_sel = bool(re.search(r"data-theme\s*=\s*['\"]?light|\.light\b|data-mode\s*=\s*['\"]?light|:root\b|html\b|@theme", selector)) and not is_dark_sel
-            target = dark_map if is_dark_sel else light_map if is_light_sel else None
+            parts = [part.strip() for part in selector.split(",") if part.strip()]
+            is_dark_sel = any(
+                re.fullmatch(
+                    r"(?:(?::root|html|body)(?:\[data-(?:theme|mode)\s*=\s*['\"]?dark['\"]?\]|\.(?:dark|theme-dark))|\[data-(?:theme|mode)\s*=\s*['\"]?dark['\"]?\]|\.(?:dark|theme-dark))",
+                    part,
+                )
+                for part in parts
+            )
+            is_explicit_light_sel = not is_dark_sel and any(
+                re.fullmatch(
+                    r"(?:(?::root|html|body)(?:\[data-(?:theme|mode)\s*=\s*['\"]?light['\"]?\]|\.(?:light|theme-light))|\[data-(?:theme|mode)\s*=\s*['\"]?light['\"]?\]|\.(?:light|theme-light))",
+                    part,
+                )
+                for part in parts
+            )
+            is_root_sel = not is_dark_sel and not is_explicit_light_sel and any(
+                re.fullmatch(r":root|html|@theme(?:\s+inline)?", part)
+                for part in parts
+            )
+            target = (
+                dark_map if is_dark_sel
+                else explicit_light_map if is_explicit_light_sel
+                else root_map if is_root_sel
+                else None
+            )
             if target is None:
                 continue
             for key, value in decls:
                 target.setdefault(key.strip(), value.strip())
         if found_any:
             sources.append(rel)
+
+    if explicit_light_map:
+        light_map = {**root_map, **explicit_light_map}
+        root_surface = _pick_resolved_hex(root_map, {}, SURFACE_KEYS, role="surface", is_light=False)
+        if _is_dark_hex(root_surface):
+            dark_map = {**root_map, **dark_map}
+    else:
+        light_map = root_map
 
     return light_map, dark_map, sources
 
@@ -381,6 +417,9 @@ def _pick_resolved_hex(
     token_map: dict[str, str],
     fallback_map: dict[str, str],
     keys: tuple[str, ...],
+    *,
+    role: str = "",
+    is_light: bool = True,
 ) -> str | None:
     merged = {**fallback_map, **token_map}
     lower_map = {k.lower(): v for k, v in merged.items()}
@@ -391,12 +430,23 @@ def _pick_resolved_hex(
             hx = _normalize_hex(resolved)
             if hx:
                 return hx
-    # Fuzzy pass on exact suffix roles
+    # Fuzzy pass on hyphen-delimited suffix roles, skipping component/wrong-role/wrong-mode tokens.
+    component_markers = (
+        "-btn-", "--btn-", "-button-", "--button-", "-badge-", "-monster-",
+        "-terminal-", "-live-", "-link-", "-tooltip-", "-toast-", "-glow-",
+    )
+    non_text_markers = ("surface", "bg", "background", "border", "outline", "shadow", "underline")
     for k, v in token_map.items():
         lk = k.lower()
+        if any(marker in lk for marker in component_markers):
+            continue
+        if is_light and ("-dark-" in lk or "_dark_" in lk):
+            continue
+        if role in ("text", "text_muted") and any(marker in lk for marker in non_text_markers):
+            continue
         for key in keys:
             token_name = key.lstrip("-").lower()
-            if lk.endswith(token_name):
+            if lk.endswith("-" + token_name):
                 hx = _normalize_hex(_resolve_var(v, merged))
                 if hx:
                     return hx
@@ -767,20 +817,20 @@ def audit_site(
     json_colors, json_heading, json_body, json_sources = _extract_json_tokens(repo_root)
 
     light_palette: dict[str, str | None] = {
-        "surface": _pick_resolved_hex(light_css, {}, SURFACE_KEYS),
-        "surface_raised": _pick_resolved_hex(light_css, {}, SURFACE_RAISED_KEYS),
-        "text": _pick_resolved_hex(light_css, {}, TEXT_KEYS),
-        "text_muted": _pick_resolved_hex(light_css, {}, TEXT_MUTED_KEYS),
-        "accent": _pick_resolved_hex(light_css, {}, ACCENT_KEYS),
-        "border": _pick_resolved_hex(light_css, {}, BORDER_KEYS),
+        "surface": _pick_resolved_hex(light_css, {}, SURFACE_KEYS, role="surface", is_light=True),
+        "surface_raised": _pick_resolved_hex(light_css, {}, SURFACE_RAISED_KEYS, role="surface_raised", is_light=True),
+        "text": _pick_resolved_hex(light_css, {}, TEXT_KEYS, role="text", is_light=True),
+        "text_muted": _pick_resolved_hex(light_css, {}, TEXT_MUTED_KEYS, role="text_muted", is_light=True),
+        "accent": _pick_resolved_hex(light_css, {}, ACCENT_KEYS, role="accent", is_light=True),
+        "border": _pick_resolved_hex(light_css, {}, BORDER_KEYS, role="border", is_light=True),
     }
     dark_palette: dict[str, str | None] = {
-        "surface": _pick_resolved_hex(dark_css, {}, SURFACE_KEYS),
-        "surface_raised": _pick_resolved_hex(dark_css, {}, SURFACE_RAISED_KEYS),
-        "text": _pick_resolved_hex(dark_css, {}, TEXT_KEYS),
-        "text_muted": _pick_resolved_hex(dark_css, {}, TEXT_MUTED_KEYS),
-        "accent": _pick_resolved_hex(dark_css, {}, ACCENT_KEYS),
-        "border": _pick_resolved_hex(dark_css, {}, BORDER_KEYS),
+        "surface": _pick_resolved_hex(dark_css, {}, SURFACE_KEYS, role="surface", is_light=False),
+        "surface_raised": _pick_resolved_hex(dark_css, {}, SURFACE_RAISED_KEYS, role="surface_raised", is_light=False),
+        "text": _pick_resolved_hex(dark_css, {}, TEXT_KEYS, role="text", is_light=False),
+        "text_muted": _pick_resolved_hex(dark_css, {}, TEXT_MUTED_KEYS, role="text_muted", is_light=False),
+        "accent": _pick_resolved_hex(dark_css, {}, ACCENT_KEYS, role="accent", is_light=False),
+        "border": _pick_resolved_hex(dark_css, {}, BORDER_KEYS, role="border", is_light=False),
     }
 
     # If the CSS default palette is dark (e.g. GoCharbon), swap into dark_palette.
@@ -808,13 +858,21 @@ def audit_site(
     font_mono: str | None = None
     merged_css = {**dark_css, **light_css}
     lower_css = {k.lower(): v for k, v in merged_css.items()}
-    for key in ("--sg-font-display", "--font-display", "--font-heading", "--font-title", "--gc-primitive-font-family-display"):
+    for key in (
+        "--sg-font-display", "--font-display", "--font-heading", "--font-title",
+        "--site-font-display", "--site-font-heading", "--font-family-display",
+        "--gc-primitive-font-family-display",
+    ):
         if not font_heading and key in lower_css:
             font_heading = _extract_font_family(_resolve_var(lower_css[key], merged_css))
-    for key in ("--sg-font-sans", "--font-body", "--font-sans", "--gc-primitive-font-family-body", "--cg-semantic-typography-body-family"):
+    for key in (
+        "--sg-font-sans", "--font-body", "--font-sans",
+        "--font-family-body", "--font-family-sans", "--site-font-body", "--site-font-sans",
+        "--gc-primitive-font-family-body", "--cg-semantic-typography-body-family",
+    ):
         if not font_body and key in lower_css:
             font_body = _extract_font_family(_resolve_var(lower_css[key], merged_css))
-    for key in ("--sg-font-mono", "--font-mono", "--font-code"):
+    for key in ("--sg-font-mono", "--font-mono", "--font-code", "--font-family-code", "--font-family-mono"):
         if not font_mono and key in lower_css:
             font_mono = _extract_font_family(_resolve_var(lower_css[key], merged_css))
 

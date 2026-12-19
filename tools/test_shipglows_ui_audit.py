@@ -289,6 +289,197 @@ console.log('OK');
                 self.assertEqual(ui_audit._extract_site_url(repo_ts / "site"), "https://tsbrand.fr")
                 self.assertEqual(ui_audit._extract_site_url(repo_mjs / "site"), "https://www.mjsbrand.fr")
 
+    def test_parse_rgba_and_gradient_stops_support_css_color_4(self) -> None:
+        js_path = Path(__file__).resolve().parent / "shipglows_ui_audit_playwright.js"
+        source = js_path.read_text(encoding="utf-8")
+        parse_start = source.index("const colorCache = new Map();")
+        parse_end = source.index("function composite(fg, bg)")
+        parse_src = source[parse_start:parse_end]
+
+        bg_start = source.index("function resolveBgInfo(el)")
+        bg_end = source.index("function resolveBg(el)")
+        bg_src = source[bg_start:bg_end]
+
+        node = shutil.which("node")
+        if node:
+            harness = f"""
+const assert = require('node:assert/strict');
+const fakePixels = new Map([
+  ['oklch(0.145 0 0)', [10, 10, 10, 255]],
+  ['oklab(0.6 0.1 -0.1)', [130, 120, 200, 255]],
+  ['color(srgb 0.2 0.4 0.6 / 0.5)', [51, 102, 153, 128]],
+]);
+const CSS = {{ supports: (prop, val) => prop === 'color' && fakePixels.has(val) }};
+let lastFill = null;
+const ctx = {{
+  clearRect() {{}},
+  set fillStyle(v) {{ lastFill = v; }},
+  fillRect() {{}},
+  getImageData() {{
+    const d = fakePixels.get(lastFill) || [0, 0, 0, 0];
+    return {{ data: d }};
+  }},
+}};
+const document = {{ createElement: () => ({{ width: 0, height: 0, getContext: () => ctx }}) }};
+function composite(fg, bg) {{
+  const a = fg.a + bg.a * (1 - fg.a);
+  if (a <= 0) return {{ r: 255, g: 255, b: 255, a: 1 }};
+  return {{
+    r: (fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a,
+    g: (fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a,
+    b: (fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a,
+    a,
+  }};
+}}
+{parse_src}
+let styles = new Map();
+function getComputedStyle(el) {{ return styles.get(el); }}
+{bg_src}
+assert.deepEqual(parseRgba('transparent'), {{ r: 0, g: 0, b: 0, a: 0 }});
+assert.deepEqual(parseRgba('rgb(10 20 30 / 50%)'), {{ r: 10, g: 20, b: 30, a: 0.5 }});
+assert.deepEqual(parseRgba('oklch(0.145 0 0)'), {{ r: 10, g: 10, b: 10, a: 1 }});
+assert.deepEqual(parseRgba('oklab(0.6 0.1 -0.1)'), {{ r: 130, g: 120, b: 200, a: 1 }});
+assert.deepEqual(parseRgba('color(srgb 0.2 0.4 0.6 / 0.5)'), {{ r: 51, g: 102, b: 153, a: 0.502 }});
+assert.equal(parseRgba('not-a-color'), null);
+
+const gradEl = {{ nodeType: 1, parentElement: null }};
+styles.set(gradEl, {{
+  backgroundColor: 'transparent',
+  backgroundImage: 'linear-gradient(oklch(0.145 0 0), oklab(0.6 0.1 -0.1))',
+}});
+const info = resolveBgInfo(gradEl);
+assert.equal(info.hasPhotoBg, false);
+assert.equal(Math.round(info.color.r), 10);
+assert.equal(Math.round(info.color.g), 10);
+assert.equal(Math.round(info.color.b), 10);
+console.log('OK');
+"""
+            proc = subprocess.run([node, "-e", harness], capture_output=True, text=True, timeout=15)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "OK")
+
+        # Real headless Chromium smoke test when local Playwright is installed.
+        try:
+            node_path, pkg_json = ui_audit._discover_node_playwright_runtime()
+        except ui_audit.UiAuditError:
+            return
+        html_doc = (
+            "data:text/html;charset=utf-8,"
+            "<!doctype html><html lang='fr'><head><meta charset='utf-8'></head>"
+            "<body style='margin:0;background:oklch(0.2 0.04 250);color:oklch(0.95 0.02 250)'>"
+            "<main><h1 style='color:oklch(0.95 0.02 250)'>Titre</h1>"
+            "<p style='color:color(srgb 0.9 0.92 0.95)'>Texte lisible</p>"
+            "<a href='%23main' style='color:oklab(0.85 -0.05 -0.08)'>Lien</a></main></body></html>"
+        )
+        proc = subprocess.run(
+            [str(node_path), str(js_path), str(pkg_json)],
+            input=json.dumps({"url": html_doc, "timeoutMs": 15000}),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+        )
+        if proc.returncode != 0:
+            payload = json.loads(proc.stdout) if proc.stdout.strip().startswith("{") else {}
+            if payload.get("code") == "playwright_browser_unavailable":
+                return
+            self.fail(f"Playwright probe failed: {proc.stdout} {proc.stderr}")
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertNotEqual(payload["light"]["surface"], "#FFFFFF")
+        self.assertNotEqual(payload["light"]["text"], "#000000")
+        self.assertIsNotNone(payload["light"]["accent"])
+        self.assertEqual(payload["light"]["contrastFailed"], 0)
+        self.assertGreaterEqual(payload["light"]["contrastPassed"], 3)
+
+    def test_static_token_parsing_avoids_false_positives(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            css = """
+            :root {
+              --site-bg: #F6F1E8;
+              --site-surface-muted: #F1E8DC;
+              --muted: #EDE9E3;
+              --site-text: #201B18;
+              --site-muted: #6B6054;
+              --site-accent: #176B5A;
+              --live-brand: #FF0000;
+              --btn-primary-bg: #111827;
+              --btn-primary-text: #FFFFFF;
+              --site-link-underline: #E8843C;
+              --sg-dark-surface-raised: #19221B;
+              --sg-dark-outline: #657367;
+              --sg-font-display: var(--font-space-grotesk);
+              --font-family-body: "Inter", sans-serif;
+            }
+            """
+            repo = _make_astro_repo(root, "false-pos", css=css)
+            report = ui_audit.audit_site(repo, live=False)
+            light = report["brand"]["light_palette"]
+            self.assertEqual(light["surface"], "#F6F1E8")
+            self.assertEqual(light["text"], "#201B18")
+            self.assertEqual(light["text_muted"], "#6B6054")
+            self.assertEqual(light["accent"], "#176B5A")
+            self.assertIsNone(light["surface_raised"])
+            self.assertIsNone(light["border"])
+            self.assertIsNone(report["brand"]["font_heading"])
+            self.assertEqual(report["brand"]["font_body"], "Inter")
+
+            # Also verify shadcn --muted alone never leaks into text_muted.
+            repo_muted = _make_astro_repo(
+                root,
+                "shadcn-muted",
+                css=":root { --background: #FFFFFF; --foreground: #111827; --muted: #F4F4F5; --live-brand: #FF0000; --btn-primary-bg: #111827; }",
+            )
+            r_muted = ui_audit.audit_site(repo_muted, live=False)
+            self.assertIsNone(r_muted["brand"]["light_palette"]["text_muted"])
+            self.assertIsNone(r_muted["brand"]["light_palette"]["accent"])
+            self.assertIsNone(r_muted["brand"]["dark_palette"]["surface"])
+
+    def test_dark_first_root_with_explicit_light_and_top_level_index_css(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            css = """
+            :root {
+              --site-bg: #1A110B;
+              --site-surface-strong: #2A1A0E;
+              --site-text: #FEF3E2;
+              --site-muted: #D6C4AE;
+              --site-accent: #F4AE52;
+              --site-font-display: "Fraunces", serif;
+            }
+            :root[data-theme="light"] {
+              --site-bg: #FFF2E1;
+              --site-surface-strong: #FFF9F0;
+              --site-text: #2E2318;
+              --site-muted: #6B5642;
+              --site-accent: #8E4413;
+            }
+            html[data-theme="light"] body[data-admin-shell="true"] {
+              --site-bg: #F5F5F4;
+              --site-text: #202124;
+            }
+            :root:not([data-theme="light"]) {
+              --site-bg: #121212;
+            }
+            """
+            repo = _make_astro_repo(root, "dark-first", css=css)
+            report = ui_audit.audit_site(repo, live=False)
+            self.assertEqual(report["brand"]["light_palette"]["surface"], "#FFF2E1")
+            self.assertEqual(report["brand"]["dark_palette"]["surface"], "#1A110B")
+            self.assertEqual(report["brand"]["font_heading"], "Fraunces")
+
+            repo_idx = _make_astro_repo(root, "top-index", css="")
+            (repo_idx / "site" / "src" / "styles" / "tokens.css").unlink()
+            (repo_idx / "site" / "src" / "index.css").write_text(
+                ":root { --sg-surface: #F9FAFB; --sg-text: #1D2530; --sg-text-muted: #627084; --sg-accent: #0C7497; }",
+                encoding="utf-8",
+            )
+            r_idx = ui_audit.audit_site(repo_idx, live=False)
+            self.assertEqual(r_idx["brand"]["light_palette"]["surface"], "#F9FAFB")
+            self.assertEqual(r_idx["brand"]["light_palette"]["accent"], "#0C7497")
+
 
 if __name__ == "__main__":
     unittest.main()
