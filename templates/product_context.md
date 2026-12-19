@@ -1,7 +1,7 @@
 ---
 artifact: product_context
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: "[project name]"
 created: "YYYY-MM-DD"
 updated: "YYYY-MM-DD"
@@ -15,6 +15,11 @@ target_user: "[target user]"
 user_problem: "[primary problem]"
 desired_outcomes: "[desired outcomes]"
 non_goals: "[explicit non-goals]"
+# Optional. Use a stable topic ID shared with GTM for public capability claims.
+# brand_claims:
+#   topic-id:
+#     stage: development
+#     evidence: "Dated, verifiable evidence with its scope and limits."
 security_impact: unknown
 docs_impact: yes
 evidence: []

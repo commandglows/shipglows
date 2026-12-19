@@ -1,10 +1,10 @@
 ---
 artifact: gtm_context
 metadata_schema_version: "1.0"
-artifact_version: "1.6.1"
+artifact_version: "1.6.2"
 project: "ShipGlows"
 created: "2026-04-26"
-updated: "2026-08-24"
+updated: "2026-12-19"
 status: reviewed
 source_skill: manual
 scope: gtm
@@ -15,12 +15,19 @@ target_segment: "solo founders first, with adjacent fit for small teams that wan
 offer: "a shared business framework for humans and AI agents that helps create distinctive identities and businesses that make an impact through governed truth, métier ownership, bounded chantiers, and visible proof"
 channels: "documentation-first discovery, technical content, demos, founder education, and clarity-oriented positioning"
 proof_points: "business-context mesh, fourteen public métier owners plus the ShipGlows router, strategic choices, guided governance refresh, outcome-owned workflows, verification and audits, plus concrete environment and delivery tooling"
+brand_claims:
+  cockpit:
+    stage: development
+    question: "Hypothèse à vérifier — Comment savoir quel projet réclame mon attention en premier ?"
+    action: "Tester une démo du Cockpit en développement avec deux projets fictifs et une alerte à repérer."
+    metric: "Part des participants qui identifient le projet à traiter en premier sans aide."
 security_impact: unknown
 docs_impact: yes
 evidence:
   - "Current repo demonstrates the mechanics of the framework but not yet validated acquisition or conversion data"
   - "Operator confirmed decision SG-BIZ-2026-08-13-01: partnership and verified outcomes lead the offer; server delivery is supporting proof"
-  - "Operator confirmed decision SG-BIZ-2026-08-14-01: ShipGlows has no service offer; partnership is product behavior, and Cockpit SaaS remains a deferred possibility rather than a current commercial promise"
+  - "SG-BIZ-2026-08-14-01 excluded human services and deferred the Cockpit in August. The commercial restriction still applies."
+  - "ShipGlows App product context v3.3.0, 2026-12-15, Current Product. The demonstration idea is a hypothesis, with no observed result."
   - "Operator decision 2026-08-21: Git/GitHub persistence and recovery should be presented as a major trust proof for solo founders, subordinate to the business-aware delivery promise."
   - "Operator decision 2026-08-22: lead with a business framework shared by humans and agents; identity and impact define the ambition, partnership the behavior, and technical execution a core strength"
 linked_artifacts:
@@ -57,7 +64,7 @@ next_step: "Measure product-led discovery and adoption without service CTAs or p
 - Git-backed milestone persistence, interruption recovery, and explicit local/backed-up/deployed states are high-impact trust proof that the partnership protects real work beyond file generation.
 - Small teams should still be able to recognize themselves in the product, but as a secondary audience rather than the lead headline.
 - The partnership is delivered by ShipGlows itself. There is no consulting, diagnostic, implementation-mission, or human-accompaniment offer behind the message.
-- Cockpit may become the future SaaS vehicle, but it does not exist today and must not appear as an available product, price, waitlist promise, or current conversion destination.
+- The managed Cockpit is in development. Label any demonstration accordingly. Do not promise public access, pricing, a waitlist or signup.
 
 ## Positioning
 
@@ -86,7 +93,7 @@ next_step: "Measure product-led discovery and adoption without service CTAs or p
 - Adoption through confidence that the product improves the reliability of real work, not toy demos.
 - The current motion should stay product-led and compatible with a solo-founder audience; it must not route users toward a service consultation or delivery mission.
 - The public story should make clear that declared products, sales surfaces, and public claims are governed with explicit proof rather than improvised copy.
-- Cockpit may receive its own conversion path only after it exists and a separate product decision defines its audience, offer, proof, and availability.
+- A conversion path for the managed Cockpit requires a separate product decision establishing its audience, offer, proof and availability.
 
 ## Proof Points
 

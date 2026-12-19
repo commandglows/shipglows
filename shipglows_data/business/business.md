@@ -1,17 +1,17 @@
 ---
 artifact: business_context
 metadata_schema_version: "1.0"
-artifact_version: "1.5.1"
+artifact_version: "1.5.2"
 project: "ShipGlows"
 created: "2026-04-26"
-updated: "2026-08-24"
+updated: "2026-12-19"
 status: reviewed
 source_skill: manual
 scope: business
 owner: "unknown"
 confidence: medium
 risk_level: medium
-business_model: "ShipGlows is a business framework usable directly by humans and through AI agents, not a service offer; any future monetized product direction belongs to a distinct Cockpit SaaS that does not exist and is not offered today"
+business_model: "A business framework for humans and AI agents. The separate managed Cockpit is in development. No paid offer or consulting service."
 target_audience: "solo founders first, plus small teams and AI agents using one shared framework to turn business intent into distinctive identities, impactful ventures, and verifiable outcomes"
 value_proposition: "provide a shared business framework that aligns humans and agents around governed truth across identity, brand, content, product, technology, growth, delivery, and proof"
 market: "solo founders first, with adjacent fit for small technical teams and highly autonomous builders running simple product sales cycles"
@@ -22,7 +22,8 @@ evidence:
   - "Repository contains workflow, verification, audit, docs, and metadata tooling rather than a narrow single-purpose CLI"
   - "The public system now exposes fourteen métier owners plus the ShipGlows router, backed by shared business-context, strategic-choice, execution, and verification contracts"
   - "Operator decision 2026-08-13: ShipGlows is first a business and delivery partner; server tooling is an integrated execution capability rather than an equal top-level promise"
-  - "Operator decision SG-BIZ-2026-08-14-01: ShipGlows remains an autonomous product with no service, consulting, diagnostic, or human-accompaniment offer; a future Cockpit SaaS is only a deferred possibility and is not a current product promise"
+  - "SG-BIZ-2026-08-14-01 excluded services and deferred the Cockpit in August. The December product record supersedes the development status only."
+  - "2026-12-15 ShipGlows App product context v3.3.0, Current Product. The commercial catalog still records no paid offer."
   - "Operator decision 2026-08-22: ShipGlows is a business framework shared by humans and AI agents; software and code are capabilities, not the defining category"
 linked_artifacts:
   - "shipglows_data/business/product.md"
@@ -72,8 +73,7 @@ This supersedes the prior equal-pillar framing of AI delivery and server environ
 - Decision `SG-BIZ-2026-08-14-01` is `confirmed`: ShipGlows is a framework, not a service business; software is one capability and output, not its defining category.
 - ShipGlows does not offer consulting, diagnostics, implementation missions, or human accompaniment as a commercial layer.
 - No service-led acquisition or contact-to-mission funnel should be inferred from the "business partner" positioning; partnership describes how the framework behaves.
-- If a monetized product is pursued later, the current intended vehicle is a distinct Cockpit SaaS. Cockpit does not exist yet, is not sold today, and must not be presented as an available capability or offer.
-- Pricing and monetization remain open until a real Cockpit product, evidence, and explicit product decision exist.
+- The separate managed Cockpit is in development. Public availability, pricing and monetization require independent decisions and evidence.
 
 ## Market
 
@@ -97,8 +97,7 @@ This supersedes the prior equal-pillar framing of AI delivery and server environ
 
 - The audience, problem frame, framework hierarchy, and partner behavior are confirmed enough to guide product and documentation work now.
 - The no-services boundary and product-delivered partnership are confirmed.
-- The future Cockpit SaaS is a deferred possibility, not a current roadmap commitment or commercial promise.
-- Pricing and monetization remain intentionally open until a product exists to support them.
+- Development supersedes the August deferral. No release date, public access or commercial terms are promised.
 
 ## Risks
 
@@ -107,4 +106,4 @@ This supersedes the prior equal-pillar framing of AI delivery and server environ
 - Commercial claims should stay behind evidence; the repo shows doctrine strength, not validated market traction.
 - Product strategy can drift if README-level narrative substitutes for explicit business and GTM decisions.
 - The word "partner" can create service expectations unless every offer, CTA, and journey makes the autonomous-product boundary explicit.
-- Premature Cockpit messaging could create a promise for a SaaS that has not been built or validated.
+- Demonstrating the Cockpit can be mistaken for an invitation to sign up. State its development status alongside the demonstration.

@@ -1,10 +1,10 @@
 ---
 artifact: product_context
 metadata_schema_version: "1.0"
-artifact_version: "1.6.1"
+artifact_version: "1.6.2"
 project: "ShipGlows"
 created: "2026-04-26"
-updated: "2026-08-24"
+updated: "2026-12-19"
 status: reviewed
 source_skill: manual
 scope: product
@@ -14,7 +14,11 @@ risk_level: medium
 target_user: "solo founders and small teams who can use the framework directly, plus AI agents acting through the same governed contracts"
 user_problem: "business, identity, content, product, and technical work lose shared intent across human and agent handoffs"
 desired_outcomes: "distinctive identities, impactful businesses, solid technical execution, stronger handoffs, bounded chantiers, and visible proof"
-non_goals: "mass-market beginner education, generic project management, general-purpose PaaS positioning, consulting or human-accompaniment services, presenting the unbuilt Cockpit SaaS as available, or replacing engineering judgment with autonomous automation"
+non_goals: "mass-market beginner education, generic project management, general-purpose PaaS positioning, consulting or human-accompaniment services, presenting the managed Cockpit as publicly available, or replacing engineering judgment with autonomous automation"
+brand_claims:
+  cockpit:
+    stage: development
+    evidence: "Le bilan produit du 2026-12-15 décrit le suivi des projets dans le Cockpit en développement. L’accès public reste à confirmer."
 security_impact: yes
 docs_impact: yes
 evidence:
@@ -22,7 +26,8 @@ evidence:
   - "shipglows_data/editorial/content-map.md and the sg-content repurpose mode add a content routing layer for documentation and marketing reuse"
   - "Fourteen public métier owners plus the ShipGlows router now share business-context, strategic-choice, outcome-ownership, and proof contracts"
   - "Operator confirmed decision SG-BIZ-2026-08-13-01: partnership and outcome ownership lead; environment delivery supports execution"
-  - "Operator confirmed decision SG-BIZ-2026-08-14-01: the partnership is delivered by the autonomous ShipGlows product, never by a service offer; Cockpit SaaS remains nonexistent and deferred"
+  - "SG-BIZ-2026-08-14-01 excluded human services and deferred the Cockpit in August. Only the deferral was superseded."
+  - "ShipGlows App product context v3.3.0, 2026-12-15, Current Product and Current Implementation Truth. The managed runner projects Cockpit and conversation state."
   - "Operator decision 2026-08-21: Git-backed persistence, interruption recovery, and delivery-state clarity are high-impact supporting proof of ShipGlows outcome ownership."
   - "Operator decision 2026-08-22: ShipGlows is a business framework for humans and agents across identity, brand, content, product, technology, growth, delivery, and proof"
 linked_artifacts:
@@ -81,7 +86,7 @@ Decision `SG-BIZ-2026-08-14-01` is `confirmed`:
 - ShipGlows is the business framework available today; its software, skills, documentation, and tooling are delivery surfaces for that framework.
 - "Business partner" describes product behavior: useful judgment, guided strategic choices, governed context, outcome ownership, and proof.
 - Consulting, diagnostics, implementation missions, and human accompaniment are outside the intended product and commercial model.
-- Cockpit may become a separate SaaS product later, but it does not exist today and carries no current delivery, roadmap, pricing, or availability promise.
+- The managed Cockpit is in development in ShipGlows App. Its implementation supports project monitoring. Public release, pricing and access remain unconfirmed.
 
 ## Product Capability Hierarchy
 
@@ -142,4 +147,4 @@ The first three layers define the primary product promise. The fourth is a diffe
 - Documentation volume can grow faster than its clarity if doc roles are not kept exclusive.
 - Content repurposing can drift into generic marketing if `shipglows_data/editorial/content-map.md`, `shipglows_data/business/product.md`, `shipglows_data/branding/branding.md`, and `shipglows_data/business/gtm.md` are not kept current.
 - Product language can accidentally imply a human service when "partner" is presented as the category rather than framework behavior.
-- A future Cockpit concept can distort current priorities if treated as an existing product or committed roadmap.
+- A working Cockpit demonstration could be mistaken for a release commitment.

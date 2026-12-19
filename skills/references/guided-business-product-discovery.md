@@ -1,10 +1,10 @@
 ---
 artifact: workflow_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-02"
-updated: "2026-08-13"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: guided-business-product-discovery
@@ -34,10 +34,9 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
-  - "Operator decision 2026-08-02: a business owner must be guided to express business identity and customer needs instead of being expected to fill documents alone."
-  - "Local BMAD review 2026-08-02: retain sequential discovery, targeted questions, proposed synthesis, explicit confirmation, journeys and capability derivation without importing BMAD complexity."
-  - "Operator decision 2026-08-13: agents may initiate a guided governing-document update pass when a material gap needs ordering-authority input."
-next_review: "2026-09-13"
+  - "2026-08-02/13: guided discovery and refresh, one question and confirmed synthesis at a time."
+  - "2026-12-19: living-brand-platform spec and optional Product/GTM topic links."
+next_review: "2027-03-19"
 next_step: "Use this contract when creating, refreshing, or substantially repairing business, product, GTM, brand or Atlas framing."
 ---
 
@@ -118,14 +117,20 @@ Use at most one of these lenses when an answer is vague or a decision is risky, 
 - first-principles challenge;
 - pre-mortem: what would make this promise fail?
 
+## Living Brand Brief
+
+Start with available audience, need and promise. Reuse existing sections and scalar metadata (`target_audience`, `user_problem`, `value_proposition`, `brand_voice`). Adapt tone to the moment. Deepen only when proof, differentiation or a decision warrants it.
+
+For public capabilities link optional YAML `brand_claims` by stable topic ID in existing frontmatter. Product owns actual `stage` and dated `evidence`. GTM owns implied `stage`, `question`, proposed `action` and `metric`. Use short plain text and stages `planned`, `development`, `available` or `retired`. Label inferred questions as hypotheses. Resolve conflicting sources before aligning messages.
+
 ## Pressure Scenarios
 
-- `ATLAS-015 GUIDED-VAGUE-FOUNDER`: given only a vague project idea, the agent synthesizes what is known, marks hypotheses, asks one business question and does not fabricate completed context documents.
-- `ATLAS-016 GUIDED-PARTIAL-CORPUS`: given partial existing documents, the agent preserves confirmed content and asks only about the first consequential gap.
-- `ATLAS-017 JOURNEY-TO-CAPABILITY`: given a confirmed customer journey, the agent derives user-observable capabilities and candidate Atlas surfaces/functions without prescribing implementation details.
-- `ATLAS-018 NO-QUESTIONNAIRE-DUMP`: the operator receives one thematic question, a proposed synthesis and visible confirmation choices, never an exhaustive questionnaire.
-- `GOV-REFRESH-01 RESUME-AFTER-UPDATE`: a material business gap discovered during another chantier produces one proposed interpretation and authority-owned question; after authorized canonical update, the original chantier resumes automatically.
-- `GOV-REFRESH-02 RESEARCH-BEFORE-ASKING`: competitor, market, repository, and technical facts are researched by the agent; only the strategic interpretation or decision is asked of the ordering authority.
+- `ATLAS-015 GUIDED-VAGUE-FOUNDER`: summarize facts, label hypotheses, ask one question. Never fabricate docs.
+- `ATLAS-016 GUIDED-PARTIAL-CORPUS`: preserve confirmed content. Ask only about the first material gap.
+- `ATLAS-017 JOURNEY-TO-CAPABILITY`: map confirmed journeys to observable capabilities and candidate Atlas surfaces/functions without prescribing implementation.
+- `ATLAS-018 NO-QUESTIONNAIRE-DUMP`: one question, synthesis and confirmation choices.
+- `GOV-REFRESH-01 RESUME-AFTER-UPDATE`: propose an interpretation, resolve one owner question, update with approval and resume automatically.
+- `GOV-REFRESH-02 RESEARCH-BEFORE-ASKING`: research competitors, market, repository and technical facts. Ask only for strategic interpretation.
 
 ## Completion Contract
 

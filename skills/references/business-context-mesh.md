@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-13"
-updated: "2026-11-21"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: business-context-mesh
@@ -39,11 +39,9 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
-  - "Operator decision 2026-08-22: the target mesh resolves business, brand, product, outcome, surface, and work item without assuming software."
-  - "Operator decision 2026-08-13: every métier must act as a business partner grounded in the existing business corpus."
-  - "Core audit 2026-08-13: business sources existed but no shared runtime selector connected them to every public outcome path."
-  - "Operator decision 2026-08-13: a material governing-context gap may trigger a guided update pass with the ordering authority."
-next_review: "2026-09-13"
+  - "2026-08-13/22: shared business selection and guided refresh across métiers, including non-software work."
+  - "2026-12-19: living-brand-platform spec and tools/test_living_brand_platform.py"
+next_review: "2027-03-19"
 next_step: "/103-sg-verify business context mesh"
 ---
 
@@ -51,13 +49,13 @@ next_step: "/103-sg-verify business context mesh"
 
 ## Purpose
 
-Ground non-trivial ShipGlows work in the target project's business truth without loading the whole governance corpus. This mesh is the shared selector; métier and profile contracts specialize it and create no competing rules.
+Select project truth once. Métier and profile contracts specialize this selector.
 
 ## Activation Rule
 
-After resolving `project -> business/brand/product -> outcome -> surface -> work item`, load the smallest coherent source bundle when customer value, product promise, identity, market position, monetization, trust, portfolio priority, or organizational leverage could materially change the decision. Start from the active project's governance root, including a monorepo root; use the ShipGlows corpus only when ShipGlows itself is the target.
+After resolving `project -> business/brand/product -> outcome -> surface -> work item`, load the smallest coherent source bundle if value, promise, identity, positioning, monetization, trust, portfolio priority or organizational leverage matters. Use the active project's governance root (monorepo root where applicable). Use ShipGlows truth only for ShipGlows.
 
-Skip this mesh for routine reversible mechanics whose outcome cannot differ under any applicable business source. Lexical resource discovery never proves that no business context exists.
+Skip routine reversible mechanics unaffected by business context. Keyword misses never prove absence.
 
 ## Canonical Source Map
 
@@ -75,7 +73,7 @@ Surface-scoped files in the matching family are more specific candidates when th
 
 ## Selection Rules
 
-Start with the decision's owning source; add only sources needed to detect a consequential contradiction:
+Start with the decision owner:
 
 - product or experience work starts with Product; add Business for customer value, and Brand or GTM only when trust or public promise changes;
 - content, marketing, SEO, or public documentation combines Business, Product, GTM, and Brand, then loads `editorial-content-corpus.md` for surface and claim rules;
@@ -83,7 +81,13 @@ Start with the decision's owning source; add only sources needed to detect a con
 - release, reliability, and internal engineering load business context only when availability, trust, cost, user behavior, or a public promise can change;
 - Partnerships load only when commercial relationships or disclosures are actually relevant, never from a generic recommendation.
 
-Do not read every family by default. Stop adding sources when another file cannot change the decision, expose a material conflict, or strengthen the required proof.
+Do not read every family by default. Add only decision, conflict or proof evidence.
+
+## Living Brand Platform
+
+For brand-sensitive work derive audience, need, promise, proof and situational tone from applicable sources. Show gaps and next decisions in a requested brief. Never store another master copy. Only when Brand is confirmed absent, treat legacy `shipglows_data/business/branding.md` as evidence awaiting confirmation.
+
+For capability claims join optional Product and GTM `brand_claims` by project and topic. Compare actual and implied `stage` (planned, development, available, retired) against prose and dated proof. Flag mismatches, missing evidence and unreadable sources. Withhold affected claims pending review, even when stages match but proof fails. A demo never establishes availability. Recheck affected touchpoints after changes.
 
 ## Truth Quality And Conflict
 
@@ -94,7 +98,7 @@ Inspect metadata, applicability, version/date, and evidence state before relying
 - Creating or substantially repairing business, product, GTM, or brand truth routes through `guided-business-product-discovery.md`.
 - A material change to confirmed business or product meaning routes through `product-decision-chain.md` before dependent implementation.
 
-Carry only the material source pointers and evidence states in the working Context Capsule; never copy the corpus into a parallel summary that could become a second authority.
+Carry only material source pointers and evidence states in the Context Capsule.
 
 ## Governance Refresh Loop
 
@@ -113,9 +117,10 @@ Reuse `guided-business-product-discovery.md` for questioning and confirmation. F
 
 ## Pressure Scenarios
 
-- `BUSINESS-MESH-01 TECHNICALLY-RIGHT-WRONG-OUTCOME`: technical checks pass but the result conflicts with the confirmed product promise; it stays partial until resolved.
-- `BUSINESS-MESH-02 SELECTIVE-CONTEXT`: a narrow internal refactor with no customer, promise, market, trust, cost, or portfolio consequence does not load the business corpus.
-- `BUSINESS-MESH-03 CONDITIONAL-EDGE`: competitor, portfolio, or affiliate sources load only when differentiation, cross-project direction, partnership, or disclosure can change the outcome.
-- `BUSINESS-MESH-04 PROJECT-FIRST`: work in another managed project reads that project's corpus and never substitutes ShipGlows business truth.
-- `BUSINESS-MESH-05 ACTIVE-REFRESH`: a material governing gap runs the refresh loop above and resumes the original outcome.
-- `BUSINESS-MESH-06 NO-QUESTION-OFFLOAD`: agent-researchable market, competitor, repository, or technical facts go to the agent, never to the ordering authority.
+- `BUSINESS-MESH-01 TECHNICALLY-RIGHT-WRONG-OUTCOME`: green checks with a broken promise stay partial.
+- `BUSINESS-MESH-02 SELECTIVE-CONTEXT`: internal refactor without business impact skips this corpus.
+- `BUSINESS-MESH-03 CONDITIONAL-EDGE`: skip irrelevant competitors, portfolio and affiliates.
+- `BUSINESS-MESH-04 PROJECT-FIRST`: never substitute ShipGlows truth for another project.
+- `BUSINESS-MESH-05 ACTIVE-REFRESH`: resolve material gaps then resume.
+- `BUSINESS-MESH-06 NO-QUESTION-OFFLOAD`: agents research discoverable facts.
+- `BUSINESS-MESH-07 STAGE-DRIFT`: a development demo cannot support an available offer.

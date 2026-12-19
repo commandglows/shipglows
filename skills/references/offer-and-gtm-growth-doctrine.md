@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-06"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: offer-and-gtm-growth-doctrine
@@ -28,26 +28,26 @@ linked_systems:
 depends_on: []
 supersedes: []
 evidence:
-  - "Operator choices 2026-12-06 (1A + 2A + 3A): integrate Offer-Before-Growth soft explicit lock, Product-Channel + Founder-Channel Fit, micro-creator protocol, SEO/AEO free tools, ContentGlows-first WIP-3 experiments, Kill / Improve / Keep, and proven-winner automation."
+  - "2026-12-06 operator choices 1A, 2A, 3A. 2026-12-19 living-brand-platform question loop."
 next_review: "2027-06-06"
 next_step: "python -m unittest tools.test_marketing_gtm_playbook_integration_contract"
 ---
 
 # Offer And GTM Growth Doctrine
 
-Direct conditional leaf; it chains to no skill-local sibling references. Load when evaluating market demand, offers, GTM strategy, acquisition channels, conversion copywriting, BOFU content, SEO/AEO acquisition assets, or growth experiments.
+Direct conditional leaf for demand, offers, GTM, acquisition, conversion copy, BOFU, SEO/AEO assets and experiments. No sibling loads.
 
 ## 1. Offer-Before-Growth Gate (Soft Explicit Lock)
 
 Never recommend acquisition channels, ad spend, outbound campaigns, or conversion copy before verifying the **7 Offer Components** and the **Mission & AI-Compounding Filter** against governed project truth (`shipglows_data/business/business.md`, `shipglows_data/business/gtm.md`, `shipglows_data/business/commercial-offer-catalog.md`, `shipglows_data/editorial/claim-register.md`, respecting `portfolio-commercial-catalog-contract.md` authority states and `editorial-anti-slop-contract.md`):
 
-1. **Customer (ICP)**: ultra-specific, solvent, and reachable in distribution (situation, buying context, explicit disqualifiers), never a vague generic audience.
-2. **Pain**: symptom translated into financial or visceral cost (lost revenue, wasted hours, operational risk).
-3. **Outcome (`Outcomes > Features`)**: concrete, measurable buyer result — never a raw tool or feature list.
-4. **Mechanism**: end-to-end delivery journey from outreach/discovery -> sale/checkout -> onboarding/first success -> core delivery/dashboard -> support/recovery.
-5. **Guarantee (Legitimate Risk Reversal)**: de-risks the #1 buyer objection using real, operator-approved commercial terms and verifiable policy — strictly separate from fabricated guarantees prohibited by claim rules.
-6. **Proof & Pilot Strategy**: ICP-matched evidence, case signals, or retention proof; when proof is absent at launch, propose a bounded **pilot** (free or steeply discounted) explicitly designed to produce verifiable ICP proof rather than inventing social proof.
-7. **ROI-Anchored Pricing**: reverse-engineered from measurable buyer ROI into a credible "no-brainer", preserving `decided`, `implemented`, and `undecided` states without inventing prices.
+1. **Customer (ICP)**: specific, solvent, reachable buyer, situation and disqualifiers.
+2. **Pain**: felt or financial cost in revenue, hours or risk.
+3. **Outcome (`Outcomes > Features`)**: measurable buyer result.
+4. **Mechanism**: discovery → checkout → first success → delivery → support/recovery.
+5. **Guarantee (Legitimate Risk Reversal)**: address the top objection only with verified policy and operator-approved terms. Never invent guarantees.
+6. **Proof & Pilot Strategy**: ICP-specific case or retention evidence. If absent at launch, propose a bounded free or steeply discounted **pilot** for verifiable proof. Never invent social proof.
+7. **ROI-Anchored Pricing**: ground pricing in measurable buyer ROI. Preserve `decided`, `implemented`, and `undecided` states. Never invent prices.
 
 ### Mission & AI-Compounding Filter
 
@@ -82,6 +82,8 @@ When micro-creators fit the ICP and founder cadence, execute an ethical, relatio
 Pair informational SEO/AEO with genuine **utility-first free tools** (calculators, diagnostics, checkers, interactive templates) targeting high-intent ICP queries to earn natural links, AI citations, and qualified entry into the core offer (never thin or doorway spam).
 
 ## 3. Rapid Experimentation (WIP-3), Kill / Improve / Keep & Proven-Winner Automation
+
+For each priority objection, link a sourced customer question or labeled hypothesis to its journey step and Product proof. Use GTM `brand_claims` when present. Suggest one action (page, demo, support reply or product change) and a behavioral metric. Resolve unsupported promises first. Feed observed results back into the relevant source with approval. A proposed test grants no activation rights.
 
 ### ContentGlows Operational Cockpit (Default)
 

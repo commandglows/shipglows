@@ -1,10 +1,10 @@
 ---
 artifact: gtm_context
 metadata_schema_version: "1.0"
-artifact_version: "0.4.0"
+artifact_version: "0.5.0"
 project: "[project name]"
 created: "YYYY-MM-DD"
-updated: "2026-12-08"
+updated: "2026-12-19"
 status: draft
 source_skill: 300-sg-docs
 scope: gtm
@@ -15,6 +15,13 @@ target_segment: "[target segment]"
 offer: "[offer]"
 channels: "[channels]"
 proof_points: "[proof points]"
+# Optional. Reuse the Product topic ID. Record the stage implied by the message.
+# brand_claims:
+#   topic-id:
+#     stage: development
+#     question: "Customer question with source or explicit hypothesis."
+#     action: "One proposed response at the relevant touchpoint."
+#     metric: "Observable customer behavior to measure."
 security_impact: unknown
 docs_impact: yes
 evidence: []

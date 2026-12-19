@@ -1,10 +1,10 @@
 ---
 artifact: business_profile
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-08-18"
-updated: "2026-10-07"
+updated: "2026-12-19"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: commercial-offer-catalog
@@ -20,7 +20,7 @@ linked_systems:
 depends_on: []
 supersedes: []
 evidence:
-  - "The ShipGlows business/product contract says Cockpit may become a separate SaaS later but carries no current pricing or availability promise."
+  - "ShipGlows App product context v3.3.0, 2026-12-15, records the managed Cockpit in development. No pricing or availability promise follows."
 next_review: "2026-11-18"
 next_step: "Update this catalog only after a product owner makes a commercial decision."
 ---
