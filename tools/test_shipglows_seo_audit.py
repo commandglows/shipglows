@@ -56,6 +56,8 @@ class _FixtureHandler(BaseHTTPRequestHandler):
             self._send(
                 200,
                 (
+                    "User-agent: Applebot-Extended\n"
+                    "Disallow: /\n\n"
                     "User-agent: GPTBot\n"
                     "Disallow: /\n\n"
                     "User-agent: OAI-SearchBot\n"
@@ -336,6 +338,8 @@ class SeoAuditTests(unittest.TestCase):
         gov = res1["ai_crawler_governance"]
         training = {row["bot"]: row for row in gov["tiers"]["training"]}
         search = {row["bot"]: row for row in gov["tiers"]["search_retrieval"]}
+        self.assertFalse(training["Applebot-Extended"]["allowed"])
+        self.assertNotIn("Applebot-Extended", search)
         self.assertFalse(training["GPTBot"]["allowed"])
         self.assertTrue(search["OAI-SearchBot"]["allowed"])
         self.assertTrue(gov["llms_txt"]["present"])

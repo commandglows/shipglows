@@ -88,8 +88,8 @@ TEXT_ACCEPT = "text/plain,text/markdown,text/*;q=0.9,*/*;q=0.8"
 XML_ACCEPT = "application/xml,text/xml,application/gzip;q=0.9,*/*;q=0.8"
 
 AI_BOT_TIERS: dict[str, tuple[str, ...]] = {
-    "training": ("GPTBot", "ClaudeBot", "Google-Extended", "CCBot", "Bytespider", "Meta-ExternalAgent"),
-    "search_retrieval": ("OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Applebot-Extended"),
+    "training": ("Applebot-Extended", "GPTBot", "ClaudeBot", "Google-Extended", "CCBot", "Bytespider", "Meta-ExternalAgent"),
+    "search_retrieval": ("OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"),
     "on_demand_fetch": ("ChatGPT-User", "Claude-User", "Perplexity-User"),
 }
 
