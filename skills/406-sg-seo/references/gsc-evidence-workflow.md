@@ -40,6 +40,12 @@ For site/project and portfolio SEO audits, once the target is matched to exactly
 
 This is a best-effort audit evidence step, not an audit gate. Continue the SEO audit if GSC is unauthorized, unavailable, ambiguous, or the property cannot be confirmed; state that GSC evidence is unavailable and why, without initiating OAuth or asking the operator to choose implicitly. A successful response with no rows is not proof of zero performance. Preserve missing totals (`null`/not reported) as missing and distinguish them from an observed numeric zero. Treat AI page rows as page-level detail for the requested period, not as a substitute for property totals.
 
+## Automatic click-loss diagnosis
+
+On every SEO audit with a confirmed property (including page audits, reporting only the requested URL there), and during regression monitoring, run `ctr-alerts --site <property>` once per property independently of the monthly report. Apply the same authorization and unavailable-evidence rules. Default to the latest reported final date. Pass `--end-date YYYY-MM-DD` for a reproducible snapshot. Compare the last 28 days with the previous 28. Flag relative CTR loss strictly above 20% with impressions within ±10% and position within ±1. State both windows, compared pages and any row cap. Zero comparable pages means insufficient evidence. Prioritize lost clicks and flag tiny samples as uncertain.
+
+For the largest losses, compare `performance` with repeated dimensions page, query, country and device in both windows, matching the same page and segments. Check for changes in query mix or device distribution. Inspect the current public results for the leading affected queries in the same locale and device where possible. Record date, observed snippets, competing titles, videos and AI features with evidence. A current feature cannot establish what caused a historical drop. If results or segments are unavailable, mark the cause unknown. Return one concrete next step per affected page (for example align the title with the query, or propose a demo when videos dominate), plus a 28-day recheck. Keep the audit read-only.
+
 ## Entry Gate
 
 1. Resolve the executable as `$SHIPGLOWS_ROOT/cli/shipglows-gsc.sh`; do not require a global `gsc` or `shipglows-gsc` alias.

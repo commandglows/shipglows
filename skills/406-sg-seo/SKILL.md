@@ -60,7 +60,7 @@ When the user asks for Google Search Console or GSC data, performance, sitemaps,
 Route by intent:
 
 - `launch`: load the playbook and checklist first; produce an indexation/metadata/content/schema readiness verdict and only then route downstream audit details.
-- `audit`: load the checklist, `seo-audit-protocol.md`, and exactly one direct page/project/global reference; load AI visibility only when in scope. Audit a project, page, URL, route, or content file without mutation.
+- `audit`: load the checklist, `seo-audit-protocol.md`, and exactly one direct page/project/global reference; load AI visibility only when in scope. Load the GSC evidence workflow for automatic monthly and 28-day CTR checks on confirmed properties. Audit a project, page, URL, route, or content file without mutation.
 - `fix`: load `seo-audit-protocol.md`, the direct target reference, and governance corpora gates; change SEO files or public content only when explicitly requested or owned by the active chantier.
 - `monitoring`: load the playbook, checklist, and `gsc-evidence-workflow.md`; inspect sitemap, robots, indexation signals, regressions, live read-only GSC evidence when authorized, supplied evidence as fallback, and unresolved SEO tasks without editing.
 

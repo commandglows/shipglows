@@ -152,6 +152,74 @@ def _totals(rows):
             for key in ("clicks", "impressions")}
 
 
+def command_ctr_alerts(args):
+    if not 1 <= args.row_limit <= 25000:
+        raise GscError("Invalid row limit.")
+
+    def fetch(start, end, dimension):
+        query = argparse.Namespace(
+            site=args.site, profile=args.profile, search_type="web", scope=None,
+            start_date=start.isoformat(), end_date=end.isoformat(),
+            dimension=[dimension], row_limit=28 if dimension == "date" else args.row_limit,
+        )
+        return command_performance(query).get("rows", [])
+
+    if args.end_date:
+        try:
+            end = date.fromisoformat(args.end_date)
+        except ValueError as exc:
+            raise GscError("Use a valid calendar end date.") from exc
+    else:
+        # Search Analytics defaults to final data. Avoid comparing a partial week.
+        today = date.today()
+        days = fetch(today - timedelta(days=27), today, "date")
+        if not days:
+            raise GscError("No recent Search Console date available for comparison.")
+        end = date.fromisoformat(max(row["keys"][0] for row in days))
+
+    def period(last):
+        first = last - timedelta(days=27)
+        rows = fetch(first, last, "page")
+        pages = {}
+        for row in rows:
+            if any(row.get(k) is None for k in ("clicks", "impressions", "position")):
+                continue
+            if row["impressions"] <= 0:
+                continue
+            pages[row["keys"][0]] = {
+                "clicks": int(row["clicks"]), "impressions": int(row["impressions"]),
+                "ctr": row["clicks"] / row["impressions"], "position": row["position"],
+            }
+        return {"startDate": first.isoformat(), "endDate": last.isoformat()}, pages, len(rows)
+
+    if end < date.min + timedelta(days=55):
+        raise GscError("End date must allow two 28-day periods.")
+    previous, before, n_before = period(end - timedelta(days=28))
+    current, after, n_after = period(end)
+    shared = before.keys() & after.keys()
+    alerts = []
+    for page in shared:
+        old, new = before[page], after[page]
+        if abs(new["position"] - old["position"]) > 1:
+            continue
+        if abs(new["impressions"] - old["impressions"]) * 10 > old["impressions"]:
+            continue
+        # Compare integer cross-products so an exact 20% drop stays excluded.
+        if new["clicks"] * old["impressions"] * 5 >= old["clicks"] * new["impressions"] * 4:
+            continue
+        alerts.append({
+            "page": page, "previous": old, "current": new,
+            "lostClicks": old["clicks"] - new["clicks"],
+            "ctrChangePct": (new["ctr"] / old["ctr"] - 1) * 100,
+        })
+    alerts.sort(key=lambda item: (-item["lostClicks"], item["page"]))
+    return {
+        "site": args.site, "previous": previous, "current": current,
+        "comparedPages": len(shared), "truncated": max(n_before, n_after) >= args.row_limit,
+        "alerts": alerts,
+    }
+
+
 def command_report_monthly(args):
     try:
         start, end = date.fromisoformat(args.start_date), date.fromisoformat(args.end_date)
@@ -267,6 +335,11 @@ def parser():
     commands.add_parser("sites").set_defaults(handler=command_sites)
     sitemap = commands.add_parser("sitemaps"); sitemap.add_argument("--site", required=True); sitemap.set_defaults(handler=command_sitemaps)
     perf = commands.add_parser("performance"); perf.add_argument("--site", required=True); perf.add_argument("--start-date", required=True, type=require_date); perf.add_argument("--end-date", required=True, type=require_date); perf.add_argument("--dimension", action="append"); perf.add_argument("--search-type", default="web", choices=["web", "webMultimodal", "image", "video", "news", "discover", "googleNews"]); perf.add_argument("--scope", choices=["generativeAi"]); perf.add_argument("--row-limit", default=1000, type=int); perf.set_defaults(handler=command_performance)
+    alerts = commands.add_parser("ctr-alerts", help="Find CTR losses over two consecutive 28-day periods")
+    alerts.add_argument("--site", required=True)
+    alerts.add_argument("--end-date", type=require_date)
+    alerts.add_argument("--row-limit", default=25000, type=int)
+    alerts.set_defaults(handler=command_ctr_alerts)
     report = commands.add_parser("report-monthly", help="Compare Google web and generative AI clicks by page for a period"); report.add_argument("--site", required=True); report.add_argument("--start-date", required=True, type=require_date); report.add_argument("--end-date", required=True, type=require_date); report.add_argument("--search-type", default="web", choices=["web"]); report.add_argument("--row-limit", default=1000, type=int); report.add_argument("--high-impressions", default=100, type=int); report.add_argument("--low-ctr", default=0.01, type=float); report.set_defaults(handler=command_report_monthly)
     inspect = commands.add_parser("inspect"); inspect.add_argument("--site", required=True); inspect.add_argument("--url", required=True); inspect.set_defaults(handler=command_inspect)
     return root

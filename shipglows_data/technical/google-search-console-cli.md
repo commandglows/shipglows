@@ -78,6 +78,8 @@ Run these commands from the repository root. `--profile` is a global option and 
 
 ## Generative AI monthly report
 
+For click losses, run `ctr-alerts --site <property> [--end-date YYYY-MM-DD] [--row-limit 25000]`. Without an end date, a date query finds the latest reported final day within the past 28 days. Two Web page queries compare consecutive inclusive 28-day windows. Only matched pages with impressions and position in both periods count toward `comparedPages`. Zero means no comparable evidence. A reached row cap sets `truncated` as a precaution. Alerts require position change ≤1, impression change ≤10% and relative CTR loss >20%. Results include both dates and page metrics, sorted by lost clicks. CTR is a fraction and `ctrChangePct` is a signed percentage. Diagnose before attributing a cause.
+
 Natural-language requests for “clics IA”, AI search traffic, or a monthly AI-click report route through public `sg-seo` in read-only `monitoring`, using the existing `report-monthly` command. No separate skill, command, or GSC access path is needed.
 
 Run `report-monthly --site <property> --start-date YYYY-MM-DD --end-date YYYY-MM-DD` after confirming the property. The report uses Google Web Search. Two read-only queries by date supply the monthly property totals, one for all Web clicks and one with `scope=generativeAi`. AI clicks are already included in the denominator. A separate AI page query covers the selected range. Page limits never affect the monthly share.

@@ -11,6 +11,43 @@ from tools import shipglows_gsc as gsc
 
 
 class GscTests(unittest.TestCase):
+    @staticmethod
+    def alert_args(*options):
+        return gsc.parser().parse_args(["ctr-alerts", "--site", "sc-domain:example.com", *options])
+
+    @mock.patch.object(gsc, "command_performance")
+    def test_ctr_alerts_compare_full_weeks_and_strict_thresholds(self, fetch):
+        def row(page, clicks=10, impressions=100, position=4):
+            return dict(keys=[page], clicks=clicks, impressions=impressions, position=position)
+
+        fetch.side_effect = [
+            {"rows": [{"keys": ["2026-03-01"]}, {"keys": ["2026-02-28"]}]},
+            {"rows": [row(k) for k in "abcdefg"] + [row("h", 0)]},
+            {"rows": [row("a", 7, 90, 5), row("b", 8), row("c", 1, 111),
+                      row("d", 0, 100, 2.9), row("e", 0, 110, 3), row("f", 0, 89),
+                      row("h", 0), row("i", 1)]},
+        ]
+        report = gsc.command_ctr_alerts(self.alert_args("--row-limit", "8"))
+        self.assertEqual(report["previous"], {"startDate": "2026-01-05", "endDate": "2026-02-01"})
+        self.assertEqual(report["current"], {"startDate": "2026-02-02", "endDate": "2026-03-01"})
+        self.assertEqual(report["comparedPages"], 7)
+        self.assertTrue(report["truncated"])
+        self.assertEqual([x["page"] for x in report["alerts"]], ["e", "a"])
+        self.assertEqual(report["alerts"][0]["lostClicks"], 10)
+        self.assertEqual(report["alerts"][0]["ctrChangePct"], -100)
+        self.assertEqual([c.args[0].dimension for c in fetch.call_args_list], [["date"], ["page"], ["page"]])
+
+    @mock.patch.object(gsc, "command_performance")
+    def test_ctr_alerts_never_interpret_missing_data_as_zero(self, fetch):
+        fetch.return_value = {}
+        with self.assertRaises(gsc.GscError):
+            gsc.command_ctr_alerts(self.alert_args())
+        fetch.side_effect = [{"rows": [{"keys": ["a"], "position": 3, "clicks": 9, "impressions": 98}]}, {}]
+        report = gsc.command_ctr_alerts(self.alert_args("--end-date", "2026-09-01"))
+        self.assertEqual(report["comparedPages"], 0)
+        self.assertEqual(report["alerts"], [])
+        self.assertFalse(report["truncated"])
+
     def test_property_url_is_encoded(self):
         self.assertIn("sc-domain%3Aexample.com", gsc.api_url("sc-domain:example.com"))
         self.assertIn("https%3A%2F%2Fexample.com%2F", gsc.api_url("https://example.com/"))
