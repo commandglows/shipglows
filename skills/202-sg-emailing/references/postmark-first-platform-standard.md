@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-27"
-updated: "2026-10-28"
+updated: "2026-12-19"
 status: active
 source_skill: 202-sg-emailing
 scope: postmark-first-email-platform-standard
@@ -23,6 +23,7 @@ linked_systems:
   - CommandGlows central email service (commandglows repo)
   - shipglows-astro-engine/packages/email (@shipglows/astro-email)
   - shipglows-email-engine/packages/email_mailbox_client
+  - tools/shipglows_email_audit.py
 depends_on: []
 supersedes:
   - skills/202-sg-emailing/references/resend-first-platform-standard.md
@@ -77,7 +78,7 @@ Sources: `commandglows/shipglows_data/technical/central-email-api-contract.md` a
 | Transactional and operational (receipts, access, alerts, service notices) | Each app's backend | Fixed notice: `POST /api/v1/email/messages/transactional` on the business's transactional stream, trusted service only. App-composed service content: `POST /api/v1/email/messages/service` (transactional stream, class `service`). |
 | Product updates | ShipGlows App | Central campaigns on the product's business, under its declared marketing purpose; explicit marketing consent only. Drafts go through the campaign bridge; approval stays with a human operator. One marketing purpose per business Broadcast stream (see `central-email-operations.md`). |
 | Content newsletters | ContentGlows | ContentGlows writes the content; central campaigns deliver it on the broadcast stream. The lab's `central` newsletter provider is available; its default stays `postmark` until the operator switches `NEWSLETTER_DELIVERY_PROVIDER`. |
-| Website signups (newsletter, waitlist) | Product site calls the central public subscribe endpoint, directly or through `@shipglows/astro-email` (`NewsletterSignup.astro`) | `POST /api/v1/email/public/subscriptions` with double opt-in; pending until confirmation. |
+| Website signups (newsletter, waitlist) | Product site calls the central public subscribe endpoint, directly or through `@shipglows/astro-email` (`resolveNewsletterConfig()`, `NewsletterSection.astro`, `NewsletterSignup.astro`, `NewsletterArchive.astro`, `shipglowsEmailGate()`) | `POST /api/v1/email/public/subscriptions` with double opt-in (pending until confirmation) and public archive `GET /api/v1/email/public/issues` (forwarding `Origin` at SSR/build). |
 
 Route names come from `central-email-operations.md`. The v1 OpenAPI publishes the campaigns, imports, operations, public subscriptions, sequences, service messages and templates resources. Verify each route against `central-email-api-contract.md` before integration.
 
@@ -124,7 +125,7 @@ Existing:
 
 - `newsletter_studio_flutter`: composition UI in `shipglows-email-engine/packages`.
 - `email_mailbox_client` (`shipglows-email-engine/packages/email_mailbox_client`): Dart `CentralCampaignBridgeApi` for the campaign bridge.
-- `@shipglows/astro-email` (`shipglows-astro-engine/packages/email`): `./NewsletterSignup.astro` (signup form, `actions` slot, optional Turnstile), `./NewsletterArchive.astro` and `./archive` (public past-issues archive), `.` (browser `subscribe.ts`); `./client` is the server-side client. Businesses with `publicSubscribe.turnstile: true` need the shared Turnstile site key on the site and the site's domain on the widget. No separate `@shipglows/email-client` package was created.
+- `@shipglows/astro-email` (`shipglows-astro-engine/packages/email`): `./config` (`resolveNewsletterConfig()`, `cspAllowsNewsletter()`), `./NewsletterSection.astro` (canonical fail-closed wrapper), `./NewsletterSignup.astro` (signup form, `actions` slot, optional Turnstile), `./NewsletterArchive.astro` and `./archive` (public past-issues archive with SSR/build `Origin` forwarding plus epoch-ms and `paragraphs` fallback), `./verify` (`shipglowsEmailGate()`), `.` (browser `subscribe.ts`), and `./client` (server-side client). Businesses with `publicSubscribe.turnstile: true` must fail closed when `PUBLIC_TURNSTILE_SITE_KEY` is missing and register the site domain on the shared Turnstile widget; verify sites read-only with `shipglows-email-audit` (`site` / `portfolio`, `--live`, `--use-env-config`), `shipglows stack scan -Checks`, and `tools/pre_push_gate.py`. No separate `@shipglows/email-client` package was created.
 - Python client: `contentglows/lab/api/services/central_email/`.
 
 ## Exceptions

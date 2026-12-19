@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-09-05"
 updated: "2026-12-19"
@@ -24,10 +24,7 @@ next_step: Revalidate project configuration and current official provider behavi
 
 # Reusable Newsletter Components and Journeys
 
-Use for a newsletter signup, confirmation, preferences or operator preview/send
-surface. Reuse this behavior contract across frameworks; it is not a published
-component package. Adapt markup to the existing design system and runtime, not
-a copied project domain, API key or hardcoded business identity.
+Use for a newsletter signup, public archive, confirmation, preferences or operator preview/send surface. Reuse this framework-agnostic behavior contract across stacks (implemented on Astro by `@shipglows/astro-email`). Adapt markup to the existing design system and runtime, not a copied project domain, API key or hardcoded business identity.
 
 ## Component responsibilities
 
@@ -108,7 +105,7 @@ scanner GET; expired token; withdrawal before send; cross-business isolation;
 HTML/text and actual authorized receipt where delivery is claimed. Use the
 selected accessibility playbooks' manual/client proof before calling mail accessible.
 
-On Astro sites, reuse `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />` with server-side `Origin` forwarding, `cspAllowsNewsletter()`, and `shipglowsEmailGate()`), and run `shipglows-email-audit site <repo> --live` (or `portfolio --live`) to verify fail-closed Turnstile gating, CSP3 compatibility for CommandGlows and Cloudflare Turnstile, archive anchor integrity, and central CORS readiness.
+On Astro sites, reuse `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />` forwarding `Origin` at SSR/build, `cspAllowsNewsletter()`, `shipglowsEmailGate()`), fail closed when `turnstile: true` lacks `PUBLIC_TURNSTILE_SITE_KEY`, allow `https://www.commandglows.com` (`connect-src`/`form-action`, or `'self'` on the central host) and `https://challenges.cloudflare.com` (`script-src`/`frame-src`) in CSP3, and run `shipglows-email-audit site <repo> --live` plus `shipglows stack scan -ProjectPath <repo> -Checks`.
 
 The owner loads writing, technical accessibility, central boundary and selected
 provider references directly as needed. This leaf does not load other leaves.

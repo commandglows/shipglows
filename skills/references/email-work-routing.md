@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-10-27"
+updated: "2026-12-19"
 status: active
 source_skill: 202-sg-emailing
 scope: cross-skill-email-routing
@@ -55,7 +55,7 @@ All paths resolve from `$SHIPGLOWS_ROOT/skills/202-sg-emailing/references/`.
 | Sending domain, SPF, DKIM, DMARC, reputation, consent, unsubscribe, suppressions, bounces, complaints, delivery webhooks | `email-deliverability-and-authentication-playbook.md` |
 | Postmark setup, API adapter, streams, webhooks, sandbox, migration or sends | `postmark-agent-integration-playbook.md` plus the task-specific reference above |
 | Legacy Resend plugin, MCP, CLI, API, contacts, broadcasts or templates, inventory or migration only | `resend-agent-integration-playbook.md` plus the task-specific reference above |
-| Newsletter signup, confirmation, preferences, server proxy or operator preview/approval | `newsletter-components-playbook.md` |
+| Newsletter signup, public archive, confirmation, preferences, CSP3/Turnstile gating, server proxy or operator preview/approval | `newsletter-components-playbook.md` |
 
 For central email integration or a task connecting consent, identity and product
 access, also load `$SHIPGLOWS_ROOT/skills/references/identity-consent-access-contract.md`.
@@ -104,7 +104,7 @@ Do not report email work complete until the selected playbook's release or
 review gate is satisfied. A component test does not prove received rendering;
 a dashboard does not prove authentication alignment; a test send does not
 authorize a campaign; and automated accessibility checks do not replace manual
-contextual review.
+contextual review. On Astro newsletter surfaces, also confirm `@shipglows/astro-email` (`shipglowsEmailGate()`), read-only `shipglows-email-audit site <repo> [--live]`, and `shipglows stack scan -Checks`—which prove capture, CSP3, and archive readiness without replacing received-email rendering proof.
 
 ## Validation
 

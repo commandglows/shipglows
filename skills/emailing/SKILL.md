@@ -38,6 +38,8 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - `skills/202-sg-emailing/references/email-deliverability-and-authentication-playbook.md` when work touches sending domains, SPF, DKIM, DMARC, reputation, compliance, suppression, or delivery operations
 - `skills/202-sg-emailing/references/postmark-agent-integration-playbook.md` for Postmark setup, adapters, streams, callbacks, migration or sends
 - `skills/202-sg-emailing/references/resend-agent-integration-playbook.md` only for legacy Resend inventory or migration work
+- `skills/202-sg-emailing/references/newsletter-components-playbook.md` for signup, confirmation, preferences, server proxies or operator preview/approval
+- `skills/references/identity-consent-access-contract.md` for central email integration or consent/identity/product-access boundaries; plain copywriting does not activate it
 
 ## Scope
 
@@ -63,6 +65,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - When using a source email as inspiration, extract structure, angle, proof pattern, CTA, and sequence role; do not copy distinctive phrasing or unsupported claims.
 - When a send targets marketing recipients, a new list, or personal data, surface opt-out, consent, and compliance consequences.
 - Route product email through the central CommandGlows service (Postmark transport); apps hold no provider token, and marketing needs explicit consent.
+- On Astro sites, use `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />`, `shipglowsEmailGate()`) and run read-only `shipglows-email-audit site <repo> [--live]` for signup, archive, Turnstile, and CSP checks.
 - Treat accessibility as a drafting constraint: preserve language, direction, semantic structure, descriptive links, image alternatives, contrast, and a usable non-visual reading order through the writing playbook.
 - Do not claim an email accessible from automated checks alone; technical email work must use the technical playbook's transformed-markup, manual, client-matrix, and fallback verification.
 - Require explicit bounded authorization before an agent sends or schedules mail, mutates recipients or suppressions, changes domains/DNS/webhooks, or rotates credentials.

@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-11-15"
 updated: "2026-12-19"
@@ -94,7 +94,7 @@ Local, zero-key, read-only CLI (`site <path>`, `portfolio [paths...] --workspace
 
 | Item | Value |
 | --- | --- |
-| Owner | `202-sg-emailing` / public `sg-marketing` |
+| Owner | `202-sg-emailing` / public `sg-content` (`emailing` mode) |
 | Launcher | `$SHIPGLOWS_ROOT/cli/shipglows-email-audit.sh` (installed alias: `shipglows-email-audit`) |
 | Implementation | `tools/shipglows_email_audit.py` |
 | Package | `@shipglows/astro-email` (`shipglows-astro-engine`) |

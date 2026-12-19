@@ -63,6 +63,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - When using a source email as inspiration, extract structure, angle, proof pattern, CTA, and sequence role; do not copy distinctive phrasing or unsupported claims.
 - When a send targets marketing recipients, a new list, or personal data, surface opt-out, consent, and compliance consequences.
 - Route product email through the central CommandGlows service (Postmark transport); apps hold no provider token, and marketing needs explicit consent.
+- On Astro sites, use `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />`, `shipglowsEmailGate()`) and run read-only `shipglows-email-audit site <repo> [--live]` for signup, archive, Turnstile, and CSP checks.
 - Treat accessibility as a drafting constraint: preserve language, direction, semantic structure, descriptive links, image alternatives, contrast, and a usable non-visual reading order through the writing playbook.
 - Do not claim an email accessible from automated checks alone; technical email work must use the technical playbook's transformed-markup, manual, client-matrix, and fallback verification.
 - Require explicit bounded authorization before an agent sends or schedules mail, mutates recipients or suppressions, changes domains/DNS/webhooks, or rotates credentials.

@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-28"
 updated: "2026-12-19"
@@ -105,6 +105,14 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 - [ ] `/updates.json` and (when `@shipglows/astro-roadmap` is used) `/roadmap.json` return `200` with `Access-Control-Allow-Origin: *` (`includeUpdatesCors` / `includeRoadmapCors`)
 - [ ] `shipglowsProductLifecycleGate()` is enabled in Astro config and shipped roadmap items reference their update in `shippedIn`
 - [ ] Companion Flutter app (when `app/` exists) wires `shipglows_product_lifecycle` (or `shipglows_updates` + `shipglows_user_feedback`) and stays aligned on version
+
+### 4d. Newsletter & Central Email Capture (Astro, if applicable)
+
+- [ ] `shipglows-email-audit site <repo> --live` passes with zero blocking errors
+- [ ] `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />` / `<NewsletterSignup />`, `<NewsletterArchive />` with SSR `Origin` forwarding, and `shipglowsEmailGate()`) is used with zero custom or third-party newsletter forms
+- [ ] Fail-closed Turnstile gating is enforced (when `turnstile: true` and `PUBLIC_TURNSTILE_SITE_KEY` is missing, the signup form is not rendered and the site domain is registered on the Cloudflare Turnstile widget)
+- [ ] CSP3 allows `https://www.commandglows.com` (`connect-src`, `form-action` — or `'self'` on the central host) and `https://challenges.cloudflare.com` (`script-src`, `frame-src`) when a restrictive CSP is declared
+- [ ] Public archive routes (`/newsletter`, `/fr/newsletter`, …) render real issues and every `#newsletter-signup` anchor resolves cleanly; central CORS (`OPTIONS`) responds cleanly for the production origin
 
 ### 5. Search Console Property
 
