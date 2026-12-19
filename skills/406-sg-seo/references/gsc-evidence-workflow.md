@@ -45,11 +45,14 @@ Use this workflow for SEO monitoring and for audits that need current Search Con
 Use only the smallest queries needed for the requested outcome:
 
 - `performance`: compare clicks, impressions, CTR, average position, pages, and queries over explicit date ranges. Record the date range, search type, dimensions, and row limit with the interpretation.
+- `report-monthly`: compare ordinary Google web clicks with generative AI clicks, list AI page impressions/clicks, and flag high-impression, low-CTR pages. Use a complete calendar month when possible; partial periods are labelled and should not be compared as full months.
 - `sitemaps`: verify submitted sitemap status and API-reported errors or warnings.
 - `inspect`: inspect only explicit fully qualified URLs attached to the selected property.
 - `sites`: establish accessible properties and permission levels; do not expose unrelated property names in a user-facing report.
 
 Recent GSC data can be incomplete and aggregated. A successful API response without rows is not an API failure and must not be reported as proven zero performance; check whether the property is new, the requested period is ready, and the exact property identifier is correct. Treat changes as signals, not proof of causality, and do not call average position a live rank.
+
+Google's Search Analytics API supports optional `scope: generativeAi` for generative AI feature clicks, impressions, and CTR, with historical data from 2026-05-18. It supports Web text, Web multimodal, and Discover; AI scope does not include average position or query-level dimensions. For a monthly web comparison, request the same property and period once with ordinary web scope and once with `generativeAi`. The report's share is AI clicks divided by ordinary Google web clicks (not AI clicks divided by total clicks across all channels). Empty AI rows mean no reportable AI impressions were returned, not verified zero overall performance. Source: https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms.
 
 ## Security And Failure Handling
 

@@ -61,6 +61,7 @@ python tools/shipglows_gsc.py --profile default auth status
 python tools/shipglows_gsc.py --profile default auth login --client-secrets /absolute/path/google-oauth-desktop-client.json
 python tools/shipglows_gsc.py --profile default sites
 python tools/shipglows_gsc.py --profile default performance --site sc-domain:example.com --start-date 2026-06-01 --end-date 2026-06-30 --dimension query --row-limit 100
+python tools/shipglows_gsc.py --profile default report-monthly --site sc-domain:example.com --start-date 2026-11-01 --end-date 2026-11-30
 python tools/shipglows_gsc.py --profile default sitemaps --site sc-domain:example.com
 python tools/shipglows_gsc.py --profile default inspect --site sc-domain:example.com --url https://example.com/page
 ```
@@ -74,6 +75,12 @@ Run these commands from the repository root. `--profile` is a global option and 
 - `auth status` currently includes a `token_path` field in its JSON result. This is a path, not a token value, but it conflicts with the workflow rule against exposing credential paths. Treat raw status output as local-only; a code change is needed before claiming the CLI redacts this field.
 - The CLI does not print secrets or perform write requests.
 - The OAuth client-secret JSON and resulting token files must never be committed.
+
+## Generative AI monthly report
+
+`report-monthly` performs two read-only Search Analytics queries for the same property and dates: ordinary Google web performance and `scope=generativeAi` by page. It returns generative AI clicks as a share of ordinary Google web clicks, AI impressions/clicks by page, and high-impression pages whose CTR is below the configurable `--low-ctr` threshold (default 1%, with `--high-impressions` defaulting to 100). Complete calendar months are marked; partial date ranges are marked incomplete. Missing AI rows are surfaced as unavailable AI data, never as proof of zero performance. Google supports generative AI data from 2026-05-18; AI reporting omits query dimensions and average position. Supported search types are `web` and `discover`.
+
+Standalone performance requests may use `--scope generativeAi` with a supported search type and non-query dimension.
 
 ## Validation
 

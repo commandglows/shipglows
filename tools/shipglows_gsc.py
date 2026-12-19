@@ -131,7 +131,63 @@ def command_performance(args):
     if any(value not in allowed for value in dimensions):
         raise GscError("Unsupported dimension. Use date, query, page, country, device, or searchAppearance.")
     body = {"startDate": args.start_date, "endDate": args.end_date, "dimensions": dimensions, "type": args.search_type, "rowLimit": args.row_limit}
+    if args.scope:
+        if args.scope != "generativeAi":
+            raise GscError("Unsupported scope. Use generativeAi.")
+        if args.search_type not in {"web", "discover"}:
+            raise GscError("Generative AI scope supports web and discover search types.")
+        if "query" in dimensions:
+            raise GscError("Generative AI scope does not support query dimensions.")
+        body["scope"] = args.scope
     return request_json(f"{api_url(args.site)}/searchAnalytics/query", method="POST", data=body, token=refresh_token(args.profile))
+
+
+def _rows_total(rows: list[dict], key: str) -> float:
+    return sum(float(row.get(key, 0) or 0) for row in rows)
+
+
+def _monthly_report(args):
+    from datetime import date
+
+    start = date.fromisoformat(args.start_date)
+    end = date.fromisoformat(args.end_date)
+    if end < start:
+        raise GscError("end-date must be on or after start-date.")
+    import calendar
+    full_month = start.day == 1 and start.year == end.year and start.month == end.month and end.day == calendar.monthrange(end.year, end.month)[1]
+    if args.search_type not in {"web", "discover"}:
+        raise GscError("Generative AI reporting supports web and discover search types.")
+    base = {"profile": args.profile, "site": args.site, "start_date": args.start_date, "end_date": args.end_date, "search_type": args.search_type, "row_limit": args.row_limit}
+    web = command_performance(type("Args", (), {**base, "dimension": ["page"] , "scope": None})())
+    ai = command_performance(type("Args", (), {**base, "dimension": ["page"], "scope": "generativeAi"})())
+    web_rows, ai_rows = web.get("rows", []), ai.get("rows", [])
+    web_clicks, ai_clicks = _rows_total(web_rows, "clicks"), _rows_total(ai_rows, "clicks")
+    web_impressions = _rows_total(web_rows, "impressions")
+    ai_pages = []
+    for row in ai_rows:
+        page = (row.get("keys") or [None])[0]
+        impressions, clicks = float(row.get("impressions", 0) or 0), float(row.get("clicks", 0) or 0)
+        ai_pages.append({"page": page, "impressions": int(impressions), "clicks": int(clicks), "ctr": row.get("ctr")})
+    low_ctr = [page for page in ai_pages if page["impressions"] >= args.high_impressions and (page["clicks"] / page["impressions"] if page["impressions"] else 0) < args.low_ctr]
+    ai_history_start = date(2026, 5, 18)
+    historical_coverage_complete = start >= ai_history_start
+    notes = []
+    if not historical_coverage_complete:
+        notes.append("Generative AI history begins on 2026-05-18; this period is only partially covered by Google's AI data.")
+    if not ai_rows:
+        notes.append("Google reports no AI rows when the period has no generative AI impressions; this is missing data, not proof of zero site performance.")
+    return {
+        "property": args.site,
+        "period": {"start_date": args.start_date, "end_date": args.end_date, "complete_calendar_month": full_month, "generative_ai_history_complete": historical_coverage_complete},
+        "search_type": args.search_type,
+        "google_web": {"clicks": int(web_clicks), "impressions": int(web_impressions), "data_available": bool(web_rows)},
+        "generative_ai": {"clicks": int(ai_clicks), "impressions": int(_rows_total(ai_rows, "impressions")), "ctr": (ai_clicks / _rows_total(ai_rows, "impressions")) if _rows_total(ai_rows, "impressions") else None, "click_share_of_web_clicks": (ai_clicks / web_clicks) if web_clicks else None, "data_available": bool(ai_rows), "pages": ai_pages, "high_impressions_low_clicks": low_ctr},
+        "notes": notes,
+    }
+
+
+def command_report_monthly(args):
+    return _monthly_report(args)
 
 
 def command_inspect(args):
@@ -190,7 +246,8 @@ def parser():
     auth.add_parser("logout").set_defaults(handler=command_logout)
     commands.add_parser("sites").set_defaults(handler=command_sites)
     sitemap = commands.add_parser("sitemaps"); sitemap.add_argument("--site", required=True); sitemap.set_defaults(handler=command_sitemaps)
-    perf = commands.add_parser("performance"); perf.add_argument("--site", required=True); perf.add_argument("--start-date", required=True, type=require_date); perf.add_argument("--end-date", required=True, type=require_date); perf.add_argument("--dimension", action="append"); perf.add_argument("--search-type", default="web", choices=["web", "image", "video", "news", "discover", "googleNews"]); perf.add_argument("--row-limit", default=1000, type=int); perf.set_defaults(handler=command_performance)
+    perf = commands.add_parser("performance"); perf.add_argument("--site", required=True); perf.add_argument("--start-date", required=True, type=require_date); perf.add_argument("--end-date", required=True, type=require_date); perf.add_argument("--dimension", action="append"); perf.add_argument("--search-type", default="web", choices=["web", "image", "video", "news", "discover", "googleNews"]); perf.add_argument("--scope", choices=["generativeAi"]); perf.add_argument("--row-limit", default=1000, type=int); perf.set_defaults(handler=command_performance)
+    report = commands.add_parser("report-monthly", help="Compare Google web and generative AI clicks by page for a period"); report.add_argument("--site", required=True); report.add_argument("--start-date", required=True, type=require_date); report.add_argument("--end-date", required=True, type=require_date); report.add_argument("--search-type", default="web", choices=["web", "discover"]); report.add_argument("--row-limit", default=1000, type=int); report.add_argument("--high-impressions", default=100, type=int); report.add_argument("--low-ctr", default=0.01, type=float); report.set_defaults(handler=command_report_monthly)
     inspect = commands.add_parser("inspect"); inspect.add_argument("--site", required=True); inspect.add_argument("--url", required=True); inspect.set_defaults(handler=command_inspect)
     return root
 
