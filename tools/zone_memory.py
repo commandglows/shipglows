@@ -77,6 +77,7 @@ class ZoneMemoryEntry:
     source_path: str
     sha256: str
     source_conversation: str | None = None
+    source_message: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -305,6 +306,7 @@ def parse_zone_memory_markdown(text: str, *, source_path: str, sha256_hex: str |
         source_path=source_path,
         sha256=digest,
         source_conversation=source_conversation,
+        source_message=(scalars.get("source_message", "").strip() or None) if source_conversation else None,
     )
 
 
@@ -333,6 +335,8 @@ def serialize_zone_memory_entry(entry: ZoneMemoryEntry) -> str:
         f"created: {_yaml_quote(entry.created)}",
         f"updated: {_yaml_quote(entry.updated)}",
     ]
+    if entry.source_conversation and entry.source_message:
+        lines.append(f"source_message: {_yaml_quote(entry.source_message)}")
     if entry.source_conversation:
         lines.append(f"source_conversation: {_yaml_quote(entry.source_conversation)}")
     lines.extend(["---", "", "## Decided"])

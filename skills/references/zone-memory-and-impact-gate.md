@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 301-sg-context
 scope: zone-memory-and-impact-gate
@@ -51,8 +51,9 @@ Direct leaf reference; it loads nothing else.
 
 ## Canonical Scoped Zone Memory
 
-Store durable module decisions and non-negotiable guardrails in `<project-root>/shipglows_data/memory/<slug>.md` using YAML frontmatter (`id`, `title`, `severity`, `status`, `touches`, `author`, `created`, `updated`, optional `source_conversation`) and three sections (`## Decided`, `## Ruled Out`, `## Watch Out`).
+Store durable module decisions and non-negotiable guardrails in `<project-root>/shipglows_data/memory/<slug>.md` using YAML frontmatter (`id`, `title`, `severity`, `status`, `touches`, `author`, `created`, `updated`, optional `source_conversation` and `source_message`) and three sections (`## Decided`, `## Ruled Out`, `## Watch Out`).
 
+- Preserve both source identifiers on edits. A source is historical evidence only. Resolve it only on a targeted request for a missing detail, within the originating project and user permissions. Never copy a transcript into a rule or infer a missing message ID from a conversation.
 - **Targeted injection:** load only `active` entries whose `touches` globs match the active task paths (`*` applies project-wide). Never dump unrelated zone files into agent prompts or context capsules.
 - **Canonical truth precedence:** zone memory guides discovery and preserves rationale (`Decided`, `Ruled Out`, `Watch Out`); it never overrides verified code, canonical specs, or runtime state. When memory and code conflict, keep `context_conflict` visible until reconciled.
 - **Containment and safety:** reject symlinks escaping the repository root, reject `..` or absolute paths in `touches`, enforce bounded file counts/sizes, and reject secrets or credentials on read and write.

@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-30"
-updated: "2026-12-05"
+updated: "2026-12-19"
 status: active
 source_skill: 102-sg-start
 scope: native-code-context-graph
@@ -111,6 +111,12 @@ bounded and expose `truncated: true` when their neighborhood exceeds the cap.
   `code-docs-map.md` before classifying documentation impact.
 
 ## Zone Memory & Pre-Commit Impact Gate
+
+A promoted rule can carry a `source_message` event ID paired with its
+`source_conversation`. The graph tooling preserves these references without
+reading conversation bodies. The managed runner can quote a missing detail
+on request only after checking the original author and project. A reference
+alone grants no access. Older entries without an event ID remain valid.
 
 `tools/zone_memory.py` pairs `shipglows_data/memory/*.md` (`guidance` vs
 `blocking` invariants) with `compute_blast_radius()` in `code_context_graph.py`

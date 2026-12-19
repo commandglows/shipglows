@@ -91,6 +91,7 @@ class ZoneMemoryTests(unittest.TestCase):
                 source_path=f"shipglows_data/memory/{slug}.md",
                 sha256="",
                 source_conversation=f"conv_{idx}" if idx % 2 == 0 else None,
+                source_message=f"evt_{idx}" if idx % 4 == 0 else None,
             )
             rendered = serialize_zone_memory_entry(entry)
             parsed = parse_zone_memory_markdown(rendered, source_path=entry.source_path)
@@ -103,6 +104,7 @@ class ZoneMemoryTests(unittest.TestCase):
             self.assertEqual(entry.ruled_out, parsed.ruled_out)
             self.assertEqual(entry.watch_out, parsed.watch_out)
             self.assertEqual(entry.source_conversation, parsed.source_conversation)
+            self.assertEqual(entry.source_message, parsed.source_message)
 
     def test_secret_rejection_and_containment_guards(self) -> None:
         secret_entry = ZoneMemoryEntry(
