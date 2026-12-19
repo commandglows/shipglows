@@ -46,6 +46,7 @@ Only after a substantive multi-phase lifecycle is selected, load `$SHIPGLOWS_ROO
 - Public author identity, bylines, social profiles, or structured author data: `$SHIPGLOWS_ROOT/skills/references/public-author-and-social-identity-contract.md`.
 - Creative assets adopted into public content: `$SHIPGLOWS_ROOT/skills/references/creative-asset-provenance-contract.md`.
 - Audit/final draft/final repurpose/enrichment/verification score: `$SHIPGLOWS_ROOT/skills/references/content-quality-rubric.md`.
+- SEO-relevant question prioritization, search-intent alignment, or discoverability edits: `$SHIPGLOWS_ROOT/skills/references/seo-editorial-question-strategy.md`.
 - Durable source-faithful memory: `$SHIPGLOWS_ROOT/skills/references/repurpose-pack-storage.md`.
 - Current external platform, SEO/AEO, crawler, analytics, framework, SDK, or provider claims: `$SHIPGLOWS_ROOT/skills/references/documentation-freshness-gate.md` and official sources.
 - Sales/offer CTA, proof, objection, copy-pattern, or inspiration work: `$SHIPGLOWS_ROOT/skills/references/design-inspiration-library.md`; show at most five private-index IDs and require operator selection before detailed records become direction.

@@ -19,6 +19,8 @@ Resolve `$SHIPGLOWS_ROOT` through the shared canonical-path doctrine, verify the
 
 Translation quality (accuracy, tone, terminology, locale fit) belongs here; use `$SHIPGLOWS_ROOT/skills/407-sg-translate/SKILL.md` `audit` as the internal engine. Locale key, fallback, and missing-string synchronization belongs to `sg-engineering`.
 
+For SEO-relevant content work, the canonical content engine loads `$SHIPGLOWS_ROOT/skills/references/seo-editorial-question-strategy.md` when prioritizing customer questions, aligning search intent, or improving discoverability.
+
 ## Validation
 
 Use the selected lifecycle's source, claim, audience-fit, and publication-readiness proof.

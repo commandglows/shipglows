@@ -19,6 +19,8 @@ When the request needs live or current Google Search Console evidence (GSC, Sear
 
 Resolve `$SHIPGLOWS_ROOT` through the shared canonical-path doctrine, verify the root and `$SHIPGLOWS_ROOT/skills/406-sg-seo/SKILL.md` exist, then load that canonical engine for the detailed SEO workflow and proof gates. If the root or file is missing, stop with a visible error; never fall back to a sibling runtime path. Treat `406-sg-seo` as expert/legacy only.
 
+For SEO work that prioritizes or changes public content, the engine loads the shared brand-priority question strategy to ground the question, page choice, original proof, and measurement in evidence.
+
 ## Validation
 
 Use the runtime SEO contract's target-specific evidence and governance gates; never present an audit, monitoring readout, or repair as proven without its required evidence.
