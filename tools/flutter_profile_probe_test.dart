@@ -50,6 +50,7 @@ Future<void> main() async {
     return jsonDecode(out) as Map;
   }
 
+  var includeReady = false;
   server.transform(WebSocketTransformer()).listen((socket) {
     socket.listen((raw) {
       final req = jsonDecode(raw as String);
@@ -64,6 +65,8 @@ Future<void> main() async {
             {'name': 'Framework initialization', 'ts': 1000000},
             {'name': 'Frame', 'ts': 1020000},
             {'name': 'Rasterized first useful frame', 'ts': 1100000},
+            if (includeReady)
+              {'name': 'ShipGlows.FirstUsefulContent', 'ts': 1250000},
           ],
         },
         'getVMTimelineMicros' => {'timestamp': 3000000},
@@ -112,6 +115,12 @@ Future<void> main() async {
     check(
       row['first_frame_ms'] == 100 && row['first_useful_ms'] == null,
       'Wrong startup evidence',
+    );
+    includeReady = true;
+    final ready = (await capture({}))!;
+    check(
+      ready['first_frame_ms'] == 100 && ready['first_useful_ms'] == 250,
+      'First usable content must remain distinct from the first frame',
     );
     await capture({'flutterMode': 'debug'}, reject: true);
     await capture({'flutterEnvironment': 'prd'}, reject: true);
