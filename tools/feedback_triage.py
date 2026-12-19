@@ -64,6 +64,9 @@ NOTE_MAX = 500
 OPERATOR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 FEEDBACK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+COMMENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+COMMENT_TEXT_MAX = 2000
+LOCALE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 DEFINE_RE = re.compile(r"\bdefineFeedbackFunctions\s*\(")
 MODULE_RE = re.compile(r"\bmodule\s*:\s*['\"]([A-Za-z0-9_/]+)['\"]")
 DOPPLER_DOC_RE = re.compile(r"Doppler\s+`([a-z0-9_-]+)(?:`\s*/\s*`|\s*/\s*)([a-z0-9_-]+)`", re.IGNORECASE)
@@ -491,6 +494,12 @@ def _request_view(row: dict[str, Any]) -> dict[str, Any]:
     return {key: row[key] for key in keys if row.get(key) is not None}
 
 
+def _comment_view(row: dict[str, Any]) -> dict[str, Any]:
+    """Drops author identities: moderators read comment content, not account keys."""
+    keys = ("id", "itemId", "text", "locale", "moderation", "byTeam", "createdAt", "updatedAt")
+    return {key: row[key] for key in keys if row.get(key) is not None}
+
+
 def _as_list(value: Any, label: str) -> list[dict[str, Any]]:
     if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
         raise TriageError(f"{label} returned an unexpected shape.")
@@ -524,6 +533,23 @@ def inbox(
         _request_view(row) for row in rows
         if not isinstance(row.get("products"), list) or set(row["products"]) & set(keys)
     ]
+
+    comments: list[dict[str, Any]] = []
+    comments_supported = True
+    warnings: list[str] = []
+    try:
+        comment_rows = _as_list(
+            runner.run("triageListComments", {"moderation": "pending", "limit": limit}),
+            "triageListComments",
+        )
+        comments = [_comment_view(row) for row in comment_rows]
+    except TriageError as error:
+        lowered = str(error).lower()
+        if any(token in lowered for token in ("could not find", "not found", "no function", "unknown function")):
+            comments_supported = False
+            warnings.append("triageListComments is not exported by this deployment; pending comments skipped.")
+        else:
+            raise
 
     counts: dict[str, int] = {}
     ids = sorted(items)
@@ -572,11 +598,13 @@ def inbox(
         "summary": {
             "newFeedback": len(feedback),
             "pendingRequests": len(requests),
+            "pendingComments": len(comments),
             "roadmapItems": len(roadmap),
             "votes": sum(counts.values()),
         },
         "feedback": feedback,
         "requests": requests,
+        "comments": comments,
         "roadmap": roadmap,
         "suggestions": suggestions,
         "nextStep": (
@@ -584,6 +612,9 @@ def inbox(
             f"{DECISIONS_SCHEMA} file and run `apply --decisions <file>` (dry run), then `--confirm`."
         ),
     }
+    if not comments_supported:
+        report["commentsSupported"] = False
+        report["warnings"] = warnings
     if verify_tallies:
         report["tallies"] = runner.run("verifyVoteTallies", {})
     return report
@@ -613,6 +644,10 @@ ACTION_FIELDS: dict[str, tuple[set[str], set[str]]] = {
     "approve-request": ({"requestId", "itemId"}, {"note"}),
     "merge-request": ({"requestId"}, {"itemId", "intoRequestId", "note"}),
     "reject-request": ({"requestId"}, {"note"}),
+    "approve-comment": ({"commentId"}, set()),
+    "reject-comment": ({"commentId"}, set()),
+    "delete-comment": ({"commentId"}, set()),
+    "team-comment": ({"itemId", "text"}, {"locale"}),
     "merge-items": ({"fromItemId", "toItemId"}, set()),
     "link-feedback": ({"feedbackId"}, {"itemId", "requestId", "classification", "status", "note"}),
     "mark-bug": ({"feedbackId"}, {"itemId", "status", "note"}),
@@ -633,6 +668,16 @@ def _convex_call(decision: dict[str, Any], operator: str) -> tuple[str, dict[str
             if key in decision:
                 args[key] = decision[key]
         return "moderateRequest", {**args, **note, "operator": operator}
+    if action in ("approve-comment", "reject-comment"):
+        verdict = "approved" if action == "approve-comment" else "rejected"
+        return "moderateComment", {"commentId": decision["commentId"], "decision": verdict, "operator": operator}
+    if action == "delete-comment":
+        return "removeComment", {"commentId": decision["commentId"], "operator": operator}
+    if action == "team-comment":
+        args = {"itemId": decision["itemId"], "text": decision["text"], "operator": operator}
+        if "locale" in decision:
+            args["locale"] = decision["locale"]
+        return "postTeamComment", args
     if action == "merge-items":
         return "mergeItems", {"fromItemId": decision["fromItemId"], "toItemId": decision["toItemId"], "operator": operator}
     if action == "verify-tallies":
@@ -687,6 +732,14 @@ def _validate_decision(raw: Any, index: int) -> dict[str, Any]:
     for key in ("feedbackId", "duplicateOfFeedbackId"):
         if key in raw:
             decision[key] = _text(raw[key], f"{label}.{key}", 80, pattern=FEEDBACK_ID_RE)
+    if "commentId" in raw:
+        decision["commentId"] = _text(raw["commentId"], f"{label}.commentId", 80, pattern=COMMENT_ID_RE)
+    if "text" in raw:
+        decision["text"] = _text(raw["text"], f"{label}.text", COMMENT_TEXT_MAX)
+        if _ch._contains_secret_like_text([decision["text"]]):
+            raise TriageError(f"{label}.text contains secret-like text.")
+    if "locale" in raw:
+        decision["locale"] = _text(raw["locale"], f"{label}.locale", 16, pattern=LOCALE_RE)
     for key in ("itemId", "fromItemId", "toItemId"):
         if key in raw:
             decision[key] = _slug(raw[key], f"{label}.{key}")
@@ -754,7 +807,7 @@ def load_decisions(path: str | Path) -> dict[str, Any]:
 
 
 def _referenced_items(decision: dict[str, Any]) -> list[str]:
-    if decision["action"] in ("approve-request", "merge-request", "link-feedback", "mark-bug"):
+    if decision["action"] in ("approve-request", "merge-request", "link-feedback", "mark-bug", "team-comment"):
         return [decision["itemId"]] if "itemId" in decision else []
     if decision["action"] == "merge-items":
         return [decision["toItemId"]]
@@ -907,6 +960,7 @@ def render_inbox_text(report: dict[str, Any]) -> str:
         f"{report['deployment']} ({report['backend']['directory']}, module {report['backend']['module']}) "
         f"products {', '.join(report['products'])}",
         f"{summary['newFeedback']} new feedback, {summary['pendingRequests']} pending requests, "
+        f"{summary.get('pendingComments', 0)} pending comments, "
         f"{summary['roadmapItems']} roadmap items, {summary['votes']} votes",
     ]
     matches = {entry["feedbackId"]: entry["matchingItems"] for entry in report["suggestions"]["feedback"]}
@@ -918,6 +972,9 @@ def render_inbox_text(report: dict[str, Any]) -> str:
     for entry in report["requests"]:
         hint = ", ".join(f"{match['itemId']} ({match['score']})" for match in request_matches.get(entry["id"], []))
         lines.append(f"- request {entry['id']} {entry.get('title', '')}" + (f" -> {hint}" if hint else ""))
+    for entry in report.get("comments", []):
+        text = (entry.get("text") or "").replace("\n", " ")[:160]
+        lines.append(f"- comment {entry['id']} [{entry.get('itemId', '?')}] {text}")
     for pair in report["suggestions"]["duplicateFeedback"] + report["suggestions"]["duplicateRequests"]:
         lines.append(f"- likely duplicates {' / '.join(pair['ids'])} ({pair['score']})")
     voted = [item for item in report["roadmap"] if item.get("votes")]
@@ -930,7 +987,14 @@ def render_apply_text(report: dict[str, Any]) -> str:
     lines = [f"{'DRY RUN' if report['dryRun'] else 'APPLIED'} on {report['deployment']}: {report['status']}"]
     results = {result["index"]: result for result in report.get("results", [])}
     for entry in report["plan"]:
-        target = entry.get("itemId") or entry.get("args", {}).get("requestId") or entry.get("args", {}).get("feedbackId") or ""
+        target = (
+            entry.get("itemId")
+            or entry.get("args", {}).get("requestId")
+            or entry.get("args", {}).get("feedbackId")
+            or entry.get("args", {}).get("commentId")
+            or entry.get("args", {}).get("itemId")
+            or ""
+        )
         state = results.get(entry["index"], {}).get("status", "planned")
         lines.append(f"- [{state}] {entry['action']} {target}".rstrip())
     lines.extend(f"! {warning}" for warning in report.get("warnings", []))

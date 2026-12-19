@@ -2125,6 +2125,7 @@ configure_command_wrappers() {
     local analytics_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-analytics-audit.sh"
     local ui_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-ui-audit.sh"
     local email_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-email-audit.sh"
+    local product_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-product-audit.sh"
     local readwise_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-readwise.sh"
     local turso_login_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-login.sh"
     local turso_ssh_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-ssh.sh"
@@ -2170,6 +2171,9 @@ configure_command_wrappers() {
     fi
     if [ -f "$email_audit_target" ]; then
         ln -sf "$email_audit_target" "$bin_dir/shipglows-email-audit"
+    fi
+    if [ -f "$product_audit_target" ]; then
+        ln -sf "$product_audit_target" "$bin_dir/shipglows-product-audit"
     fi
     if [ -f "$readwise_target" ]; then
         chmod +x "$readwise_target"

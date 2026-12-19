@@ -23,6 +23,8 @@ from tools.feedback_triage import (
     inbox,
     load_decisions,
     main,
+    render_apply_text,
+    render_inbox_text,
     similarity,
 )
 from tools.test_product_updates import wired_repository
@@ -91,6 +93,11 @@ def inbox_answers() -> dict[str, Any]:
              "moderation": "pending", "authorId": "gu_secret_person", "possibleDuplicates": ["fast-exports"], "createdAt": "x"},
             {"id": "req_b", "title": "Dark theme", "description": "Night mode.", "products": ["otherproduct"],
              "moderation": "pending", "authorId": "gu_x", "createdAt": "y"},
+        ],
+        "triageListComments": [
+            {"id": "cmt_1", "itemId": "fast-exports", "text": "Would love batch CSV export too!",
+             "locale": "en", "moderation": "pending", "byTeam": False, "authorId": "gu_secret_person",
+             "createdAt": "2026-12-01T10:00:00Z"},
         ],
         "counts": lambda args: {"schema": "shipglows-roadmap-counts/v1",
                                 "counts": {item: {"voteCount": 7, "hasVoted": False} for item in args["itemIds"]}},
@@ -180,13 +187,25 @@ class InboxTests(unittest.TestCase):
             product_repository(root)
             runner = FakeRunner(answers=inbox_answers())
             report = inbox(discover_backend(root), runner)
-            self.assertEqual([call[0] for call in runner.calls], ["triageListFeedback", "triageListRequests", "counts"])
+            self.assertEqual(
+                [call[0] for call in runner.calls],
+                ["triageListFeedback", "triageListRequests", "triageListComments", "counts"],
+            )
             self.assertEqual(runner.calls[0][1], {"status": "new", "product": "replayglows", "limit": 50})
+            self.assertEqual(runner.calls[2][1], {"moderation": "pending", "limit": 50})
             self.assertEqual(report["products"], ["replayglows"])
-            self.assertEqual(report["summary"], {"newFeedback": 3, "pendingRequests": 1, "roadmapItems": 1, "votes": 7})
+            self.assertEqual(
+                report["summary"],
+                {"newFeedback": 3, "pendingRequests": 1, "pendingComments": 1, "roadmapItems": 1, "votes": 7},
+            )
+            self.assertEqual(report["comments"][0]["id"], "cmt_1")
+            self.assertNotIn("authorId", report["comments"][0])
             serialized = json.dumps(report)
             for private in ("gu_secret_person", "gu_other", "signed.example", "abc"):
                 self.assertNotIn(private, serialized)
+            rendered = render_inbox_text(report)
+            self.assertIn("1 pending comments", rendered)
+            self.assertIn("- comment cmt_1 [fast-exports] Would love batch CSV export too!", rendered)
             self.assertTrue(report["feedback"][1]["hasAudio"])
             self.assertEqual(report["roadmap"][0], {
                 "id": "fast-exports", "status": "in_progress", "visibility": "public",
@@ -206,6 +225,17 @@ class InboxTests(unittest.TestCase):
                 inbox(discover_backend(root), runner)
             self.assertEqual(runner.calls, [])
 
+    def test_inbox_falls_back_when_triage_list_comments_is_missing(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            product_repository(root)
+            runner = FakeRunner(answers=inbox_answers(), fail_on="triageListComments")
+            report = inbox(discover_backend(root), runner)
+            self.assertEqual(report["summary"]["pendingComments"], 0)
+            self.assertEqual(report["comments"], [])
+            self.assertIs(report["commentsSupported"], False)
+            self.assertTrue(report["warnings"])
+
     def test_similarity_ignores_accents_case_and_stopwords(self) -> None:
         self.assertGreaterEqual(similarity("Le thème sombre SVP", "Theme sombre"), 0.6)
         self.assertLess(similarity("Crash at login", "Fast exports"), 0.3)
@@ -219,6 +249,11 @@ class DecisionFileTests(unittest.TestCase):
                 decisions({"action": "delete-everything"}),
                 decisions({"action": "merge-request", "requestId": "req_a", "itemId": "a", "intoRequestId": "req_b"}),
                 decisions({"action": "approve-request", "requestId": "req_a", "itemId": "Not A Slug"}),
+                decisions({"action": "approve-comment", "commentId": "bad id!"}),
+                decisions({"action": "team-comment", "itemId": "fast-exports", "text": "   "}),
+                decisions({"action": "team-comment", "itemId": "fast-exports", "text": "x" * 2001}),
+                decisions({"action": "team-comment", "itemId": "fast-exports", "text": "Bearer " + "x" * 24}),
+                decisions({"action": "team-comment", "itemId": "fast-exports", "text": "Planned", "locale": "FR_BAD"}),
                 decisions({"action": "link-feedback", "feedbackId": "fb1"}),
                 decisions({"action": "mark-bug", "feedbackId": "fb1", "classification": "bug"}),
                 decisions({**CREATE, "status": "shipped"}),
@@ -342,6 +377,51 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(_parse_output('Running...\n{\n  "a": 1\n}\n'), {"a": 1})
         with self.assertRaises(TriageError):
             _parse_output("no json here")
+
+    def test_comment_moderation_actions_dry_run_confirm_and_unknown_item(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            product_repository(root)
+            backend = discover_backend(root)
+            file = decisions(
+                {"action": "approve-comment", "commentId": "cmt_1"},
+                {"action": "reject-comment", "commentId": "cmt_2"},
+                {"action": "delete-comment", "commentId": "cmt_3"},
+                {"action": "team-comment", "itemId": "fast-exports", "text": "Planifié pour la prochaine version.", "locale": "fr"},
+            )
+            loaded = load_decisions(write_decisions(root, file))
+            planned = apply(backend, loaded, None)
+            self.assertEqual(planned["status"], "planned")
+            calls = [(entry["function"], entry["args"]) for entry in planned["plan"]]
+            self.assertEqual(
+                calls,
+                [
+                    ("feedback:moderateComment", {"commentId": "cmt_1", "decision": "approved", "operator": "diane"}),
+                    ("feedback:moderateComment", {"commentId": "cmt_2", "decision": "rejected", "operator": "diane"}),
+                    ("feedback:removeComment", {"commentId": "cmt_3", "operator": "diane"}),
+                    ("feedback:postTeamComment", {
+                        "itemId": "fast-exports",
+                        "text": "Planifié pour la prochaine version.",
+                        "locale": "fr",
+                        "operator": "diane",
+                    }),
+                ],
+            )
+            rendered = render_apply_text(planned)
+            self.assertIn("[planned] approve-comment cmt_1", rendered)
+            self.assertIn("[planned] team-comment fast-exports", rendered)
+
+            runner = FakeRunner()
+            confirmed = apply(backend, loaded, runner, confirm=True)
+            self.assertEqual(confirmed["status"], "ok")
+            self.assertEqual(
+                [call[0] for call in runner.calls],
+                ["moderateComment", "moderateComment", "removeComment", "postTeamComment"],
+            )
+
+            unknown = decisions({"action": "team-comment", "itemId": "nowhere", "text": "Hello"})
+            with self.assertRaisesRegex(TriageError, "neither a roadmap item"):
+                apply(backend, load_decisions(write_decisions(root, unknown)), None)
 
 
 if __name__ == "__main__":

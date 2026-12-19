@@ -867,6 +867,189 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         & $add 'info' 'email-archive-missing-origin' $archiveFile '@shipglows/astro-email' '<NewsletterArchive /> used while astro.config lacks site: and no siteOrigin prop is passed (SSR calls receive 403)'
     }
 
+    # 6. Product lifecycle checks (updates, roadmap registry/CORS, cross-links, Flutter app parity).
+    $hasRoadmapPkg = $depNames -contains '@shipglows/astro-roadmap'
+    $plPagesDir = Join-Path $root 'src\pages'
+    $hasRoadmapJsonEp = $false
+    if (Test-Path -LiteralPath $plPagesDir -PathType Container) {
+        $hasRoadmapJsonEp = @(Get-ChildItem -LiteralPath $plPagesDir -Recurse -File -Filter 'roadmap.json.*' -ErrorAction SilentlyContinue).Count -gt 0
+    }
+    if ($hasRoadmapPkg -and -not $hasRoadmapJsonEp) {
+        & $add 'warn' 'product-roadmap-registry-missing' 'src/pages/roadmap.json.*' '@shipglows/astro-roadmap' 'no roadmap.json endpoint under src/pages/; export one with createRoadmapJsonEndpoint()'
+    }
+    if ($hasRoadmapJsonEp) {
+        $hasRoadmapCors = $false
+        if ($vercelConfig) {
+            try {
+                $parsedVercelPl = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
+                foreach ($rule in @($parsedVercelPl.headers)) {
+                    if ([string]$rule.source -match '/roadmap\.json') {
+                        foreach ($hdr in @($rule.headers)) {
+                            if (([string]$hdr.key).ToLowerInvariant() -eq 'access-control-allow-origin' -and [string]::IsNullOrWhiteSpace([string]$hdr.value) -eq $false) {
+                                $hasRoadmapCors = $true
+                            }
+                        }
+                    }
+                }
+            } catch { }
+        }
+        if (-not $hasRoadmapCors) {
+            & $add 'warn' 'product-roadmap-cors-missing' 'vercel.json' '@shipglows/astro-perf' 'roadmap.json endpoint present without Access-Control-Allow-Origin header in vercel.json (enable includeRoadmapCors: true)'
+        }
+    }
+
+    $parsePlList = {
+        param([string]$Frontmatter, [string]$Field)
+        $vals = New-Object Collections.Generic.List[string]
+        $mInline = [regex]::Match($Frontmatter, ('(?m)^' + [regex]::Escape($Field) + '\s*:\s*\[([^\]]*)\]'))
+        if ($mInline.Success) {
+            foreach ($part in ($mInline.Groups[1].Value -split ',')) {
+                $clean = $part.Trim().Trim("'`"")
+                if ($clean) { $vals.Add($clean) }
+            }
+            return ,$vals
+        }
+        $mScalar = [regex]::Match($Frontmatter, ('(?m)^' + [regex]::Escape($Field) + '\s*:\s*(.+)$'))
+        if ($mScalar.Success) {
+            $rawVal = $mScalar.Groups[1].Value.Trim()
+            if ($rawVal -and $rawVal -ne '[]' -and $rawVal -ne 'null' -and $rawVal -ne '~') {
+                $clean = $rawVal.Trim("'`"")
+                if ($clean) { $vals.Add($clean) }
+            } else {
+                $after = $Frontmatter.Substring($mScalar.Index + $mScalar.Length)
+                foreach ($line in ($after -split "`r?`n")) {
+                    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+                    if ($line -match '^\s*-\s*(.+)$') {
+                        $clean = $Matches[1].Trim().Trim("'`"")
+                        if ($clean) { $vals.Add($clean) }
+                    } else {
+                        break
+                    }
+                }
+            }
+        }
+        return ,$vals
+    }
+
+    $updDir = Join-Path $root 'src\content\updates'
+    $rmDir = Join-Path $root 'src\content\roadmap'
+    $updIds = New-Object 'Collections.Generic.HashSet[string]'
+    $rmIds = New-Object 'Collections.Generic.HashSet[string]'
+    $updMeta = @{}
+    $rmMeta = @{}
+    if (Test-Path -LiteralPath $updDir -PathType Container) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $updDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.md','.mdx') })) {
+            $id = $f.BaseName
+            [void]$updIds.Add($id)
+            $raw = [IO.File]::ReadAllText($f.FullName)
+            $fmMatch = [regex]::Match($raw, '(?s)^---\r?\n(.*?)\r?\n---')
+            $fm = if ($fmMatch.Success) { $fmMatch.Groups[1].Value } else { '' }
+            $statusVal = 'published'
+            $sm = [regex]::Match($fm, '(?m)^status\s*:\s*["'']?([^"''\s#]+)')
+            if ($sm.Success) { $statusVal = $sm.Groups[1].Value.Trim().ToLowerInvariant() }
+            $dateVal = ''
+            $dm = [regex]::Match($fm, '(?m)^publishedAt\s*:\s*["'']?(\d{4}-\d{2}-\d{2})')
+            if ($dm.Success) { $dateVal = $dm.Groups[1].Value }
+            $verVal = ''
+            $vm = [regex]::Match($fm, '(?m)^version\s*:\s*["'']?([^"''\s#]+)')
+            if ($vm.Success) { $verVal = $vm.Groups[1].Value.Trim() }
+            $relList = & $parsePlList $fm 'relatedRoadmap'
+            if (-not $updMeta.ContainsKey($id)) {
+                $updMeta[$id] = @{ status = $statusVal; date = $dateVal; version = $verVal; related = (New-Object 'Collections.Generic.HashSet[string]') }
+            }
+            foreach ($r in $relList) { [void]$updMeta[$id].related.Add($r) }
+        }
+    }
+    if (Test-Path -LiteralPath $rmDir -PathType Container) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $rmDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.md','.mdx') })) {
+            $id = $f.BaseName
+            [void]$rmIds.Add($id)
+            $raw = [IO.File]::ReadAllText($f.FullName)
+            $fmMatch = [regex]::Match($raw, '(?s)^---\r?\n(.*?)\r?\n---')
+            $fm = if ($fmMatch.Success) { $fmMatch.Groups[1].Value } else { '' }
+            $statusVal = 'considering'
+            $sm = [regex]::Match($fm, '(?m)^status\s*:\s*["'']?([^"''\s#]+)')
+            if ($sm.Success) { $statusVal = $sm.Groups[1].Value.Trim().ToLowerInvariant() }
+            $merged = [regex]::IsMatch($fm, '(?m)^mergedInto\s*:\s*\S+')
+            $shippedList = & $parsePlList $fm 'shippedIn'
+            if (-not $rmMeta.ContainsKey($id)) {
+                $rmMeta[$id] = @{ status = $statusVal; merged = $merged; shippedIn = (New-Object 'Collections.Generic.HashSet[string]') }
+            }
+            foreach ($s in $shippedList) { [void]$rmMeta[$id].shippedIn.Add($s) }
+        }
+    }
+
+    foreach ($rmId in @($rmMeta.Keys | Sort-Object)) {
+        $entry = $rmMeta[$rmId]
+        if ($entry.shippedIn.Count -eq 0 -and $entry.status -eq 'shipped' -and -not $entry.merged) {
+            & $add 'warn' 'product-shipped-unlinked' "src/content/roadmap/*/$rmId.md" '@shipglows/astro-roadmap' "shipped roadmap item '$rmId' has no shippedIn update link"
+        }
+        if ($updIds.Count -gt 0) {
+            foreach ($targetUpd in @($entry.shippedIn | Sort-Object)) {
+                if (-not $updIds.Contains($targetUpd)) {
+                    & $add 'error' 'product-link-broken' "src/content/roadmap/*/$rmId.md" '@shipglows/astro-roadmap' "roadmap item '$rmId' references missing update '$targetUpd' in shippedIn"
+                }
+            }
+        }
+    }
+    if ($rmIds.Count -gt 0) {
+        foreach ($updId in @($updMeta.Keys | Sort-Object)) {
+            foreach ($targetRm in @($updMeta[$updId].related | Sort-Object)) {
+                if (-not $rmIds.Contains($targetRm)) {
+                    & $add 'error' 'product-link-broken' "src/content/updates/*/$updId.md" '@shipglows/astro-updates' "update '$updId' references missing roadmap item '$targetRm' in relatedRoadmap"
+                }
+            }
+        }
+    }
+
+    $plManifestPath = Join-Path $ProjectRoot '.shipglows.product-updates.json'
+    $pubspecPath = Join-Path $ProjectRoot 'app\pubspec.yaml'
+    if ((Test-Path -LiteralPath $plManifestPath -PathType Leaf) -and (Test-Path -LiteralPath $pubspecPath -PathType Leaf)) {
+        $pubspecText = [IO.File]::ReadAllText($pubspecPath)
+        $hasAppUpdates = ($pubspecText -match 'shipglows_updates:|shipglows_product_lifecycle:')
+        if (-not $hasAppUpdates) {
+            $appLibDir = Join-Path $ProjectRoot 'app\lib'
+            if (Test-Path -LiteralPath $appLibDir -PathType Container) {
+                foreach ($df in @(Get-ChildItem -LiteralPath $appLibDir -Recurse -File -Filter '*.dart' -ErrorAction SilentlyContinue)) {
+                    $dt = [IO.File]::ReadAllText($df.FullName)
+                    if ($dt -match 'package:(shipglows_updates|shipglows_product_lifecycle)/') {
+                        $hasAppUpdates = $true
+                        break
+                    }
+                }
+            }
+        }
+        if (-not $hasAppUpdates) {
+            & $add 'warn' 'product-app-updates-unwired' 'app/pubspec.yaml' 'shipglows_updates' 'product Flutter app does not reference shipglows_updates or shipglows_product_lifecycle'
+        }
+        $appVerMatch = [regex]::Match($pubspecText, '(?m)^\s*version\s*:\s*["'']?([^"''\s#]+)')
+        if ($appVerMatch.Success) {
+            $appVer = $appVerMatch.Groups[1].Value.Trim().TrimStart('v','V')
+            $latestKey = ''
+            $latestSiteVer = ''
+            foreach ($updId in @($updMeta.Keys | Sort-Object)) {
+                $ue = $updMeta[$updId]
+                if ($ue.status -ne 'draft' -and $ue.version) {
+                    $sortKey = "$($ue.date)|$($ue.version)|$updId"
+                    if ($sortKey -ge $latestKey) {
+                        $latestKey = $sortKey
+                        $latestSiteVer = $ue.version.Trim().TrimStart('v','V')
+                    }
+                }
+            }
+            if ($latestSiteVer) {
+                $verAligned = if (($appVer.Contains('+')) -and ($latestSiteVer.Contains('+'))) {
+                    $appVer -eq $latestSiteVer
+                } else {
+                    ($appVer -split '\+', 2)[0] -eq ($latestSiteVer -split '\+', 2)[0]
+                }
+                if (-not $verAligned) {
+                    & $add 'warn' 'product-version-drift' 'app/pubspec.yaml' 'shipglows_updates' "app version ($appVer) differs from latest published site update version ($latestSiteVer)"
+                }
+            }
+        }
+    }
+
     return ,$findings
 }
 

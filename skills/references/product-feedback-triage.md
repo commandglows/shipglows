@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-11-23"
-updated: "2026-11-23"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: product-feedback-triage
@@ -25,6 +25,7 @@ depends_on:
 supersedes: []
 evidence:
   - "Operator need 2026-11-23: per-project triage of feedback, requests and votes stored in each product's Convex; agent proposes, operator validates, roadmap follows."
+  - "2026-12-19: added RF-UPV-02 pending comment inbox (stripped of authorId) and comment moderation actions (approve-comment, reject-comment, delete-comment, team-comment)."
 next_review: "2027-01-23"
 next_step: none
 ---
@@ -41,8 +42,10 @@ Commands, discovery and the decision schema: `shipglows_data/technical/product-f
    `--env prd` only when the operator explicitly asks for production.
 2. Read the texts yourself; `suggestions` are lexical hints. Propose, per entry, one
    action: approve or merge a request into an item, reject, merge items, link
-   feedback to an item or request, mark bug or duplicate, archive, or create a new
-   item (bilingual `title`/`summary`, status considering/planned/in_progress).
+   feedback to an item or request, mark bug or duplicate, archive, moderate a
+   pending comment (`approve-comment`, `reject-comment`, `delete-comment`), post
+   an official `team-comment`, or create a new item (bilingual `title`/`summary`,
+   status considering/planned/in_progress).
 3. Stop for the operator's explicit validation. Do not apply a proposal she has not
    validated; a changed proposal is validated again.
 4. Write the validated decisions to a `shipglows.feedback-triage-decisions/v1` file
@@ -53,6 +56,6 @@ Commands, discovery and the decision schema: `shipglows_data/technical/product-f
    `context_history.py pending` then `publish --id <item>`, commit and deploy, each
    authorized separately (`context-history-and-head.md`).
 
-Never print or copy feedback authors, account ids, audio URLs or Doppler values into
+Never print or copy feedback/comment authors, account ids, audio URLs or Doppler values into
 reports, decision files, roadmap copy or history events. Roadmap copy describes the
 product capability, not the person who asked.

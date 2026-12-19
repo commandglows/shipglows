@@ -22,6 +22,7 @@ linked_systems:
   - cli/shipglows-analytics-audit.sh
   - cli/shipglows-ui-audit.sh
   - cli/shipglows-email-audit.sh
+  - cli/shipglows-product-audit.sh
   - tools/shipglows_openpagerank.py
   - shipglows_data/technical/google-search-console-cli.md
   - shipglows_data/technical/seo-aeo-audit-cli.md
@@ -100,6 +101,17 @@ Local, zero-key, read-only CLI (`site <path>`, `portfolio [paths...] --workspace
 
 Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio [paths...] --workspace <dir>`) that checks `@shipglows/astro-email` adoption, fail-closed Turnstile gating, CSP3 compatibility (`https://www.commandglows.com` and `https://challenges.cloudflare.com`), custom/third-party forms, broken archive subscribe anchors, optional non-secret `EMAIL_CONTROL_CONFIG` cross-checks (`--use-env-config`), and optional read-only `--live` HTTP GET/OPTIONS probes without exposing secrets or sitekeys.
 
+## Deterministic Product Lifecycle Audit
+
+| Item | Value |
+| --- | --- |
+| Owner | `008-sg-customer` / `900-shipglows-core` |
+| Launcher | `$SHIPGLOWS_ROOT/cli/shipglows-product-audit.sh` (installed alias: `shipglows-product-audit`) |
+| Implementation | `tools/shipglows_product_audit.py` |
+| Packages | `@shipglows/astro-updates`, `@shipglows/astro-roadmap`, `shipglows_product_lifecycle` |
+
+Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio [paths...] --workspace <dir>`) that audits updates freshness/drafts/highlights/deadlines, roadmap registry/CORS/votes/cross-links, duplicated wiring LOC, and Flutter app version/package parity; optional `--live` probes deployed `/updates.json`, `/roadmap.json`, and GitHub releases read-only (8s timeout).
+
 ## Google Search Console
 
 | Item | Value |
@@ -119,6 +131,7 @@ Never substitute SerpApi (`shipglows-serp`) or Parallel search for verified-prop
 - `shipglows-analytics-audit`: local, zero-key, read-only, 100% Python stdlib audience measurement & CNIL compliance audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first), zero network access.
 - `shipglows-ui-audit`: local, zero-key, read-only branding, design-system drift, and WCAG 2.2 AA accessibility audit (`site <path>`, `portfolio [paths...] --workspace <dir>`, `brand-sheet <path>`); `--live` uses strictly local Playwright Chromium.
 - `shipglows-email-audit`: local, zero-key, read-only, 100% Python stdlib newsletter & central email audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first; optional `--live` GET/OPTIONS and `--use-env-config` non-secret cross-check).
+- `shipglows-product-audit`: local, zero-key, read-only, 100% Python stdlib product lifecycle audit (`site <path>` and `portfolio [paths...] --workspace <dir>` up to 30 repos ranked worst-first; updates, roadmap, CORS, cross-links, Flutter app parity, optional `--live`).
 - `shipglows-serp`: one-shot localized Google SERP snapshot (SerpApi), not GSC.
 - `shipglows-search` / `shipglows-fetch`: web discovery and page reading with provider fallback, not GSC performance.
 - Third-party SaaS connectors (e.g., SEOcrawl MCP): strictly optional when already connected by the operator; never required for audits and never substituted for verified GSC data.

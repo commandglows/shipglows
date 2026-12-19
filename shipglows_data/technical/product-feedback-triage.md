@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-11-23"
-updated: "2026-11-23"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: product-feedback-triage
@@ -28,6 +28,7 @@ supersedes: []
 evidence:
   - "2026-11-23: 14 unit tests (tools/test_feedback_triage.py) with a fake runner cover discovery, the deployment guard, inbox privacy and suggestions, decision-file validation, dry run, confirmed apply through the history projection and stop-on-failure."
   - "2026-11-23: real read-only inbox against CommandGlows dev (gallant-yak-850, Doppler commandglows/dev) returned 0 new feedback, 0 pending requests and 8 roadmap items in the registry; an apply dry run planned a hidden item without writing."
+  - "2026-12-19: added RF-UPV-02 pending comment inbox (with fallback when older deployments lack triageListComments) and comment actions (approve-comment, reject-comment, delete-comment, team-comment)."
 next_review: "2027-01-23"
 next_step: none
 ---
@@ -82,8 +83,10 @@ python $t --project-root <repo> apply --decisions <file.json> --confirm
 ## Inbox
 
 Calls only `triageListFeedback` (`status: new`, per product key),
-`triageListRequests` (`moderation: pending`, filtered on the product keys) and the
-public `counts` query; `--verify-tallies` adds `verifyVoteTallies` without `fix`.
+`triageListRequests` (`moderation: pending`, filtered on the product keys),
+`triageListComments` (`moderation: pending`, falling back gracefully with a warning if
+an older deployment does not export it yet), and the public `counts` query;
+`--verify-tallies` adds `verifyVoteTallies` without `fix`.
 Account keys (`userId`, `authorId`), signed audio URLs and build hashes are dropped.
 
 Suggestions are lexical (accent-folded tokens, stop words removed, prefix match):
@@ -114,6 +117,10 @@ They are hints for the agent's proposal, never decisions.
 | `approve-request` (`requestId`, `itemId`, `note?`) | `moderateRequest` `approved` |
 | `merge-request` (`requestId`, `itemId` or `intoRequestId`, `note?`) | `moderateRequest` `merged` |
 | `reject-request` (`requestId`, `note?`) | `moderateRequest` `rejected` |
+| `approve-comment` (`commentId`) | `moderateComment` `approved` |
+| `reject-comment` (`commentId`) | `moderateComment` `rejected` |
+| `delete-comment` (`commentId`) | `removeComment` |
+| `team-comment` (`itemId`, `text` 1..2000 code points, `locale?`) | `postTeamComment` |
 | `merge-items` (`fromItemId`, `toItemId`) | `mergeItems` (vote transfer) |
 | `link-feedback` (`feedbackId`, `itemId?`, `requestId?`, `classification?`, `status?`, `note?`) | `triageFeedback` |
 | `mark-bug` (`feedbackId`, `itemId?`, `status?`, `note?`) | `triageFeedback` `classification: bug` |
