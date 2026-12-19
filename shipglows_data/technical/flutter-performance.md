@@ -17,6 +17,7 @@ linked_systems: [tools/measure_flutter_windows.ps1, tools/flutter_profile_probe.
 depends_on: []
 supersedes: []
 evidence: ["tools/flutter_profile_probe_test.dart", "tools/test_shipglows_flutter_audit.py"]
+next_review: "2027-01-19"
 next_step: none
 ---
 

@@ -64,6 +64,10 @@ Each lot must preserve these boundaries and may proceed independently after the 
 
 App-specific fixes, changing app targets/configuration, production or release measurements, universal performance guarantees, and cockpit UI integration without separate approval.
 
+## Capability Delta
+
+- Capability: none, because this spec adds Flutter performance guidance and measurement tooling without changing a requirement in a living capability spec.
+
 ## Integration contract
 
 The native probe reads only a running, managed development profile. It consumes VM events locally, emits a single sanitized sample and never persists endpoint addresses or raw traces. A Flutter rasterized frame and a product-ready marker are separate. A repeatable Windows resize exercises layout only. Record the scenario actually exercised. Missing product markers stay unknown. Compare repeated interactions on the same host, target, frequency and workload. Use separate launch identities to count distinct starts. Web needs a browser trace. Validation includes rejecting debug traces and mixed conditions and preserving evidence for unrelated apps.

@@ -2135,7 +2135,8 @@ def _add_shared_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--short-words", type=int, default=400, help="Short-article word-count threshold (default: 400).")
     parser.add_argument("--thin-topic", type=int, default=1, help="Thin-topic regular-article threshold (default: 1).")
     parser.add_argument("--long-without-h2", type=int, default=600, help="Word threshold for articles lacking H2 (default: 600).")
-    parser.add_argument("--no-save", action="store_true", help="Do not persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--save", action="store_true", help="Persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--no-save", action="store_true", help=argparse.SUPPRESS)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2224,7 +2225,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 long_without_h2=args.long_without_h2,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 upsert_site_snapshot(result)
             rendered = (
                 _render_site_markdown(result)
@@ -2243,7 +2244,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 long_without_h2=args.long_without_h2,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 save_portfolio_snapshot(result)
             rendered = (
                 _render_portfolio_markdown(result)

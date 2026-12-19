@@ -1342,7 +1342,8 @@ def _add_shared_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--use-env-config", action="store_true", help="Cross-check non-secret metadata from EMAIL_CONTROL_CONFIG in environment.")
     parser.add_argument("--central-origin", default=DEFAULT_CENTRAL_EMAIL_ORIGIN, help="Central email API origin (default: https://www.commandglows.com).")
     parser.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format (default: json).")
-    parser.add_argument("--no-save", action="store_true", help="Do not persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--save", action="store_true", help="Persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--no-save", action="store_true", help=argparse.SUPPRESS)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1419,7 +1420,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 central_origin=origin,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 upsert_site_snapshot(result)
             rendered = (
                 _render_site_markdown(result)
@@ -1436,7 +1437,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 central_origin=origin,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 save_portfolio_snapshot(result)
             rendered = (
                 _render_portfolio_markdown(result)

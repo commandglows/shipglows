@@ -773,6 +773,25 @@ class PrePushGateTests(unittest.TestCase):
         )
         self.assertEqual(rc_ok, 0, errs_ok)
 
+        # An archive fetches issues without submitting a form or loading Turnstile.
+        page = site / "src" / "pages" / "index.astro"
+        page.write_text("<NewsletterArchive />", encoding="utf-8")
+        vercel = site / "vercel.json"
+        config = json.loads(vercel.read_text(encoding="utf-8"))
+        config["headers"][0]["headers"][1]["value"] = (
+            "default-src 'self'; connect-src https://www.commandglows.com; form-action 'none'"
+        )
+        vercel.write_text(json.dumps(config), encoding="utf-8")
+        changed = ["site/vercel.json"]
+        runner = lambda cmd, cwd: (0, "", "")
+        rc, errors = gate.run_check(repo, explicit_changed_files=changed, runner=runner)
+        self.assertEqual(rc, 0, errors)
+
+        page.write_text("<NewsletterArchive /><NewsletterSignup />", encoding="utf-8")
+        rc, errors = gate.run_check(repo, explicit_changed_files=changed, runner=runner)
+        self.assertNotEqual(rc, 0)
+        self.assertTrue(any("script-src blocks" in error for error in errors), errors)
+
         # Non-newsletter site with strict CSP must NOT fail
         plain_site = self.root / "plain_site_repo"
         _init_git_repo(plain_site)

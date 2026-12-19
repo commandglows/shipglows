@@ -2161,19 +2161,19 @@ configure_command_wrappers() {
         ln -sf "$seo_audit_target" "$bin_dir/shipglows-seo-audit"
     fi
     if [ -f "$content_audit_target" ]; then
-        ln -sf "$content_audit_target" "$bin_dir/shipglows-content-audit"
+        write_shipglows_command_wrapper shipglows-content-audit "$content_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
     fi
     if [ -f "$analytics_audit_target" ]; then
-        ln -sf "$analytics_audit_target" "$bin_dir/shipglows-analytics-audit"
+        write_shipglows_command_wrapper shipglows-analytics-audit "$analytics_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
     fi
     if [ -f "$ui_audit_target" ]; then
-        ln -sf "$ui_audit_target" "$bin_dir/shipglows-ui-audit"
+        write_shipglows_command_wrapper shipglows-ui-audit "$ui_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
     fi
     if [ -f "$email_audit_target" ]; then
-        ln -sf "$email_audit_target" "$bin_dir/shipglows-email-audit"
+        write_shipglows_command_wrapper shipglows-email-audit "$email_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
     fi
     if [ -f "$product_audit_target" ]; then
-        ln -sf "$product_audit_target" "$bin_dir/shipglows-product-audit"
+        write_shipglows_command_wrapper shipglows-product-audit "$product_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
     fi
     if [ -f "$readwise_target" ]; then
         chmod +x "$readwise_target"

@@ -188,7 +188,7 @@ class ProductAuditTests(unittest.TestCase):
                 buf = StringIO()
                 with redirect_stdout(buf):
                     code = pa._legacy_main(
-                        ["portfolio", "--workspace", str(ws), "--format", "json"],
+                        ["portfolio", "--workspace", str(ws), "--format", "json", "--save"],
                         now=FIXED_NOW,
                     )
                 self.assertEqual(code, 0)

@@ -29,6 +29,7 @@ from tools import security_pattern_probe as sec_probe
 from tools.shipglows_astro_site_meta import (
     detect_astro_site_url,
     is_public_html_vercel_source,
+    strip_js_comments,
 )
 
 ENGINE_DIR_TO_REPO: dict[str, str] = {
@@ -524,8 +525,9 @@ def _check_astro_perf_seo_hygiene(
                     f"[pre-push-gate] warning: {changed} still references onthe.io in Vercel headers/CSP.",
                     file=sys.stderr,
                 )
-            if name == "vercel.json" and _site_uses_newsletter(directory):
-                for issue in _check_vercel_newsletter_csp(text, directory):
+            newsletter_scope = _newsletter_csp_scope(directory) if name == "vercel.json" else None
+            if newsletter_scope:
+                for issue in _check_vercel_newsletter_csp(text, directory, require_signup=newsletter_scope == "signup"):
                     errors.append(
                         f"{changed}: CSP blocks newsletter/Turnstile ({issue}); allow https://www.commandglows.com and https://challenges.cloudflare.com."
                     )
@@ -547,7 +549,9 @@ def _check_astro_perf_seo_hygiene(
     return errors
 
 
-def _site_uses_newsletter(directory: Path) -> bool:
+def _newsletter_csp_scope(directory: Path) -> str | None:
+    has_package = False
+    has_archive = False
     pkg_file = directory / "package.json"
     if pkg_file.is_file():
         try:
@@ -558,15 +562,14 @@ def _site_uses_newsletter(directory: Path) -> bool:
             **(pkg.get("dependencies") if isinstance(pkg.get("dependencies"), dict) else {}),
             **(pkg.get("devDependencies") if isinstance(pkg.get("devDependencies"), dict) else {}),
         }
-        if "@shipglows/astro-email" in deps:
-            return True
+        has_package = "@shipglows/astro-email" in deps
     src_dir = directory / "src"
     if not src_dir.is_dir():
-        return False
+        return "signup" if has_package else None
     for dirpath, dirnames, filenames in os.walk(src_dir):
         dirnames[:] = [d for d in dirnames if d not in {"node_modules", "content", "a-ranger"}]
         for fn in filenames:
-            if Path(fn).suffix.lower() not in {".astro", ".ts", ".js", ".mjs", ".html"}:
+            if Path(fn).suffix.lower() not in {".astro", ".ts", ".js", ".mjs", ".html", ".jsx", ".tsx", ".vue", ".svelte"}:
                 continue
             rel = (Path(dirpath) / fn).relative_to(directory).as_posix()
             if re.search(r"(?:^|/)(?:tests|__tests__)/|\.(?:test|spec)\.[a-z0-9]+$", rel, re.I):
@@ -575,9 +578,18 @@ def _site_uses_newsletter(directory: Path) -> bool:
                 raw = (Path(dirpath) / fn).read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            if "/api/v1/email/public/subscriptions" in raw:
-                return True
-    return False
+            source = strip_js_comments(raw)
+            if re.search(
+                r"NewsletterSignup|NewsletterSection|data-shipglows-subscribe"
+                r"|/api/v1/email/public/subscriptions|@shipglows/astro-email/subscribe",
+                source,
+            ):
+                return "signup"
+            has_archive |= bool(re.search(r"NewsletterArchive|data-shipglows-archive", source))
+    if has_archive:
+        return "archive"
+    # Preserve the signup checks when the dependency is present but its usage could not be resolved.
+    return "signup" if has_package else None
 
 
 def _csp_token_matches(token: str, host_pattern: str, allow_self: bool = False) -> bool:
@@ -666,7 +678,9 @@ def _check_vercel_analytics_csp(vercel_text: str) -> list[str]:
     return issues
 
 
-def _check_vercel_newsletter_csp(vercel_text: str, directory: Path | None = None) -> list[str]:
+def _check_vercel_newsletter_csp(
+    vercel_text: str, directory: Path | None = None, *, require_signup: bool = True
+) -> list[str]:
     try:
         data = json.loads(vercel_text)
     except json.JSONDecodeError:
@@ -700,6 +714,8 @@ def _check_vercel_newsletter_csp(vercel_text: str, directory: Path | None = None
                 if tokens:
                     directives[tokens[0].lower()] = tokens[1:]
             for name, chain, pattern, origin, allow_self in checks:
+                if not require_signup and name != "connect-src":
+                    continue
                 eff_key = next((k for k in chain if k in directives), None)
                 if eff_key is None:
                     continue

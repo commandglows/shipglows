@@ -436,17 +436,17 @@ class SnapshotAdoptionAndInsightTests(unittest.TestCase):
 
             env = {**os.environ, "SHIPGLOWS_CONTENT_AUDIT_HISTORY_PATH": str(snap)}
             with patch.dict(os.environ, env, clear=False):
-                # --no-save skips snapshot creation
+                # Read-only by default.
                 out_nosave = io.StringIO()
                 with redirect_stdout(out_nosave):
-                    rc = ca.main(["portfolio", "--workspace", str(ws), "--no-save"], now=FIXED_NOW)
+                    rc = ca.main(["portfolio", "--workspace", str(ws)], now=FIXED_NOW)
                 self.assertEqual(rc, 0)
                 self.assertFalse(snap.exists())
 
                 # portfolio saves atomically
                 out_save = io.StringIO()
                 with redirect_stdout(out_save):
-                    rc = ca.main(["portfolio", "--workspace", str(ws)], now=FIXED_NOW)
+                    rc = ca.main(["portfolio", "--workspace", str(ws), "--save"], now=FIXED_NOW)
                 self.assertEqual(rc, 0)
                 self.assertTrue(snap.exists())
                 saved = json.loads(snap.read_text(encoding="utf-8"))
@@ -485,7 +485,7 @@ class SnapshotAdoptionAndInsightTests(unittest.TestCase):
 
                 # Upsert bad-site into existing snapshot
                 with redirect_stdout(io.StringIO()):
-                    rc = ca.main(["site", str(bad)], now=later)
+                    rc = ca.main(["site", str(bad), "--save"], now=later)
                 self.assertEqual(rc, 0)
                 updated = json.loads(snap.read_text(encoding="utf-8"))
                 self.assertEqual(updated["audited_at"], "2026-12-18T13:30:00Z")
@@ -514,7 +514,7 @@ class SnapshotAdoptionAndInsightTests(unittest.TestCase):
             err_buf = io.StringIO()
             with patch.object(ca, "_atomic_write_json", side_effect=OSError("disk full")):
                 with redirect_stdout(out_buf), redirect_stderr(err_buf):
-                    rc = ca.main(["--envelope", "site", str(site)], now=FIXED_NOW)
+                    rc = ca.main(["--envelope", "site", str(site), "--save"], now=FIXED_NOW)
             self.assertEqual(rc, 0)
             env = json.loads(out_buf.getvalue())
             self.assertEqual(validate_envelope(env), [])

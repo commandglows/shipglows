@@ -57,6 +57,8 @@ When the operator asks for Google Search Console data, GSC metrics, Search Analy
 | Operator guide | `shipglows_data/technical/seo-aeo-audit-cli.md` |
 | Workflow | `skills/406-sg-seo/references/seo-audit-protocol.md` |
 
+For the five Astro audits below, results are read-only by default. Use `--save` on the CLI to persist a local snapshot (portfolio mode only for the UI audit).
+
 ## Deterministic Content-Tree Audit
 
 | Item | Value |

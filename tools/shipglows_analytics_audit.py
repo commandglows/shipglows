@@ -893,7 +893,8 @@ def _render_portfolio_markdown(report: dict[str, Any]) -> str:
 
 def _add_shared_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--format", choices=("json", "markdown"), default="json", help="Output format (default: json).")
-    parser.add_argument("--no-save", action="store_true", help="Do not persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--save", action="store_true", help="Persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--no-save", action="store_true", help=argparse.SUPPRESS)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -960,7 +961,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
     try:
         if args.subcommand == "site":
             result = audit_site(args.path, now=now)
-            if not args.no_save:
+            if args.save and not args.no_save:
                 upsert_site_snapshot(result)
             rendered = (
                 _render_site_markdown(result)
@@ -974,7 +975,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 max_sites=args.max_sites,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 save_portfolio_snapshot(result)
             rendered = (
                 _render_portfolio_markdown(result)

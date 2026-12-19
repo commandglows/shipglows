@@ -1530,7 +1530,8 @@ def _add_shared_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--stale-days", type=int, default=45, help="Staleness threshold in days (default: 45).")
     parser.add_argument("--very-stale-days", type=int, default=90, help="Very-stale threshold in days (default: 90).")
     parser.add_argument("--live", action="store_true", help="Probe deployed /updates.json, /roadmap.json, and gh releases read-only.")
-    parser.add_argument("--no-save", action="store_true", help="Do not persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--save", action="store_true", help="Persist the audit result into the local portfolio snapshot.")
+    parser.add_argument("--no-save", action="store_true", help=argparse.SUPPRESS)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1606,7 +1607,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 live=args.live,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 upsert_site_snapshot(result)
             rendered = (
                 _render_site_markdown(result)
@@ -1623,7 +1624,7 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 live=args.live,
                 now=now,
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 save_portfolio_snapshot(result)
             rendered = (
                 _render_portfolio_markdown(result)

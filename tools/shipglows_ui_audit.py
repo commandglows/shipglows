@@ -6,7 +6,7 @@
 
 Subcommands:
   site <path> [--url <url>] [--live | --no-live] [--format json|markdown] [--no-save]
-  portfolio [paths...] [--workspace <dir>] [--max-sites 30] [--live | --no-live] [--format json|markdown] [--no-save]
+  portfolio [paths...] [--workspace <dir>] [--max-sites 30] [--live | --no-live] [--format json|markdown] [--save]
   brand-sheet <path> [--out <file>]
 """
 
@@ -1251,7 +1251,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_port.add_argument("--max-sites", type=int, default=14)
     p_port.add_argument("--live", action=argparse.BooleanOptionalAction, default=False)
     p_port.add_argument("--format", choices=("json", "markdown"), default="json")
-    p_port.add_argument("--no-save", action="store_true")
+    p_port.add_argument("--save", action="store_true", help="Persist the portfolio snapshot.")
+    p_port.add_argument("--no-save", action="store_true", help=argparse.SUPPRESS)
 
     p_sheet = sub.add_parser("brand-sheet", help="Render a standalone printable HTML brand sheet.")
     p_sheet.add_argument("path")
@@ -1280,7 +1281,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_sites=args.max_sites,
                 live=bool(args.live),
             )
-            if not args.no_save:
+            if args.save and not args.no_save:
                 save_snapshot_atomic(payload, resolve_history_path())
             if args.format == "markdown":
                 print(_render_markdown_portfolio(payload))

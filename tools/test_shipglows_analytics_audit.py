@@ -233,11 +233,11 @@ class ShipGlowsAnalyticsAuditTests(unittest.TestCase):
         old_env = os.environ.get(audit.ANALYTICS_AUDIT_HISTORY_ENV)
         os.environ[audit.ANALYTICS_AUDIT_HISTORY_ENV] = str(snapshot_file)
         try:
-            rc_no_save = audit._legacy_main(["portfolio", "--workspace", str(ws), "--no-save"], now=FIXED_NOW)
+            rc_no_save = audit._legacy_main(["portfolio", "--workspace", str(ws)], now=FIXED_NOW)
             self.assertEqual(rc_no_save, 0)
             self.assertFalse(snapshot_file.exists())
 
-            rc_save = audit._legacy_main(["portfolio", "--workspace", str(ws)], now=FIXED_NOW)
+            rc_save = audit._legacy_main(["portfolio", "--workspace", str(ws), "--save"], now=FIXED_NOW)
             self.assertEqual(rc_save, 0)
             self.assertTrue(snapshot_file.is_file())
             saved = json.loads(snapshot_file.read_text(encoding="utf-8"))
