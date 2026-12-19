@@ -47,9 +47,12 @@ Future<void> main(List<String> args) async {
         final duration = Duration(seconds: options.seconds);
         final end = origin + duration.inMicroseconds;
         final subscription = vm.events.listen((event) {
+          final isolate = event['isolate'];
           if (event['extensionKind'] != 'Flutter.Frame' ||
-              event['isolate']?['id'] != isolateId)
+              isolate is! Map ||
+              isolate['id'] != isolateId) {
             return;
+          }
           final data = event['extensionData'];
           if (data is! Map<String, dynamic>) return;
           final ts = data['startTime'];
@@ -220,12 +223,10 @@ class _Frame {
   _Frame(this.build, this.raster, this.span);
   final int build, raster, span;
   static _Frame? from(Map<String, dynamic> d) {
-    int? val(String k) => (d[k] as num?)?.toInt();
-    final b = val('build'),
-        r = val('raster'),
-        s = val('elapsed') ?? ((b == null || r == null) ? null : b + r);
-    if (b == null || r == null || s == null || b < 0 || r < 0 || s < 0)
+    final b = d['build'], r = d['raster'], s = d['elapsed'];
+    if (b is! int || r is! int || s is! int || b < 0 || r < 0 || s < 0) {
       return null;
+    }
     return _Frame(b, r, s);
   }
 }
@@ -257,21 +258,30 @@ class _Vm {
   }
 
   void _receive(dynamic raw) {
+    if (raw is! String) return;
+    final Object? message;
     try {
-      final m = Map<String, dynamic>.from(jsonDecode(raw as String) as Map);
-      if (m['id'] is int && _pending.containsKey(m['id'])) {
-        final c = _pending.remove(m['id'])!;
-        if (m['error'] != null)
-          c.completeError(const _ProbeError('VM service request failed.'));
-        else
-          c.complete(
-            Map<String, dynamic>.from(m['result'] as Map? ?? const {}),
-          );
-      } else if (m['method'] == 'streamNotify') {
-        final p = m['params'] as Map<String, dynamic>;
-        if (p['streamId'] == 'Extension') _events.add(p['event']);
+      message = jsonDecode(raw);
+    } on FormatException {
+      return;
+    }
+    if (message is! Map<String, dynamic>) return;
+    final id = message['id'];
+    if (id is int) {
+      final pending = _pending.remove(id);
+      if (pending == null) return;
+      final result = message['result'];
+      if (message['error'] != null || result is! Map<String, dynamic>) {
+        pending.completeError(const _ProbeError('VM service request failed.'));
+      } else {
+        pending.complete(result);
       }
-    } catch (_) {}
+    } else if (message['method'] == 'streamNotify') {
+      final params = message['params'];
+      if (params is! Map || params['streamId'] != 'Extension') return;
+      final event = params['event'];
+      if (event is Map<String, dynamic>) _events.add(event);
+    }
   }
 }
 

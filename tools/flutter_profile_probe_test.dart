@@ -75,6 +75,8 @@ Future<void> main() async {
         (1, 2999999, 30000),
         (1, 3000000, 10000),
         (1, 3030000, 11000),
+        (1, 3050000, 12000),
+        (1, 3080000, 13000),
         (2, 3100000, 40000),
         (1, 4000000, 50000),
       ]) {
@@ -90,8 +92,8 @@ Future<void> main() async {
                 'extensionData': {
                   'startTime': time,
                   'build': build,
-                  'raster': 700,
-                  'elapsed': build + 900,
+                  'raster': time == 3050000 ? 'invalid' : 700,
+                  if (time != 3080000) 'elapsed': build + 900,
                 },
               },
             },
