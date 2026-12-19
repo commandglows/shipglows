@@ -70,7 +70,8 @@ async function collectModeMetrics(page, mode) {
         if (bg && bg.a > 0) {
           layers.push(bg);
           if (bg.a >= 0.99) break;
-        } else if (cs.backgroundImage && cs.backgroundImage !== "none") {
+        }
+        if (cs.backgroundImage && cs.backgroundImage !== "none") {
           if (/gradient\(/i.test(cs.backgroundImage)) {
             const stops = cs.backgroundImage.match(/rgba?\(\s*[0-9.]+[,\s]+[0-9.]+[,\s]+[0-9.]+(?:[,\s/]+[0-9.]+)?\s*\)/gi) || [];
             const stop = stops.map(parseRgba).find((c) => c && c.a > 0.2);
@@ -78,7 +79,9 @@ async function collectModeMetrics(page, mode) {
               layers.push(stop);
               if (stop.a >= 0.99) break;
             }
-          } else if (/url\(/i.test(cs.backgroundImage)) {
+          }
+          const urlMatches = cs.backgroundImage.match(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi) || [];
+          if (urlMatches.some((match) => !/^url\(\s*['"]?data:image\/svg\+xml/i.test(match))) {
             hasPhotoBg = true;
           }
         }

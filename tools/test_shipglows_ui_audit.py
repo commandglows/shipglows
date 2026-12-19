@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -201,6 +203,50 @@ class ShipglowsUiAuditTests(unittest.TestCase):
             self.assertIn("@media print", rendered)
             self.assertIn("brand&lt;demo&gt;", rendered)
             self.assertNotIn("brand<demo>", rendered)
+
+    def test_resolve_bg_info_handles_semitransparent_inline_svg_and_photo_urls(self) -> None:
+        js_path = Path(__file__).resolve().parent / "shipglows_ui_audit_playwright.js"
+        source = js_path.read_text(encoding="utf-8")
+        start = source.index("function resolveBgInfo(el)")
+        end = source.index("function resolveBg(el)")
+        fn_src = source[start:end]
+        self.assertNotIn("else if (cs.backgroundImage", fn_src)
+        self.assertIn("data:image\\/svg\\+xml", fn_src)
+
+        node = shutil.which("node")
+        if not node:
+            return
+        harness = f"""
+const assert = require('node:assert/strict');
+function parseRgba(s) {{
+  const m = /^rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([0-9.]+))?\\)$/.exec(s || '');
+  if (!m) return null;
+  return {{ r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] }};
+}}
+function composite(fg, bg) {{
+  const a = fg.a + bg.a * (1 - fg.a);
+  return {{
+    r: Math.round((fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a),
+    g: Math.round((fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a),
+    b: Math.round((fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a),
+    a,
+  }};
+}}
+let styles = new Map();
+function getComputedStyle(el) {{ return styles.get(el); }}
+{fn_src}
+const svgEl = {{ nodeType: 1, parentElement: null }};
+styles.set(svgEl, {{ backgroundColor: 'rgba(15, 23, 42, 0.5)', backgroundImage: 'url("data:image/svg+xml,<svg></svg>")' }});
+assert.equal(resolveBgInfo(svgEl).hasPhotoBg, false);
+
+const photoEl = {{ nodeType: 1, parentElement: null }};
+styles.set(photoEl, {{ backgroundColor: 'rgba(15, 23, 42, 0.5)', backgroundImage: 'url("/images/hero.webp")' }});
+assert.equal(resolveBgInfo(photoEl).hasPhotoBg, true);
+console.log('OK');
+"""
+        proc = subprocess.run([node, "-e", harness], capture_output=True, text=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "OK")
 
 
 if __name__ == "__main__":
