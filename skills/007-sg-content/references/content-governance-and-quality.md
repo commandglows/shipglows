@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 007-sg-content
 scope: content-governance-and-quality
@@ -33,6 +33,53 @@ For public content, inspect the project content map and declared surface, page i
 Align title, slug, H1, intro, H2/H3, CTA, and internal links around one honest promise. Improve the real reader job, funnel role, adjacency, and discoverability without outgrowing product truth. Strong unused title variants may become truthful subheads. ShipGlows-led workflows should not be reframed as operator homework; distinguish what the requester supplied from what the skills transform.
 
 Resolve routine structure, cross-links, wording, and promise mismatch autonomously, applying `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to eliminate generic AI hype across FR/EN public prose. Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
+
+## YouTube Opportunities During Editorial Audits
+
+For each audited public article, run this pass alongside the editorial review.
+Group translations by article and choose the audience's language. Keep the
+article and the ordinary audit findings intact. A missing signal only limits
+the video recommendation.
+
+1. Identify a visible task, before/after or comparison the viewer can reproduce.
+   Name the shot that proves the result. Skip talking-head summaries without a demo.
+2. Use the verified property's read-only GSC performance data for the latest
+   28 complete days. Compare page impressions within the same brand, country
+   and language. Use the project's high-demand threshold or, by default,
+   positive impressions in the upper quartile of at least four comparable
+   articles. Record the cutoff and period. Never rank a partial sample or
+   infer demand from a CTR decline alone.
+3. For each qualifying page, inspect actual Google results for its leading
+   relevant query in the target market. Record date, query, device, country
+   and a visible video result URL. A YouTube search alone cannot confirm
+   Google placement. Check the brand's channel, embeds and content inventory
+   for an equivalent demonstration. Treat inaccessible results as unknown.
+4. Via ContentGlows MCP, resolve one active project with `list_projects`.
+   Inspect `list_ideas(project_id, limit=200)` and
+   `list_contents(project_id, limit=200)` across statuses. Read `items`,
+   inspect close matches via `get_idea` or `get_content`. Match canonical URLs
+   without tracking parameters, locale peers, and the same task and outcome
+   even under different titles. Skip existing videos, drafts, proposed or
+   dismissed equivalents. If ideas exceed returned rows or contents fill
+   the limit (their total may count only returned rows), narrow by status
+   covering all states or flag incomplete coverage. Never assume an empty
+   inventory on error.
+5. For each proven, unique opportunity, automatically save one unpublished
+   idea via MCP during the editorial audit. Explicit read-only or preview
+   requests, uncertain matches, missing evidence, unavailable MCP or an
+   unauthorized destination yield a recommendation only. Serialize writes,
+   recheck duplicates immediately before each and include this run's matches.
+   Use `create_idea(project_id, title, notes, tags=["youtube", "editorial-audit"],
+   sources=[{"kind":"link","url":canonical_url,"title":article_title}])`.
+   Write in the target language. Give a specific video title, angle, three
+   shots (problem, action, visible proof), article URL and dated evidence
+   in notes. Never publish or start production.
+6. Verify the returned ID, project, `raw_data.notes` and linked source
+   (`raw_data.attachments`, `raw_data.url`) via `get_idea`. On an
+   ambiguous response, reconcile by ID or fresh inventory before any retry.
+   If only the source failed, use `attach_source_to_idea` on the existing ID
+   after confirming the link is missing. Report verified ideas, skipped
+   duplicates and unresolved gaps separately. Never recreate a partial save.
 
 ## Mandatory Article Locale Parity
 
