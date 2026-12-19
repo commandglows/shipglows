@@ -5,7 +5,7 @@ artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-12-19"
 updated: "2026-12-19"
-status: ready
+status: reviewed
 source_skill: 100-sg-spec
 scope: flutter-performance-baseline
 user_story: "ShipGlows helps teams prevent, measure, and compare Flutter performance across real apps."
@@ -21,7 +21,9 @@ depends_on: []
 supersedes: []
 evidence:
   - "Operator-approved Core foundation: establish shared practices and validate on two local apps before broader implementation."
-next_step: "Execute the independent implementation lots and seek separate approval before cockpit UI integration."
+  - "Diane separately approved integrating and testing the local Flutter radar in shipglows_app."
+  - "shipglows_data/workflow/evidence/flutter-performance/2026-12-19/"
+next_step: "Profile useful content and a representative product interaction before choosing app-specific optimizations."
 ---
 
 # Flutter Performance Baseline
@@ -68,6 +70,10 @@ The native probe reads only a running, managed development profile. It consumes 
 
 Core owns the probe, local snapshot, skill routes and usage docs. The distribution uses the linked runtime. No installation or release is required. Each lot has a dedicated test file. Integration owns the docs map, final protocol and two pilot reports.
 
-## Open Questions
+## Pilot results on 2026-12-19
 
-None for the bounded foundation. The exact two apps and their available managed targets are selected from local project evidence during readiness; any unavailable target or materially non-comparable setup is reported for owner decision.
+Diane separately approved the local radar in shipglows_app. The Flutter tab reads the Core snapshot locally and provides manual refresh. No production service or remote endpoint is involved. The [capture procedure](../../technical/flutter-performance.md) describes the shared protocol.
+
+The [interaction samples](../evidence/flutter-performance/2026-12-19/resize/) cover three five-second window resizes per app on the same Windows desktop in profile mode at 100 Hz. The median share of frames with build or raster above 10 ms was 80% for DreamGlows (25 observed frames) and 100% for GoCharbon (34 observed frames). These small samples describe layout stress. They cannot establish display frame loss, business interaction latency, or a general speed ranking.
+
+The [startup samples](../evidence/flutter-performance/2026-12-19/startup/) supply one first-frame observation per app under different host loads. Neither app reported useful content. Both remain partial in the 12-app portfolio, with ten other apps unmeasured. No pilot source edits, mobile or Web results, or performance gains are claimed. Verify representative gestures with fixed data and three independent launches per app before interpreting startup or product readiness.

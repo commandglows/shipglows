@@ -33,6 +33,7 @@ If `$BLUEPRINT_PATH` is set or a `blueprint:` handoff is present, preserve that 
 - Load `$SHIPGLOWS_ROOT/skills/306-sg-scaffold/references/scaffold-discovery-playbook.md` after type and name are known and before generation.
 - Load `$SHIPGLOWS_ROOT/skills/306-sg-scaffold/references/scaffold-generation-playbook.md` only when discovery has produced a safe, coherent generation contract.
 - Load `$SHIPGLOWS_ROOT/skills/references/app-blueprints.md` only for `$BLUEPRINT_PATH` or a `blueprint:` handoff, then read the named blueprint.
+- For Flutter scaffolds, load `$SHIPGLOWS_ROOT/skills/references/flutter-engineering-playbook.md`; include a realistic business scenario in the generated contract from the start.
 - Load `$SHIPGLOWS_ROOT/skills/references/design-system-token-contract.md` before any page, component, layout, or artifact that introduces UI styling or visual decisions.
 - Load only the relevant Supabase auth, storage, or database reference when the detected project and scaffold actually touch that boundary.
 

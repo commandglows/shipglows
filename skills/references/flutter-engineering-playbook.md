@@ -66,6 +66,10 @@ Precedence, highest first:
 
 Where the pack and this playbook differ, see "Pack Deviations" at the end.
 
+## Performance Prevention Baseline
+
+For every new Flutter product or feature, name a realistic business scenario at creation (for example: open the first useful content, browse a growing collection, search/filter, and open a detail). Keep optional work off the first useful-content path, build growing lists lazily, decode/cache images for their rendered size where applicable, and keep rebuild scope and synchronous frame work bounded. Choose targets from the product footprint; Web and native are separate performance targets. Offload CPU work only when its measured cost warrants it and the chosen API behaves as intended on that target. This is a prevention baseline, not a substitute for performance measurement or a blanket requirement to add optimization code. See `skills/010-sg-technical/references/performance-audit-playbook.md` for audit and proof.
+
 ## 0. Operator Gates (All Areas)
 
 - **FE-OPS-1** Run apps only through the managed dev server: `s start -ProjectPath <p> -FlutterDevice windows|android|chrome|web-server`, `s reload -ProjectPath <p>` for hot reload (`-Full` for a hot restart when routes or initializers change), `s stop -ProjectPath <p>`. Never a hand-run `flutter run` or `npm run dev`.

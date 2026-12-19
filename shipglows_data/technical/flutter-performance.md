@@ -1,0 +1,54 @@
+---
+artifact: technical_module_context
+metadata_schema_version: "1.0"
+artifact_version: "1.0.0"
+project: ShipGlows
+created: "2026-12-19"
+updated: "2026-12-19"
+status: active
+source_skill: 900-shipglows-core
+scope: flutter-performance
+owner: Diane
+confidence: high
+risk_level: medium
+security_impact: yes
+docs_impact: yes
+linked_systems: [tools/measure_flutter_windows.ps1, tools/flutter_profile_probe.dart, tools/shipglows_flutter_audit.py]
+depends_on: []
+supersedes: []
+evidence: ["tools/flutter_profile_probe_test.dart", "tools/test_shipglows_flutter_audit.py"]
+next_step: none
+---
+
+# Flutter performance across apps
+
+Use the [engineering baseline](../../skills/references/flutter-engineering-playbook.md#performance-prevention-baseline) at creation and the [performance audit](../../skills/010-sg-technical/references/performance-audit-playbook.md) for diagnosis. Pick a representative interaction, a fixed data set, one target and one display refresh rate. Keep a short scenario name with a version when the gesture or workload changes. Check whether a shared package owns the cause before duplicating a fix.
+
+## Managed Windows capture
+
+Run in PowerShell 7 from the linked ShipGlows checkout. Revision tracking uses the last commit touching the app or its repository’s sibling packages directory. Record any external path dependency changes separately. Choose a clean app revision and a descriptive, non-personal device label. Check the registry and the project's runtime declarations first. Reuse an existing development profile or start one for an idle app. A profile starts from compiled sources. Rebuild the managed session after changing the revision. Keep active debug sessions available to their owners.
+
+```powershell
+$app = 'C:\Users\Diane\ShipGlows\dreamglows\app'
+s start -ProjectPath $app -FlutterDevice windows -FlutterMode profile
+$batch = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+1..3 | ForEach-Object {
+    ./tools/measure_flutter_windows.ps1 -ProjectPath $app -Device desktop-a -Hz 100 -Samples $batch
+}
+python tools/shipglows_flutter_audit.py portfolio .. --samples $batch
+s stop -ProjectPath $app -FlutterDevice windows
+```
+
+Use the **actual** refresh rate of the window's display. Stop only sessions started for the capture. The default `window-resize` scenario exercises a restored desktop window for five seconds at 1200–1440 by 800, then restores its dimensions. It measures layout and rendering under resize. To measure a product interaction, pass e.g. `-Scenario scroll-library-v1 -Seconds 10` and replay that exact gesture at the capture signal. Run one app at a time after builds finish. Collect fresh batches per comparison. Use three independent launches to establish startup, with the same cache and sign-in conditions. Repeat gestures within a launch count only for interaction statistics.
+
+The script pipes managed status directly to the SDK-only local probe. Keep endpoint URLs and raw VM traces private. Only the sanitized JSON samples are needed for aggregation. Archive approved summaries, clean temporary batches and remove newly generated raw build outputs after verification.
+
+## Interpretation
+
+- One sample records Flutter.Frame events for the main isolate whose build begins inside the VM interval. A frame exceeds the budget when build or raster individually takes longer than 1000 / Hz milliseconds. This measures rendering work. Displayed frame drops and click-to-response latency require separate evidence.
+- Build, raster and total span use the nearest-rank 95th percentile in milliseconds. The portfolio takes the median of each run's result. Match scenario, device, refresh rate, duration and platform. Compare separate revisions using separate snapshots.
+- Startup starts at Flutter's `Framework initialization` trace event. `Rasterized first useful frame` means the first Flutter frame, which can still be a loading screen. For real useful content, emit `Timeline.instantSync('ShipGlows.FirstUsefulContent')` once after the first frame with the app's ready data and usable primary action. Keep this marker free of payloads. Missing or evicted trace markers remain unknown.
+- The portfolio command accepts the directory containing the app repositories. Supply one JSON sample per file. Use `--startup-samples <directory>` for captures made immediately after launch. Only their startup markers contribute, once per launch, so warm-up frames never enter interaction percentiles. Use `--no-save` for preview or `--snapshot <file>` for isolated comparisons. A complete inventory replaces the previous app list. A scan rooted at one Git repository or its app directory retains the other projects. A rescan preserves prior measurements for the same apps and marks changed revisions or results older than 30 days stale. Fewer than three independent startup pairs gives partial coverage. Coverage describes evidence, never a speed rating.
+- The local Flutter tab reads `ShipGlows/AuditHistory/flutter-audit.v1.json` under Windows local app data or `shipglows/audit-history/flutter-audit.v1.json` under XDG state. Refresh after collection. A scan alone collects no timings.
+
+For mobile use a managed profile on a representative physical device and [Flutter DevTools](https://docs.flutter.dev/tools/devtools/performance). For Web use [Chrome DevTools performance traces](https://docs.flutter.dev/perf/web-performance). The Windows collector covers neither target. Keep their results separate.

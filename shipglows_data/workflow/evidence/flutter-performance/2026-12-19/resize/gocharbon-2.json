@@ -1,0 +1,20 @@
+{
+  "schema": "shipglows.flutter.sample.v1",
+  "mode": "profile",
+  "platform": "windows",
+  "device": "windows-desktop-a",
+  "scenario": "window-resize",
+  "hz": 100,
+  "measured_at": "2026-12-19T12:27:21.868855Z",
+  "launch_id": "1797682248475676",
+  "first_frame_ms": null,
+  "first_useful_ms": null,
+  "frames": 16,
+  "slow_frames": 16,
+  "build_p95_ms": 23.214,
+  "raster_p95_ms": 1509.838,
+  "span_p95_ms": 1532.214,
+  "duration_ms": 5000,
+  "project": "gocharbon",
+  "revision": "d019dec04b3d25d343d3d8ae55230c78f5ca8f3e"
+}

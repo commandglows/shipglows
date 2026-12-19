@@ -36,6 +36,10 @@ sources:
 
 # Flutter CRUD Content App
 
+## Performance prevention baseline
+
+Apply the shared [Flutter engineering performance baseline](../../references/flutter-engineering-playbook.md#performance-prevention-baseline) from the first scaffold. Before generating screens, define one realistic business scenario (for example, open useful content, browse a growing collection, search or filter, and open an item) and identify which product targets must support it. Keep first useful content independent of optional initialization; use lazy collections and appropriately sized image decoding where the scenario needs them. Treat Web and native as separate targets. Use the audit playbook for measured performance work; optional external Flutter guides may inform details when available but their absence does not block the scaffold.
+
 ## App Anatomy
 
 Application mobile/web de gestion de contenu avec :

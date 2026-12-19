@@ -1,0 +1,20 @@
+{
+  "schema": "shipglows.flutter.sample.v1",
+  "mode": "profile",
+  "platform": "windows",
+  "device": "windows-desktop-a",
+  "scenario": "window-resize",
+  "hz": 100,
+  "measured_at": "2026-12-19T12:33:43.898068Z",
+  "launch_id": "1797683528047523",
+  "first_frame_ms": 90.395,
+  "first_useful_ms": null,
+  "frames": 9,
+  "slow_frames": 7,
+  "build_p95_ms": 22.831,
+  "raster_p95_ms": 1511.063,
+  "span_p95_ms": 1526.077,
+  "duration_ms": 5000,
+  "project": "dreamglows",
+  "revision": "7f220c99d9071381e2c3814e6524d3cbb845d933"
+}

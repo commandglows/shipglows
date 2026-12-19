@@ -102,7 +102,7 @@ Keep the boundary explicit: stay in `010-sg-technical performance` when performa
 
 Label every claim as `static` (code reading), `dev-session` (diagnostic only), `profile` (Flutter managed profile session), `hosted` (Vercel preview/production), or `production`. Never present a static guess as a measured bottleneck; never optimize without a before/after measurement at the same evidence level.
 
-- **Flutter**: measurements come from the managed profile session: `s start -ProjectPath <p> -FlutterDevice <device> -FlutterMode profile` (the registry records `flutterMode: profile`; `s reload` is refused because Flutter supports neither hot reload nor hot restart in profile, `s restart … -FlutterMode profile` rebuilds; `s stop` is unchanged). Profile compiles like release (AOT, no asserts) while keeping the VM service and DevTools attached, so jank, raster, memory and timeline figures are representative. Take the DevTools and VM service URIs from `s status -ProjectPath <p>` (`VM service` / `DevTools` lines; `vmServiceUri`, `devToolsUri`, `dtdUri` with `-Json`), never from the launch logs, and keep them out of reports since they embed the VM service auth code. Debug-mode figures are never performance evidence, release has no attached tooling, and a hand-run `flutter run --profile` or `flutter drive --profile` outside the managed surface is not an accepted measurement path. Prefer a floor device (low-end Android via the provisioned emulator only for relative comparisons; a physical device for absolute frame budgets). Budget: ≤16 ms per frame at 60 Hz, ≤8 ms at 120 Hz, on BOTH the UI and the raster thread. "Track widget rebuilds" runs in debug and is a diagnostic for rebuild counts, not timing evidence.
+- **Flutter**: measurements come from the managed profile session: `s start -ProjectPath <p> -FlutterDevice <device> -FlutterMode profile` (the registry records `flutterMode: profile`; `s reload` is refused because Flutter supports neither hot reload nor hot restart in profile, `s restart … -FlutterMode profile` rebuilds; `s stop` is unchanged). Native profile builds retain VM service diagnostics. Flutter Web uses the browser performance trace. Take the DevTools and VM service URIs from `s status -ProjectPath <p>` (`VM service` / `DevTools` lines; `vmServiceUri`, `devToolsUri`, `dtdUri` with `-Json`), never from the launch logs, and keep them out of reports since they embed the VM service auth code. Debug-mode figures are never performance evidence, release has no attached tooling, and a hand-run `flutter run --profile` or `flutter drive --profile` outside the managed surface is not an accepted measurement path. Prefer a floor device (low-end Android via the provisioned emulator only for relative comparisons; a physical device for absolute frame budgets). Compare each UI and raster duration with 1000 / display Hz milliseconds (about 16.67 at 60 Hz and 8.33 at 120 Hz). Track total span separately for latency. "Track widget rebuilds" runs in debug and is a diagnostic for rebuild counts, not timing evidence.
 - **Flutter Web download size, Astro production output, Tauri release startup/binary size**: each requires a build. Builds run only on explicit operator request; otherwise report these items as `static` readiness with the exact command the operator can approve. Hosted Vercel previews are the preferred real-measurement surface for Flutter Web and Astro (Lighthouse/PageSpeed or Vercel Speed Insights on the hosted URL).
 - **Astro dev server** serves unbundled Vite modules: never use it for CWV, weight or TTFB figures. Use `shipglows-seo-audit perf <url> --runs 3` (or `portfolio <urls...>`) against the built local preview (`--allow-local`) or hosted URL for free local Chromium mobile-throttled CWV and transfer byte medians.
 - **Tauri dev session** runs a debug Rust host and the Vite dev server: valid for IPC call counts and interaction diagnostics, never for startup time, CPU cost of Rust code or binary size.
@@ -174,8 +174,8 @@ Score each applicable category **A/B/C/D**.
 - **Lists & layout**: `ListView.builder`/`GridView.builder`/slivers for variable content; no `shrinkWrap: true` list inside another scrollable; no `IntrinsicHeight`/`IntrinsicWidth` per row; `itemExtent`/`prototypeItem` when rows are uniform.
 - **Paint & raster**: no `Opacity`, `ClipPath`, `ShaderMask`, `BackdropFilter` or other `saveLayer` source in scrolling or animated paths; `RepaintBoundary` only around independently repainting subtrees; `CustomPainter` allocates nothing in `paint()` and `shouldRepaint` is one value compare.
 - **Animation**: `AnimatedBuilder`/`ValueListenableBuilder` pass the static subtree through `child:`; no ticker-driven `setState` rebuilding a screen.
-- **Images**: `cacheWidth`/`cacheHeight` or `ResizeImage` matching the display slot; above-the-fold images precached.
-- **Isolates & async**: large parsing or CPU work through `compute`/`Isolate.run`; input-driven work debounced.
+- **Images**: check delivery and decode size against physical display dimensions. Prefer suitably sized sources on Web. Precache only where it improves the measured path.
+- **Isolates & async**: identify measured CPU-bound work before considering `compute`, `Isolate.run`, chunking, or another target-appropriate approach. `compute` uses the current thread on Web, so it does not offload CPU work there; do not require isolates for work that is not a measured bottleneck. Debounce input-driven work where it prevents redundant work.
 - **Memory & cleanup**: every controller, subscription, timer, focus node and recognizer disposed (`dispose` / `ref.onDispose`); screen-scoped providers `autoDispose`.
 
 #### `.astro`
@@ -230,7 +230,7 @@ Then proceed to **GLOBAL MODE** with the selected projects.
 
 ### PHASE 1: FLUTTER APPLICATION
 
-When a Flutter task needs the deeper rule set, load the matching installed Flutter skill if the current agent exposes it (`flutter-performance`, `widget-composition`, `state-management-riverpod`, `app-startup-and-bootstrap`, `custom-canvas-and-gestures`, `async-safety`). Those skills never override the ShipGlows measurement path above: their `flutter run --profile` instruction is replaced by the managed profile session.
+For Flutter audits, load `$SHIPGLOWS_ROOT/skills/references/flutter-engineering-playbook.md` for the shared prevention baseline. Use `$SHIPGLOWS_ROOT/shipglows_data/technical/flutter-performance.md` for the managed Windows probe and target-specific procedure when available; missing optional guidance does not block a bounded audit. Matching installed Flutter skills (`flutter-performance`, `widget-composition`, `state-management-riverpod`, `app-startup-and-bootstrap`, `custom-canvas-and-gestures`, `async-safety`) are optional supplements when exposed; their absence does not block an audit. They never override the managed measurement path above. If evidence points to a cause shared across products, inspect and prefer a justified fix in `app-engine`, then verify every affected target.
 
 #### 1.1 Rebuild scope (UI thread / build)
 - [ ] `prefer_const_constructors` and `prefer_const_literals_to_create_immutables` enabled in `analysis_options.yaml`; `const` used wherever legal
@@ -257,9 +257,9 @@ When a Flutter task needs the deeper rule set, load the matching installed Flutt
 - [ ] Raster cost verified in the profile session on the target renderer (Impeller on mobile; note shader-compilation jank on first run of an effect)
 
 #### 1.4 Images, fonts and assets
-- [ ] Decoded size matches the display slot (`cacheWidth`/`cacheHeight`/`ResizeImage`); no full-resolution decode into thumbnails
+- [ ] For raster images where decode cost or memory matters, decoded dimensions are appropriate to the rendered slot (`cacheWidth`/`cacheHeight`/`ResizeImage`); verify actual provider/renderer behavior and do not impose these knobs on vector or already-sized assets
 - [ ] Resolution-aware asset variants (`1.0x/2.0x/3.0x`) for raster assets; vector assets used where cheaper
-- [ ] Above-the-fold images precached; network images cached with a bounded cache
+- [ ] Precache work justified by measurement and image caches bounded
 - [ ] `ImageCache` limits reviewed for image-heavy screens
 - [ ] Bundled fonts limited to used families/weights; no runtime font download on startup without fallback
 
@@ -271,7 +271,7 @@ When a Flutter task needs the deeper rule set, load the matching installed Flutt
 - [ ] Startup measured in the profile session (time to first frame and to first useful content), cold and warm
 
 #### 1.6 Isolates, async and I/O
-- [ ] Large JSON parsing, crypto, image processing and heavy loops run through `compute`/`Isolate.run`
+- [ ] Profile evidence identifies CPU-bound parsing, crypto, image processing, or loops that block useful work; choose a target-appropriate offload or chunking strategy. On Web, `compute` runs on the current thread; use browser profiling (including Chrome DevTools where appropriate) and do not infer native isolate behavior.
 - [ ] No synchronous file/`SharedPreferences` reads in hot paths; batched writes
 - [ ] Search/input-driven work debounced; network calls cancellable or ignored after dispose
 - [ ] Independent network requests run in parallel (`Future.wait`), never as accidental waterfalls
@@ -283,6 +283,8 @@ When a Flutter task needs the deeper rule set, load the matching installed Flutt
 - [ ] App lifecycle pauses timers, polling and animations in background
 
 #### 1.8 Flutter Web specifics
+
+Use Chrome DevTools or another browser-appropriate profiler for Web evidence. Native Flutter VM timeline helpers such as `traceAction` are not a Web profiling mechanism; select tooling supported by the actual target and label evidence accordingly.
 - [ ] Renderer choice explicit and justified (CanvasKit vs `skwasm`/WebAssembly build); fallback understood for browsers without WasmGC
 - [ ] Initial download weight known (`main.dart.js`/`.wasm`, CanvasKit, fonts, assets) — measured on a hosted preview or a build the operator approved
 - [ ] `web/index.html` shows a lightweight loading state before the engine boots; no blank page during engine download
