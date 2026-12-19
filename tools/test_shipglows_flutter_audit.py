@@ -94,7 +94,10 @@ class FlutterAuditTests(unittest.TestCase):
             audit.persist({"schema": audit.AUDIT_SCHEMA, "apps": [prior]}, path)
             audit.persist({"schema": audit.AUDIT_SCHEMA, "apps": [{"project": "current"}]},
                           path, partial_scan=True)
-            self.assertIn(prior, json.loads(path.read_text())["apps"])
+            saved = next(x for x in json.loads(path.read_text())["apps"] if x["project"] == "other")
+            self.assertEqual({k: saved[k] for k in prior}, prior)
+            self.assertIn("history", saved)
+            self.assertIsNone(saved["regression"])
 
     def test_inventory_removes_missing_apps_and_rejects_corrupt_history(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -110,6 +113,33 @@ class FlutterAuditTests(unittest.TestCase):
             path.write_text("{broken", encoding="utf-8")
             with self.assertRaises(audit.AuditError):
                 audit.persist({"schema": audit.AUDIT_SCHEMA, "apps": []}, path)
+
+    def test_persist_keeps_bounded_deduplicated_history_and_detects_priority_regression(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "history.json"
+            baseline = {"revision": "abcdef0", "measured_at": "2026-12-18T10:00:00Z", "runs": 3,
+                        "startup_pairs": 3, "platform": "windows", "device": "desktop", "scenario": "resize",
+                        "duration_ms": 5000, "hz": 60, "slow_percent": 1, "build_p95_ms": 10,
+                        "raster_p95_ms": 20, "first_useful_ms": 400}
+            current = {**baseline, "revision": "abcdef1", "measured_at": "2026-12-19T10:00:00Z",
+                       "slow_percent": 7, "build_p95_ms": 30}
+            audit.persist({"schema": audit.AUDIT_SCHEMA, "apps": [{"project": "app", "measurement": baseline, "status": "measured"}]}, path)
+            audit.persist({"schema": audit.AUDIT_SCHEMA, "apps": [{"project": "app", "measurement": current, "status": "measured"}]}, path)
+            saved = json.loads(path.read_text(encoding="utf-8"))["apps"][0]
+            self.assertEqual(saved["history"], [baseline])
+            self.assertEqual(saved["regression"], {"metric": "slow_percent", "previous": 1, "current": 7,
+                                                     "baseline_revision": "abcdef0"})
+
+    def test_regression_requires_comparable_context_and_minimum_runs(self):
+        baseline = {"revision": "abcdef0", "measured_at": "2026-12-18T10:00:00Z", "runs": 3,
+                    "startup_pairs": 3, "platform": "windows", "device": "desktop", "scenario": "resize",
+                    "duration_ms": 5000, "hz": 60, "slow_percent": 1, "build_p95_ms": 10,
+                    "raster_p95_ms": 20, "first_useful_ms": 400}
+        for changes in ({"device": "other"}, {"runs": 2}, {"duration_ms": 1000}):
+            current = {**baseline, "revision": "abcdef1", "slow_percent": 10, **changes}
+            self.assertIsNone(audit._regression(current, [baseline], "measured"))
+        self.assertIsNone(audit._regression({**baseline, "revision": "abcdef1", "slow_percent": 10},
+                                            [baseline], "stale"))
 
 
 if __name__ == "__main__":

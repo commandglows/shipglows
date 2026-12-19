@@ -230,6 +230,8 @@ Then proceed to **GLOBAL MODE** with the selected projects.
 
 ### PHASE 1: FLUTTER APPLICATION
 
+On a Windows Flutter performance audit, refresh the local Flutter radar with `python tools/flutter_perf_loop.py scan` from linked Core when available. Check the revision, scenario and regression history before repeating a capture. Use the automatic follow-up procedure in the performance guide for opted-in projects.
+
 For Flutter audits, load `$SHIPGLOWS_ROOT/skills/references/flutter-engineering-playbook.md` for the shared prevention baseline. Use `$SHIPGLOWS_ROOT/shipglows_data/technical/flutter-performance.md` for the managed Windows probe and target-specific procedure when available; missing optional guidance does not block a bounded audit. Matching installed Flutter skills (`flutter-performance`, `widget-composition`, `state-management-riverpod`, `app-startup-and-bootstrap`, `custom-canvas-and-gestures`, `async-safety`) are optional supplements when exposed; their absence does not block an audit. They never override the managed measurement path above. If evidence points to a cause shared across products, inspect and prefer a justified fix in `app-engine`, then verify every affected target.
 
 #### 1.1 Rebuild scope (UI thread / build)

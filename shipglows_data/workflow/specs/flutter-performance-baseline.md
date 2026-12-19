@@ -72,7 +72,7 @@ Core owns the probe, local snapshot, skill routes and usage docs. The distributi
 
 ## Pilot results on 2026-12-19
 
-Diane separately approved the local radar in shipglows_app. The Flutter tab reads the Core snapshot locally and provides manual refresh. No production service or remote endpoint is involved. The [capture procedure](../../technical/flutter-performance.md) describes the shared protocol.
+Diane separately approved the local radar in shipglows_app. The approved follow-up adds opt-in Windows Profile capture, recurring inventory scans, local history and comparable regression alerts to the Flutter tab. The two pilots are DreamGlows and GoCharbon. New timings require a fresh managed launch. No production service or remote endpoint is involved. The [capture procedure](../../technical/flutter-performance.md) describes the shared protocol.
 
 The [interaction samples](../evidence/flutter-performance/2026-12-19/resize/) cover three five-second window resizes per app on the same Windows desktop in profile mode at 100 Hz. The median share of frames with build or raster above 10 ms was 80% for DreamGlows (25 observed frames) and 100% for GoCharbon (34 observed frames). These small samples describe layout stress. They cannot establish display frame loss, business interaction latency, or a general speed ranking.
 

@@ -256,33 +256,106 @@ def atomic_write(path: Path, payload: dict[str, Any]) -> None:
             os.unlink(temp_name)
 
 
+HISTORY_LIMIT = 12
+REGRESSION_METRICS = ("slow_percent", "build_p95_ms", "raster_p95_ms", "first_useful_ms")
+
+
+def _measurement_key(value: Any) -> tuple[Any, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    return value.get("revision"), value.get("measured_at")
+
+
+def _valid_measurement(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and isinstance(value.get("revision"), str)
+        and isinstance(value.get("measured_at"), str)
+        and all(value.get(k) for k in ("platform", "device", "scenario", "duration_ms", "hz"))
+        and isinstance(value.get("runs"), int) and not isinstance(value.get("runs"), bool)
+        and value["runs"] >= 3
+    )
+
+
+def _regression(current: Any, history: list[Any], status: str) -> dict[str, Any] | None:
+    if status not in {"measured", "partial"} or not _valid_measurement(current):
+        return None
+    baseline = next((item for item in history if _valid_measurement(item)
+                     and item["revision"] != current["revision"]
+                     and all(item.get(k) == current.get(k) for k in
+                             ("platform", "device", "scenario", "duration_ms", "hz"))), None)
+    if baseline is None:
+        return None
+    for metric in REGRESSION_METRICS:
+        previous, now = baseline.get(metric), current.get(metric)
+        if (isinstance(previous, bool) or not isinstance(previous, (int, float))
+                or isinstance(now, bool) or not isinstance(now, (int, float))):
+            continue
+        if metric == "slow_percent":
+            regressed = now - previous >= 5
+        elif metric in ("build_p95_ms", "raster_p95_ms"):
+            regressed = previous > 0 and now >= previous * 1.2 and now - previous >= 2
+        else:
+            regressed = (current.get("startup_pairs", 0) >= 3 and baseline.get("startup_pairs", 0) >= 3
+                         and previous > 0 and now >= previous * 1.2 and now - previous >= 100)
+        if regressed:
+            return {"metric": metric, "previous": previous, "current": now,
+                    "baseline_revision": baseline["revision"]}
+    return None
+
+
+def _history_for(prior: dict[str, Any] | None, measurement: Any) -> list[Any]:
+    values = []
+    if prior and isinstance(prior.get("history"), list):
+        values.extend(x for x in prior["history"] if isinstance(x, dict))
+    if prior and isinstance(prior.get("measurement"), dict):
+        values.append(prior["measurement"])
+
+    unique = {}
+    for item in values:
+        key = _measurement_key(item)
+        if key is not None and key != _measurement_key(measurement) and all(isinstance(v, str) for v in key):
+            unique[key] = item
+    return sorted(unique.values(), key=lambda x: x.get("measured_at", ""), reverse=True)[:HISTORY_LIMIT]
+
+
 def persist(snapshot: dict[str, Any], path: Path, *, partial_scan: bool = False) -> None:
     # Reuse prior measurements only for apps still present in the portfolio.
     if path.exists():
         try:
             old = json.loads(path.read_text(encoding="utf-8"))
-            if old.get("schema") != AUDIT_SCHEMA or not isinstance(old.get("apps"), list):
+            if not isinstance(old, dict) or old.get("schema") != AUDIT_SCHEMA or not isinstance(old.get("apps"), list):
                 raise AuditError("existing audit history has an invalid schema")
         except (OSError, json.JSONDecodeError, AttributeError) as exc:
             raise AuditError(f"cannot preserve existing audit history: {exc}") from exc
         new_by_name = {a["project"]: a for a in snapshot["apps"]}
+        old_by_name = {}
         for prior in old["apps"]:
             if not isinstance(prior, dict) or not isinstance(prior.get("project"), str):
                 raise AuditError("invalid project in existing audit history")
+            old_by_name[prior["project"]] = prior
+        for prior in old["apps"]:
             current = new_by_name.get(prior["project"])
             if current is None and partial_scan:
-                snapshot["apps"].append(prior)
+                preserved = dict(prior)
+                snapshot["apps"].append(preserved)
                 continue
             previous = prior.get("measurement")
-            if current is None or current.get("measurement") or not previous:
+            if current is None:
                 continue
-            if not isinstance(previous, dict):
-                raise AuditError("invalid previous measurement")
-            current["measurement"] = previous
-            current["status"] = "stale"
-            if previous.get("revision") == current.get("revision") and current.get("revision"):
-                if utc_now() - MAX_AGE <= parse_time(previous.get("measured_at")) <= utc_now():
-                    current["status"] = prior.get("status", "partial")
+            if current.get("measurement") is None and isinstance(previous, dict):
+                current["measurement"] = previous
+                current["status"] = "stale"
+                try:
+                    if previous.get("revision") == current.get("revision") and current.get("revision") and utc_now() - MAX_AGE <= parse_time(previous.get("measured_at")) <= utc_now():
+                        current["status"] = prior.get("status", "partial")
+                except (AuditError, TypeError):
+                    current["status"] = "stale"
+        for current in snapshot["apps"]:
+            prior = old_by_name.get(current.get("project"))
+            history = _history_for(prior, current.get("measurement"))
+            current["history"] = history
+            current["regression"] = _regression(current.get("measurement"), history, current.get("status", "unmeasured"))
     atomic_write(path, snapshot)
 
 
