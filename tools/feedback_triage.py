@@ -66,6 +66,11 @@ REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 FEEDBACK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 COMMENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 COMMENT_TEXT_MAX = 2000
+COMMENT_RAW_MAX = 10000
+LOCALE_MAX = 35
+_COMMENT_LINE_BREAK_RE = re.compile(r"\r\n?|\u2028|\u2029|\u0085")
+_COMMENT_STRIP_RE = re.compile(r"[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFEFF]")
+_LONE_SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 LOCALE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 DEFINE_RE = re.compile(r"\bdefineFeedbackFunctions\s*\(")
 MODULE_RE = re.compile(r"\bmodule\s*:\s*['\"]([A-Za-z0-9_/]+)['\"]")
@@ -417,6 +422,9 @@ def roadmap_items(sites: Iterable[Any]) -> dict[str, dict[str, Any]]:
                 entry["summaries"][locale] = document.scalar("summary") or ""
                 entry.setdefault("status", document.scalar("status"))
                 entry.setdefault("visibility", document.scalar("visibility"))
+                merged_into = document.scalar("mergedInto")
+                if merged_into and merged_into.strip().lower() not in ("null", "~"):
+                    entry.setdefault("mergedInto", merged_into.strip())
     return items
 
 
@@ -542,10 +550,22 @@ def inbox(
             runner.run("triageListComments", {"moderation": "pending", "limit": limit}),
             "triageListComments",
         )
-        comments = [_comment_view(row) for row in comment_rows]
+        if sites:
+            comments = [
+                _comment_view(row) for row in comment_rows
+                if row.get("itemId") in items
+            ]
+        else:
+            comments = [_comment_view(row) for row in comment_rows]
     except TriageError as error:
         lowered = str(error).lower()
-        if any(token in lowered for token in ("could not find", "not found", "no function", "unknown function")):
+        if any(token in lowered for token in (
+            "could not find function",
+            "could not find public function",
+            "no function",
+            "unknown function",
+            "function not found",
+        )):
             comments_supported = False
             warnings.append("triageListComments is not exported by this deployment; pending comments skipped.")
         else:
@@ -735,11 +755,23 @@ def _validate_decision(raw: Any, index: int) -> dict[str, Any]:
     if "commentId" in raw:
         decision["commentId"] = _text(raw["commentId"], f"{label}.commentId", 80, pattern=COMMENT_ID_RE)
     if "text" in raw:
-        decision["text"] = _text(raw["text"], f"{label}.text", COMMENT_TEXT_MAX)
+        raw_text = raw["text"]
+        if not isinstance(raw_text, str):
+            raise TriageError(f"{label}.text must be a string.")
+        if _LONE_SURROGATE_RE.search(raw_text):
+            raise TriageError(f"{label}.text contains invalid Unicode surrogates.")
+        if len(raw_text) > COMMENT_RAW_MAX:
+            raise TriageError(f"{label}.text exceeds {COMMENT_RAW_MAX} raw characters.")
+        normalized_text = unicodedata.normalize("NFC", raw_text)
+        normalized_text = _COMMENT_LINE_BREAK_RE.sub("\n", normalized_text).replace("\t", " ")
+        normalized_text = _COMMENT_STRIP_RE.sub("", normalized_text)
+        normalized_text = re.sub(r"[ \u00A0]+\n", "\n", normalized_text)
+        normalized_text = re.sub(r"\n{3,}", "\n\n", normalized_text).strip()
+        decision["text"] = _text(normalized_text, f"{label}.text", COMMENT_TEXT_MAX)
         if _ch._contains_secret_like_text([decision["text"]]):
             raise TriageError(f"{label}.text contains secret-like text.")
     if "locale" in raw:
-        decision["locale"] = _text(raw["locale"], f"{label}.locale", 16, pattern=LOCALE_RE)
+        decision["locale"] = _text(raw["locale"], f"{label}.locale", LOCALE_MAX, pattern=LOCALE_RE)
     for key in ("itemId", "fromItemId", "toItemId"):
         if key in raw:
             decision[key] = _slug(raw[key], f"{label}.{key}")
@@ -854,6 +886,15 @@ def apply(
             if sites:
                 raise TriageError(f"decisions[{index}] references {item_id}, neither a roadmap item of the site nor created here.")
             warnings.append(f"decisions[{index}] references {item_id}; no site is declared to check it.")
+        if decision["action"] == "team-comment":
+            target_id = decision["itemId"]
+            if target_id in created_ids:
+                raise TriageError(f"decisions[{index}] (team-comment) cannot target item '{target_id}' created in the same batch (not yet public).")
+            if target_id in items:
+                if items[target_id].get("visibility") != "public":
+                    raise TriageError(f"decisions[{index}] (team-comment) requires a public roadmap item ('{target_id}' is {items[target_id].get('visibility')}).")
+                if items[target_id].get("mergedInto"):
+                    raise TriageError(f"decisions[{index}] (team-comment) cannot target merged item '{target_id}'.")
         if decision["action"] == "merge-items" and decision["fromItemId"] not in items:
             warnings.append(f"decisions[{index}] merges {decision['fromItemId']}, absent from the site content.")
 
@@ -980,6 +1021,7 @@ def render_inbox_text(report: dict[str, Any]) -> str:
     voted = [item for item in report["roadmap"] if item.get("votes")]
     if voted:
         lines.append("Votes: " + ", ".join(f"{item['id']} {item['votes']}" for item in voted[:10]))
+    lines.extend(f"! {warning}" for warning in report.get("warnings", []))
     return "\n".join(lines)
 
 

@@ -75,18 +75,38 @@ try {
     [IO.File]::WriteAllText((Join-Path $clean '.shipglows.product-updates.json'), '{"schema":"shipglows.product-updates/v1","sites":[{"root":"site","products":["demo"]}]}')
     [IO.File]::WriteAllText((Join-Path $cSite 'package.json'), '{"name":"clean-pl","dependencies":{"astro":"^7.5.2","@shipglows/astro-updates":"link:../../e/u","@shipglows/astro-roadmap":"link:../../e/r"}}')
     [IO.File]::WriteAllText((Join-Path $cSite 'astro.config.mjs'), 'export default { site: "https://demo.example" };')
+    [IO.File]::WriteAllText((Join-Path $cSite 'src\pages\updates.json.ts'), 'export function GET() { return new Response("[]"); }')
     [IO.File]::WriteAllText((Join-Path $cSite 'src\pages\roadmap.json.ts'), 'export function GET() { return new Response("{}"); }')
-    [IO.File]::WriteAllText((Join-Path $cSite 'vercel.json'), '{"headers":[{"source":"/roadmap.json","headers":[{"key":"Access-Control-Allow-Origin","value":"*"}]}]}')
-    [IO.File]::WriteAllText((Join-Path $cSite 'src\content\updates\fr\v1-2-0.md'), "---`ntitle: v1.2`npublishedAt: 2026-12-01`nversion: 1.2.0`nstatus: published`nrelatedRoadmap: [sync-ok]`n---`nBody`n")
-    [IO.File]::WriteAllText((Join-Path $cSite 'src\content\roadmap\fr\sync-ok.md'), "---`ntitle: Sync`nstatus: shipped`nvisibility: public`nshippedIn: v1-2-0`n---`n")
+    [IO.File]::WriteAllText((Join-Path $cSite 'vercel.json'), '{"headers":[{"source":"/updates.json","headers":[{"key":"Access-Control-Allow-Origin","value":"*"}]},{"source":"/roadmap.json","headers":[{"key":"Access-Control-Allow-Origin","value":"*"}]}]}')
+    [IO.File]::WriteAllText((Join-Path $cSite 'src\content\updates\fr\v1-2-0.md'), "---`ntitle: v1.2`npublishedAt: 2026-12-01`nversion: 1.2.0`nstatus: published`nrelatedRoadmap:`n  - sync-ok`n  - sync-two`n---`nBody`n")
+    [IO.File]::WriteAllText((Join-Path $cSite 'src\content\roadmap\fr\sync-ok.md'), "---`ntitle: Sync`nstatus: shipped`nvisibility: public`nshippedIn:`n  - v1-2-0`n---`n")
+    [IO.File]::WriteAllText((Join-Path $cSite 'src\content\roadmap\fr\sync-two.md'), "---`ntitle: Sync two`nstatus: shipped`nvisibility: public`nshippedIn: v1-2-0`n---`n")
     [IO.File]::WriteAllText((Join-Path $clean 'app\pubspec.yaml'), "name: demo_app`nversion: 1.2.0+3`ndependencies:`n  shipglows_product_lifecycle: ^0.1.0`n")
     [IO.File]::WriteAllText((Join-Path $clean 'app\lib\main.dart'), "import 'package:shipglows_product_lifecycle/shipglows_product_lifecycle.dart';`n")
 
     $res3 = Invoke-StackScanChecks $clean
     $codes3 = @($res3.checks | ForEach-Object { [string]$_.code })
-    foreach ($unexpected in @('product-roadmap-registry-missing','product-roadmap-cors-missing','product-shipped-unlinked','product-link-broken','product-app-updates-unwired','product-version-drift')) {
+    foreach ($unexpected in @('product-roadmap-registry-missing','product-roadmap-cors-missing','product-updates-cors-missing','product-shipped-unlinked','product-link-broken','product-app-updates-unwired','product-version-drift')) {
         Assert-Sg ($codes3 -notcontains $unexpected) "Fixture 3 unexpectedly emitted '$unexpected'"
     }
+
+    # Fixture 4: Broken link when opposite collection is empty + mergedInto: null still flagged + non-wildcard CORS rejected.
+    $edge = Join-Path $tmpRoot 'edge'
+    $eSite = Join-Path $edge 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $eSite 'src\content\roadmap\fr')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $eSite 'src\pages')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $eSite 'package.json'), '{"name":"edge-pl","dependencies":{"astro":"^7.5.2","@shipglows/astro-roadmap":"link:../../e/r"}}')
+    [IO.File]::WriteAllText((Join-Path $eSite 'astro.config.mjs'), 'export default { site: "https://demo.example" };')
+    [IO.File]::WriteAllText((Join-Path $eSite 'src\pages\roadmap.json.ts'), 'export function GET() { return new Response("{}"); }')
+    [IO.File]::WriteAllText((Join-Path $eSite 'vercel.json'), '{"headers":[{"source":"/roadmap.json","headers":[{"key":"Access-Control-Allow-Origin","value":"https://example.com"}]}]}')
+    [IO.File]::WriteAllText((Join-Path $eSite 'src\content\roadmap\fr\orphan.md'), "---`ntitle: Orphan`nstatus: shipped`nvisibility: public`nmergedInto: null`nshippedIn:`n  - missing-upd`n---`n")
+    [IO.File]::WriteAllText((Join-Path $eSite 'src\content\roadmap\fr\unlinked-null.md'), "---`ntitle: Unlinked null`nstatus: shipped`nvisibility: public`nmergedInto: null`n---`n")
+
+    $res4 = Invoke-StackScanChecks $edge
+    $codes4 = @($res4.checks | ForEach-Object { [string]$_.code })
+    Assert-Sg ($codes4 -contains 'product-roadmap-cors-missing') "Fixture 4 should reject non-wildcard CORS"
+    Assert-Sg ($codes4 -contains 'product-link-broken') "Fixture 4 should flag broken shippedIn even when updates dir is empty"
+    Assert-Sg ($codes4 -contains 'product-shipped-unlinked') "Fixture 4 should flag mergedInto: null shipped item"
 
     Write-Host 'Product lifecycle stack scan checks: OK'
 } finally {

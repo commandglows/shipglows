@@ -870,48 +870,53 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     # 6. Product lifecycle checks (updates, roadmap registry/CORS, cross-links, Flutter app parity).
     $hasRoadmapPkg = $depNames -contains '@shipglows/astro-roadmap'
     $plPagesDir = Join-Path $root 'src\pages'
+    $hasUpdatesJsonEp = $false
     $hasRoadmapJsonEp = $false
     if (Test-Path -LiteralPath $plPagesDir -PathType Container) {
+        $hasUpdatesJsonEp = @(Get-ChildItem -LiteralPath $plPagesDir -Recurse -File -Filter 'updates.json.*' -ErrorAction SilentlyContinue).Count -gt 0
         $hasRoadmapJsonEp = @(Get-ChildItem -LiteralPath $plPagesDir -Recurse -File -Filter 'roadmap.json.*' -ErrorAction SilentlyContinue).Count -gt 0
+    }
+    $testVercelWildcardCors = {
+        param([string]$RoutePath)
+        if (-not $vercelConfig) { return $false }
+        try {
+            $parsedVercelPl = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
+            foreach ($rule in @($parsedVercelPl.headers)) {
+                $src = [string]$rule.source
+                if ($src -ne $RoutePath -and $src -ne '/(.*)') { continue }
+                foreach ($hdr in @($rule.headers)) {
+                    if (([string]$hdr.key).ToLowerInvariant() -eq 'access-control-allow-origin' -and ([string]$hdr.value).Trim() -eq '*') {
+                        return $true
+                    }
+                }
+            }
+        } catch { }
+        return $false
+    }
+    if ($hasUpdatesJsonEp -and -not (& $testVercelWildcardCors '/updates.json')) {
+        & $add 'warn' 'product-updates-cors-missing' 'vercel.json' '@shipglows/astro-perf' 'updates.json endpoint present without Access-Control-Allow-Origin: * header in vercel.json (enable includeUpdatesCors: true)'
     }
     if ($hasRoadmapPkg -and -not $hasRoadmapJsonEp) {
         & $add 'warn' 'product-roadmap-registry-missing' 'src/pages/roadmap.json.*' '@shipglows/astro-roadmap' 'no roadmap.json endpoint under src/pages/; export one with createRoadmapJsonEndpoint()'
     }
-    if ($hasRoadmapJsonEp) {
-        $hasRoadmapCors = $false
-        if ($vercelConfig) {
-            try {
-                $parsedVercelPl = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
-                foreach ($rule in @($parsedVercelPl.headers)) {
-                    if ([string]$rule.source -match '/roadmap\.json') {
-                        foreach ($hdr in @($rule.headers)) {
-                            if (([string]$hdr.key).ToLowerInvariant() -eq 'access-control-allow-origin' -and [string]::IsNullOrWhiteSpace([string]$hdr.value) -eq $false) {
-                                $hasRoadmapCors = $true
-                            }
-                        }
-                    }
-                }
-            } catch { }
-        }
-        if (-not $hasRoadmapCors) {
-            & $add 'warn' 'product-roadmap-cors-missing' 'vercel.json' '@shipglows/astro-perf' 'roadmap.json endpoint present without Access-Control-Allow-Origin header in vercel.json (enable includeRoadmapCors: true)'
-        }
+    if ($hasRoadmapJsonEp -and -not (& $testVercelWildcardCors '/roadmap.json')) {
+        & $add 'warn' 'product-roadmap-cors-missing' 'vercel.json' '@shipglows/astro-perf' 'roadmap.json endpoint present without Access-Control-Allow-Origin: * header in vercel.json (enable includeRoadmapCors: true)'
     }
 
     $parsePlList = {
         param([string]$Frontmatter, [string]$Field)
         $vals = New-Object Collections.Generic.List[string]
-        $mInline = [regex]::Match($Frontmatter, ('(?m)^' + [regex]::Escape($Field) + '\s*:\s*\[([^\]]*)\]'))
+        $mInline = [regex]::Match($Frontmatter, ('(?m)^' + [regex]::Escape($Field) + '[ \t]*:[ \t]*\[([^\]]*)\]'))
         if ($mInline.Success) {
             foreach ($part in ($mInline.Groups[1].Value -split ',')) {
                 $clean = $part.Trim().Trim("'`"")
-                if ($clean) { $vals.Add($clean) }
+                if ($clean -and $clean -ne 'null' -and $clean -ne '~') { $vals.Add($clean) }
             }
             return ,$vals
         }
-        $mScalar = [regex]::Match($Frontmatter, ('(?m)^' + [regex]::Escape($Field) + '\s*:\s*(.+)$'))
+        $mScalar = [regex]::Match($Frontmatter, ('(?m)^' + [regex]::Escape($Field) + '[ \t]*:[ \t]*(.*)$'))
         if ($mScalar.Success) {
-            $rawVal = $mScalar.Groups[1].Value.Trim()
+            $rawVal = ($mScalar.Groups[1].Value -replace '[ \t]+#.*$', '').Trim()
             if ($rawVal -and $rawVal -ne '[]' -and $rawVal -ne 'null' -and $rawVal -ne '~') {
                 $clean = $rawVal.Trim("'`"")
                 if ($clean) { $vals.Add($clean) }
@@ -919,9 +924,9 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
                 $after = $Frontmatter.Substring($mScalar.Index + $mScalar.Length)
                 foreach ($line in ($after -split "`r?`n")) {
                     if ([string]::IsNullOrWhiteSpace($line)) { continue }
-                    if ($line -match '^\s*-\s*(.+)$') {
-                        $clean = $Matches[1].Trim().Trim("'`"")
-                        if ($clean) { $vals.Add($clean) }
+                    if ($line -match '^[ \t]*-[ \t]*(.+)$') {
+                        $clean = ($Matches[1] -replace '[ \t]+#.*$', '').Trim().Trim("'`"")
+                        if ($clean -and $clean -ne 'null' -and $clean -ne '~') { $vals.Add($clean) }
                     } else {
                         break
                     }
@@ -931,6 +936,22 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         return ,$vals
     }
 
+    $localeRank = {
+        param([string]$FullName)
+        $parent = Split-Path (Split-Path $FullName -Parent) -Leaf
+        if ($parent -eq 'en') { return 0 }
+        if ($parent -eq 'fr') { return 1 }
+        return 2
+    }
+    $formatSemverRank = {
+        param([string]$Version)
+        $clean = ($Version.Trim().TrimStart('v', 'V') -split '[+-]', 2)[0]
+        if ($clean -match '^(\d+)\.(\d+)\.(\d+)$') {
+            return ('{0:D6}.{1:D6}.{2:D6}' -f [int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+        }
+        return '000000.000000.000000'
+    }
+
     $updDir = Join-Path $root 'src\content\updates'
     $rmDir = Join-Path $root 'src\content\roadmap'
     $updIds = New-Object 'Collections.Generic.HashSet[string]'
@@ -938,21 +959,25 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     $updMeta = @{}
     $rmMeta = @{}
     if (Test-Path -LiteralPath $updDir -PathType Container) {
-        foreach ($f in @(Get-ChildItem -LiteralPath $updDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.md','.mdx') })) {
+        $updFiles = @(Get-ChildItem -LiteralPath $updDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.md','.mdx') -and -not $_.Name.StartsWith('_') } | Sort-Object { & $localeRank $_.FullName }, FullName)
+        foreach ($f in $updFiles) {
             $id = $f.BaseName
             [void]$updIds.Add($id)
             $raw = [IO.File]::ReadAllText($f.FullName)
             $fmMatch = [regex]::Match($raw, '(?s)^---\r?\n(.*?)\r?\n---')
             $fm = if ($fmMatch.Success) { $fmMatch.Groups[1].Value } else { '' }
             $statusVal = 'published'
-            $sm = [regex]::Match($fm, '(?m)^status\s*:\s*["'']?([^"''\s#]+)')
+            $sm = [regex]::Match($fm, '(?m)^status[ \t]*:[ \t]*["'']?([^"''\s#]+)')
             if ($sm.Success) { $statusVal = $sm.Groups[1].Value.Trim().ToLowerInvariant() }
             $dateVal = ''
-            $dm = [regex]::Match($fm, '(?m)^publishedAt\s*:\s*["'']?(\d{4}-\d{2}-\d{2})')
+            $dm = [regex]::Match($fm, '(?m)^publishedAt[ \t]*:[ \t]*["'']?(\d{4}-\d{2}-\d{2})')
             if ($dm.Success) { $dateVal = $dm.Groups[1].Value }
             $verVal = ''
-            $vm = [regex]::Match($fm, '(?m)^version\s*:\s*["'']?([^"''\s#]+)')
+            $vm = [regex]::Match($fm, '(?m)^version[ \t]*:[ \t]*["'']?([^"''\s#]+)')
             if ($vm.Success) { $verVal = $vm.Groups[1].Value.Trim() }
+            $tkVal = ''
+            $tm = [regex]::Match($fm, '(?m)^translationKey[ \t]*:[ \t]*["'']?([^"''\s#]+)')
+            if ($tm.Success) { $tkVal = $tm.Groups[1].Value.Trim(); [void]$updIds.Add($tkVal) }
             $relList = & $parsePlList $fm 'relatedRoadmap'
             if (-not $updMeta.ContainsKey($id)) {
                 $updMeta[$id] = @{ status = $statusVal; date = $dateVal; version = $verVal; related = (New-Object 'Collections.Generic.HashSet[string]') }
@@ -961,16 +986,17 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         }
     }
     if (Test-Path -LiteralPath $rmDir -PathType Container) {
-        foreach ($f in @(Get-ChildItem -LiteralPath $rmDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.md','.mdx') })) {
+        $rmFiles = @(Get-ChildItem -LiteralPath $rmDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.md','.mdx') -and -not $_.Name.StartsWith('_') } | Sort-Object { & $localeRank $_.FullName }, FullName)
+        foreach ($f in $rmFiles) {
             $id = $f.BaseName
             [void]$rmIds.Add($id)
             $raw = [IO.File]::ReadAllText($f.FullName)
             $fmMatch = [regex]::Match($raw, '(?s)^---\r?\n(.*?)\r?\n---')
             $fm = if ($fmMatch.Success) { $fmMatch.Groups[1].Value } else { '' }
             $statusVal = 'considering'
-            $sm = [regex]::Match($fm, '(?m)^status\s*:\s*["'']?([^"''\s#]+)')
+            $sm = [regex]::Match($fm, '(?m)^status[ \t]*:[ \t]*["'']?([^"''\s#]+)')
             if ($sm.Success) { $statusVal = $sm.Groups[1].Value.Trim().ToLowerInvariant() }
-            $merged = [regex]::IsMatch($fm, '(?m)^mergedInto\s*:\s*\S+')
+            $merged = [regex]::IsMatch($fm, '(?m)^mergedInto[ \t]*:[ \t]*(?!null\b|~(?:[ \t]|$)|["''](?:null|~)["''])\S+')
             $shippedList = & $parsePlList $fm 'shippedIn'
             if (-not $rmMeta.ContainsKey($id)) {
                 $rmMeta[$id] = @{ status = $statusVal; merged = $merged; shippedIn = (New-Object 'Collections.Generic.HashSet[string]') }
@@ -984,20 +1010,17 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         if ($entry.shippedIn.Count -eq 0 -and $entry.status -eq 'shipped' -and -not $entry.merged) {
             & $add 'warn' 'product-shipped-unlinked' "src/content/roadmap/*/$rmId.md" '@shipglows/astro-roadmap' "shipped roadmap item '$rmId' has no shippedIn update link"
         }
-        if ($updIds.Count -gt 0) {
-            foreach ($targetUpd in @($entry.shippedIn | Sort-Object)) {
-                if (-not $updIds.Contains($targetUpd)) {
-                    & $add 'error' 'product-link-broken' "src/content/roadmap/*/$rmId.md" '@shipglows/astro-roadmap' "roadmap item '$rmId' references missing update '$targetUpd' in shippedIn"
-                }
+        foreach ($targetUpd in @($entry.shippedIn | Sort-Object)) {
+            if (-not $updIds.Contains($targetUpd)) {
+                & $add 'error' 'product-link-broken' "src/content/roadmap/*/$rmId.md" '@shipglows/astro-roadmap' "roadmap item '$rmId' references missing update '$targetUpd' in shippedIn"
             }
         }
     }
-    if ($rmIds.Count -gt 0) {
-        foreach ($updId in @($updMeta.Keys | Sort-Object)) {
-            foreach ($targetRm in @($updMeta[$updId].related | Sort-Object)) {
-                if (-not $rmIds.Contains($targetRm)) {
-                    & $add 'error' 'product-link-broken' "src/content/updates/*/$updId.md" '@shipglows/astro-updates' "update '$updId' references missing roadmap item '$targetRm' in relatedRoadmap"
-                }
+    foreach ($updId in @($updMeta.Keys | Sort-Object)) {
+        if ($updMeta[$updId].status -eq 'draft') { continue }
+        foreach ($targetRm in @($updMeta[$updId].related | Sort-Object)) {
+            if (-not $rmIds.Contains($targetRm)) {
+                & $add 'error' 'product-link-broken' "src/content/updates/*/$updId.md" '@shipglows/astro-updates' "update '$updId' references missing roadmap item '$targetRm' in relatedRoadmap"
             }
         }
     }
@@ -1006,7 +1029,7 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     $pubspecPath = Join-Path $ProjectRoot 'app\pubspec.yaml'
     if ((Test-Path -LiteralPath $plManifestPath -PathType Leaf) -and (Test-Path -LiteralPath $pubspecPath -PathType Leaf)) {
         $pubspecText = [IO.File]::ReadAllText($pubspecPath)
-        $hasAppUpdates = ($pubspecText -match 'shipglows_updates:|shipglows_product_lifecycle:')
+        $hasAppUpdates = ($pubspecText -match '(?m)^[ \t]*(shipglows_updates|shipglows_product_lifecycle)[ \t]*:')
         if (-not $hasAppUpdates) {
             $appLibDir = Join-Path $ProjectRoot 'app\lib'
             if (Test-Path -LiteralPath $appLibDir -PathType Container) {
@@ -1030,7 +1053,7 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
             foreach ($updId in @($updMeta.Keys | Sort-Object)) {
                 $ue = $updMeta[$updId]
                 if ($ue.status -ne 'draft' -and $ue.version) {
-                    $sortKey = "$($ue.date)|$($ue.version)|$updId"
+                    $sortKey = "$($ue.date)|$(& $formatSemverRank $ue.version)|$($ue.version)|$updId"
                     if ($sortKey -ge $latestKey) {
                         $latestKey = $sortKey
                         $latestSiteVer = $ue.version.Trim().TrimStart('v','V')

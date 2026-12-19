@@ -45,7 +45,12 @@ class FakeRunner:
     def run(self, function: str, args: dict[str, Any]) -> Any:
         self.calls.append((function, args))
         if function == self.fail_on:
-            raise TriageError(f"feedback:{function} failed (exit 1): request not found")
+            msg = (
+                f"Could not find public function for 'feedback:{function}'"
+                if function == "triageListComments"
+                else "request not found"
+            )
+            raise TriageError(f"feedback:{function} failed (exit 1): {msg}")
         answer = self.answers.get(function)
         return answer(args) if callable(answer) else answer if answer is not None else {"ok": True}
 
@@ -422,6 +427,19 @@ class ApplyTests(unittest.TestCase):
             unknown = decisions({"action": "team-comment", "itemId": "nowhere", "text": "Hello"})
             with self.assertRaisesRegex(TriageError, "neither a roadmap item"):
                 apply(backend, load_decisions(write_decisions(root, unknown)), None)
+
+            # team-comment refuses item created in same batch, long locale accepted up to 35 chars, lone surrogate rejected.
+            long_locale = load_decisions(write_decisions(root, decisions(
+                {"action": "team-comment", "itemId": "fast-exports", "text": "Ligne 1\u2028Ligne 2", "locale": "fr-latn-france-var00001"},
+            )))
+            self.assertEqual(long_locale["decisions"][0]["text"], "Ligne 1\nLigne 2")
+            with self.assertRaisesRegex(TriageError, "surrogates"):
+                load_decisions(write_decisions(root, decisions(
+                    {"action": "team-comment", "itemId": "fast-exports", "text": "bad\ud800pair"},
+                )))
+            same_batch = decisions(CREATE, {"action": "team-comment", "itemId": "dark-theme", "text": "Welcome"})
+            with self.assertRaisesRegex(TriageError, "created in the same batch"):
+                apply(backend, load_decisions(write_decisions(root, same_batch)), None)
 
 
 if __name__ == "__main__":

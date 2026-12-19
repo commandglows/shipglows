@@ -145,7 +145,7 @@ def _make_broken_repo(root: Path) -> Path:
         "---\ntitle: Bad link\nstatus: shipped\nvisibility: hidden\nshippedIn: missing-update\n---\n",
     )
     _write(root / "app/pubspec.yaml", "name: beta_app\nversion: 0.2.0+5\n")
-    _write(root / "app/lib/feedback_screen.dart", "class LegacyFeedback {}\n")
+    _write(root / "app/lib/feedback_screen.dart", "class LegacyFeedback extends StatelessWidget {}\n")
     return root
 
 
@@ -234,7 +234,7 @@ class ProductAuditTests(unittest.TestCase):
                 def getcode(self) -> int:
                     return 200
 
-            def _fake_urlopen(req: object, timeout: int = 8) -> _FakeResponse:
+            def _fake_open(_self: object, req: object, timeout: int = 8) -> _FakeResponse:
                 url = req.full_url  # type: ignore[attr-defined]
                 if "updates.json" in url:
                     return _FakeResponse()
@@ -247,8 +247,10 @@ class ProductAuditTests(unittest.TestCase):
                     {"tagName": "other-v0.1.0", "publishedAt": "2026-12-01T00:00:00Z"},
                 ]),
             )
+            fake_addr = [(2, 1, 6, "", ("93.184.216.34", 443))]
             with (
-                mock.patch("urllib.request.urlopen", side_effect=_fake_urlopen),
+                mock.patch("socket.getaddrinfo", return_value=fake_addr),
+                mock.patch("urllib.request.OpenerDirector.open", _fake_open),
                 mock.patch("shutil.which", return_value="gh"),
                 mock.patch("subprocess.run", return_value=fake_proc),
             ):
@@ -262,10 +264,90 @@ class ProductAuditTests(unittest.TestCase):
             self.assertFalse(live["roadmap_json"]["reachable"])
             self.assertIn("DNS lookup failed", live["roadmap_json"]["error"])
             self.assertEqual([r["tagName"] for r in live["releases"]], ["alpha-v1.2.0"])
+            self.assertEqual(len(report["live_issues"]), 1)
+            self.assertLess(report["health_score"], 100)
 
             md = pa._render_site_markdown(report)
             self.assertIn("## Live Probe", md)
             self.assertIn("unreachable", md)
+
+    def test_ssrf_guard_env_fallback_adoption_matrix_drafts_and_surfaces(self) -> None:
+        self.assertIsNotNone(pa._validate_live_url("http://example.com/updates.json"))
+        self.assertIsNotNone(pa._validate_live_url("https://user:pass@example.com/updates.json"))
+        self.assertIsNotNone(pa._validate_live_url("https://example.com/updates.json?a=1"))
+        with mock.patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("127.0.0.1", 443))]):
+            self.assertIn("blocked non-public IP", pa._validate_live_url("https://loopback.example/updates.json") or "")
+
+        with TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "gamma"
+            _write(
+                repo / ".shipglows.product-updates.json",
+                json.dumps({"schema": "shipglows.product-updates/v1", "sites": [{"root": "site", "products": ["gamma"]}]}),
+            )
+            site = repo / "site"
+            _write(site / "package.json", json.dumps({"dependencies": {"astro": "^7.5.2", "@shipglows/astro-roadmap": "link:../e/r"}}))
+            _write(
+                site / "astro.config.mjs",
+                "const site = (process.env.PUBLIC_SITE_URL ?? 'https://gamma.example');\nexport default { site };\n",
+            )
+            _write(site / "src/pages/updates.json.ts", "export function GET() { return new Response('[]'); }\n")
+            _write(site / "src/pages/roadmap.json.ts", "export function GET() { return new Response('{}'); }\n")
+            _write(
+                site / "src/content/updates/fr/v1-2-0.md",
+                "---\ntitle: v1.2\npublishedAt: 2026-12-10\nversion: 1.2.0\nstatus: published\n---\n",
+            )
+            _write(
+                site / "src/content/updates/fr/v1-10-0.md",
+                "---\ntitle: v1.10\npublishedAt: 2026-12-10\nversion: 1.10.0\nstatus: published\n---\n",
+            )
+            _write(
+                site / "src/content/updates/fr/draft-sleep.md",
+                "---\ntitle: Draft\npublishedAt: 2026-12-12\nstatus: draft\nrelatedRoadmap: [sleep]\n---\n",
+            )
+            _write(
+                site / "src/content/roadmap/fr/sleep.md",
+                "---\ntitle: Sleep\nstatus: shipped\nvisibility: public\n---\n",
+            )
+            _write(
+                site / "src/content/roadmap/fr/teaser-item.md",
+                "---\ntitle: Teaser\nstatus: planned\nvisibility: teaser\n---\n",
+            )
+            _write(
+                site / "src/content/roadmap/fr/draft-linked.md",
+                "---\ntitle: Draft linked\nstatus: shipped\nvisibility: public\nshippedIn: [draft-sleep]\n---\n",
+            )
+            _write(repo / "desktop/src-tauri/tauri.conf.json", json.dumps({"version": "1.10.0"}))
+            _write(
+                repo / "app/pubspec.yaml",
+                "name: gamma_app\nversion: 1.10.0+1\ndependencies:\n  # shipglows_updater: ^0.1.0\n  shipglows_product_lifecycle: ^0.1.0\n",
+            )
+            _write(
+                repo / "app/lib/main.dart",
+                "import 'package:shipglows_product_lifecycle/shipglows_product_lifecycle.dart';\n"
+                "final s = ShipglowsProductLifecycleSettingsSection;\n",
+            )
+            _write(repo / "app/lib/haptic_feedback.dart", "void buzz() {}\n")
+            _write(repo / "app/lib/legacy_feedback_screen.dart", "class LegacyFeedbackScreen extends StatelessWidget {}\n")
+
+            rep = pa.audit_site(repo, now=FIXED_NOW)
+            self.assertEqual(rep["site_url"], "https://gamma.example")
+            self.assertEqual(rep["updates"]["latest_version"], "1.10.0")
+            self.assertEqual(rep["roadmap"]["by_visibility"]["teaser"], 1)
+            self.assertEqual(rep["roadmap"]["one_way_links_count"], 0)
+            self.assertEqual(rep["roadmap"]["shipped_to_draft_count"], 1)
+            self.assertTrue(rep["endpoints"]["updates_json"])
+            self.assertFalse(rep["adoption"]["updates_json_endpoint"])
+            self.assertTrue(rep["app_parity"]["roadmap_votes_wired"])
+            self.assertFalse(rep["app_parity"]["updater_wired"])
+            self.assertTrue(rep["app_parity"]["legacy_feedback_screen"])
+            self.assertEqual(rep["app_parity"]["other_surfaces"][0]["kind"], "tauri")
+
+            matrix = {m["key"]: m for m in pa._compute_adoption_matrix([rep])}
+            self.assertEqual(matrix["updates_json_endpoint"]["adopted_count"], 0)
+            self.assertEqual(matrix["updates_json_endpoint"]["custom_count"], 1)
+
+            with self.assertRaises(pa.ProductAuditError):
+                pa._validate_thresholds(mock.Mock(stale_days=90, very_stale_days=45))
 
 
 if __name__ == "__main__":

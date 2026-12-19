@@ -14,15 +14,18 @@ import argparse
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import ipaddress
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 from typing import Any
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,17 +56,27 @@ SOURCE_EXTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".astro",
 CONTENT_EXTS = frozenset({".md", ".mdx"})
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
 ASTRO_SITE_URL_RE = re.compile(r"""\bsite\s*:\s*["'](https?://[^"']+)["']""")
+ASTRO_ENV_FALLBACK_RE = re.compile(
+    r"""(?:\bprocess\.env\.[A-Z0-9_]+|\bimport\.meta\.env\.[A-Z0-9_]+)\s*(?:\|\||\?\?)\s*["'](https://[^"']+)["']"""
+)
+SITE_CONFIG_URL_RE = re.compile(r"""\b(?:siteUrl|SITE_URL|url|origin)\s*[:=]\s*["'](https://[^"']+)["']""")
 PUBSPEC_VERSION_RE = re.compile(r"""^\s*version\s*:\s*["']?([^"'\s#]+)["']?""", re.MULTILINE)
-SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 WIRING_PATH_RE = re.compile(r"(?:^|/)(?:updates|nouveautes|changelog|roadmap)(?:[./_-]|$)", re.IGNORECASE)
-FEEDBACK_PATH_RE = re.compile(r"feedback", re.IGNORECASE)
+TEST_PATH_RE = re.compile(r"(?:^|/)(?:tests?|__tests__)/|\.(?:test|spec)\.[a-z0-9]+$", re.IGNORECASE)
+FEEDBACK_SCREEN_PATH_RE = re.compile(r"feedback.*(?:screen|page|view|dialog|sheet|form)|(?:screen|page|view|dialog|sheet|form).*feedback", re.IGNORECASE)
+FLUTTER_WIDGET_RE = re.compile(r"\bextends\s+(?:Stateless|Stateful|Consumer|HookConsumer)?Widget\b")
+YAML_COMMENT_RE = re.compile(r"[ \t]+#.*$")
+DART_BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
+DART_LINE_COMMENT_RE = re.compile(r"//[^\r\n]*")
+LIVE_ORIGIN_HEADER = "https://shipglows.com"
 
 ADOPTION_BRICKS: tuple[tuple[str, str, str], ...] = (
-    ("updates_json_endpoint", "Endpoint /updates.json", "createUpdatesJsonEndpoint()"),
-    ("updates_feed_endpoint", "Flux Atom nouveautés", "createUpdatesFeedEndpoint()"),
+    ("updates_json_endpoint", "Endpoint /updates.json (factory)", "createUpdatesJsonEndpoint()"),
+    ("updates_feed_endpoint", "Flux Atom nouveautés (factory)", "createUpdatesFeedEndpoint()"),
     ("updates_cors", "CORS /updates.json", "includeUpdatesCors: true"),
     ("roadmap_package", "Package @shipglows/astro-roadmap", "@shipglows/astro-roadmap"),
-    ("roadmap_json_endpoint", "Endpoint /roadmap.json", "createRoadmapJsonEndpoint()"),
+    ("roadmap_json_endpoint", "Endpoint /roadmap.json (factory)", "createRoadmapJsonEndpoint()"),
     ("roadmap_cors", "CORS /roadmap.json", "includeRoadmapCors: true"),
     ("roadmap_votes_backend", "Votes / @shipglows/feedback-convex", "@shipglows/feedback-convex"),
     ("app_updates_wired", "App Flutter: What's New", "shipglows_updates"),
@@ -104,8 +117,27 @@ def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _today_iso(now: datetime) -> str:
-    return now.date().isoformat()
+def _semver_sort_tuple(version: str | None) -> tuple[int, int, int]:
+    if not version:
+        return (0, 0, 0)
+    match = SEMVER_RE.match(version.strip())
+    if not match:
+        return (0, 0, 0)
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+
+
+def _strip_yaml_comments(text: str) -> str:
+    cleaned: list[str] = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        cleaned.append(YAML_COMMENT_RE.sub("", line))
+    return "\n".join(cleaned)
+
+
+def _strip_dart_comments(text: str) -> str:
+    without_block = DART_BLOCK_COMMENT_RE.sub("", text)
+    return DART_LINE_COMMENT_RE.sub("", without_block)
 
 
 def _parse_date_only(raw: Any) -> datetime | None:
@@ -170,6 +202,12 @@ def _resolve_repo_target(raw_path: str | Path) -> RepoTarget:
     first_site = sites[0]
     rel_root = str(first_site.get("root") or "site")
     site_root = (repo_root / rel_root).resolve()
+    if not site_root.is_relative_to(repo_root):
+        raise ProductAuditError(
+            "CONFIG_INVALID",
+            f"Declared site root '{rel_root}' escapes repository '{repo_root}'.",
+            exit_code=1,
+        )
     if not site_root.is_dir():
         raise ProductAuditError(
             "NOT_FOUND",
@@ -178,6 +216,63 @@ def _resolve_repo_target(raw_path: str | Path) -> RepoTarget:
         )
     products = tuple(_as_str_list(first_site.get("products")))
     return RepoTarget(repo_root=repo_root, site_root=site_root, products=products, manifest_path=manifest_path)
+
+
+def _resolve_repo_targets(raw_path: str | Path) -> list[RepoTarget]:
+    candidate = Path(raw_path).expanduser().resolve()
+    if not candidate.exists():
+        raise ProductAuditError("NOT_FOUND", f"Path does not exist: {candidate}", exit_code=1)
+    manifest_path = candidate / MANIFEST_FILE
+    if manifest_path.is_file():
+        repo_root = candidate
+    elif (candidate.parent / MANIFEST_FILE).is_file():
+        repo_root = candidate.parent
+        manifest_path = candidate.parent / MANIFEST_FILE
+    else:
+        raise ProductAuditError(
+            "NOT_FOUND",
+            f"No {MANIFEST_FILE} found at '{candidate}' or its parent directory.",
+            exit_code=1,
+        )
+    data = _read_json_safe(manifest_path)
+    if not isinstance(data, dict) or data.get("schema") != MANIFEST_SCHEMA:
+        raise ProductAuditError(
+            "CONFIG_INVALID",
+            f"Invalid {MANIFEST_FILE} at '{manifest_path}' (expected schema '{MANIFEST_SCHEMA}').",
+            exit_code=1,
+        )
+    sites = data.get("sites")
+    if not isinstance(sites, list) or not sites or not all(isinstance(s, dict) for s in sites):
+        raise ProductAuditError(
+            "CONFIG_INVALID",
+            f"{MANIFEST_FILE} at '{manifest_path}' must declare at least one site entry.",
+            exit_code=1,
+        )
+    targets: list[RepoTarget] = []
+    for entry in sites:
+        rel_root = str(entry.get("root") or "site")
+        site_root = (repo_root / rel_root).resolve()
+        if not site_root.is_relative_to(repo_root):
+            raise ProductAuditError(
+                "CONFIG_INVALID",
+                f"Declared site root '{rel_root}' escapes repository '{repo_root}'.",
+                exit_code=1,
+            )
+        if not site_root.is_dir():
+            raise ProductAuditError(
+                "NOT_FOUND",
+                f"Declared site root '{rel_root}' does not exist in '{repo_root}'.",
+                exit_code=1,
+            )
+        targets.append(
+            RepoTarget(
+                repo_root=repo_root,
+                site_root=site_root,
+                products=tuple(_as_str_list(entry.get("products"))),
+                manifest_path=manifest_path,
+            )
+        )
+    return targets
 
 
 def _iter_source_files(base: Path, *, exts: frozenset[str] = SOURCE_EXTS) -> list[Path]:
@@ -225,29 +320,33 @@ def _scan_collection_entries(collection_dir: Path) -> tuple[dict[str, dict[str, 
     return entries, sorted(locales_seen), file_count
 
 
-def _has_vercel_cors(site_root: Path, route_suffix: str) -> bool:
-    vercel = _read_json_safe(site_root / "vercel.json")
-    if not isinstance(vercel, dict):
-        return False
-    headers = vercel.get("headers")
-    if not isinstance(headers, list):
-        return False
-    for rule in headers:
-        if not isinstance(rule, dict):
+def _has_vercel_cors(site_root: Path, route_suffix: str, repo_root: Path | None = None) -> bool:
+    candidates = [site_root / "vercel.json"]
+    if repo_root is not None and repo_root != site_root:
+        candidates.append(repo_root / "vercel.json")
+    for candidate in candidates:
+        vercel = _read_json_safe(candidate)
+        if not isinstance(vercel, dict):
             continue
-        source = str(rule.get("source") or "")
-        if route_suffix not in source:
+        headers = vercel.get("headers")
+        if not isinstance(headers, list):
             continue
-        items = rule.get("headers")
-        if not isinstance(items, list):
-            continue
-        for hdr in items:
-            if not isinstance(hdr, dict):
+        for rule in headers:
+            if not isinstance(rule, dict):
                 continue
-            key = str(hdr.get("key") or "").lower()
-            val = str(hdr.get("value") or "").strip()
-            if key == "access-control-allow-origin" and val:
-                return True
+            source = str(rule.get("source") or "")
+            if source != route_suffix and source != "/(.*)":
+                continue
+            items = rule.get("headers")
+            if not isinstance(items, list):
+                continue
+            for hdr in items:
+                if not isinstance(hdr, dict):
+                    continue
+                key = str(hdr.get("key") or "").lower()
+                val = str(hdr.get("value") or "").strip()
+                if key == "access-control-allow-origin" and val == "*":
+                    return True
     return False
 
 
@@ -262,6 +361,22 @@ def _detect_astro_site_url(site_root: Path) -> str | None:
             match = ASTRO_SITE_URL_RE.search(text)
             if match:
                 return match.group(1).rstrip("/")
+            env_match = ASTRO_ENV_FALLBACK_RE.search(text)
+            if env_match:
+                return env_match.group(1).rstrip("/")
+    for rel in ("src/config/site.ts", "src/config/site.mts", "src/config/site.mjs", "src/config/site.js"):
+        path = site_root / rel
+        if path.is_file() and not path.is_symlink():
+            try:
+                text = _strip_source_comments(_read_text_utf8(path))
+            except Exception:
+                continue
+            env_match = ASTRO_ENV_FALLBACK_RE.search(text)
+            if env_match:
+                return env_match.group(1).rstrip("/")
+            cfg_match = SITE_CONFIG_URL_RE.search(text)
+            if cfg_match:
+                return cfg_match.group(1).rstrip("/")
     return None
 
 
@@ -306,7 +421,7 @@ def _scan_site_code(site_root: Path) -> dict[str, Any]:
         rel = path.relative_to(src_dir).as_posix()
         rel_lower = rel.lower()
         name_lower = path.name.lower()
-        if rel_lower.startswith("content/"):
+        if rel_lower.startswith("content/") or TEST_PATH_RE.search(rel):
             continue
         try:
             raw = _read_text_utf8(path)
@@ -327,14 +442,16 @@ def _scan_site_code(site_root: Path) -> dict[str, Any]:
 
         if "createUpdatesJsonEndpoint" in stripped:
             shared_flags["create_updates_json"] = True
-            has_updates_json = True
+            if path.is_relative_to(pages_dir):
+                has_updates_json = True
         if "createUpdatesFeedEndpoint" in stripped or "buildUpdatesFeed" in stripped:
             shared_flags["create_updates_feed"] = True
             if path.is_relative_to(pages_dir):
                 has_updates_feed = True
         if "createRoadmapJsonEndpoint" in stripped:
             shared_flags["create_roadmap_json"] = True
-            has_roadmap_json = True
+            if path.is_relative_to(pages_dir):
+                has_roadmap_json = True
         if "RoadmapRequestDialog" in stripped:
             shared_flags["roadmap_request_dialog"] = True
         if "RoadmapNotify" in stripped or "initRoadmapNotify" in stripped:
@@ -385,7 +502,29 @@ def _versions_match(site_version: str | None, app_version: str | None) -> bool:
     return s_core == a_core
 
 
+def _detect_other_surfaces(repo_root: Path) -> list[dict[str, str]]:
+    surfaces: list[dict[str, str]] = []
+    for rel in ("desktop/src-tauri/tauri.conf.json", "src-tauri/tauri.conf.json"):
+        tauri_cfg = _read_json_safe(repo_root / rel)
+        if isinstance(tauri_cfg, dict):
+            ver = tauri_cfg.get("version") or (tauri_cfg.get("package") or {}).get("version")
+            surfaces.append({"kind": "tauri", "path": rel, "version": str(ver) if ver else ""})
+    for rel in ("manifest.json", "extension/manifest.json"):
+        ext_cfg = _read_json_safe(repo_root / rel)
+        if isinstance(ext_cfg, dict) and "manifest_version" in ext_cfg:
+            ver = ext_cfg.get("version")
+            surfaces.append({"kind": "extension", "path": rel, "version": str(ver) if ver else ""})
+    for rel in ("desktop/package.json", "electron/package.json"):
+        pkg_deps = _package_deps(repo_root / rel)
+        if "electron" in pkg_deps:
+            pkg = _read_json_safe(repo_root / rel) or {}
+            ver = pkg.get("version") if isinstance(pkg, dict) else None
+            surfaces.append({"kind": "electron", "path": rel, "version": str(ver) if ver else ""})
+    return surfaces
+
+
 def _scan_flutter_app(repo_root: Path) -> dict[str, Any]:
+    other_surfaces = _detect_other_surfaces(repo_root)
     pubspec_path = repo_root / "app" / "pubspec.yaml"
     if not pubspec_path.is_file() or pubspec_path.is_symlink():
         return {
@@ -397,38 +536,44 @@ def _scan_flutter_app(repo_root: Path) -> dict[str, Any]:
             "updater_wired": False,
             "lifecycle_facade": False,
             "legacy_feedback_screen": False,
+            "other_surfaces": other_surfaces,
         }
     try:
-        pubspec = _read_text_utf8(pubspec_path)
+        pubspec = _strip_yaml_comments(_read_text_utf8(pubspec_path))
     except Exception:
         pubspec = ""
     ver_match = PUBSPEC_VERSION_RE.search(pubspec)
     app_version = ver_match.group(1) if ver_match else None
 
-    updates_in_pubspec = "shipglows_updates:" in pubspec
-    feedback_in_pubspec = "shipglows_user_feedback:" in pubspec
-    updater_in_pubspec = "shipglows_updater:" in pubspec
-    facade_in_pubspec = "shipglows_product_lifecycle:" in pubspec
+    updates_in_pubspec = bool(re.search(r"(?m)^[ \t]*shipglows_updates[ \t]*:", pubspec))
+    feedback_in_pubspec = bool(re.search(r"(?m)^[ \t]*shipglows_user_feedback[ \t]*:", pubspec))
+    updater_in_pubspec = bool(re.search(r"(?m)^[ \t]*shipglows_updater[ \t]*:", pubspec))
+    facade_in_pubspec = bool(re.search(r"(?m)^[ \t]*shipglows_product_lifecycle[ \t]*:", pubspec))
 
     lib_dir = repo_root / "app" / "lib"
     uses_updates = updates_in_pubspec or facade_in_pubspec
     uses_feedback = feedback_in_pubspec or facade_in_pubspec
-    uses_updater = updater_in_pubspec or facade_in_pubspec
+    uses_updater = updater_in_pubspec
     uses_facade = facade_in_pubspec
     uses_votes_view = False
+    facade_wires_roadmap = False
+    facade_hides_roadmap = False
     legacy_feedback = False
 
     for dart_file in _iter_source_files(lib_dir, exts=frozenset({".dart"})):
         rel = dart_file.relative_to(lib_dir).as_posix()
+        if TEST_PATH_RE.search(rel):
+            continue
         try:
-            text = _read_text_utf8(dart_file)
+            raw = _read_text_utf8(dart_file)
         except Exception:
             continue
+        text = _strip_dart_comments(raw)
         if "package:shipglows_updates/" in text:
             uses_updates = True
         if "package:shipglows_user_feedback/" in text:
             uses_feedback = True
-        if "package:shipglows_updater/" in text:
+        if "package:shipglows_updater/" in text or "updaterAdapter:" in text:
             uses_updater = True
         if "package:shipglows_product_lifecycle/" in text:
             uses_facade = True
@@ -436,11 +581,20 @@ def _scan_flutter_app(repo_root: Path) -> dict[str, Any]:
             uses_feedback = True
         if "RoadmapVotesView" in text:
             uses_votes_view = True
-        if FEEDBACK_PATH_RE.search(rel) and "package:shipglows_user_feedback/" not in text and "package:shipglows_product_lifecycle/" not in text:
+        if re.search(r"\b(?:openRoadmap|ShipglowsProductLifecycleSettingsSection|convexDeploymentUrl)\b", text):
+            facade_wires_roadmap = True
+        if re.search(r"\bshowRoadmap\s*:\s*false\b", text):
+            facade_hides_roadmap = True
+        if (
+            FEEDBACK_SCREEN_PATH_RE.search(rel)
+            and FLUTTER_WIDGET_RE.search(text)
+            and "package:shipglows_user_feedback/" not in text
+            and "package:shipglows_product_lifecycle/" not in text
+        ):
             legacy_feedback = True
 
-    if uses_feedback or uses_facade:
-        legacy_feedback = False
+    if not uses_votes_view and uses_facade and facade_wires_roadmap and not facade_hides_roadmap:
+        uses_votes_view = True
 
     return {
         "present": True,
@@ -451,6 +605,7 @@ def _scan_flutter_app(repo_root: Path) -> dict[str, Any]:
         "updater_wired": uses_updater,
         "lifecycle_facade": uses_facade,
         "legacy_feedback_screen": legacy_feedback,
+        "other_surfaces": other_surfaces,
     }
 
 
@@ -468,26 +623,41 @@ def _audit_updates(
     now: datetime,
     stale_days: int,
     very_stale_days: int,
-) -> tuple[dict[str, Any], set[str], dict[str, set[str]]]:
+) -> tuple[dict[str, Any], set[str], set[str], dict[str, set[str]], dict[str, set[str]]]:
     published_ids: set[str] = set()
     draft_ids: set[str] = set()
     highlights = 0
     expired_deadlines: list[dict[str, str]] = []
     missing_translations: list[str] = []
-    related_by_update: dict[str, set[str]] = {}
+    related_published_by_update: dict[str, set[str]] = {}
+    related_draft_by_update: dict[str, set[str]] = {}
     latest_date: datetime | None = None
     latest_date_str: str | None = None
     latest_version: str | None = None
-    latest_sort_key: tuple[str, str, str] = ("", "", "")
+    latest_sort_key: tuple[str, tuple[int, int, int], str, str] = ("", (0, 0, 0), "", "")
     today = now.date()
 
     for item_id, by_locale in sorted(entries.items()):
         primary = _primary_entry(by_locale)
         status = str(primary.get("status") or "published").strip().lower()
+        translation_key = str(primary.get("translationKey") or "").strip() or None
+        related: set[str] = set()
+        for fm in by_locale.values():
+            related.update(_as_str_list(fm.get("relatedRoadmap")))
         if status == "draft":
             draft_ids.add(item_id)
+            if translation_key:
+                draft_ids.add(translation_key)
+            if related:
+                related_draft_by_update[item_id] = related
         else:
             published_ids.add(item_id)
+            if translation_key:
+                published_ids.add(translation_key)
+            if related:
+                related_published_by_update[item_id] = related
+                if translation_key and translation_key != item_id:
+                    related_published_by_update.setdefault(translation_key, set()).update(related)
             in_app = primary.get("inApp")
             if isinstance(in_app, dict) and in_app.get("highlight") is True:
                 highlights += 1
@@ -505,18 +675,12 @@ def _audit_updates(
                 if latest_date is None or pub_dt > latest_date:
                     latest_date = pub_dt
                     latest_date_str = date_iso
-                sort_key = (date_iso, ver_str or "", item_id)
+                sort_key = (date_iso, _semver_sort_tuple(ver_str), ver_str or "", item_id)
                 if ver_str and sort_key >= latest_sort_key:
                     latest_sort_key = sort_key
                     latest_version = ver_str
             elif ver_str and latest_version is None:
                 latest_version = ver_str
-
-        related: set[str] = set()
-        for fm in by_locale.values():
-            related.update(_as_str_list(fm.get("relatedRoadmap")))
-        if related:
-            related_by_update[item_id] = related
 
         if len(locales) >= 2 and len(by_locale) < len(locales):
             missing_translations.append(item_id)
@@ -532,10 +696,16 @@ def _audit_updates(
         else:
             freshness = "fresh"
 
+    published_count = sum(
+        1 for item_id, by_locale in entries.items()
+        if str(_primary_entry(by_locale).get("status") or "published").strip().lower() != "draft"
+    )
+    draft_count = len(entries) - published_count
+
     return (
         {
-            "published_count": len(published_ids),
-            "draft_count": len(draft_ids),
+            "published_count": published_count,
+            "draft_count": draft_count,
             "locales": locales,
             "latest_published_at": latest_date_str,
             "age_days": age_days,
@@ -547,23 +717,28 @@ def _audit_updates(
             "missing_translations": missing_translations[:SAMPLE_LIMIT],
             "missing_translations_count": len(missing_translations),
         },
-        published_ids | draft_ids,
-        related_by_update,
+        published_ids,
+        draft_ids,
+        related_published_by_update,
+        related_draft_by_update,
     )
 
 
 def _audit_roadmap(
     entries: dict[str, dict[str, dict[str, Any]]],
     locales: list[str],
-    all_update_ids: set[str],
-    related_by_update: dict[str, set[str]],
+    published_update_ids: set[str],
+    draft_update_ids: set[str],
+    related_published_by_update: dict[str, set[str]],
+    related_draft_by_update: dict[str, set[str]],
     *,
     has_roadmap_package: bool,
 ) -> dict[str, Any]:
     by_status = Counter({s: 0 for s in ROADMAP_STATUSES})
-    by_visibility = Counter({"public": 0, "hidden": 0})
+    by_visibility = Counter({"public": 0, "teaser": 0, "hidden": 0})
     shipped_unlinked: list[str] = []
     broken_shipped_in: list[dict[str, str]] = []
+    shipped_to_draft: list[dict[str, str]] = []
     one_way_links: list[dict[str, str]] = []
     missing_translations: list[str] = []
     all_roadmap_ids = set(entries.keys())
@@ -577,7 +752,10 @@ def _audit_roadmap(
         visibility = str(primary.get("visibility") or "public").strip().lower()
         if visibility in by_visibility:
             by_visibility[visibility] += 1
-        merged_into = primary.get("mergedInto")
+        merged_raw = primary.get("mergedInto")
+        merged_into = str(merged_raw).strip() if isinstance(merged_raw, str) else ""
+        if merged_into.lower() in ("null", "~"):
+            merged_into = ""
 
         shipped_in: set[str] = set()
         for fm in by_locale.values():
@@ -585,26 +763,40 @@ def _audit_roadmap(
         if shipped_in:
             shipped_in_by_item[item_id] = shipped_in
             for upd_id in sorted(shipped_in):
-                if upd_id not in all_update_ids:
+                if upd_id in published_update_ids:
+                    if item_id not in related_published_by_update.get(upd_id, set()):
+                        one_way_links.append({"direction": "roadmap_to_update", "item_id": item_id, "update_id": upd_id})
+                elif upd_id in draft_update_ids:
+                    shipped_to_draft.append({"item_id": item_id, "update_id": upd_id})
+                else:
                     broken_shipped_in.append({"item_id": item_id, "update_id": upd_id})
-                elif item_id not in related_by_update.get(upd_id, set()):
-                    one_way_links.append({"direction": "roadmap_to_update", "item_id": item_id, "update_id": upd_id})
-        elif status == "shipped" and not merged_into:
+        elif status == "shipped" and visibility == "public" and not merged_into:
             shipped_unlinked.append(item_id)
 
         if len(locales) >= 2 and len(by_locale) < len(locales):
             missing_translations.append(item_id)
 
     broken_related_roadmap: list[dict[str, str]] = []
-    for upd_id, targets in sorted(related_by_update.items()):
+    seen_reverse_pairs: set[tuple[str, str]] = set()
+    for upd_id, targets in sorted(related_published_by_update.items()):
         for item_id in sorted(targets):
             if item_id not in all_roadmap_ids:
                 broken_related_roadmap.append({"update_id": upd_id, "item_id": item_id})
             else:
                 primary = _primary_entry(entries[item_id])
                 status = str(primary.get("status") or "").strip().lower()
-                if status == "shipped" and upd_id not in shipped_in_by_item.get(item_id, set()):
+                pair = (upd_id, item_id)
+                if status == "shipped" and pair not in seen_reverse_pairs and upd_id not in shipped_in_by_item.get(item_id, set()):
+                    seen_reverse_pairs.add(pair)
                     one_way_links.append({"direction": "update_to_roadmap", "item_id": item_id, "update_id": upd_id})
+
+    # Keep track of draft references without emitting false one-way warnings.
+    draft_broken_refs = [
+        {"update_id": upd_id, "item_id": item_id}
+        for upd_id, targets in sorted(related_draft_by_update.items())
+        for item_id in sorted(targets)
+        if item_id not in all_roadmap_ids
+    ]
 
     return {
         "package_declared": has_roadmap_package,
@@ -616,13 +808,41 @@ def _audit_roadmap(
         "shipped_unlinked_count": len(shipped_unlinked),
         "broken_shipped_in": broken_shipped_in[:SAMPLE_LIMIT],
         "broken_shipped_in_count": len(broken_shipped_in),
+        "shipped_to_draft": shipped_to_draft[:SAMPLE_LIMIT],
+        "shipped_to_draft_count": len(shipped_to_draft),
         "broken_related_roadmap": broken_related_roadmap[:SAMPLE_LIMIT],
         "broken_related_roadmap_count": len(broken_related_roadmap),
+        "draft_broken_related_roadmap": draft_broken_refs[:SAMPLE_LIMIT],
         "one_way_links": one_way_links[:SAMPLE_LIMIT],
         "one_way_links_count": len(one_way_links),
         "missing_translations": missing_translations[:SAMPLE_LIMIT],
         "missing_translations_count": len(missing_translations),
     }
+
+
+def _compute_live_issues(live: dict[str, Any] | None, *, expect_roadmap: bool) -> list[dict[str, str]]:
+    if not isinstance(live, dict):
+        return []
+    issues: list[dict[str, str]] = []
+    if not live.get("site_url"):
+        issues.append({"code": "live_site_url_missing", "message": "URL de production introuvable."})
+        return issues
+    checks = [("updates_json", True), ("roadmap_json", expect_roadmap)]
+    for key, required in checks:
+        if not required:
+            continue
+        probe = live.get(key)
+        if not isinstance(probe, dict):
+            continue
+        if not probe.get("reachable"):
+            issues.append({"code": f"live_{key}_unreachable", "message": f"{probe.get('url')} injoignable ({probe.get('error')})"})
+        else:
+            status = probe.get("status")
+            if not isinstance(status, int) or not (200 <= status < 300):
+                issues.append({"code": f"live_{key}_http_error", "message": f"{probe.get('url')} HTTP {status}"})
+            elif str(probe.get("cors_origin") or "").strip() != "*":
+                issues.append({"code": f"live_{key}_cors_missing", "message": f"{probe.get('url')} sans ACAO *"})
+    return issues
 
 
 def _compute_health_score(report: dict[str, Any]) -> int:
@@ -652,7 +872,10 @@ def _compute_health_score(report: dict[str, Any]) -> int:
         if not ep["roadmap_cors"]:
             score -= 8
         score -= min(15, rm["shipped_unlinked_count"] * 5)
-        score -= min(18, (rm["broken_shipped_in_count"] + rm["broken_related_roadmap_count"]) * 6)
+        score -= min(
+            18,
+            (rm["broken_shipped_in_count"] + rm["broken_related_roadmap_count"] + rm.get("shipped_to_draft_count", 0)) * 6,
+        )
         score -= min(6, rm["one_way_links_count"] * 2)
         score -= min(6, rm["missing_translations_count"] * 2)
 
@@ -668,6 +891,9 @@ def _compute_health_score(report: dict[str, Any]) -> int:
         if app["legacy_feedback_screen"]:
             score -= 4
 
+    live_issues = report.get("live_issues") or []
+    score -= min(20, len(live_issues) * 8)
+
     return max(0, min(100, score))
 
 
@@ -678,6 +904,9 @@ def _build_insight(report: dict[str, Any]) -> str:
     ep = report["endpoints"]
     app = report["app_parity"]
 
+    live_issues = report.get("live_issues") or []
+    if live_issues:
+        notes.append(f"{len(live_issues)} anomalie(s) live")
     if app["version_parity"] == "drift":
         notes.append(f"dérive version app ({app['version']}) vs site ({upd['latest_version']})")
     if rm["package_declared"] and not ep["roadmap_json"]:
@@ -687,6 +916,8 @@ def _build_insight(report: dict[str, Any]) -> str:
     if rm["broken_shipped_in_count"] or rm["broken_related_roadmap_count"]:
         total_broken = rm["broken_shipped_in_count"] + rm["broken_related_roadmap_count"]
         notes.append(f"{total_broken} lien(s) cassé(s)")
+    if rm.get("shipped_to_draft_count"):
+        notes.append(f"{rm['shipped_to_draft_count']} shippedIn vers brouillon")
     if rm["shipped_unlinked_count"]:
         notes.append(f"{rm['shipped_unlinked_count']} item(s) shipped sans shippedIn")
     if upd["expired_deadlines_count"]:
@@ -706,14 +937,82 @@ def _build_insight(report: dict[str, Any]) -> str:
     return "Priorités : " + ", ".join(notes[:4]) + "."
 
 
+def _validate_live_url(url: str) -> str | None:
+    """Return error reason if URL fails strict public-HTTPS SSRF guards, else None."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return "invalid URL"
+    if parsed.scheme != "https":
+        return "live probe requires https://"
+    if not parsed.hostname or parsed.username or parsed.password:
+        return "URL must have a hostname without credentials"
+    if parsed.query or parsed.fragment:
+        return "URL must not include query or fragment"
+    host = parsed.hostname
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        return f"DNS lookup failed: {exc}"
+    for info in infos:
+        raw_ip = info[4][0]
+        try:
+            addr = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            return f"invalid resolved IP: {raw_ip}"
+        if (
+            addr.is_loopback
+            or addr.is_private
+            or addr.is_link_local
+            or addr.is_reserved
+            or addr.is_multicast
+            or addr.is_unspecified
+        ):
+            return f"blocked non-public IP: {raw_ip}"
+    return None
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        reason = _validate_live_url(newurl)
+        if reason is not None:
+            raise urllib.error.URLError(f"redirect blocked ({reason})")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _probe_json_endpoint(url: str, *, timeout: int = LIVE_TIMEOUT_SECONDS) -> dict[str, Any]:
+    ssrf_err = _validate_live_url(url)
+    if ssrf_err is not None:
+        return {
+            "url": url,
+            "reachable": False,
+            "status": None,
+            "cors_origin": None,
+            "error": ssrf_err,
+        }
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "shipglows-product-audit/1.0", "Accept": "application/json"},
+        headers={
+            "User-Agent": "shipglows-product-audit/1.0",
+            "Accept": "application/json",
+            "Origin": LIVE_ORIGIN_HEADER,
+        },
         method="GET",
     )
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
+            final_url = getattr(resp, "geturl", lambda: url)()
+            if final_url and final_url != url:
+                redir_err = _validate_live_url(final_url)
+                if redir_err is not None:
+                    return {
+                        "url": url,
+                        "reachable": False,
+                        "status": None,
+                        "cors_origin": None,
+                        "error": f"redirect blocked ({redir_err})",
+                    }
             status = int(getattr(resp, "status", resp.getcode()))
             acao = resp.headers.get("Access-Control-Allow-Origin")
             body = resp.read(1024 * 1024)
@@ -821,25 +1120,32 @@ def audit_site(
     releases_info: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     ref_now = now or _now_utc()
-    target = _resolve_repo_target(path)
+    targets = _resolve_repo_targets(path)
+    target = targets[0]
     pkg_deps = _package_deps(target.site_root / "package.json")
     has_roadmap_package = "@shipglows/astro-roadmap" in pkg_deps
     has_feedback_convex = _has_feedback_convex(target.repo_root, target.site_root)
 
     upd_entries, upd_locales, upd_files = _scan_collection_entries(target.site_root / "src" / "content" / "updates")
     rm_entries, rm_locales, rm_files = _scan_collection_entries(target.site_root / "src" / "content" / "roadmap")
-    updates, all_update_ids, related_by_update = _audit_updates(
+    updates, published_update_ids, draft_update_ids, related_published, related_draft = _audit_updates(
         upd_entries, upd_locales, now=ref_now, stale_days=stale_days, very_stale_days=very_stale_days
     )
     updates["file_count"] = upd_files
     roadmap = _audit_roadmap(
-        rm_entries, rm_locales, all_update_ids, related_by_update, has_roadmap_package=has_roadmap_package
+        rm_entries,
+        rm_locales,
+        published_update_ids,
+        draft_update_ids,
+        related_published,
+        related_draft,
+        has_roadmap_package=has_roadmap_package,
     )
     roadmap["file_count"] = rm_files
 
     code_scan = _scan_site_code(target.site_root)
-    updates_cors = _has_vercel_cors(target.site_root, "/updates.json")
-    roadmap_cors = _has_vercel_cors(target.site_root, "/roadmap.json")
+    updates_cors = _has_vercel_cors(target.site_root, "/updates.json", repo_root=target.repo_root)
+    roadmap_cors = _has_vercel_cors(target.site_root, "/roadmap.json", repo_root=target.repo_root)
 
     app_info = _scan_flutter_app(target.repo_root)
     if not app_info["present"]:
@@ -861,6 +1167,7 @@ def audit_site(
         "name": target.repo_root.name,
         "repo_root": str(target.repo_root),
         "site_root": str(target.site_root),
+        "declared_sites": [str(t.site_root) for t in targets],
         "site_url": site_url,
         "products": list(target.products),
         "endpoints": {
@@ -878,11 +1185,11 @@ def audit_site(
         "roadmap": roadmap,
         "app_parity": app_info,
         "adoption": {
-            "updates_json_endpoint": code_scan["has_updates_json"],
-            "updates_feed_endpoint": code_scan["has_updates_feed"],
+            "updates_json_endpoint": code_scan["shared"]["create_updates_json"],
+            "updates_feed_endpoint": code_scan["shared"]["create_updates_feed"],
             "updates_cors": updates_cors,
             "roadmap_package": has_roadmap_package,
-            "roadmap_json_endpoint": code_scan["has_roadmap_json"],
+            "roadmap_json_endpoint": code_scan["shared"]["create_roadmap_json"],
             "roadmap_cors": roadmap_cors,
             "roadmap_votes_backend": has_feedback_convex,
             "app_updates_wired": app_info["updates_wired"],
@@ -891,26 +1198,34 @@ def audit_site(
             "app_updater_wired": app_info["updater_wired"],
             "app_lifecycle_facade": app_info["lifecycle_facade"],
         },
+        "live_issues": [],
     }
+    if live:
+        info = releases_info if releases_info is not None else fetch_github_releases()
+        report["live"] = _probe_live_site(site_url, target.products, info)
+        report["live_issues"] = _compute_live_issues(report["live"], expect_roadmap=has_roadmap_package)
     report["total_issues"] = (
-        updates["expired_deadlines_count"]
+        (1 if updates["published_count"] == 0 or updates["freshness"] in ("stale", "very_stale") else 0)
+        + updates["expired_deadlines_count"]
         + updates["missing_translations_count"]
         + roadmap["shipped_unlinked_count"]
         + roadmap["broken_shipped_in_count"]
+        + roadmap.get("shipped_to_draft_count", 0)
         + roadmap["broken_related_roadmap_count"]
         + roadmap["one_way_links_count"]
         + roadmap["missing_translations_count"]
         + (0 if code_scan["has_updates_json"] else 1)
         + (0 if updates_cors else 1)
         + (1 if has_roadmap_package and not code_scan["has_roadmap_json"] else 0)
-        + (1 if code_scan["has_roadmap_json"] and not roadmap_cors else 0)
-        + (1 if version_parity == "drift" else 0)
+        + (1 if has_roadmap_package and code_scan["has_roadmap_json"] and not roadmap_cors else 0)
+        + (1 if app_info["present"] and not app_info["updates_wired"] else 0)
+        + (1 if app_info["present"] and not app_info["feedback_wired"] else 0)
+        + (1 if app_info["present"] and app_info["legacy_feedback_screen"] else 0)
+        + (1 if version_parity in ("drift", "unversioned_site") else 0)
+        + len(report["live_issues"])
     )
     report["health_score"] = _compute_health_score(report)
     report["insight"] = _build_insight(report)
-    if live:
-        info = releases_info if releases_info is not None else fetch_github_releases()
-        report["live"] = _probe_live_site(site_url, target.products, info)
     return report
 
 
@@ -953,6 +1268,11 @@ def _discover_portfolio_targets(
 
 
 def _compute_adoption_matrix(sites: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    endpoint_pair = {
+        "updates_json_endpoint": "updates_json",
+        "updates_feed_endpoint": "updates_feed",
+        "roadmap_json_endpoint": "roadmap_json",
+    }
     matrix: list[dict[str, Any]] = []
     for key, label, target_label in ADOPTION_BRICKS:
         applicable = sites
@@ -961,12 +1281,24 @@ def _compute_adoption_matrix(sites: list[dict[str, Any]]) -> list[dict[str, Any]
         elif key in ("roadmap_json_endpoint", "roadmap_cors", "roadmap_votes_backend"):
             applicable = [s for s in sites if s.get("roadmap", {}).get("package_declared")]
         adopted = sum(1 for s in applicable if s.get("adoption", {}).get(key))
+        ep_key = endpoint_pair.get(key)
+        custom = (
+            sum(
+                1 for s in applicable
+                if not s.get("adoption", {}).get(key) and s.get("endpoints", {}).get(ep_key)
+            )
+            if ep_key
+            else 0
+        )
+        missing = len(applicable) - adopted - custom
         matrix.append(
             {
                 "key": key,
                 "label": label,
                 "target_label": target_label,
                 "adopted_count": adopted,
+                "custom_count": custom,
+                "missing_count": missing,
                 "total_sites": len(applicable),
             }
         )
@@ -1032,12 +1364,12 @@ def resolve_product_audit_snapshot_path() -> Path:
     override = os.environ.get(HISTORY_ENV, "").strip()
     if override:
         return Path(override).expanduser()
-    if os.name == "nt":
-        local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if os.name == "nt" or local_app_data:
         base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
         return base / "ShipGlows" / "AuditHistory" / HISTORY_FILENAME
-    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
-    base = Path(xdg) if xdg else Path.home() / ".local" / "share"
+    xdg = os.environ.get("XDG_STATE_HOME", "").strip()
+    base = Path(xdg) if xdg else Path.home() / ".local" / "state"
     return base / "shipglows" / "audit-history" / HISTORY_FILENAME
 
 
@@ -1142,8 +1474,9 @@ def _render_site_markdown(report: dict[str, Any]) -> str:
         f"- **Insight**: {report['insight']}",
         f"- **Updates**: {upd['published_count']} published, {upd['draft_count']} draft, latest `{upd['latest_published_at'] or 'none'}` ({upd['freshness']}), version `{upd['latest_version'] or 'unset'}`, highlights {upd['highlights_count']}",
         f"- **Endpoints**: updates.json={'yes' if ep['updates_json'] else 'no'} (CORS={'yes' if ep['updates_cors'] else 'no'}), roadmap.json={'yes' if ep['roadmap_json'] else 'no'} (CORS={'yes' if ep['roadmap_cors'] else 'no'}), feedback-convex={'yes' if ep['feedback_convex'] else 'no'}",
-        f"- **Roadmap**: {rm['total_items']} items ({rm['by_visibility']['public']} public, {rm['by_visibility']['hidden']} hidden), shipped unlinked {rm['shipped_unlinked_count']}, broken links {rm['broken_shipped_in_count'] + rm['broken_related_roadmap_count']}",
+        f"- **Roadmap**: {rm['total_items']} items ({rm['by_visibility']['public']} public, {rm['by_visibility'].get('teaser', 0)} teaser, {rm['by_visibility']['hidden']} hidden), shipped unlinked {rm['shipped_unlinked_count']}, broken links {rm['broken_shipped_in_count'] + rm['broken_related_roadmap_count']}",
         f"- **Flutter app**: present={'yes' if app['present'] else 'no'}, version `{app['version'] or 'n/a'}`, parity `{app['version_parity']}`, updates={'yes' if app['updates_wired'] else 'no'}, feedback={'yes' if app['feedback_wired'] else 'no'}, votes={'yes' if app['roadmap_votes_wired'] else 'no'}",
+        f"- **Other surfaces**: {', '.join(s['kind'] for s in app.get('other_surfaces', [])) or 'none'}",
         f"- **Wiring LOC**: {report['wiring_loc']}",
     ]
     if report.get("live"):
@@ -1167,7 +1500,7 @@ def _render_portfolio_markdown(report: dict[str, Any]) -> str:
         f"- **Products**: {summary['total_products']} | **Avg score**: {summary['average_health_score']}",
         f"- **Updates**: {summary['total_published_updates']} published, {summary['total_draft_updates']} draft",
         f"- **Roadmap**: {summary['total_roadmap_items']} items ({summary['total_hidden_roadmap']} hidden), {summary['total_shipped_unlinked']} shipped unlinked, {summary['total_broken_links']} broken links",
-        f"- **Parity**: {summary['version_drift_count']} version drift, {summary['roadmap_cors_missing_count']} missing `/roadmap.json` CORS, {summary['total_wiring_loc']} duplicated wiring LOC",
+        f"- **Parity**: {summary['version_drift_count']} version drift, {summary['roadmap_cors_missing_count']} missing `/roadmap.json` CORS, {summary['total_wiring_loc']} lifecycle wiring LOC",
         "",
         "| Product | Score | Updates (P/D) | Age | Roadmap (Pub/Hid) | Shipped Unlinked | CORS (U/R) | App Parity | LOC |",
         "| --- | ---: | ---: | ---: | ---: | ---: | :---: | --- | ---: |",
@@ -1190,13 +1523,13 @@ def _render_portfolio_markdown(report: dict[str, Any]) -> str:
                 "",
                 "## Shared Bricks Adoption",
                 "",
-                "| Brick | Target | Adopted | Applicable |",
-                "| --- | --- | ---: | ---: |",
+                "| Brick | Target | Adopted | Custom | Missing | Applicable |",
+                "| --- | --- | ---: | ---: | ---: | ---: |",
             ]
         )
         for brick in report["adoption_matrix"]:
             lines.append(
-                f"| {brick['label']} | `{brick['target_label']}` | {brick['adopted_count']} | {brick['total_sites']} |"
+                f"| {brick['label']} | `{brick['target_label']}` | {brick['adopted_count']} | {brick.get('custom_count', 0)} | {brick.get('missing_count', 0)} | {brick['total_sites']} |"
             )
     if report.get("non_product_astro_sites"):
         lines.extend(["", "## Astro Sites Without `.shipglows.product-updates.json`", ""])
@@ -1245,6 +1578,8 @@ def _validate_thresholds(args: argparse.Namespace) -> None:
         raise ProductAuditError("INVALID_PARAM", "--stale-days must be >= 1.", exit_code=2)
     if args.very_stale_days < 1:
         raise ProductAuditError("INVALID_PARAM", "--very-stale-days must be >= 1.", exit_code=2)
+    if args.very_stale_days < args.stale_days:
+        raise ProductAuditError("INVALID_PARAM", "--very-stale-days must be >= --stale-days.", exit_code=2)
 
 
 def _product_error_classifier(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
