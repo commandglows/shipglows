@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.3.1"
 project: ShipGlows
 created: "2026-08-13"
 updated: "2026-12-19"
@@ -87,7 +87,9 @@ Do not read every family by default. Add only decision, conflict or proof eviden
 
 For brand-sensitive work derive audience, need, promise, proof and situational tone from applicable sources. Show gaps and next decisions in a requested brief. Never store another master copy. Only when Brand is confirmed absent, treat legacy `shipglows_data/business/branding.md` as evidence awaiting confirmation.
 
-For capability claims join optional Product and GTM `brand_claims` by project and topic. Compare actual and implied `stage` (planned, development, available, retired) against prose and dated proof. Flag mismatches, missing evidence and unreadable sources. Withhold affected claims pending review, even when stages match but proof fails. A demo never establishes availability. Recheck affected touchpoints after changes.
+Prefer `brand_promise` over a general value proposition. Exclude internal offer terms. Follow guided discovery for alternate locations and declared `brand_surfaces`.
+
+Join optional Product and GTM `brand_claims` by project, surface and topic. Compare actual and implied `stage` (planned, development, available, retired) against prose and dated proof. Flag mismatches, missing evidence and unreadable sources. Withhold affected claims until verified, even if stages match. A demo never establishes availability. Recheck affected touchpoints after changes.
 
 ## Truth Quality And Conflict
 

@@ -1,7 +1,7 @@
 ---
 artifact: workflow_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.3.1"
 project: ShipGlows
 created: "2026-08-02"
 updated: "2026-12-19"
@@ -120,6 +120,12 @@ Use at most one of these lenses when an answer is vague or a decision is risky, 
 ## Living Brand Brief
 
 Start with available audience, need and promise. Reuse existing sections and scalar metadata (`target_audience`, `user_problem`, `value_proposition`, `brand_voice`). Adapt tone to the moment. Deepen only when proof, differentiation or a decision warrants it.
+
+Prefer Business `brand_promise` for customer wording when `value_proposition` also covers internal strategy. A surface can supply its own GTM `brand_promise`. Never use GTM `offer` as a promise. It can contain private commercial terms.
+
+Within `shipglows_data`, try alternatives only after confirmed absence, never on a read or permission error. Follow `business/product.md` with `product/product.md`, then `business/<lowercase-project>-product.md` only without declared surfaces. Follow `business/gtm.md` with `gtm/gtm.md`. If `branding/branding.md` is absent, mark legacy `business/branding.md` for confirmation.
+
+For distinct offers, declare up to six entries in `business/business.md` under `brand_surfaces`. Each lowercase slug maps to the exact document `project`, a distinct `label` and optional `layout`. Use existing paths only. Default `split` reads `product/<slug>/product.md` and `gtm/<slug>/gtm.md`. Layout `business` reads both files under `business/<slug>`. Match both project names case-insensitively. Keep each topic local to that surface. Flag missing or inconsistent pairs and never borrow a sibling's proof. An optional GTM topic `label` names the claim in the brief.
 
 For public capabilities link optional YAML `brand_claims` by stable topic ID in existing frontmatter. Product owns actual `stage` and dated `evidence`. GTM owns implied `stage`, `question`, proposed `action` and `metric`. Use short plain text and stages `planned`, `development`, `available` or `retired`. Label inferred questions as hypotheses. Resolve conflicting sources before aligning messages.
 

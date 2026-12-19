@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-19"
 updated: "2026-12-19"
 created_at: "2026-12-19T22:13:00Z"
-updated_at: "2026-12-19T22:24:00Z"
+updated_at: "2026-12-19T23:04:00Z"
 source_model: gpt-6.3-astra
 status: reviewed
 user_story: "As a founder I want the Cockpit and agents to share a brief with proof, questions and visible uncertainties."
@@ -71,6 +71,14 @@ Shared selection and templates own the convention. Reconcile framework sources a
 ## Implementation Tasks
 
 ## Execution Batches
+Portfolio extension approved 2026-12-19 on main. Keep unknowns open, no publishing, no rewrites of customer surfaces. Parent integrates only the selected scopes.
+- D, creator sources. BeatGlows, CommunityGlows, ContentGlows and ReplayGlows only. Check status and source text against product and pitch, review deltas.
+- E, personal projects. Claiire, DreamGlows, GoCharbon and NoCocaine only. Check approved audience, safety, and unproven outcomes, review deltas.
+- F, offers. Best Fried Chicken, CommandGlows, Diane Defores and NoteFinderz only. Check conditional terms and avoid unsupported prices or availability, review deltas.
+- G, parent. Core guidance and App reader, test project isolation, alternative paths and explicit per-surface scope. Then verify all twelve projections and reconcile only in-scope changes before committing.
+
+Contract for D–G. In business/business.md optional brand_surfaces maps each selected surface slug to project (exact metadata identity), label and optional layout (split by default, business for co-located files). Only matching product and marketing documents may join, with topic IDs scoped to the surface. Existing business/product and business/gtm take priority over product/product and gtm/gtm, and a declared project-named product file is a final fallback. Use customer-facing value_proposition or brand_promise for the brief. Never infer it from internal commercial terms. Use dated evidence and hypotheses for unresolved questions. AC5 verifies this with twelve actual source sets, including multi-surface products, missing files and distinct project IDs.
+
 After this contract, disjoint batches A and B run in parallel. Parent integrates C after both.
 - A, Core contributor only in shipglows. Shared brand selection, discovery, marketing guidance, templates, framework business sources and focused Python tests. Scenario-first. Verify skill routing, budget and reconciled facts.
 - B, parent only in shipglows_app. Test-first Flutter projection, project file reads, panel and tests. Verify narrow/wide layouts, light/dark and reload.
@@ -84,6 +92,8 @@ AC1. Existing project yields a useful brief without extra mandatory sections.
 AC2. Missing proof, a draft, or mismatched stages require review. A changed source updates the derived view.
 AC3. Bounded failure, retry and isolation are visible and testable. Theme and text scale preserve readability.
 AC4. A question yields a suggested customer-facing action and a learning signal without activation.
+
+AC5. Each of the twelve selected projects shows the right audience, promise, voice and claims. Separate offers keep their own evidence, status and experiment. A mismatched project, missing pair or denied read cannot supply a sibling's claim. Private offer terms cannot become the promise.
 
 ## Edge Cases
 ZOMBIES coverage includes zero, one and several sources, unknown keys, invalid YAML, legacy brand location, access denial, long text and project changes.
@@ -126,6 +136,10 @@ Scenario contracts, parser tests, widget interaction and rendered review before 
 Never render raw source, paths or exceptions on failure. Use no new auth boundary. Retry is read-only. Revert owned changes to roll back.
 
 ## Execution Notes
+Portfolio verification, 2026-12-19 UTC. BeatGlows prioritizes musicians practising their own pieces, with beatbox as one example at Diane's request. The twelve selected projects provide sixteen topics. CommandGlows, ContentGlows, GoCharbon and ReplayGlows separate their offers. Keep the Windows dictation discrepancy visible until access is verified. Dates, hypotheses and draft status remain visible. No public copy was changed.
+
+The local Flutter harness opened all twelve briefs against their working documents, expanded every declared surface and found each topic's metric. The first run exposed a Material layout assertion on the four expandable briefs. A permanent interaction test covers the fix. Render review included BeatGlows at 660 px in light mode and CommandGlows at 370 px in dark mode. The scoped contract passed 19 Core tests and 16 skill activation scenarios.
+
 Local evidence, 2026-12-19. Core contract suites and the 16 activation scenarios passed within budget. The existing conditional business selection owns this behavior. No additional reference is required at startup. Legacy brand lookup is conditional on confirmed absence only.
 
 The Flutter suite covers seven projection cases, two interactive layout and access sequences, and three existing context cases. Two additional local Flutter renders read both repositories' working documents, with Material icons and Segoe UI. Reviewed 370 px dark and 640 px light. Increased promise contrast and grouped matching stages. Targeted Dart analysis was clean. The managed Windows session reported lost backend readiness, so no authenticated end-to-end assertion is made.
@@ -142,6 +156,7 @@ None blocking.
 | 2026-12-19 | sg-development | gpt-6.3-astra | Resolve sources and proof | Ready | Integrate |
 | 2026-12-19 | shipglows | gpt-6.3-astra | Shared conventions and example | Local checks passed | Verify UI |
 | 2026-12-19 | sg-development | gpt-6.3-astra | Review, regression tests and rendering | Local checks passed | Connected proof pending |
+| 2026-12-19 | shipglows | gpt-6.3-astra | Apply the selected portfolio and verify scoped briefs | 12 projects, 16 topics locally verified | Recheck Windows dictation before promotion |
 
 ## Current Chantier Flow
-Approved → ready → implemented → locally verified. Connected runner proof remains open.
+Approved → implemented → portfolio locally verified. Connected runner proof remains open.

@@ -18,6 +18,16 @@ def metadata(path):
 
 
 class LivingBrandTests(unittest.TestCase):
+    def test_scoped_briefs_keep_sibling_offers_separate(self):
+        for reference in ("business-context-mesh", "guided-business-product-discovery"):
+            guide = read(f"skills/references/{reference}.md")
+            for term in ("brand_surfaces", "brand_promise", "surface", "topic"):
+                self.assertIn(term, guide)
+        discovery = read("skills/references/guided-business-product-discovery.md")
+        for term in ("product/<slug>/product.md", "business/<slug>", "gtm/<slug>/gtm.md",
+                     "confirmed absence", "Never use GTM `offer`"):
+            self.assertIn(term, discovery)
+
     def test_partial_projects_do_not_inherit_a_demo_or_a_required_topic(self):
         for owner in ("product", "gtm"):
             path = f"templates/{owner}_context.md"
