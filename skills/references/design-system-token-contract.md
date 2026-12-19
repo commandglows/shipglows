@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.2"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-06-11"
-updated: "2026-11-18"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: design-system-token-contract
@@ -76,24 +76,21 @@ The allowed path is:
 
 ## Functional Design Gate
 
-Apply `skills/references/functional-excellence-contract.md` before selecting a
-visual form. Hierarchy, affordances, feedback, motion, imagery, decoration, and
-component choice must earn their presence through understanding, task
-completion, trust, accessibility, or meaningful brand expression.
+Apply `skills/references/functional-excellence-contract.md` before choosing form.
+Use the project's tokens and approved screens. Keep the simplest complete experience.
+Reject style imitation, novelty, or spectacle that weakens the outcome.
 
-A minimal interface is incomplete when it hides state, recovery, labels,
-focus, consequences, or accessible alternatives. A polished interface is not
-functionally excellent when style imitation, novelty, or spectacle weakens the
-product outcome. Preserve the simplest complete experience, not the fewest
-visible elements.
+1. Visual purpose. What would removal cost in understanding, task completion, trust, accessibility, or brand expression? Flag redundant heading labels, nested frames, static LIVE badges and generic glows. Tie status to real data and stop progress animation when work stops. Preserve focus, selection, labels, recovery, consequences and accessible alternatives.
+2. Copy. Describe the user's task in plain language. Flag hype, prompt instructions and implementation details irrelevant to a decision.
+3. Before handoff, inspect rendered screenshots across representative widths and states against both checks. Identify each issue by element. Report findings in read-only audits. For authorized edits, fix in-scope issues without adding features, then compare fresh screenshots at matching widths and states.
 
 ## Award-Caliber Craft Gate
 
-Public brand and marketing surfaces use a SOTD/Awwwards-level benchmark for craft: distinctive art direction, intentional composition, strong typographic hierarchy, coherent spatial rhythm, refined responsive behavior, meaningful motion, original detail, and whole-page narrative. This is a quality benchmark, not a promise of an award and never permission to imitate a reference. A template-like, generic, visually noisy, internally inconsistent, or visibly unfinished result is `partial` even when every section renders.
+Public brand and marketing surfaces use a SOTD/Awwwards-level benchmark for distinctive art direction, composition, typography, spacing, responsive rhythm, meaningful motion, original detail and narrative. This is not a promise of an award and never permission to imitate. Template-like, generic, noisy, inconsistent or unfinished work is `partial`.
 
-For operational and government-service interfaces, remain clarity-first: information architecture, task completion, error prevention, accessibility, trust, and speed outrank spectacle. They still require deliberate hierarchy, excellent typography, coherent density, polished states, and a distinctive but restrained system; clarity-first never means generic or amateur.
+Operational and government-service interfaces stay clarity-first. Information architecture, task completion, error prevention, accessibility, trust and speed outrank spectacle. Keep hierarchy, typography, density, states and identity distinctive and polished.
 
-Visual ambition must not weaken accessibility, readability, conversion, performance, maintainability, semantic structure, progressive enhancement, or reduced motion. Motion and decoration earn their cost through comprehension, narrative, feedback, or brand value. Prove the result across representative widths and states with rendered evidence; source correctness alone cannot establish award-caliber craft.
+Protect readability, accessibility, conversion, performance, maintainability, semantics, progressive enhancement and reduced motion. Justify decoration and motion through comprehension, narrative, feedback or brand value.
 
 ## Content Availability And Progressive Enhancement Gate
 
