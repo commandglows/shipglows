@@ -366,7 +366,7 @@ rg -n "Mission|Scope Gate|Stop Conditions|Validation|Report Modes|Required Refer
 python3 tools/skill_budget_audit.py --skills-root skills --format markdown
 ```
 
-Use `tools/shipglows_sync_skills.sh --check --skill <skill>` when a runtime-discoverable skill changed.
+When a runtime-discoverable skill changes, run the linked Windows check via `shipglows skills status` in PowerShell. On Unix, run `tools/shipglows_sync_skills.sh --check --skill <skill>` with the active ShipGlows root.
 
 ## ShipGlows Core Audit Relationship
 

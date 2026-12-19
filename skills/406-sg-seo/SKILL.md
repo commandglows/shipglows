@@ -94,4 +94,4 @@ Validate this skill after edits with:
 
 - `rg -n "Governance Corpora|OpenAI|ChatGPT|Chantier Potential|Report Modes|structured data|AI Visibility" skills/406-sg-seo/SKILL.md`
 - `python3 tools/skill_budget_audit.py --skills-root skills --format markdown`
-- `tools/shipglows_sync_skills.sh --check --all`
+- Verify linked skill discovery with the native command for the host. On Windows run `shipglows skills status` in PowerShell. On Unix run `tools/shipglows_sync_skills.sh --check --all` with the active ShipGlows root.
