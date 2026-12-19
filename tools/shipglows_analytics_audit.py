@@ -76,7 +76,8 @@ BUILD_GATE_RE = re.compile(
 )
 LEGACY_SJS_RE = re.compile(r"/a/s\.js\b", re.I)
 VERCEL_ANALYTICS_RE = re.compile(
-    r"@vercel/analytics|/_vercel/insights|va\.vercel-scripts\.com", re.I
+    r"@vercel/analytics|/_vercel/insights|va\.vercel-scripts\.com(?!/+(?:v\d+/)?speed-insights(?:/|[\"'`\s?#]|$))",
+    re.I,
 )
 VERCEL_SPEED_RE = re.compile(
     r"@vercel/speed-insights|/_vercel/speed-insights|vitals\.vercel-insights\.com", re.I
@@ -373,13 +374,13 @@ def _compute_score_and_status(
 
     if (
         (third_party_trackers and (is_sensitive_site or privacy_contradiction or has_legacy_sjs or csp_status == "blocked"))
-        or privacy_has_todo
         or (uses_analytics_component and not uses_opt_out)
         or score < 45
     ):
         status = "critical"
     elif (
         score >= 90
+        and not privacy_has_todo
         and not third_party_trackers
         and not has_legacy_sjs
         and (not uses_analytics_component or uses_opt_out)

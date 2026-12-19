@@ -309,6 +309,76 @@ class ShipGlowsAnalyticsAuditTests(unittest.TestCase):
         self.assertTrue(report["has_vercel_analytics"])
         self.assertEqual(report["csp_status"], "ready")
 
+    def test_compliant_site_with_privacy_todo_is_warning_at_95(self) -> None:
+        repo = _write_files(
+            self.root / "compliant-todo",
+            {
+                "site/package.json": json.dumps(
+                    {
+                        "name": "compliant-todo",
+                        "dependencies": {
+                            "astro": "^7.5.2",
+                            "@shipglows/astro-analytics": "link:../../shipglows-astro-engine/packages/analytics",
+                        },
+                    }
+                ),
+                "site/astro.config.mjs": (
+                    'import { shipglowsAnalyticsGate } from "@shipglows/astro-analytics/verify";\n'
+                    "export default { integrations: [shipglowsAnalyticsGate()] };\n"
+                ),
+                "site/src/layouts/BaseLayout.astro": (
+                    "---\nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';\n---\n"
+                    "<Analytics />\n"
+                ),
+                "site/src/pages/confidentialite.astro": (
+                    "---\nimport AnalyticsPrivacyNotice from '@shipglows/astro-analytics/AnalyticsPrivacyNotice.astro';\n---\n"
+                    "<!-- À faire relire (juridique) -->\n"
+                    "<AnalyticsPrivacyNotice siteName='Compliant' locale='fr' />\n"
+                ),
+            },
+        )
+        report = audit.audit_site(repo, now=FIXED_NOW)
+        self.assertEqual(report["compliance_score"], 95)
+        self.assertTrue(report["privacy_has_todo"])
+        self.assertEqual(report["status"], "warning")
+        self.assertIn("confirmer/relire", report["insight"])
+
+    def test_ignores_vercel_speed_insights_cdn_url_as_analytics_duplicate(self) -> None:
+        repo = _write_files(
+            self.root / "speed-only",
+            {
+                "site/package.json": json.dumps(
+                    {
+                        "name": "speed-only",
+                        "dependencies": {
+                            "astro": "^7.5.2",
+                            "@shipglows/astro-analytics": "link:../../shipglows-astro-engine/packages/analytics",
+                            "@vercel/speed-insights": "^2.1.1",
+                        },
+                    }
+                ),
+                "site/src/layouts/BaseLayout.astro": (
+                    "<script>const s = 'https://va.vercel-scripts.com/v1/speed-insights/script.js';</script>\n"
+                ),
+            },
+        )
+        report = audit.audit_site(repo, now=FIXED_NOW)
+        self.assertTrue(report["has_vercel_speed_insights"])
+        self.assertFalse(report["has_vercel_analytics"])
+
+        # Real Vercel Web Analytics script URL must still be detected.
+        repo_va = _write_files(
+            self.root / "va-url",
+            {
+                "site/package.json": json.dumps({"name": "va-url", "dependencies": {"astro": "^7.5.2"}}),
+                "site/src/layouts/BaseLayout.astro": (
+                    "<script src='https://va.vercel-scripts.com/v1/script.js'></script>\n"
+                ),
+            },
+        )
+        report_va = audit.audit_site(repo_va, now=FIXED_NOW)
+        self.assertTrue(report_va["has_vercel_analytics"])
+
 
 if __name__ == "__main__":
     unittest.main()
