@@ -15,6 +15,8 @@ Resolve the product and search surface, load `$SHIPGLOWS_ROOT/skills/references/
 
 When the request needs live or current Google Search Console evidence (GSC, Search Analytics, property performance, sitemaps, URL inspection), load `$SHIPGLOWS_ROOT/skills/references/client-measurement-clis.md` and execute GSC reads through `$SHIPGLOWS_ROOT/cli/shipglows-gsc.sh` per `gsc-evidence-workflow.md`. Do not default to the web UI, manual exports, or third-party GSC apps.
 
+Requests for generative-AI clicks, AI search traffic, or the monthly AI-click report are read-only `monitoring`: reuse the existing `report-monthly` command through the same GSC workflow. Keep robots/crawler access as separate technical SEO evidence, and route any proposed content priority through the editorial question strategy; clicks alone do not choose an editorial question.
+
 ## Required References
 
 Resolve `$SHIPGLOWS_ROOT` through the shared canonical-path doctrine, verify the root and `$SHIPGLOWS_ROOT/skills/406-sg-seo/SKILL.md` exist, then load that canonical engine for the detailed SEO workflow and proof gates. If the root or file is missing, stop with a visible error; never fall back to a sibling runtime path. Treat `406-sg-seo` as expert/legacy only.

@@ -78,7 +78,11 @@ Run these commands from the repository root. `--profile` is a global option and 
 
 ## Generative AI monthly report
 
+Natural-language requests for “clics IA”, AI search traffic, or a monthly AI-click report route through public `sg-seo` in read-only `monitoring`, using the existing `report-monthly` command. No separate skill, command, or GSC access path is needed.
+
 Run `report-monthly --site <property> --start-date YYYY-MM-DD --end-date YYYY-MM-DD` after confirming the property. The report uses Google Web Search. Two read-only queries by date supply the monthly property totals, one for all Web clicks and one with `scope=generativeAi`. AI clicks are already included in the denominator. A separate AI page query covers the selected range. Page limits never affect the monthly share.
+
+This report measures Search Console clicks; it does not measure whether AI crawlers can access a site. Check robots and crawler access through the SEO audit/monitoring path. Any editorial question or page priority derived from the report must follow the SEO editorial question strategy and project evidence; metrics alone do not select content.
 
 - Read `months` for clicks, impressions and AI click share as a fraction. Missing rows, zero total clicks or dates predating AI history (2026-05-18) leave the share null. A measured zero with a positive denominator is distinct from missing data.
 - Compare only completed calendar months with full AI history. Calendar boundaries do not guarantee that Google has finished processing recent days.

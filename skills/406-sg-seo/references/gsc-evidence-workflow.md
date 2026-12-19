@@ -32,6 +32,8 @@ next_step: "/103-sg-verify google-search-console-api-cli"
 
 Use this workflow for SEO monitoring and for audits that need current Search Console evidence. It consumes the official Google Search Console API through ShipGlows' read-only local adapter; it never changes a property, sitemap, page, or Google setting.
 
+Natural-language requests such as “clics IA”, “trafic des moteurs IA” or “rapport mensuel IA” select the existing `report-monthly` command under read-only monitoring; they do not create a separate skill or CLI. Robots and AI-crawler access are technical crawlability evidence handled by the SEO audit/monitoring path, not a GSC click metric. Editorial questions and page recommendations remain governed by `skills/references/seo-editorial-question-strategy.md` and require their own project evidence.
+
 ## Entry Gate
 
 1. Resolve the executable as `$SHIPGLOWS_ROOT/cli/shipglows-gsc.sh`; do not require a global `gsc` or `shipglows-gsc` alias.
