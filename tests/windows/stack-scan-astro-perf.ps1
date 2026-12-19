@@ -113,7 +113,9 @@ import "@shipglows/astro-ui/base.css";
     $hardened = Join-Path $tmpRoot 'hardened'
     $hSite = Join-Path $hardened 'site'
     [IO.Directory]::CreateDirectory((Join-Path $hSite 'src\pages')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $hSite 'src\styles')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $hSite 'public')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $hardened 'shipglows_data\technical')) | Out-Null
 
     [IO.File]::WriteAllText((Join-Path $hSite 'package.json'), @'
 {
@@ -124,7 +126,8 @@ import "@shipglows/astro-ui/base.css";
     "@clerk/astro": "^3.0.0",
     "@shipglows/astro-perf": "link:../../shipglows-astro-engine/packages/perf",
     "@shipglows/astro-ui": "link:../../shipglows-astro-engine/packages/ui",
-    "@shipglows/astro-seo": "link:../../shipglows-astro-engine/packages/seo"
+    "@shipglows/astro-seo": "link:../../shipglows-astro-engine/packages/seo",
+    "@shipglows/astro-analytics": "link:../../shipglows-astro-engine/packages/analytics"
   }
 }
 '@)
@@ -169,7 +172,9 @@ deferSentryClient({
   config: leanSentryClientConfig({ dsn: "https://example@sentry.io/1", isProd: import.meta.env.PROD }),
 });
 '@)
-    [IO.File]::WriteAllText((Join-Path $hSite 'src\pages\index.astro'), '<html><body><h1>Hardened</h1></body></html>')
+    [IO.File]::WriteAllText((Join-Path $hSite 'src\styles\global.css'), ':focus-visible { outline: 2px solid currentColor; } @media (prefers-reduced-motion: reduce) { * { transition: none; } }')
+    [IO.File]::WriteAllText((Join-Path $hSite 'src\pages\index.astro'), "---`nimport SkipLink from '@shipglows/astro-ui/components/SkipLink.astro';`nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';`nimport AnalyticsOptOut from '@shipglows/astro-analytics/AnalyticsOptOut.astro';`n---`n<html><body><SkipLink /><main id=`"main-content`"><h1>Hardened</h1><AnalyticsOptOut /></main><Analytics /></body></html>")
+    [IO.File]::WriteAllText((Join-Path $hardened 'shipglows_data\technical\design-system-authority.md'), "# Design System Authority`n")
     [IO.File]::WriteAllText((Join-Path $hSite 'public\favicon.png'), 'png')
     [IO.File]::WriteAllText((Join-Path $hSite 'public\apple-touch-icon.png'), 'png')
     [IO.File]::WriteAllText((Join-Path $hSite 'public\llms.txt'), '# Hardened')
@@ -183,7 +188,9 @@ deferSentryClient({
     $oSite = Join-Path $oneCall 'site'
     [IO.Directory]::CreateDirectory((Join-Path $oSite 'src\pages')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $oSite 'src\components')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $oSite 'src\styles')) | Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $oSite 'public')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $oneCall 'shipglows_data\technical')) | Out-Null
     [IO.File]::WriteAllText((Join-Path $oSite 'package.json'), @'
 {
   "name": "onecall-site",
@@ -193,7 +200,8 @@ deferSentryClient({
     "@clerk/astro": "^3.0.0",
     "@shipglows/astro-perf": "link:../../shipglows-astro-engine/packages/perf",
     "@shipglows/astro-seo": "link:../../shipglows-astro-engine/packages/seo",
-    "@shipglows/astro-ui": "link:../../shipglows-astro-engine/packages/ui"
+    "@shipglows/astro-ui": "link:../../shipglows-astro-engine/packages/ui",
+    "@shipglows/astro-analytics": "link:../../shipglows-astro-engine/packages/analytics"
   }
 }
 '@)
@@ -215,8 +223,11 @@ export default defineConfig(defineShipGlowsSite({
   markdown: { processor: { plugins: [createYoutubeFacadePlugin()] } },
 }));
 '@)
+    [IO.File]::WriteAllText((Join-Path $oSite 'src\styles\global.css'), ':focus-visible { outline: 2px solid currentColor; } @media (prefers-reduced-motion: reduce) { * { transition: none; } }')
     [IO.File]::WriteAllText((Join-Path $oSite 'src\components\BaseHead.astro'), '---\nimport SeoHead from "@shipglows/astro-seo/head/SeoHead.astro";\n---\n<SeoHead title="One" description="Desc" />')
+    [IO.File]::WriteAllText((Join-Path $oSite 'src\pages\index.astro'), "---`nimport SkipLink from '@shipglows/astro-ui/components/SkipLink.astro';`nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';`nimport AnalyticsOptOut from '@shipglows/astro-analytics/AnalyticsOptOut.astro';`n---`n<html><body><SkipLink /><main id=`"main-content`"><h1>One</h1><AnalyticsOptOut /></main><Analytics /></body></html>")
     [IO.File]::WriteAllText((Join-Path $oSite 'src\pages\llms.txt.ts'), 'export function GET() { return new Response("ok"); }')
+    [IO.File]::WriteAllText((Join-Path $oneCall 'shipglows_data\technical\design-system-authority.md'), "# Design System Authority`n")
     $res3 = Invoke-StackScanChecks $oneCall
     Assert-Sg ($res3.astro_sites -eq 1) "Expected 1 Astro site in fixture 3, got $($res3.astro_sites)"
     Assert-Sg ($res3.errors -eq 0 -and $res3.warns -eq 0 -and $res3.infos -eq 0) "Fixture 3 expected zero findings, got: $($res3.checks | ConvertTo-Json -Compress)"

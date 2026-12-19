@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import design_system_drift_check as drift_check  # noqa: E402
+from shipglows_astro_site_meta import detect_astro_site_url  # noqa: E402
 from shipglows_http import load_contract_bridge  # noqa: E402
 
 UI_AUDIT_SCHEMA = "shipglows-ui-audit/v1"
@@ -479,28 +480,10 @@ def _valid_site_url(candidate: str, *, allow_host: str | None = None) -> str | N
 
 
 def _extract_site_url(site_dir: Path) -> str | None:
-    for name in ASTRO_CONFIG_NAMES:
-        cfg = site_dir / name
-        if not cfg.is_file():
-            continue
-        text = _read_text_safe(cfg)
-        for pattern in (SITE_URL_RE, SITE_VAR_URL_RE, PUBLIC_ENV_URL_RE):
-            m = pattern.search(text)
-            if m:
-                valid = _valid_site_url(m.group(1))
-                if valid:
-                    return valid
-    for rel in ("src/consts.ts", "src/config.ts", "src/config/site.ts", "src/data/site.ts", "src/lib/site.ts", "src/site.ts", "src/lib/config.ts"):
-        candidate = site_dir / rel
-        if not candidate.is_file():
-            continue
-        text = _read_text_safe(candidate)
-        for pattern in (SITE_VAR_URL_RE, SITE_URL_RE, PUBLIC_ENV_URL_RE):
-            m = pattern.search(text)
-            if m:
-                valid = _valid_site_url(m.group(1))
-                if valid:
-                    return valid
+    site_name = site_dir.parent.name if site_dir.name.lower() == "site" else site_dir.name
+    detected = detect_astro_site_url(site_dir, site_name=site_name)
+    if detected:
+        return detected
     # Also check sibling audit-metrics.v1.jsonl when present for known production URLs.
     repo_key = site_dir.parent.name.lower().replace("-", "").replace("_", "").replace("app", "")
     history_file = resolve_history_path().parent / "audit-metrics.v1.jsonl"

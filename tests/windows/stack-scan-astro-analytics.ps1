@@ -65,6 +65,21 @@ try {
         Assert-Sg ($codes2 -notcontains $forbidden) "Fixture 2 unexpectedly emitted '$forbidden'"
     }
 
+    # Fixture 3: Vercel adapter webAnalytics: { enabled: true } flagged as duplicate; /api/(.*) default-src 'none' ignored.
+    $adapter = Join-Path $tmpRoot 'adapter'
+    $aSite = Join-Path $adapter 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $aSite 'src\layouts')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $aSite 'src\pages')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $aSite 'package.json'), '{"name":"adapter-analytics","dependencies":{"astro":"^7.5.2","@shipglows/astro-analytics":"link:../../shipglows-astro-engine/packages/analytics"}}')
+    [IO.File]::WriteAllText((Join-Path $aSite 'astro.config.mjs'), "import vercel from '@astrojs/vercel';`nexport default { site: 'https://example.com', adapter: vercel({ webAnalytics: { enabled: true } }) };")
+    [IO.File]::WriteAllText((Join-Path $aSite 'vercel.json'), '{"headers":[{"source":"/api/(.*)","headers":[{"key":"Content-Security-Policy","value":"default-src ''none''"}]},{"source":"/(.*)","headers":[{"key":"Content-Security-Policy","value":"default-src ''self''; connect-src ''self'' https://api.contentglows.com"}]}]}')
+    [IO.File]::WriteAllText((Join-Path $aSite 'src\layouts\BaseLayout.astro'), "---`nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';`n---`n<html><body><Analytics /></body></html>")
+    [IO.File]::WriteAllText((Join-Path $aSite 'src\pages\confidentialite.astro'), "---`nimport AnalyticsPrivacyNotice from '@shipglows/astro-analytics/AnalyticsPrivacyNotice.astro';`n---`n<AnalyticsPrivacyNotice siteName='A' locale='fr' />")
+    $res3 = Invoke-StackScanChecks $adapter
+    $codes3 = @($res3.checks | ForEach-Object { [string]$_.code })
+    Assert-Sg ($codes3 -contains 'analytics-vercel-duplicate') "Fixture 3 should detect adapter webAnalytics: { enabled: true }"
+    Assert-Sg ($codes3 -notcontains 'analytics-csp-blocked') "Fixture 3 should ignore /api/(.*) CSP rule"
+
     Write-Host 'Astro analytics stack scan checks: OK'
 } finally {
     Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue

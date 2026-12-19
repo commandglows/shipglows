@@ -79,6 +79,30 @@ try {
     $emailCodes3 = @($res3.checks | ForEach-Object { [string]$_.code } | Where-Object { $_ -like 'email-*' })
     Assert-Sg ($emailCodes3.Count -eq 0) "Fixture 3 unexpectedly emitted email checks: $($emailCodes3 -join ', ')"
 
+    # Fixture 4: Apex commandglows.com without www. must be rejected; mention in comment must NOT allow 'self'.
+    $apex = Join-Path $tmpRoot 'apex'
+    $aSite = Join-Path $apex 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $aSite 'src\components')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $aSite 'package.json'), '{"name":"apex-email","dependencies":{"astro":"^7.5.2","@shipglows/astro-email":"link:../../shipglows-astro-engine/packages/email"}}')
+    [IO.File]::WriteAllText((Join-Path $aSite 'astro.config.mjs'), "// talks to https://www.commandglows.com`nexport default { site: `"https://other.example`" };")
+    [IO.File]::WriteAllText((Join-Path $aSite 'vercel.json'), '{"headers":[{"source":"/(.*)","headers":[{"key":"Content-Security-Policy","value":"default-src ''self''; script-src ''self'' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src ''self'' https://commandglows.com; form-action ''self'' https://commandglows.com"}]}]}')
+    [IO.File]::WriteAllText((Join-Path $aSite 'src\components\Newsletter.astro'), "---`nimport NewsletterSignup from '@shipglows/astro-email/NewsletterSignup.astro';`n---`n<NewsletterSignup businessId='demo' audienceId='newsletter' source='s' turnstileSiteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY} />")
+    $res4 = Invoke-StackScanChecks $apex
+    $codes4 = @($res4.checks | ForEach-Object { [string]$_.code })
+    Assert-Sg ($codes4 -contains 'email-csp-blocked') "Fixture 4 should reject apex commandglows.com and comment-based self"
+
+    # Fixture 5: Restrictive CSP scoped only to /api/(.*) must be ignored on public HTML checks.
+    $apiCsp = Join-Path $tmpRoot 'api-csp'
+    $pSite = Join-Path $apiCsp 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $pSite 'src\components')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pSite 'package.json'), '{"name":"api-csp-email","dependencies":{"astro":"^7.5.2","@shipglows/astro-email":"link:../../shipglows-astro-engine/packages/email"}}')
+    [IO.File]::WriteAllText((Join-Path $pSite 'astro.config.mjs'), 'export default { site: "https://example.com" };')
+    [IO.File]::WriteAllText((Join-Path $pSite 'vercel.json'), '{"headers":[{"source":"/api/(.*)","headers":[{"key":"Content-Security-Policy","value":"default-src ''none''"}]},{"source":"/(.*)","headers":[{"key":"Content-Security-Policy","value":"default-src ''self''; script-src ''self'' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src ''self'' https://www.commandglows.com; form-action ''self'' https://www.commandglows.com"}]}]}')
+    [IO.File]::WriteAllText((Join-Path $pSite 'src\components\Newsletter.astro'), "---`nimport NewsletterSignup from '@shipglows/astro-email/NewsletterSignup.astro';`n---`n<NewsletterSignup businessId='demo' audienceId='newsletter' source='s' turnstileSiteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY} />")
+    $res5 = Invoke-StackScanChecks $apiCsp
+    $codes5 = @($res5.checks | ForEach-Object { [string]$_.code })
+    Assert-Sg ($codes5 -notcontains 'email-csp-blocked') "Fixture 5 should ignore /api/(.*) CSP rule"
+
     Write-Host 'Astro email stack scan checks: OK'
 } finally {
     Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue

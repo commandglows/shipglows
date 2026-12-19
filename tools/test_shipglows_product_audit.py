@@ -349,6 +349,38 @@ class ProductAuditTests(unittest.TestCase):
             with self.assertRaises(pa.ProductAuditError):
                 pa._validate_thresholds(mock.Mock(stale_days=90, very_stale_days=45))
 
+    def test_detects_const_site_url_and_parent_vercel_cors(self) -> None:
+        with TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "delta"
+            site = repo / "site"
+            _write(
+                site / "package.json",
+                json.dumps({"name": "delta-site", "dependencies": {"astro": "^7.5.2"}}),
+            )
+            _write(
+                site / "astro.config.mjs",
+                'const SITE_URL = process.env.SITE_URL || "https://delta.example";\n'
+                "export default { site: SITE_URL };\n",
+            )
+            _write(
+                repo / "vercel.json",
+                json.dumps(
+                    {
+                        "headers": [
+                            {
+                                "source": "/updates.json",
+                                "headers": [
+                                    {"key": "Access-Control-Allow-Origin", "value": "*"},
+                                ],
+                            }
+                        ]
+                    }
+                ),
+            )
+            self.assertEqual(pa._detect_astro_site_url(site), "https://delta.example")
+            self.assertTrue(pa._has_vercel_cors(site, "/updates.json"))
+            self.assertFalse(pa._has_vercel_cors(site, "/roadmap.json"))
+
 
 if __name__ == "__main__":
     unittest.main()

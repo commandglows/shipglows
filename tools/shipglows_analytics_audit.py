@@ -21,6 +21,11 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from shipglows_astro_site_meta import (  # noqa: E402
+    has_vercel_adapter_web_analytics,
+    is_public_html_vercel_source,
+    iter_vercel_configs,
+)
 from shipglows_http import load_contract_bridge  # noqa: E402
 
 AUDIT_SCHEMA = "shipglows-analytics-audit/v1"
@@ -236,10 +241,7 @@ def _csp_allows_endpoint(csp_value: str, endpoint: str = DEFAULT_ANALYTICS_ENDPO
 
 
 def _analyze_vercel_configs(site_root: Path) -> dict[str, Any]:
-    candidates: list[Path] = []
-    for candidate in (site_root / "vercel.json", site_root.parent / "vercel.json"):
-        if candidate.is_file() and candidate not in candidates:
-            candidates.append(candidate)
+    candidates = iter_vercel_configs(site_root)
 
     has_static_csp = False
     csp_blocked = False
@@ -278,6 +280,8 @@ def _analyze_vercel_configs(site_root: Path) -> dict[str, Any]:
                 if key == "content-security-policy":
                     if "onthe.io" in value.lower():
                         csp_allows_legacy = True
+                    if not is_public_html_vercel_source(source):
+                        continue
                     allowed, reason = _csp_allows_endpoint(value)
                     if reason != "no-restrictive-directive":
                         has_static_csp = True
@@ -436,6 +440,8 @@ def audit_site(target: str | Path, *, now: datetime | None = None) -> dict[str, 
             uses_build_gate = True
         if LEGACY_SJS_RE.search(cfg_text):
             has_legacy_sjs = True
+        if has_vercel_adapter_web_analytics(cfg_text):
+            has_vercel_analytics = True
 
     src_dir = site_root / "src"
     if src_dir.is_dir():

@@ -30,80 +30,38 @@ Use for a newsletter signup, public archive, confirmation, preferences or operat
 
 | Component | Required inputs | Observable behavior |
 | --- | --- | --- |
-| Signup form | Locale, controller/contact, notice URL/version, enabled state | Labelled email, unchecked explicit consent, pending/success/error states |
-| Server proxy | Fixed business/audience/purpose/source, scoped service credential | Validate, enforce scope, call canonical API; never expose provider tokens |
-| Confirmation | Signed opaque expiring token, action generation | GET displays; POST confirms once; expired/withdrawn links cannot restore consent |
-| Preferences | Verified token/session, declared scopes | Clear per-purpose choices, withdrawal receipt, accessible recovery |
-| Email template | Locale, brand tokens, approved content/footer/action | Escaped semantic HTML and equivalent plain text; usable unsubscribe |
-| Operator preview | Purpose, audience snapshot, immutable content version | Preview without send; approval binds content and recipient scope |
+| Signup form | Locale, controller, notice URL/version, enabled state | Labelled email, unchecked explicit consent, pending/success/error states |
+| Server proxy | Business/audience/purpose/source, scoped credential | Validate, enforce scope, call API; hide provider tokens |
+| Confirmation | Signed expiring token, action generation | GET displays; POST confirms once; expired/withdrawn never re-opt-in |
+| Preferences | Verified token/session, scopes | Per-purpose choices, withdrawal receipt, accessible recovery |
+| Email template | Locale, brand tokens, approved content/footer | Escaped semantic HTML + equivalent plain text; usable unsubscribe |
+| Operator preview | Purpose, snapshot, immutable content version | Preview without send; approval binds content and recipients |
 
-In the central pattern, identity, consent and entitlements remain separate.
-An anonymous visitor can subscribe. Never require a purchase or grant product
-access through this form. Unsubscribe must not delete an account or license.
+Identity, consent and entitlements stay separate: anonymous signup allowed, no purchase required or access granted, unsubscribe preserves account and license.
 
 ## Signup and errors
 
-Show the real purpose, sender/controller and versioned notice next to consent.
-Do not precheck, bundle account acceptance with marketing, invent social proof
-or hide material conditions. Keep disabled/unconfigured forms honestly disabled
-with an appropriate explanation; no simulated success handler.
+Show purpose, controller and versioned notice next to consent. No prechecking, bundling, invented proof or hidden terms; keep disabled forms honestly explained without fake success.
 
-Use semantic labels, autocomplete=email, keyboard operation, visible focus and
-a status region; announce async errors/success without trapping focus. Preserve
-entered email on recoverable errors without persisting it unnecessarily. Support
-native form POST or an equivalently usable declared fallback; JS enhancement
-must not be the only way to understand failure. Do not announce subscribed when
-the server has only accepted a pending confirmation request.
+Use semantic labels, `autocomplete=email`, keyboard/focus visibility and a status region (no focus trap). Keep email on recoverable errors without unnecessary persistence. Support native POST fallback; JS must not be required to see failures. Never say subscribed while confirmation is pending.
 
-Server-side controls validate current notice version, affirmative consent and
-allowlisted business/purpose/source; hidden browser fields are untrusted. Limit
-request size and rate, use honeypot as supplementary protection, and do not
-trust spoofable forwarded-IP headers. Check Origin/CSRF for browser endpoints.
-Authentication and rate limits still apply to non-browser callers.
+Server validates notice version, affirmative consent and allowlisted business/purpose/source; hidden browser fields are untrusted. Bound payload size and rate, keep honeypot supplementary, distrust spoofed forwarded IPs, check Origin/CSRF for browsers, and still authenticate/rate-limit non-browser callers.
 
-Use stable idempotency for a retry of the same logical submission. A new intent
-gets a new key. Bound upstream timeouts, inspect structured status (HTTP 200 alone
-is insufficient) and return privacy-preserving responses without exposing whether
-an address has an account. Missing/stale notice or malformed upstream success
-must produce an honest recoverable error.
+Use stable idempotency per logical submission (new key for new intent), bounded timeouts, structured status checks (HTTP 200 alone is insufficient), and privacy-preserving errors that do not reveal account existence. Missing/stale notice or malformed upstream success yields a recoverable error.
 
 ## Confirmation and withdrawal
 
-Separate requested, confirmation sent, confirmed, expired and withdrawn states.
-Do not mutate through scanner GET requests. Confirmation consumes a scoped token
-once; withdrawal supersedes pending confirmations. Expired links offer a safe
-fresh-request route, not an automatic extension or subscription.
-
-Newsletter marketing uses provider-managed unsubscribe when required by the
-selected adapter, with canonical event reconciliation. Preference links preserve
-scope, locale and no-referrer/no-cache protection. Prove repeated withdrawal is
-idempotent and a delayed provider event cannot restore consent. Cross-brand
-preferences require explicit authenticated scope, not the same email alone.
+Separate requested, confirmation sent, confirmed, expired and withdrawn states. Ignore mutations on scanner GET. Consume tokens once; withdrawal supersedes pending confirmations. Expired links offer a fresh request, never auto-renewal. Use provider-managed unsubscribe with canonical reconciliation; keep scope, locale, no-referrer/no-cache. Repeated withdrawal is idempotent; late events never restore consent; cross-brand changes need explicit auth scope.
 
 ## Preview, approval and transport
 
-Preview renders both HTML and text without sending. Approval binds immutable
-content, purpose and recipient scope; edits invalidate it. Recheck each recipient's
-eligibility immediately before send. Suppressed or withdrawn recipients stay
-excluded even when they were in an earlier preview.
-
-Do not present a one-recipient pilot as a full campaign engine. Campaign scheduling,
-pagination, cancellation, retries, audience snapshots and aggregate reporting
-need an explicit implementation contract before promising bulk delivery.
+Preview HTML and text without sending. Approval binds immutable content, purpose and recipients; edits invalidate it. Recheck eligibility just before send; keep suppressed/withdrawn recipients excluded. A one-recipient pilot is not a campaign engine; scheduling, pagination, cancellation, retries, snapshots and aggregate reporting need their own contract.
 
 ## Adoption and proof
 
-Resolve static versus server output: a static Astro build needs an actual
-server/serverless endpoint for POST; a source route or build success alone
-does not prove deployment. Keep provider code on the server behind the central
-service. Project records own brand, legal footer, domains, IDs, notices, retention
-and activation flags; examples must not carry real personal data or secrets.
+A static Astro build needs an actual server/serverless endpoint for POST; source routes or builds never prove deployment. Keep provider code behind the central service; project records hold brand, legal footer, domains, IDs, notices, retention and flags (no personal data or secrets in examples).
 
-Prove keyboard and narrow-screen flows; pending confirmation; unchecked consent;
-stale notice; duplicate click/retry; timeout and malformed upstream response;
-scanner GET; expired token; withdrawal before send; cross-business isolation;
-HTML/text and actual authorized receipt where delivery is claimed. Use the
-selected accessibility playbooks' manual/client proof before calling mail accessible.
+Prove keyboard/narrow flows, pending confirmation, unchecked consent, stale notice, duplicate click/retry, timeout/malformed upstream, scanner GET, expired token, withdrawal before send, cross-business isolation, HTML/text and authorized receipt. Use selected accessibility playbooks' manual/client proof before claiming accessibility.
 
 On Astro sites, reuse `@shipglows/astro-email` (`resolveNewsletterConfig()`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />` forwarding `Origin` at SSR/build, `cspAllowsNewsletter()`, `shipglowsEmailGate()`), fail closed when `turnstile: true` lacks `PUBLIC_TURNSTILE_SITE_KEY`, allow `https://www.commandglows.com` (`connect-src`/`form-action`, or `'self'` on the central host) and `https://challenges.cloudflare.com` (`script-src`/`frame-src`) in CSP3, and run `shipglows-email-audit site <repo> --live` plus `shipglows stack scan -ProjectPath <repo> -Checks`.
 

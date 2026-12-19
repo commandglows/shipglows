@@ -57,7 +57,7 @@ Surfaces typiques :
 | Socle perf & sécurité | `@shipglows/astro-perf` (`defineShipGlowsSite`, `deferSentryClient`, `deferredClerk`, `client:interact`, `vercel/sync`, façade YouTube) |
 | SEO & garde-fous | `@shipglows/astro-seo` (`<SeoHead />`, `schema`, `site-files`, `breadcrumbs`, `legal`, `bio`, `sitemap`, `verify`) |
 | Polices & UI partagée | `@shipglows/astro-ui` (`shipglowsFonts`, `<ShipGlowsFonts />`, `tokens.css`, `a11y.css`, `theme`, `icons`, `components/{SkipLink,Callout,AnnouncementBanner,CtaSection,FaqAccordion}.astro`, `brand`, `base.css`) |
-| Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, `defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`, wikilinks, graphe), `@shipglows/astro-i18n` |
+| Contenu & i18n | `@shipglows/astro-content` (`shipglowsContent`, `./collection` : `defineArticlesCollection`, `defineTaxonomyCollection`, `getRelatedArticles`, `getTopicHubData`, `<TableOfContents />`, `buildArticlesFeed`, `createContentGraphEndpoint`, wikilinks, graphe), `@shipglows/astro-i18n` |
 | Mesure d’audience | `@shipglows/astro-analytics` (`<Analytics />`, `<AnalyticsPrivacyNotice />`, `<AnalyticsOptOut />`, `data-sg-checkout`, `shipglowsAnalyticsGate`) — exemptée CNIL, sans cookie |
 | Newsletter & email (optionnel) | `@shipglows/astro-email` (`resolveNewsletterConfig`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />`, `cspAllowsNewsletter`, `shipglowsEmailGate`) — centralisé via CommandGlows + Turnstile |
 | Vie produit (optionnel) | `@shipglows/astro-updates` + `@shipglows/astro-roadmap` (`createUpdatesJsonEndpoint`, `createUpdatesFeedEndpoint`, `createRoadmapJsonEndpoint`, `<RoadmapRequestDialog />`, `<RoadmapNotify />` / `<RoadmapComments />` opt-in, `shipglowsProductLifecycleGate`) + `includeUpdatesCors` / `includeRoadmapCors` (`@shipglows/astro-perf/vercel`) |
@@ -69,8 +69,8 @@ Surfaces typiques :
 
 Arborescence éditoriale canonique (sans duplication ni champ dérivé dans le frontmatter) :
 
-- `.shipglows.content.json` à la racine du site (`schema: "shipglows-content/v1"`, `locales`, `defaultLocale`, `prefixDefaultLocale: false`, `sourceLocale`).
-- `src/content.config.ts` : unique registre de collections via `defineArticlesCollection` et `defineTaxonomyCollection` (`@shipglows/astro-content`), `glob()` + Zod importé de `astro/zod`, `rejectForbiddenFields` (aucun `slug`, `locale`, `category`, `section`, `permalink`, `url`, `parent`, `date`, `pubDate`).
+- `.shipglows.content.json` à la racine du site (`schema: "shipglows-content/v1"`, `locales`, `defaultLocale`, `prefixDefaultLocale: false`, `sourceLocale`, `trailingSlash: "never"`).
+- `src/content.config.ts` : unique registre de collections via `defineArticlesCollection` et `defineTaxonomyCollection` (`@shipglows/astro-content/collection`), `glob()` + Zod importé de `astro/zod`, `rejectForbiddenFields` (aucun `slug`, `locale`, `category`, `section`, `permalink`, `url`, `parent`, `date`, `pubDate`).
 - `src/content/taxonomy.yaml` : arbre de sujets `{ id, parent?, labels: { <locale>: { slug, title, description } } }` (4 niveaux max, aucun nœud fourre-tout).
 - `src/content/articles/<locale>/<slug>.md` : champs requis `title`, `description`, `topic`, `translationKey`, `publishDate` ; optionnels `updatedDate`, `tags`, `draft`, `hubFor`, `image`, `imageAlt`.
 - `src/content/redirects.json` : redirections 301 permanentes `{ from, to, date }`, jamais effacées.
@@ -139,6 +139,8 @@ export default defineConfig(
 ---
 import SeoHead from "@shipglows/astro-seo/head/SeoHead.astro";
 import ShipGlowsFonts from "@shipglows/astro-ui/fonts/ShipGlowsFonts.astro";
+import SkipLink from "@shipglows/astro-ui/components/SkipLink.astro";
+import "@shipglows/astro-ui/a11y.css";
 import Analytics from "@shipglows/astro-analytics/Analytics.astro";
 
 interface Props {
@@ -164,7 +166,7 @@ const { title, description, lcpProfile = "hero-image", noindex = false } = Astro
     <slot name="head" />
   </head>
   <body>
-    <a href="#main-content" class="sr-only">Aller au contenu</a>
+    <SkipLink />
     <main id="main-content"><slot /></main>
     <Analytics pageType="page" />
   </body>

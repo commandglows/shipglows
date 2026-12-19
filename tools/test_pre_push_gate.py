@@ -834,6 +834,177 @@ class PrePushGateTests(unittest.TestCase):
             compiled_targets.extend(cmd[3:])
         self.assertEqual(compiled_targets, sorted(expected_targets))
 
+    def test_astro_csp_hardening_and_root_vercel_json(self) -> None:
+        import contextlib
+        import io
+
+        # (a) apex commandglows.com without www. rejected; (c) /api/(.*) ignored; (e) substack.com/embed warns
+        repo = self.root / "csp_hardening_repo"
+        _init_git_repo(repo)
+        site = repo / "site"
+        (site / "src" / "pages").mkdir(parents=True)
+        (site / "package.json").write_text(
+            json.dumps(
+                {
+                    "name": "site",
+                    "dependencies": {
+                        "astro": "^7.5.2",
+                        "@shipglows/astro-email": "0.1.0",
+                        "@shipglows/astro-analytics": "0.1.0",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (site / "astro.config.mjs").write_text(
+            'export default { site: "https://example.org" };\n',
+            encoding="utf-8",
+        )
+        (site / "src" / "pages" / "embed.astro").write_text(
+            '<iframe src="https://example.substack.com/embed"></iframe>\n',
+            encoding="utf-8",
+        )
+        # (f) root vercel.json (no site/vercel.json)
+        (repo / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/api/(.*)",
+                            "headers": [
+                                {"key": "Content-Security-Policy", "value": "default-src 'none'"}
+                            ],
+                        },
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Cache-Control", "value": "public, max-age=3600"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": (
+                                        "default-src 'self'; "
+                                        "script-src 'self' https://challenges.cloudflare.com; "
+                                        "frame-src https://challenges.cloudflare.com; "
+                                        "connect-src 'self' https://commandglows.com; "
+                                        "form-action 'self' https://commandglows.com"
+                                    ),
+                                },
+                            ],
+                        },
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf):
+            rc_bad, errs_bad = gate.run_check(
+                repo,
+                explicit_changed_files=["vercel.json", "site/src/pages/embed.astro"],
+                runner=lambda cmd, cwd: (0, "", ""),
+            )
+        self.assertEqual(rc_bad, 1)
+        joined = "\n".join(errs_bad)
+        self.assertIn("connect-src blocks https://www.commandglows.com", joined)
+        self.assertIn("form-action blocks https://www.commandglows.com", joined)
+        self.assertIn("connect-src blocks https://api.contentglows.com", joined)
+        self.assertNotIn("script-src blocks https://challenges.cloudflare.com", joined)
+        self.assertNotIn("frame-src blocks https://challenges.cloudflare.com", joined)
+        self.assertIn("third-party newsletter provider", stderr_buf.getvalue())
+
+        # Fix root vercel.json -> passes
+        (repo / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/api/(.*)",
+                            "headers": [
+                                {"key": "Content-Security-Policy", "value": "default-src 'none'"}
+                            ],
+                        },
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Cache-Control", "value": "public, max-age=3600"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": (
+                                        "default-src 'self'; "
+                                        "script-src 'self' https://challenges.cloudflare.com; "
+                                        "frame-src https://challenges.cloudflare.com; "
+                                        "connect-src 'self' https://www.commandglows.com https://api.contentglows.com; "
+                                        "form-action 'self' https://www.commandglows.com"
+                                    ),
+                                },
+                            ],
+                        },
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        rc_ok, errs_ok = gate.run_check(
+            repo,
+            explicit_changed_files=["vercel.json"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc_ok, 0, errs_ok)
+
+        # (b) commandglows using const site = env || "https://www.commandglows.com" allows 'self'
+        cg = self.root / "commandglows"
+        _init_git_repo(cg)
+        cg_site = cg / "site"
+        cg_site.mkdir(parents=True)
+        (cg_site / "package.json").write_text(
+            json.dumps(
+                {
+                    "name": "commandglows-site",
+                    "dependencies": {
+                        "astro": "^7.5.2",
+                        "@shipglows/astro-email": "0.1.0",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (cg_site / "astro.config.mjs").write_text(
+            'const site = process.env.SITE_URL || "https://www.commandglows.com";\n'
+            "export default { site };\n",
+            encoding="utf-8",
+        )
+        (cg_site / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Cache-Control", "value": "public, max-age=3600"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": (
+                                        "default-src 'self'; "
+                                        "script-src 'self' https://challenges.cloudflare.com; "
+                                        "frame-src https://challenges.cloudflare.com; "
+                                        "connect-src 'self'; "
+                                        "form-action 'self'"
+                                    ),
+                                },
+                            ],
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        rc_cg, errs_cg = gate.run_check(
+            cg,
+            explicit_changed_files=["site/vercel.json"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc_cg, 0, errs_cg)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -696,8 +696,18 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     # Audience measurement & CNIL compliance checks (@shipglows/astro-analytics).
     $usesSgAnalytics = $false
     $hasSgOptOut = $false
+    $astroConfigNoComments = [regex]::Replace([regex]::Replace($astroConfig, '(?s)/\*.*?\*/', ''), '(?m)(?<!:)//[^\r\n]*', '')
+    $isPublicHtmlSource = {
+        param([string]$Src)
+        $s = if ($null -eq $Src) { '' } else { $Src.Trim() }
+        if (-not $s -or $s -eq '*' -or $s -eq '/*' -or $s -eq '/(.*)' -or $s.Contains('(?!')) { return $true }
+        if ($s -match '(?i)^/(?:api/|api\(|_astro/|_vercel/|fonts/|images/|app/|dashboard|admin|sign-in|sign-up)') { return $false }
+        if ($s -eq '/updates.json' -or $s -eq '/roadmap.json') { return $false }
+        if ($s -match '(?i)\.(?:svg|png|ico|webp|jpg|jpeg|avif|woff2?|css|js|json)(?:\)|$)') { return $false }
+        return $true
+    }
     $hasVercelAnalyticsDep = ($depNames -contains '@vercel/analytics')
-    $hasVercelAnalyticsUse = $false
+    $hasVercelAnalyticsUse = ($astroConfigNoComments -match '(?s)\bwebAnalytics\s*:\s*\{[^}]*\benabled\s*:\s*true\b')
     $ontheIoFile = ''
     $legacySjsFile = ''
     foreach ($file in $sourceFiles) {
@@ -731,6 +741,7 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
                 $parsedVercel = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
                 $cspBlocked = $false
                 foreach ($rule in @($parsedVercel.headers)) {
+                    if (-not (& $isPublicHtmlSource ([string]$rule.source))) { continue }
                     foreach ($hdr in @($rule.headers)) {
                         if ($hdr.key -and $hdr.key.ToLowerInvariant() -eq 'content-security-policy' -and $hdr.value) {
                             $dirMap = @{}
@@ -819,6 +830,7 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
             $parsedVercelEmail = $vercelConfig | ConvertFrom-Json -ErrorAction Stop
             $emailCspIssues = New-Object Collections.Generic.List[string]
             foreach ($rule in @($parsedVercelEmail.headers)) {
+                if (-not (& $isPublicHtmlSource ([string]$rule.source))) { continue }
                 foreach ($hdr in @($rule.headers)) {
                     if ($hdr.key -and $hdr.key.ToLowerInvariant() -eq 'content-security-policy' -and $hdr.value) {
                         $dirMap = @{}
@@ -828,12 +840,12 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
                                 $dirMap[$tokens[0].ToLowerInvariant()] = @($tokens | Select-Object -Skip 1)
                             }
                         }
-                        $isCentralHost = ($astroConfig -match '(?i)commandglows\.com')
+                        $isCentralHost = ($astroConfigNoComments -match '(?i)\bsite\s*:\s*["'']https://www\.commandglows\.com(?:["''/])') -or ($astroConfigNoComments -match '(?i)(?:const|let|var)\s+(?:site|siteUrl|SITE_URL|SITE)\b[^\r\n]*["'']https://www\.commandglows\.com(?:["''/])')
                         $checks = @(
-                            @{ Name = 'connect-src'; Chain = @('connect-src', 'default-src'); HostPattern = '^(?:https://)?(?:www\.|\*\.)?commandglows\.com(?:/|$)'; Origin = 'https://www.commandglows.com'; AllowSelf = $isCentralHost },
-                            @{ Name = 'form-action'; Chain = @('form-action'); HostPattern = '^(?:https://)?(?:www\.|\*\.)?commandglows\.com(?:/|$)'; Origin = 'https://www.commandglows.com'; AllowSelf = $isCentralHost },
-                            @{ Name = 'script-src'; Chain = @('script-src-elem', 'script-src', 'default-src'); HostPattern = '^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?:/|$)'; Origin = 'https://challenges.cloudflare.com'; AllowSelf = $false },
-                            @{ Name = 'frame-src'; Chain = @('frame-src', 'child-src', 'default-src'); HostPattern = '^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?:/|$)'; Origin = 'https://challenges.cloudflare.com'; AllowSelf = $false }
+                            @{ Name = 'connect-src'; Chain = @('connect-src', 'default-src'); HostPattern = '^(?:https://)?(?:www|\*)\.commandglows\.com(?::\d+)?(?:/|$)'; Origin = 'https://www.commandglows.com'; AllowSelf = $isCentralHost },
+                            @{ Name = 'form-action'; Chain = @('form-action'); HostPattern = '^(?:https://)?(?:www|\*)\.commandglows\.com(?::\d+)?(?:/|$)'; Origin = 'https://www.commandglows.com'; AllowSelf = $isCentralHost },
+                            @{ Name = 'script-src'; Chain = @('script-src-elem', 'script-src', 'default-src'); HostPattern = '^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?::\d+)?(?:/|$)'; Origin = 'https://challenges.cloudflare.com'; AllowSelf = $false },
+                            @{ Name = 'frame-src'; Chain = @('frame-src', 'child-src', 'default-src'); HostPattern = '^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?::\d+)?(?:/|$)'; Origin = 'https://challenges.cloudflare.com'; AllowSelf = $false }
                         )
                         foreach ($chk in $checks) {
                             $eff = $null

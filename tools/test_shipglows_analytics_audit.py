@@ -261,6 +261,54 @@ class ShipGlowsAnalyticsAuditTests(unittest.TestCase):
             else:
                 os.environ[audit.ANALYTICS_AUDIT_HISTORY_ENV] = old_env
 
+    def test_detects_vercel_adapter_web_analytics_and_ignores_api_csp(self) -> None:
+        repo = _write_files(
+            self.root / "vercel_adapter",
+            {
+                "site/package.json": json.dumps(
+                    {
+                        "name": "vercel-adapter",
+                        "dependencies": {
+                            "astro": "^7.5.2",
+                            "@shipglows/astro-analytics": "link:../../shipglows-astro-engine/packages/analytics",
+                        },
+                    }
+                ),
+                "site/astro.config.mjs": (
+                    "import vercel from '@astrojs/vercel';\n"
+                    "export default { adapter: vercel({ webAnalytics: { enabled: true } }) };\n"
+                ),
+                "site/vercel.json": json.dumps(
+                    {
+                        "headers": [
+                            {
+                                "source": "/api/(.*)",
+                                "headers": [
+                                    {"key": "Content-Security-Policy", "value": "default-src 'none'"}
+                                ],
+                            },
+                            {
+                                "source": "/(.*)",
+                                "headers": [
+                                    {
+                                        "key": "Content-Security-Policy",
+                                        "value": "default-src 'self'; connect-src 'self' https://api.contentglows.com",
+                                    }
+                                ],
+                            },
+                        ]
+                    }
+                ),
+                "site/src/layouts/BaseLayout.astro": (
+                    "---\nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';\n---\n"
+                    "<Analytics />\n"
+                ),
+            },
+        )
+        report = audit.audit_site(repo, now=FIXED_NOW)
+        self.assertTrue(report["has_vercel_analytics"])
+        self.assertEqual(report["csp_status"], "ready")
+
 
 if __name__ == "__main__":
     unittest.main()

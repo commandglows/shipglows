@@ -108,6 +108,19 @@ try {
     Assert-Sg ($codes4 -contains 'product-link-broken') "Fixture 4 should flag broken shippedIn even when updates dir is empty"
     Assert-Sg ($codes4 -contains 'product-shipped-unlinked') "Fixture 4 should flag mergedInto: null shipped item"
 
+    # Fixture 5: Multi-line YAML shippedIn list with valid first entry and broken second entry must be caught.
+    $multi = Join-Path $tmpRoot 'multi'
+    $mSite = Join-Path $multi 'site'
+    [IO.Directory]::CreateDirectory((Join-Path $mSite 'src\content\updates\fr')) | Out-Null
+    [IO.Directory]::CreateDirectory((Join-Path $mSite 'src\content\roadmap\fr')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $mSite 'package.json'), '{"name":"multi-pl","dependencies":{"astro":"^7.5.2","@shipglows/astro-updates":"link:../../e/u","@shipglows/astro-roadmap":"link:../../e/r"}}')
+    [IO.File]::WriteAllText((Join-Path $mSite 'astro.config.mjs'), 'export default { site: "https://demo.example" };')
+    [IO.File]::WriteAllText((Join-Path $mSite 'src\content\updates\fr\upd-1.md'), "---`ntitle: u1`npublishedAt: 2026-12-01`nversion: 1.0.0`nstatus: published`nrelatedRoadmap:`n  - item-1`n---`nBody`n")
+    [IO.File]::WriteAllText((Join-Path $mSite 'src\content\roadmap\fr\item-1.md'), "---`ntitle: i1`nstatus: shipped`nvisibility: public`nshippedIn:`n  - upd-1`n  - upd-missing`n---`n")
+    $res5 = Invoke-StackScanChecks $multi
+    $broken5 = @($res5.checks | Where-Object { $_.code -eq 'product-link-broken' })
+    Assert-Sg ($broken5.Count -eq 1 -and ([string]$broken5[0].message) -match 'upd-missing') "Fixture 5 should flag only second missing YAML entry 'upd-missing'. Got: $($broken5 | ConvertTo-Json -Compress)"
+
     Write-Host 'Product lifecycle stack scan checks: OK'
 } finally {
     Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue

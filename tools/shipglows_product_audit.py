@@ -30,6 +30,10 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from shipglows_astro_site_meta import (  # noqa: E402
+    detect_astro_site_url,
+    iter_vercel_configs,
+)
 from shipglows_content_audit import (  # noqa: E402
     _atomic_write_json,
     _is_astro_site_dir,
@@ -321,9 +325,11 @@ def _scan_collection_entries(collection_dir: Path) -> tuple[dict[str, dict[str, 
 
 
 def _has_vercel_cors(site_root: Path, route_suffix: str, repo_root: Path | None = None) -> bool:
-    candidates = [site_root / "vercel.json"]
+    candidates = iter_vercel_configs(site_root)
     if repo_root is not None and repo_root != site_root:
-        candidates.append(repo_root / "vercel.json")
+        extra = repo_root / "vercel.json"
+        if extra.is_file() and not extra.is_symlink() and extra.resolve() not in {c.resolve() for c in candidates}:
+            candidates.append(extra)
     for candidate in candidates:
         vercel = _read_json_safe(candidate)
         if not isinstance(vercel, dict):
@@ -351,33 +357,7 @@ def _has_vercel_cors(site_root: Path, route_suffix: str, repo_root: Path | None 
 
 
 def _detect_astro_site_url(site_root: Path) -> str | None:
-    for name in ("astro.config.mjs", "astro.config.ts", "astro.config.js", "astro.config.mts"):
-        path = site_root / name
-        if path.is_file() and not path.is_symlink():
-            try:
-                text = _strip_source_comments(_read_text_utf8(path))
-            except Exception:
-                continue
-            match = ASTRO_SITE_URL_RE.search(text)
-            if match:
-                return match.group(1).rstrip("/")
-            env_match = ASTRO_ENV_FALLBACK_RE.search(text)
-            if env_match:
-                return env_match.group(1).rstrip("/")
-    for rel in ("src/config/site.ts", "src/config/site.mts", "src/config/site.mjs", "src/config/site.js"):
-        path = site_root / rel
-        if path.is_file() and not path.is_symlink():
-            try:
-                text = _strip_source_comments(_read_text_utf8(path))
-            except Exception:
-                continue
-            env_match = ASTRO_ENV_FALLBACK_RE.search(text)
-            if env_match:
-                return env_match.group(1).rstrip("/")
-            cfg_match = SITE_CONFIG_URL_RE.search(text)
-            if cfg_match:
-                return cfg_match.group(1).rstrip("/")
-    return None
+    return detect_astro_site_url(site_root)
 
 
 def _package_deps(pkg_path: Path) -> set[str]:

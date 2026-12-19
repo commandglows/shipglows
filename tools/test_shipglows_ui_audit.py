@@ -248,6 +248,47 @@ console.log('OK');
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.strip(), "OK")
 
+    def test_extract_site_url_prefers_site_config_over_history(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            history_dir = root / "history"
+            history_dir.mkdir(parents=True)
+            history_file = history_dir / "audit-metrics.v1.jsonl"
+            history_file.write_text(
+                json.dumps({"site": "tsbrand", "url": "https://stale-ts.example"}) + "\n"
+                + json.dumps({"site": "mjsbrand", "url": "https://stale-mjs.example"}) + "\n",
+                encoding="utf-8",
+            )
+            fake_ui_history = history_dir / "ui-audit.v1.json"
+
+            repo_ts = _make_astro_repo(
+                root,
+                "tsbrand",
+                astro_config="export default { output: 'static' };\n",
+            )
+            (repo_ts / "site" / "src" / "config").mkdir(parents=True)
+            (repo_ts / "site" / "src" / "config" / "site.ts").write_text(
+                'export const SITE = { url: "https://tsbrand.fr" };\n',
+                encoding="utf-8",
+            )
+
+            repo_mjs = _make_astro_repo(
+                root,
+                "mjsbrand",
+                astro_config="export default { output: 'static' };\n",
+            )
+            (repo_mjs / "site" / "src" / "config").mkdir(parents=True)
+            (repo_mjs / "site" / "src" / "config" / "site.mjs").write_text(
+                "export const siteDomain = 'mjsbrand.fr';\nexport const siteHost = `www.${siteDomain}`;\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(ui_audit, "resolve_history_path", return_value=fake_ui_history):
+                self.assertEqual(ui_audit._extract_site_url(repo_ts / "site"), "https://tsbrand.fr")
+                self.assertEqual(ui_audit._extract_site_url(repo_mjs / "site"), "https://www.mjsbrand.fr")
+
 
 if __name__ == "__main__":
     unittest.main()

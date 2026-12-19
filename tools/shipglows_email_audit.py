@@ -26,6 +26,11 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from shipglows_astro_site_meta import (  # noqa: E402
+    detect_astro_site_url,
+    is_public_html_vercel_source,
+    iter_vercel_configs,
+)
 from shipglows_http import load_contract_bridge  # noqa: E402
 
 AUDIT_SCHEMA = "shipglows-email-audit/v1"
@@ -295,75 +300,31 @@ def check_csp_allows_newsletter(
 
 
 def _extract_site_url(site_root: Path, site_name: str, return_to_urls: list[str]) -> str | None:
-    is_cg = site_name.lower() == "commandglows"
-    astro_configs = sorted(site_root.glob("astro.config.*"))
-    for path in astro_configs:
-        try:
-            text = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            continue
-        m_site = ASTRO_SITE_RE.search(text)
-        if m_site:
-            origin = _normalize_origin(m_site.group(1))
-            if origin and (is_cg or "commandglows.com" not in origin):
-                return origin
-
-    # Prefer explicit returnTo URLs from newsletter configuration over arbitrary URLs (e.g. app.* subdomains).
-    for ret in return_to_urls:
-        origin = _normalize_origin(ret)
-        if origin and (is_cg or "commandglows.com" not in origin):
-            return origin
-
-    site_configs = sorted(site_root.glob("src/config/site.*"))
-    for path in [*astro_configs, *site_configs]:
-        try:
-            text = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            continue
-        m_dom = re.search(r"""\bsiteDomain\s*=\s*["']([a-zA-Z0-9.-]+\.[a-z]{2,})["']""", text)
-        if m_dom:
-            dom = m_dom.group(1).strip().lower()
-            if re.search(r"""\bsiteHost\s*=\s*`www\.\$\{siteDomain\}`""", text):
-                return f"https://www.{dom}"
-            return f"https://{dom}"
-        for m in SITE_URL_RE.finditer(text):
-            url = m.group(0)
-            host = (urllib.parse.urlsplit(url).hostname or "").lower()
-            if host.startswith("app."):
-                continue
-            if any(host == ig or host.endswith(f".{ig}") for ig in IGNORED_URL_HOSTS):
-                continue
-            if not is_cg and "commandglows.com" in host:
-                continue
-            origin = _normalize_origin(url)
-            if origin:
-                return origin
-
-    return None
+    return detect_astro_site_url(site_root, site_name=site_name, return_to_urls=return_to_urls)
 
 
 def _read_vercel_csp_headers(site_root: Path) -> list[tuple[str, str]]:
-    vercel_path = site_root / "vercel.json"
-    if not vercel_path.is_file():
-        return []
-    try:
-        data = json.loads(vercel_path.read_text(encoding="utf-8", errors="replace").removeprefix("\ufeff"))
-    except (OSError, json.JSONDecodeError):
-        return []
-    if not isinstance(data, dict):
-        return []
     out: list[tuple[str, str]] = []
-    for rule in data.get("headers") or []:
-        if not isinstance(rule, dict):
+    for vercel_path in iter_vercel_configs(site_root):
+        try:
+            data = json.loads(vercel_path.read_text(encoding="utf-8", errors="replace").removeprefix("\ufeff"))
+        except (OSError, json.JSONDecodeError):
             continue
-        source = str(rule.get("source") or "*")
-        for hdr in rule.get("headers") or []:
-            if not isinstance(hdr, dict):
+        if not isinstance(data, dict):
+            continue
+        for rule in data.get("headers") or []:
+            if not isinstance(rule, dict):
                 continue
-            key = str(hdr.get("key") or "")
-            val = hdr.get("value")
-            if key.lower() == "content-security-policy" and isinstance(val, str) and val.strip():
-                out.append((source, val.strip()))
+            source = str(rule.get("source") or "*")
+            if not is_public_html_vercel_source(source):
+                continue
+            for hdr in rule.get("headers") or []:
+                if not isinstance(hdr, dict):
+                    continue
+                key = str(hdr.get("key") or "")
+                val = hdr.get("value")
+                if key.lower() == "content-security-policy" and isinstance(val, str) and val.strip():
+                    out.append((source, val.strip()))
     return out
 
 

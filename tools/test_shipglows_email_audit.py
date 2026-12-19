@@ -425,6 +425,52 @@ const formEnabled = Boolean(import.meta.env.PUBLIC_TURNSTILE_SITE_KEY);
         self.assertEqual(nc_report["site_url"], "https://www.jarretelacoke.fr")
         self.assertEqual(nc_report["mode"], "sequence")
 
+    def test_reads_parent_vercel_csp_and_ignores_api_rules(self) -> None:
+        site = self._make_site(
+            "parentcsp",
+            deps={"@shipglows/astro-email": "link:../../shipglows-astro-engine/packages/email"},
+            files={
+                "src/components/Newsletter.astro": """---
+import NewsletterSignup from '@shipglows/astro-email/NewsletterSignup.astro';
+---
+<NewsletterSignup businessId="parentcsp" audienceId="newsletter" source="home" turnstileSiteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY} />
+""",
+            },
+        )
+        _write(
+            site.parent / "vercel.json",
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/api/(.*)",
+                            "headers": [
+                                {"key": "Content-Security-Policy", "value": "default-src 'none'"}
+                            ],
+                        },
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": (
+                                        "default-src 'self'; "
+                                        "script-src 'self' https://challenges.cloudflare.com; "
+                                        "frame-src https://challenges.cloudflare.com; "
+                                        "connect-src 'self' https://www.commandglows.com; "
+                                        "form-action 'self' https://www.commandglows.com"
+                                    ),
+                                }
+                            ],
+                        },
+                    ]
+                }
+            ),
+        )
+        report = audit.audit_site(site, now=FIXED_NOW)
+        self.assertEqual(report["csp_status"], "ok")
+        self.assertEqual(report["csp_issues"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

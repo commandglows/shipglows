@@ -26,6 +26,10 @@ if __package__ in (None, ""):
 
 from tools import pre_commit_security_gate as pre_commit_sec
 from tools import security_pattern_probe as sec_probe
+from tools.shipglows_astro_site_meta import (
+    detect_astro_site_url,
+    is_public_html_vercel_source,
+)
 
 ENGINE_DIR_TO_REPO: dict[str, str] = {
     "shipglows-app-engine": "app-engine",
@@ -525,8 +529,13 @@ def _check_astro_perf_seo_hygiene(
                     errors.append(
                         f"{changed}: CSP blocks newsletter/Turnstile ({issue}); allow https://www.commandglows.com and https://challenges.cloudflare.com."
                     )
+            if name == "vercel.json" and _site_uses_analytics(directory):
+                for issue in _check_vercel_analytics_csp(text):
+                    errors.append(
+                        f"{changed}: CSP blocks CNIL analytics ({issue}); allow https://api.contentglows.com in connect-src."
+                    )
             if suffix in {".astro", ".html"} and re.search(
-                r"list-manage\.com|sibforms\.com|convertkit\.com/forms|buttondown\.email",
+                r"list-manage\.com|sibforms\.com|convertkit\.com/forms|buttondown\.email|substack\.com/embed",
                 text,
                 re.I,
             ):
@@ -582,15 +591,79 @@ def _csp_token_matches(token: str, host_pattern: str, allow_self: bool = False) 
     return bool(re.match(host_pattern, tok))
 
 
-def _is_central_email_host(directory: Path) -> bool:
-    for cfg in directory.glob("astro.config.*"):
+def _site_uses_analytics(directory: Path) -> bool:
+    pkg_file = directory / "package.json"
+    if pkg_file.is_file():
         try:
-            text = cfg.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        if re.search(r"""\bsite\s*:\s*["']https://(?:www\.)?commandglows\.com\b""", text, re.I):
+            pkg = json.loads(pkg_file.read_text(encoding="utf-8", errors="replace"))
+        except json.JSONDecodeError:
+            pkg = {}
+        deps = {
+            **(pkg.get("dependencies") if isinstance(pkg.get("dependencies"), dict) else {}),
+            **(pkg.get("devDependencies") if isinstance(pkg.get("devDependencies"), dict) else {}),
+        }
+        if "@shipglows/astro-analytics" in deps:
             return True
+    src_dir = directory / "src"
+    if not src_dir.is_dir():
+        return False
+    for dirpath, dirnames, filenames in os.walk(src_dir):
+        dirnames[:] = [d for d in dirnames if d not in {"node_modules", "content", "a-ranger"}]
+        for fn in filenames:
+            if Path(fn).suffix.lower() not in {".astro", ".ts", ".js", ".mjs", ".html"}:
+                continue
+            rel = (Path(dirpath) / fn).relative_to(directory).as_posix()
+            if re.search(r"(?:^|/)(?:tests|__tests__)/|\.(?:test|spec)\.[a-z0-9]+$", rel, re.I):
+                continue
+            try:
+                raw = (Path(dirpath) / fn).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if "@shipglows/astro-analytics" in raw or "data-sg-analytics" in raw:
+                return True
     return False
+
+
+def _is_central_email_host(directory: Path) -> bool:
+    site_name = directory.parent.name if directory.name.lower() == "site" else directory.name
+    return detect_astro_site_url(directory, site_name=site_name) == "https://www.commandglows.com"
+
+
+def _check_vercel_analytics_csp(vercel_text: str) -> list[str]:
+    try:
+        data = json.loads(vercel_text)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, dict):
+        return []
+    issues: list[str] = []
+    pattern = r"^(?:https://)?(?:api|\*)\.contentglows\.com(?::\d+)?(?:/|$)"
+    for rule in data.get("headers") or []:
+        if not isinstance(rule, dict):
+            continue
+        if not is_public_html_vercel_source(rule.get("source")):
+            continue
+        for hdr in rule.get("headers") or []:
+            if not isinstance(hdr, dict):
+                continue
+            if str(hdr.get("key") or "").lower() != "content-security-policy":
+                continue
+            val = hdr.get("value")
+            if not isinstance(val, str):
+                continue
+            directives: dict[str, list[str]] = {}
+            for raw_part in val.split(";"):
+                tokens = [t for t in raw_part.strip().split() if t]
+                if tokens:
+                    directives[tokens[0].lower()] = tokens[1:]
+            eff_key = next((k for k in ("connect-src", "default-src") if k in directives), None)
+            if eff_key is None:
+                continue
+            if not any(_csp_token_matches(tok, pattern) for tok in directives[eff_key]):
+                msg = f"{eff_key} blocks https://api.contentglows.com"
+                if msg not in issues:
+                    issues.append(msg)
+    return issues
 
 
 def _check_vercel_newsletter_csp(vercel_text: str, directory: Path | None = None) -> list[str]:
@@ -603,13 +676,15 @@ def _check_vercel_newsletter_csp(vercel_text: str, directory: Path | None = None
     is_central = bool(directory is not None and _is_central_email_host(directory))
     issues: list[str] = []
     checks = (
-        ("connect-src", ("connect-src", "default-src"), r"^(?:https://)?(?:www\.|\*\.)?commandglows\.com(?:/|$)", "https://www.commandglows.com", is_central),
-        ("form-action", ("form-action",), r"^(?:https://)?(?:www\.|\*\.)?commandglows\.com(?:/|$)", "https://www.commandglows.com", is_central),
-        ("script-src", ("script-src-elem", "script-src", "default-src"), r"^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?:/|$)", "https://challenges.cloudflare.com", False),
-        ("frame-src", ("frame-src", "child-src", "default-src"), r"^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?:/|$)", "https://challenges.cloudflare.com", False),
+        ("connect-src", ("connect-src", "default-src"), r"^(?:https://)?(?:www|\*)\.commandglows\.com(?::\d+)?(?:/|$)", "https://www.commandglows.com", is_central),
+        ("form-action", ("form-action",), r"^(?:https://)?(?:www|\*)\.commandglows\.com(?::\d+)?(?:/|$)", "https://www.commandglows.com", is_central),
+        ("script-src", ("script-src-elem", "script-src", "default-src"), r"^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?::\d+)?(?:/|$)", "https://challenges.cloudflare.com", False),
+        ("frame-src", ("frame-src", "child-src", "default-src"), r"^(?:https://)?(?:challenges\.|\*\.)cloudflare\.com(?::\d+)?(?:/|$)", "https://challenges.cloudflare.com", False),
     )
     for rule in data.get("headers") or []:
         if not isinstance(rule, dict):
+            continue
+        if not is_public_html_vercel_source(rule.get("source")):
             continue
         for hdr in rule.get("headers") or []:
             if not isinstance(hdr, dict):
@@ -655,6 +730,8 @@ def _check_astro_sites(
             continue
         rel_dir = directory.relative_to(repo_root).as_posix()
         site_changed = [f for f in changed_files if _is_path_under(f, rel_dir)]
+        if rel_dir == "site" and "vercel.json" in changed_files and not (directory / "vercel.json").is_file():
+            site_changed.append("vercel.json")
         if not site_changed:
             continue
         errors.extend(_check_astro_perf_seo_hygiene(directory, rel_dir, site_changed, repo_root))

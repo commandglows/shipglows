@@ -35,14 +35,7 @@ next_step: "/103-sg-verify cross-skill email routing"
 
 ## Purpose
 
-Select the smallest email reference set across ShipGlows métiers. Load this
-router only when work creates, changes, audits, tests, deploys, or operates an
-email surface. Merely containing an email address or accepting email as an
-account identifier does not trigger it.
-
-`202-sg-emailing` owns the reusable email lifecycle contract. The active métier
-keeps ownership of its implementation, design, engineering, test, release, or
-setup outcome and uses the selected email references as domain constraints.
+Select the minimal email references across métiers; load only when work creates, changes, audits, tests, deploys, or operates an email surface (an email address alone does not trigger it). `202-sg-emailing` owns the contract; active métiers keep ownership of their outcome.
 
 ## Selection Matrix
 
@@ -77,26 +70,15 @@ Load more than one only when the task crosses layers:
 
 ## Owner Routing
 
-- Content and marketing may prepare source, positioning, and copy, then hand
-  email lifecycle work to `202-sg-emailing`.
-- Development owns product implementation.
-- Design owns visual/template design and email accessibility.
-- Engineering owns provider, DNS, webhook, reputation, and operational setup.
-- Verification and test own proof of transformed and received results.
-- Release owns authorization and production mutation gates.
-- Init owns optional integration discovery/setup after explicit request.
-- Auth debug uses email references only when delivery, template content, link,
-  OTP, sender identity, or provider behavior is part of the bug. Local Mailpit
-  wiring alone does not prove or require external deliverability.
+- Content/marketing: source, positioning, copy -> hand lifecycle work to `202-sg-emailing`.
+- Development: product implementation. Design: templates and accessibility.
+- Engineering: provider, DNS, webhook, reputation, ops. Verification/test: transformed and received proof.
+- Release: authorization/prod gates. Init: optional setup on request.
+- Auth debug: only when delivery, content, link, OTP, sender, or provider affects the bug (local Mailpit alone does not prove external deliverability).
 
 ## External-Action Gate
 
-Drafting, static inspection, and read-only diagnostics do not authorize an
-external mutation. Before sending or scheduling mail, changing recipients,
-contacts, segments, suppressions, domains, DNS, webhooks, or credentials, load
-`postmark-first-platform-standard.md` and `postmark-agent-integration-playbook.md`
-and require bounded authorization; `resend-agent-integration-playbook.md` only for
-legacy migration. Apply the same principle elsewhere.
+Reads/drafts never authorize mutations. Before sending/scheduling mail or changing recipients, contacts, segments, suppressions, domains, DNS, webhooks, or credentials, load `postmark-first-platform-standard.md` + `postmark-agent-integration-playbook.md` (`resend-agent-integration-playbook.md` only for legacy migration) and get bounded authorization.
 
 ## Completion Gate
 
