@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-06"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: pre-gtm-launch-readiness-gate
@@ -55,7 +55,7 @@ Coordinate existing canonical playbooks without duplicating their procedures:
 1. **Offer, Claims & Legal Coherence**: verify live landing, pricing, and checkout copy match the 7 Offer components, `shipglows_data/business/commercial-offer-catalog.md` (`portfolio-commercial-catalog-contract.md`), `shipglows_data/editorial/claim-register.md`, and applicable legal/RGPD/CGV/consent disclosures.
 2. **Real Payment & Fulfillment Proof**: follow `shipglows_data/workflow/playbooks/digital-product-commerce-launch-playbook.md` and `shipglows_data/workflow/playbooks/stripe-payments-commerce-playbook.md`. Verify hosted checkout (Stripe Managed Payments where applicable), live webhooks, server-authoritative entitlement grant/deny, refund/cancellation recovery, and transactional email delivery. Mocked tests or a checkout redirect page alone never prove payment readiness.
 3. **Clean-Slate Real Customer Smoke Test**: walk the full journey as a brand-new customer: landing -> fresh signup/auth -> **first success / core value** (`008-sg-customer` onboarding truth) -> real or controlled payment -> delivered access/fulfillment -> support/recovery path. Obtain explicit operator approval before executing any live production charge, email send, or production data mutation.
-4. **Live Analytics & Funnel Verification**: follow `shipglows_data/workflow/playbooks/analytics-measurement-readiness-and-quality-playbook.md`. Verify consent gating, UTM/referral attribution, and live event firing across the funnel (`acquisition -> activation/first_success -> conversion/purchase`) without PII leaks or duplicate events.
+4. **Live Analytics & Funnel Verification**: follow `shipglows_data/workflow/playbooks/analytics-measurement-readiness-and-quality-playbook.md`. Verify consent gating, UTM/referral attribution, and live event firing across the funnel (`acquisition -> activation/first_success -> conversion/purchase`) without PII leaks or duplicate events. On Astro sites, run `shipglows-analytics-audit site <repo>` to verify `@shipglows/astro-analytics`, `<AnalyticsOptOut />`, CSP `connect-src` allowing `https://api.contentglows.com`, zero `onthe.io` / `/a/s.js` / duplicate `@vercel/analytics`, and `data-sg-checkout` attribution (UTMs reserved for consent mode).
 5. **Observability, Runtime & Indexation Readiness**: follow `skills/references/sentry-observability.md` and `shipglows_data/workflow/playbooks/production-health-and-operations-playbook.md` to confirm live Sentry event capture, commit/release SHA correlation, critical monitors/alerts, production secret hygiene, and multi-tenant isolation. For indexable web surfaces, also verify canonical/sitemap/robots readiness via `shipglows_data/workflow/playbooks/site-launch-playbook.md` (`406-sg-seo launch`).
 
 ## Verdict Semantics (Soft Explicit Lock)

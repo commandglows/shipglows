@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-06-28"
+updated: "2026-12-19"
 status: draft
 source_skill: 300-sg-docs
 scope: site-launch-checklist
@@ -90,6 +90,15 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 - [ ] No canonical target still redirects to another origin
 - [ ] Localized pages canonicalize to themselves
 
+### 4b. Audience Measurement & CNIL Compliance (Astro)
+
+- [ ] `shipglows-analytics-audit site <repo>` passes with zero blocking compliance errors
+- [ ] `@shipglows/astro-analytics` (`<Analytics />`) is wired with automatic exclusion of dev, previews, and private/sensitive routes
+- [ ] `<AnalyticsPrivacyNotice />` or `<AnalyticsOptOut />` is present in the privacy policy of every active locale
+- [ ] Zero non-exempt third-party tracker (`onthe.io`, GA/Meta…), zero legacy `/a/s.js`, and zero duplicate `@vercel/analytics`
+- [ ] CSP `connect-src` allows `https://api.contentglows.com` when a restrictive CSP is declared, and the production domain is verified in ContentGlows
+- [ ] `data-sg-checkout` is set on purchase links/forms (UTMs strictly gated by consent)
+
 ### 5. Search Console Property
 
 - [ ] Search Console property created or confirmed
@@ -136,7 +145,7 @@ This checklist is complete only when all blocking items are checked and no unres
 
 ## Linked Playbook
 
-- [site-launch-playbook.md](/home/claude/shipglows/shipglows_data/workflow/playbooks/site-launch-playbook.md)
+- [site-launch-playbook.md](../playbooks/site-launch-playbook.md)
 
 ## Exceptions
 
@@ -150,5 +159,5 @@ Record exceptions directly below the relevant item with:
 ## Validation
 
 ```bash
-python3 /home/claude/shipglows/tools/shipglows_metadata_lint.py /home/claude/shipglows/shipglows_data/workflow/checklists/site-launch-checklist.md
+python3 tools/shipglows_metadata_lint.py shipglows_data/workflow/checklists/site-launch-checklist.md
 ```

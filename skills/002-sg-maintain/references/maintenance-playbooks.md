@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.11.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-14"
+updated: "2026-12-19"
 status: active
 source_skill: 002-sg-maintain
 scope: maintenance-playbooks
@@ -65,7 +65,7 @@ triage and not the mutating `full` lifecycle. Inspect the current project only:
 
 - Git and temporary worktree residue, using local status, refs, worktree metadata, and already available PR evidence without an implicit fetch, plus `tools/git_storage_check.py` for local storage upkeep (`git worktree prune`, `git gc`) routed to `shipglows git` when due
 - dependencies and supply-chain posture
-- security and trust-boundary gaps (including read-only `tools/security_pattern_probe.py scan` routed to `010-sg-technical audit` or `deps`, separating verified findings from advisory supply-chain hygiene gaps such as missing GitLeaks or dependency release-age cooldown)
+- security and trust-boundary gaps (including read-only `tools/security_pattern_probe.py scan` routed to `010-sg-technical audit` or `deps`, separating verified findings from advisory supply-chain hygiene gaps such as missing GitLeaks or dependency release-age cooldown; on Astro sites, also run read-only `shipglows-analytics-audit site .` via `cli/shipglows-analytics-audit.sh` to check CNIL exemption, non-exempt trackers such as `onthe.io` / `/a/s.js` / duplicate `@vercel/analytics`, opt-out presence, and CSP compatibility with `https://api.contentglows.com`)
 - documentation and governance drift, plus the read-only workflow tidy inventory (`tools/project_docs_tidy_audit.py`) as a proposal when its `--check` or the `workflow-tidy` cadence says due, and the read-only spec audit `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/spec_delta_merge.py" --audit shipglows_data/workflow/specs` whose findings (invalid living spec, missing capability delta, closed spec with an unmerged delta) route to `100-sg-spec` or `104-sg-end` per `skills/references/capability-spec-delta.md`
 - checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`, `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`), and slow/flaky or type-redundant test bloat (`flaky_timer_tests`, `type_redundant_tests`) as a proposal routed to `010-sg-technical audit` or `tidy code` / `tidy tests`
 - service-level drift and declared Dev/Perf SLA/SLO health (`skills/references/sla-slo-sli-quality-gates.md`): overdue P0/P1 fixes, sustained SLO error-budget burn, or missing pinned median baselines routed as proposals to `003-sg-bug`, `010-sg-technical performance`, or `405-sg-prod`
@@ -137,7 +137,7 @@ Create or continue a spec when remediation crosses the chantier threshold; execu
 
 ## Vercel Economy Lane
 
-When Vercel is declared, load `skills/references/vercel-cost-conscious-operations.md`. In quick or hygiene mode, inspect only available project policy and provider evidence; do not mutate the account. Report plan-policy gaps, Standard/Enhanced/Turbo choice, concurrency mode, skipped/superseded build posture, spend ownership, current and projected usage when callable evidence exists, top resource contributors, preview protection, WAF review state, observability fit, and paid add-ons. Preserve Hobby compatibility as the baseline and never recommend consuming credit merely because it is included. When `vercel_plan: pro` is declared, also flag underused $0-included features (Fluid Compute, 1 `staging` custom environment, free Viewer seats, staged WAF, free first-year domain, Spend Management alerts, Auto-Approval Developer seats OFF) and bounded credit-covered value (Web Analytics, Speed Insights, Sandbox) while keeping out-of-credit add-ons off. Provider usage, billing, firewall, or protection state that is configured but not callable remains an evidence gap.
+When Vercel is declared, load `skills/references/vercel-cost-conscious-operations.md`. In quick or hygiene mode, inspect only available project policy and provider evidence; do not mutate the account. Report plan-policy gaps, Standard/Enhanced/Turbo choice, concurrency mode, skipped/superseded build posture, spend ownership, current and projected usage when callable evidence exists, top resource contributors, preview protection, WAF review state, observability fit, and paid add-ons. Preserve Hobby compatibility as the baseline and never recommend consuming credit merely because it is included. When `vercel_plan: pro` is declared, also flag underused $0-included features (Fluid Compute, 1 `staging` custom environment, free Viewer seats, staged WAF, free first-year domain, Spend Management alerts, Auto-Approval Developer seats OFF) and bounded credit-covered value (Speed Insights, Sandbox; never recommend Vercel Web Analytics on Astro sites covered by `@shipglows/astro-analytics`) while keeping out-of-credit add-ons off. Provider usage, billing, firewall, or protection state that is configured but not callable remains an evidence gap.
 
 In mutating maintenance, changing spend thresholds, billing, add-ons, build settings, deployment protection, WAF rules, domains, environments, or production availability retains its explicit provider/security authority. A spend webhook may open a redacted finding through a separately approved receiver, but it never silently pauses or resumes projects.
 

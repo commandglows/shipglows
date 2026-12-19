@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.1"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: manual-doctrine-update
 scope: project-development-mode
@@ -77,7 +77,7 @@ This contract answers where evidence is authoritative. It does not describe prod
 - `vercel-preview-push`: local static checks are allowed, but browser, integration, auth, webhook, deployed-runtime, or manual user-flow tests are not authoritative until the change has been pushed and the matching Vercel deployment is ready. The required sequence is `005-sg-ship` -> `405-sg-prod` -> test the returned deployment URL.
 - `hybrid`: use local validation for purely local UI, unit, and static checks. Use the `vercel-preview-push` sequence for anything that depends on hosted environment variables, OAuth/callback URLs, edge/serverless behavior, webhooks, production-like data, Vercel routing, or deployment configuration.
 
-For Vercel projects, load `skills/references/vercel-cost-conscious-operations.md`. Hobby stays the portable baseline (never require Pro-only features on Hobby). When `vercel_plan: pro` is declared, projects may actively enable Tier 1 ($0-included, e.g., Fluid Compute, 1 `staging` environment, free Viewer seats) and bounded Tier 2 (credit-covered Web Analytics/Speed Insights/Sandbox under spend alerts), while keeping out-of-credit add-ons, Auto-Approval Developer seats, unmeasured Turbo builds, and credit-target busywork off.
+For Vercel projects, load `skills/references/vercel-cost-conscious-operations.md`. Hobby stays the portable baseline (never require Pro-only features on Hobby). When `vercel_plan: pro` is declared, projects may actively enable Tier 1 ($0-included, e.g., Fluid Compute, 1 `staging` environment, free Viewer seats) and bounded Tier 2 (credit-covered Speed Insights/Sandbox under spend alerts; never enable Vercel Web Analytics on Astro sites covered by `@shipglows/astro-analytics`), while keeping out-of-credit add-ons, Auto-Approval Developer seats, unmeasured Turbo builds, and credit-target busywork off.
 
 ## Agent Rules
 

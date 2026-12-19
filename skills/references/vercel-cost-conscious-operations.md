@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-09-04"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: vercel-cost-conscious-operations
@@ -57,7 +57,7 @@ Hobby teams never rely on these Pro capabilities. When `vercel_plan: pro` is exp
   - up to 40 WAF custom rules and 40 IP blocking rules (always staged via `log -> review -> enforce -> verify`);
   - 24-hour runtime log retention, 1,000 included Bulk Redirects, Flat Rate CDN, and 1 free first-year eligible domain per paid Pro team.
 - **Tier 2 — Covered by the expiring $20/month credit (use intentionally for real product or engineering value under Spend Management alerts; never manufacture busywork)**:
-  - Vercel Web Analytics (12-month retention and custom conversion events) and standard Speed Insights (10,000 events/30 days free) on active public commercial surfaces, excluding private, member-only, admin, and sensitive return routes;
+  - standard Speed Insights (10,000 events/30 days free) on active public surfaces, excluding private, member-only, admin, and sensitive return routes (on ShipGlows Astro sites, CNIL consent-exempt audience measurement uses `@shipglows/astro-analytics` to ContentGlows `/a/collect`; do not enable Vercel Web Analytics there as it duplicates and breaks the exemption — reserve Vercel Web Analytics with 12-month retention for non-Astro projects without first-party CNIL measurement when justified and compliant);
   - managed infrastructure backed by a concrete product or reliability need (e.g., Vercel Sandbox, Vercel Blob, Image Optimization, or measured faster build machines on high-churn active projects).
 - **Tier 3 — Paid add-ons billed outside the $20 credit (disabled by default; require explicit operator approval)**:
   - Password Protection ($20/project/month), Web Analytics Plus, Speed Insights Plus, Observability Plus, Preview Deployment Suffix, Static IPs, SAML SSO, HIPAA BAA, and Auto-Approval of private-repository committers as paid Developer seats ($20/seat/month — explicitly keep Auto-Approval OFF).
@@ -102,7 +102,7 @@ Apply new WAF or rate-limit rules as `log -> review -> enforce -> verify`. Start
 
 - Use Vercel observability for deployments, builds, traffic, functions, cache, firewall, and provider-cost signals.
 - Use application observability such as Sentry for errors, releases, traces, and user-impact evidence when the project contract requires it.
-- Enable standard Web Analytics or Speed Insights when a declared Pro or Hobby budget accommodates them and a named acquisition, conversion, experience, or performance decision will consume the data (excluding private/admin/sensitive routes); do not stack redundant third-party telemetry without a distinct purpose.
+- Enable standard Speed Insights when a declared Pro or Hobby budget accommodates it and a named experience or performance decision will consume the data (excluding private/admin/sensitive routes); on Astro sites covered by `@shipglows/astro-analytics`, never enable Vercel Web Analytics alongside or instead of CNIL consent-exempt measurement, and do not stack redundant third-party telemetry without a distinct purpose.
 - Upgrade Observability Plus, Web Analytics Plus, Speed Insights Plus, deployment protection add-ons, or other out-of-credit add-ons only after a retained-data, metric, security, or workflow limit is observed and the recurring out-of-credit cost is explicitly accepted.
 
 ## Agent And Tool Boundary

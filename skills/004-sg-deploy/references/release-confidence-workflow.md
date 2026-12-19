@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-07"
+updated: "2026-12-19"
 status: active
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-release-confidence-workflow
@@ -54,7 +54,7 @@ Identify:
 - target environment: `local`, `preview`, `production`, or `unknown`
 - project development mode from `$SHIPGLOWS_ROOT/skills/references/project-development-mode.md` plus `CLAUDE.md` or `SHIPGLOWS.md`
 - whether the release touches auth, data, permissions, payments, webhooks, background jobs, migrations, public pages, docs, or external side effects
-- whether the release is a **first public launch**, a **pricing/payment/entitlement change**, or **opens acquisition traffic** — if so, activate the conditional **Pre-GTM Launch Readiness Gate** (`$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md`, coordinating `digital-product-commerce-launch-playbook.md`, `stripe-payments-commerce-playbook.md`, `analytics-measurement-readiness-and-quality-playbook.md`, `site-launch-playbook.md`, and `sentry-observability.md`)
+- whether the release is a **first public launch**, a **pricing/payment/entitlement change**, or **opens acquisition traffic** — if so, activate the conditional **Pre-GTM Launch Readiness Gate** (`$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md`, coordinating `digital-product-commerce-launch-playbook.md`, `stripe-payments-commerce-playbook.md`, `analytics-measurement-readiness-and-quality-playbook.md`, `site-launch-playbook.md`, and `sentry-observability.md`). On Astro sites, audience measurement uses `@shipglows/astro-analytics` (CNIL consent-exempt; never add Vercel Web Analytics on Astro sites covered by `@shipglows/astro-analytics`, Speed Insights remains optional) and public/Pre-GTM releases run `shipglows-analytics-audit site <repo>`.
 - linked open high or critical bugs from `shipglows_data/workflow/bugs/*.md`, using optional `shipglows_data/workflow/BUGS.md` only as triage context when present
 
 When Vercel is the provider, load `skills/references/vercel-cost-conscious-operations.md`. Resolve the declared plan and build/concurrency policy before triggering provider work. Reuse a matching ready deployment when its commit, branch, environment, and proof surface are valid; do not create a new build only for convenience. Hobby remains supported, and declared `vercel_plan: pro` releases verify Fluid Compute and plan-conditional observability without implying Turbo, unrestricted concurrency, out-of-credit add-ons, or discretionary credit consumption.
