@@ -52,41 +52,42 @@ class GscTests(unittest.TestCase):
         Args.dimension=["query"]
         with self.assertRaises(gsc.GscError): gsc.command_performance(Args())
 
-    def test_monthly_report_marks_partial_and_missing_data(self):
+    def report(self, start, end, web, ai, pages):
         class Args:
-            profile="default"
-            site="sc-domain:example.com"; start_date="2026-11-03"; end_date="2026-11-30"
-            search_type="web"; row_limit=1000; high_impressions=100; low_ctr=0.01
-        responses=iter([{"rows": [{"clicks": 10, "impressions": 1000}]}, {"rows": []}])
-        with mock.patch.object(gsc, "command_performance", side_effect=lambda _args: next(responses)):
-            result=gsc.command_report_monthly(Args())
-        self.assertFalse(result["period"]["complete_calendar_month"])
-        self.assertTrue(result["period"]["generative_ai_history_complete"])
-        self.assertFalse(result["generative_ai"]["data_available"])
-        self.assertEqual(result["generative_ai"]["click_share_of_web_clicks"], 0)
-        self.assertTrue(result["notes"])
+            profile = "default"
+            site = "sc-domain:example.com"
+            start_date, end_date = start, end
+            row_limit, high_impressions, low_ctr = 1, 100, 0.01
 
-    def test_monthly_report_marks_pre_cutoff_ai_history_incomplete(self):
-        class Args:
-            profile="default"
-            site="sc-domain:example.com"; start_date="2026-05-01"; end_date="2026-05-31"
-            search_type="web"; row_limit=1000; high_impressions=100; low_ctr=0.01
-        responses=iter([{"rows": []}, {"rows": []}])
-        with mock.patch.object(gsc, "command_performance", side_effect=lambda _args: next(responses)):
-            result=gsc.command_report_monthly(Args())
-        self.assertFalse(result["period"]["generative_ai_history_complete"])
+        with mock.patch.object(gsc, "command_performance", side_effect=[{"rows": rows} for rows in (web, ai, pages)]) as fetch:
+            result = gsc.command_report_monthly(Args())
+            self.assertEqual(fetch.call_args_list[0].args[0].dimension, ["date"])
+            self.assertEqual(fetch.call_args_list[1].args[0].row_limit, 25000)
+            self.assertEqual(fetch.call_args_list[2].args[0].dimension, ["page"])
+            return result
 
-    def test_monthly_report_lists_high_impression_low_ctr_pages(self):
-        class Args:
-            profile="default"
-            site="sc-domain:example.com"; start_date="2026-11-01"; end_date="2026-11-30"
-            search_type="web"; row_limit=1000; high_impressions=100; low_ctr=0.01
-        responses=iter([{"rows": [{"clicks": 40, "impressions": 1000}]}, {"rows": [{"keys": ["https://example.com/a"], "clicks": 2, "impressions": 500, "ctr": .004}]}])
-        with mock.patch.object(gsc, "command_performance", side_effect=lambda _args: next(responses)):
-            result=gsc.command_report_monthly(Args())
-        self.assertTrue(result["period"]["complete_calendar_month"])
-        self.assertEqual(result["generative_ai"]["click_share_of_web_clicks"], .05)
-        self.assertEqual(result["generative_ai"]["high_impressions_low_clicks"][0]["page"], "https://example.com/a")
+    def test_missing_data_is_not_zero(self):
+        web = [{"keys": ["2026-11-03"], "clicks": 10, "impressions": 100}]
+        month = self.report("2026-11-03", "2026-11-30", web, [], [])["months"][0]
+        self.assertFalse(month["complete_calendar_month"])
+        self.assertIsNone(month["generative_ai"]["clicks"])
+        self.assertIsNone(month["click_share_of_web_clicks"])
+
+    def test_no_ratio_across_history_cutoff(self):
+        rows = [{"keys": ["2026-05-21"], "clicks": 2, "impressions": 100}]
+        month = self.report("2026-05-01", "2026-05-31", rows, rows, [])["months"][0]
+        self.assertFalse(month["generative_ai_history_complete"])
+        self.assertIsNone(month["click_share_of_web_clicks"])
+
+    def test_months_ignore_page_limit_and_keep_real_zero(self):
+        web = [{"keys": [day], "clicks": 40, "impressions": 1000}
+               for day in ("2026-10-15", "2026-11-15")]
+        ai = [dict(web[0], clicks=2), dict(web[1], clicks=0)]
+        pages = [{"keys": ["https://example.com/a"], "clicks": 1, "impressions": 500, "ctr": .002}]
+        report = self.report("2026-10-01", "2026-11-30", web, ai, pages)
+        self.assertEqual([m["click_share_of_web_clicks"] for m in report["months"]], [.05, 0])
+        self.assertTrue(report["page_limit_reached"])
+        self.assertEqual(report["high_impressions_low_clicks"][0]["page"], "https://example.com/a")
 
 
 if __name__ == "__main__":

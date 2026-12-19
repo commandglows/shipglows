@@ -78,9 +78,12 @@ Run these commands from the repository root. `--profile` is a global option and 
 
 ## Generative AI monthly report
 
-`report-monthly` performs two read-only Search Analytics queries for the same property and dates: ordinary Google web performance and `scope=generativeAi` by page. It returns generative AI clicks as a share of ordinary Google web clicks, AI impressions/clicks by page, and high-impression pages whose CTR is below the configurable `--low-ctr` threshold (default 1%, with `--high-impressions` defaulting to 100). Complete calendar months are marked; partial date ranges are marked incomplete. Missing AI rows are surfaced as unavailable AI data, never as proof of zero performance. Google supports generative AI data from 2026-05-18; AI reporting omits query dimensions and average position. Supported search types are `web` and `discover`.
+Run `report-monthly --site <property> --start-date YYYY-MM-DD --end-date YYYY-MM-DD` after confirming the property. The report uses Google Web Search. Two read-only queries by date supply the monthly property totals, one for all Web clicks and one with `scope=generativeAi`. AI clicks are already included in the denominator. A separate AI page query covers the selected range. Page limits never affect the monthly share.
 
-Standalone performance requests may use `--scope generativeAi` with a supported search type and non-query dimension.
+- Read `months` for clicks, impressions and AI click share as a fraction. Missing rows, zero total clicks or dates predating AI history (2026-05-18) leave the share null. A measured zero with a positive denominator is distinct from missing data.
+- Compare only completed calendar months with full AI history. Calendar boundaries do not guarantee that Google has finished processing recent days.
+- Read `pages` for page clicks, impressions and CTR. The default shortlist uses at least 100 impressions and CTR below 1% (configurable via `--high-impressions` and `--low-ctr`). If `page_limit_reached` is true the shortlist may omit additional pages. Search Analytics returns top rows and does not guarantee exhaustive coverage.
+- Standalone `performance --scope generativeAi` supports `web`, `webMultimodal` and `discover`. Use page, date, country or device. Query details and average position are unavailable.
 
 ## Validation
 
