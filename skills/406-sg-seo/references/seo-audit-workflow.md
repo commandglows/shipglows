@@ -23,3 +23,5 @@ next_step: "/103-sg-verify compact monolithic skill references"
 # SEO Audit Index
 
 Load `seo-audit-protocol.md` for every audit/fix. Then load exactly one target branch: `seo-page-audit.md`, `seo-project-audit.md`, or `seo-global-audit.md`. Load `seo-ai-visibility-review.md` only for AEO/GEO, AI crawler, or OpenAI/ChatGPT claims. Audit is read-only; only explicit `fix` authority or an active implementation chantier permits mutation.
+
+For project/site and global/portfolio audits, acquire the live read-only monthly AI-click report for each confirmed GSC property as specified in `gsc-evidence-workflow.md`; property confirmation is a prerequisite, but GSC availability is not. For page audits, use it only when the page's confirmed property and page-level report are relevant. Resolve authorization and property once, issue at most one report per property per audit, and continue the audit with a clear unavailable-evidence note on any GSC failure or ambiguity.

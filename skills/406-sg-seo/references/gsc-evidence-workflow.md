@@ -34,6 +34,12 @@ Use this workflow for SEO monitoring and for audits that need current Search Con
 
 Natural-language requests such as “clics IA”, “trafic des moteurs IA” or “rapport mensuel IA” select the existing `report-monthly` command under read-only monitoring; they do not create a separate skill or CLI. Robots and AI-crawler access are technical crawlability evidence handled by the SEO audit/monitoring path, not a GSC click metric. Editorial questions and page recommendations remain governed by `skills/references/seo-editorial-question-strategy.md` and require their own project evidence.
 
+## Automatic SEO Audit Evidence
+
+For site/project and portfolio SEO audits, once the target is matched to exactly one accessible GSC property, automatically run the existing read-only `report-monthly` command once for the three most recent complete calendar months. Resolve the range from the current date (first day of the month three months ago through the last day of the previous month); pass both dates explicitly. The report's page dimension covers that full range, so include its page details and low-click opportunities in the audit. Do not run a second monthly report for the same property and audit. A page/URL audit may use this report only when its verified owning property is already established and the page evidence is relevant; do not broaden a page audit by guessing a property.
+
+This is a best-effort audit evidence step, not an audit gate. Continue the SEO audit if GSC is unauthorized, unavailable, ambiguous, or the property cannot be confirmed; state that GSC evidence is unavailable and why, without initiating OAuth or asking the operator to choose implicitly. A successful response with no rows is not proof of zero performance. Preserve missing totals (`null`/not reported) as missing and distinguish them from an observed numeric zero. Treat AI page rows as page-level detail for the requested period, not as a substitute for property totals.
+
 ## Entry Gate
 
 1. Resolve the executable as `$SHIPGLOWS_ROOT/cli/shipglows-gsc.sh`; do not require a global `gsc` or `shipglows-gsc` alias.
