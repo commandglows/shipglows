@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-10-20"
 updated: "2026-12-19"
@@ -230,6 +230,7 @@ Other rules:
 Images (contract: `web-image-performance-contract.md`):
 
 - Store content raster images in `src/` (not `public/`) and render through `<Image>` or `<Picture>` from `astro:assets` so Astro optimizes formats and responsive sizes; `public/` is reserved for favicons, `robots.txt`, and files explicitly required unprocessed. Keep `image.layout: 'constrained'` (via `shipglowsPerfDefaults()`) and leave `image.responsiveStyles: false` when Tailwind v4 `@layer` styling is used. Set `alt` on every meaningful image (`alt=""` for decorative images).
+- Canonical favicon: derive `site/public/favicon.svg` (or `favicon.png` if raster-only), `site/public/apple-touch-icon.png` (`180x180`), and `site/public/favicon.ico` from `shipglows_data/branding/assets/logo/favicon.svg` (or `app-icon.png`) per `skills/references/project-favicon-contract.md`; never ship stock Flutter or Vite placeholder icons.
 - Set `width` and `height` or an equivalent aspect ratio. Astro generates `srcset` and `sizes` when `layout` is set; verify the rendered candidate at representative widths.
 - Astro defaults to `loading="lazy"` and `decoding="async"`. The LCP image overrides this explicitly: `loading="eager"` and `fetchpriority="high"`. Apply it only to the measured LCP candidate.
 - Remote images are processed only from sources listed in `image.domains` or `image.remotePatterns`. Unlisted remote images render without processing. Keep the list short and reviewed.

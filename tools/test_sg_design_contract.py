@@ -462,6 +462,42 @@ class DesignContractTests(unittest.TestCase):
             errors = shipglows_metadata_lint.validate(path, fields, initial_errors)
             self.assertEqual([], errors, f"{path}: {errors}")
 
+    def test_project_favicon_contract_wired_across_design_and_dev(self) -> None:
+        contract_path = ROOT / "skills" / "references" / "project-favicon-contract.md"
+        self.assertTrue(contract_path.is_file(), contract_path)
+        fields, initial_errors = shipglows_metadata_lint.read_frontmatter(contract_path)
+        errors = shipglows_metadata_lint.validate(contract_path, fields, initial_errors)
+        self.assertEqual([], errors, f"{contract_path}: {errors}")
+
+        contract = normalized_text(contract_path)
+        for token in (
+            "shipglows_data/branding/assets/logo/favicon.svg",
+            "shipglows_data/branding/assets/logo/app-icon.png",
+            "icone-app.png",
+            "Astro / web",
+            "Flutter",
+            "Desktop Tauri",
+            "Browser extension",
+            "Obsidian plugin",
+            "No public surface",
+            "tools/project_favicon_audit.py",
+        ):
+            self.assertIn(token, contract)
+
+        for consumer in (
+            ROOT / "skills" / "references" / "project-tree-model.md",
+            IDENTITY_PLAYBOOK,
+            DESIGN_AUDIT,
+            ASTRO_PLAYBOOK,
+            ROOT / "skills" / "references" / "flutter-engineering-playbook.md",
+            BRAND_ASSETS_TEMPLATE,
+            BRAND_VISUAL_TEMPLATE,
+            ROOT / "skills" / "001-sg-build" / "references" / "build-greenfield-route.md",
+            ROOT / "skills" / "305-sg-init" / "references" / "bootstrap-governance-corpus.md",
+        ):
+            text = normalized_text(consumer)
+            self.assertIn("project-favicon-contract.md", text, consumer)
+
 
 if __name__ == "__main__":
     unittest.main()

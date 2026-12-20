@@ -12,6 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shipglows_ui_audit as ui_audit  # noqa: E402
 
 
+SVG_FAVICON_OK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#10b981"/></svg>'
+
+
 def _make_astro_repo(
     root: Path,
     name: str,
@@ -22,6 +25,7 @@ def _make_astro_repo(
     with_brand_sheet: bool = False,
     with_astro_ui: bool = False,
     with_drift_cfg: bool = False,
+    with_favicon: bool = True,
     index_astro: str = "<html><body><h1>Hello</h1></body></html>",
     astro_config: str = 'export default { site: "https://demo.example.org" };',
 ) -> Path:
@@ -50,6 +54,13 @@ def _make_astro_repo(
     if with_drift_cfg:
         (repo / ".shipglows").mkdir(parents=True)
         (repo / ".shipglows" / "design-system-drift.json").write_text(json.dumps({"rules": []}), encoding="utf-8")
+    if with_favicon:
+        logo_dir = repo / "shipglows_data" / "branding" / "assets" / "logo"
+        logo_dir.mkdir(parents=True, exist_ok=True)
+        (logo_dir / "favicon.svg").write_text(SVG_FAVICON_OK, encoding="utf-8")
+        pub_dir = site / "public"
+        pub_dir.mkdir(parents=True, exist_ok=True)
+        (pub_dir / "favicon.svg").write_text(SVG_FAVICON_OK, encoding="utf-8")
     return repo
 
 
@@ -479,6 +490,66 @@ console.log('OK');
             r_idx = ui_audit.audit_site(repo_idx, live=False)
             self.assertEqual(r_idx["brand"]["light_palette"]["surface"], "#F9FAFB")
             self.assertEqual(r_idx["brand"]["light_palette"]["accent"], "#0C7497")
+
+    def test_favicon_missing_and_stock_placeholder_penalize_and_logo_path_captured(self) -> None:
+        import hashlib
+        from unittest import mock
+        import project_favicon_audit as favicon_audit
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ok_repo = _make_astro_repo(
+                root,
+                "fav-ok",
+                css=":root { --sg-surface: #FFFFFF; --sg-text: #111827; --sg-accent: #1D4ED8; } :focus-visible { outline: 2px solid #1D4ED8; } @media (prefers-reduced-motion: reduce) {}",
+                with_authority=True,
+                with_brand_sheet=True,
+                with_astro_ui=True,
+                with_favicon=True,
+                index_astro='<a href="#main-content">Aller au contenu</a><main id="main-content"></main>',
+            )
+            ok_report = ui_audit.audit_site(ok_repo, live=False)
+            self.assertTrue(ok_report["favicon"]["has_real_favicon"])
+            self.assertTrue(ok_report["favicon"]["has_canonical_master"])
+            self.assertIn("shipglows_data/branding/assets/logo/favicon.svg", ok_report["brand"]["logo_paths"])
+            self.assertIn("Favicon :", ui_audit._render_markdown_site(ok_report))
+
+            missing_repo = _make_astro_repo(
+                root,
+                "fav-missing",
+                css=":root { --sg-surface: #FFFFFF; --sg-text: #111827; --sg-accent: #1D4ED8; } :focus-visible { outline: 2px solid #1D4ED8; } @media (prefers-reduced-motion: reduce) {}",
+                with_authority=True,
+                with_brand_sheet=True,
+                with_astro_ui=True,
+                with_favicon=False,
+                index_astro='<a href="#main-content">Aller au contenu</a><main id="main-content"></main>',
+            )
+            missing_report = ui_audit.audit_site(missing_repo, live=False)
+            self.assertFalse(missing_report["favicon"]["has_real_favicon"])
+            self.assertEqual(missing_report["health_score"], ok_report["health_score"] - 6)
+            self.assertIn("Favicon de marque manquant", missing_report["priority_issues"])
+
+            stock_repo = _make_astro_repo(
+                root,
+                "fav-stock",
+                css=":root { --sg-surface: #FFFFFF; --sg-text: #111827; --sg-accent: #1D4ED8; } :focus-visible { outline: 2px solid #1D4ED8; } @media (prefers-reduced-motion: reduce) {}",
+                with_authority=True,
+                with_brand_sheet=True,
+                with_astro_ui=True,
+                with_favicon=False,
+                index_astro='<a href="#main-content">Aller au contenu</a><main id="main-content"></main>',
+            )
+            fake_stock = b"\x89PNG\r\n\x1a\nstock-vite-logo"
+            fake_hash = hashlib.sha256(fake_stock).hexdigest()
+            pub = stock_repo / "site" / "public"
+            pub.mkdir(parents=True, exist_ok=True)
+            (pub / "logo.png").write_bytes(fake_stock)
+            with mock.patch.dict(favicon_audit.STOCK_PLACEHOLDER_SHA256, {fake_hash: "Vite stock logo.png"}):
+                stock_report = ui_audit.audit_site(stock_repo, live=False)
+            self.assertEqual(stock_report["health_score"], ok_report["health_score"] - 10)
+            self.assertTrue(stock_report["is_priority"])
+            self.assertEqual(len(stock_report["favicon"]["stock_placeholders"]), 1)
+            self.assertTrue(any("Icône par défaut Flutter/Vite" in i for i in stock_report["priority_issues"]))
 
 
 if __name__ == "__main__":

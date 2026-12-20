@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-11-15"
 updated: "2026-12-19"
@@ -90,7 +90,7 @@ Local, zero-key, read-only, 100% Python stdlib CLI (`site <path>` and `portfolio
 | Implementation | `tools/shipglows_ui_audit.py` + `tools/shipglows_ui_audit_playwright.js` |
 | References | `skills/references/design-system-token-contract.md`, `skills/006-sg-design/references/accessibility-audit-playbook.md` |
 
-Local, zero-key, read-only CLI (`site <path>`, `portfolio [paths...] --workspace <dir>`, and `brand-sheet <path>`) that extracts brand palettes/fonts/logos, measures WCAG 2.2 AA contrast and mobile touch targets when `--live` is enabled via local Playwright Chromium, counts design-system drift defects, and tracks `@shipglows/astro-ui` adoption.
+Local, zero-key, read-only CLI (`site <path>`, `portfolio [paths...] --workspace <dir>`, and `brand-sheet <path>`) that extracts brand palettes/fonts/logos, measures WCAG 2.2 AA contrast and mobile touch targets when `--live` is enabled via local Playwright Chromium, counts design-system drift defects, verifies canonical project favicons and stock Flutter/Vite placeholders (via `tools/project_favicon_audit.py`), and tracks `@shipglows/astro-ui` adoption.
 
 ## Deterministic Newsletter & Central Email Audit
 

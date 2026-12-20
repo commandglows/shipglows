@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import design_system_drift_check as drift_check  # noqa: E402
+from project_favicon_audit import audit_project as audit_project_favicon  # noqa: E402
 from shipglows_astro_site_meta import detect_astro_site_url  # noqa: E402
 from shipglows_http import load_contract_bridge  # noqa: E402
 
@@ -494,7 +495,7 @@ def _find_brand_governance(repo_root: Path) -> dict[str, Any]:
                 continue
             if p.suffix.lower() not in (".svg", ".png", ".webp"):
                 continue
-            if "logo" in p.name.lower() or "mark" in p.name.lower() or "brand" in p.parent.name.lower():
+            if "logo" in p.name.lower() or "mark" in p.name.lower() or "brand" in p.parent.name.lower() or p.parent.name.lower() == "logo":
                 logo_paths.append(p.relative_to(repo_root).as_posix())
                 if len(logo_paths) >= 6:
                     break
@@ -787,8 +788,19 @@ def _score_and_insight(report: dict[str, Any]) -> tuple[int, bool, list[str], st
         score -= min(12, 4 + defects // 20)
         issues.append(f"{defects} valeur(s) visuelle(s) en dur hors tokens")
 
+    fav = report.get("favicon") or {}
+    placeholders = fav.get("stock_placeholders") or []
+    is_stock_priority = False
+    if placeholders:
+        score -= 10
+        is_stock_priority = True
+        issues.append(f"Icône par défaut Flutter/Vite détectée ({len(placeholders)} fichier(s))")
+    elif fav and not fav.get("has_real_favicon"):
+        score -= 6
+        issues.append("Favicon de marque manquant")
+
     score = max(0, min(100, score))
-    is_priority = score < 75 or (isinstance(live, dict) and live.get("ok") and (int(live.get("smallTargets24") or 0) > 0 or int((live.get("light") or {}).get("contrastFailed") or 0) > 0))
+    is_priority = is_stock_priority or score < 75 or (isinstance(live, dict) and live.get("ok") and (int(live.get("smallTargets24") or 0) > 0 or int((live.get("light") or {}).get("contrastFailed") or 0) > 0))
     if not issues:
         insight = "Identité lisible et garde-fous d’accessibilité présents."
     else:
@@ -907,6 +919,16 @@ def audit_site(
 
     adoption_flags = _extract_adoption_flags(repo_root, site_dir, gov, source_files, astro_config_text)
     drift = _run_drift_count(repo_root, site_dir, gov["drift_config_path"])
+    fav_full = audit_project_favicon(repo_root)
+    favicon_summary = {
+        "status": fav_full["status"],
+        "has_real_favicon": fav_full["has_real_favicon"],
+        "has_canonical_master": fav_full["has_canonical_master"],
+        "master_path": fav_full["master_path"],
+        "resolved_path": fav_full["resolved_path"],
+        "stock_placeholders": fav_full["stock_placeholders"],
+        "findings": fav_full["findings"],
+    }
 
     brand_payload = {
         "name": repo_root.name,
@@ -949,6 +971,7 @@ def audit_site(
         },
         "adoption": {key: bool(adoption_flags[key]) for key, _, _ in ADOPTION_BRICKS},
         "drift": drift,
+        "favicon": favicon_summary,
         "live": live_result,
     }
     score, is_priority, issues, insight = _score_and_insight(report)
@@ -1217,12 +1240,20 @@ def _render_markdown_portfolio(payload: dict[str, Any]) -> str:
 
 def _render_markdown_site(report: dict[str, Any]) -> str:
     b = report["brand"]
+    fav = report.get("favicon") or {}
+    fav_placeholders = len(fav.get("stock_placeholders") or [])
+    fav_label = (
+        f"{fav.get('status', 'n/a')} ({fav.get('master_path') or fav.get('resolved_path') or 'absent'}"
+        + (f", {fav_placeholders} icône(s) par défaut" if fav_placeholders else "")
+        + ")"
+    )
     lines = [
         f"# Audit UI, Branding & A11y — {report['name']}",
         "",
         f"- Score : {report['health_score']}/100 ({'à durcir' if report['is_priority'] else 'sain'})",
         f"- Couleurs détectées : {', '.join(b.get('primary_colors') or []) or 'aucune'}",
         f"- Polices : {b.get('font_heading') or '—'} / {b.get('font_body') or '—'}",
+        f"- Favicon : {fav_label}",
         f"- Dérive hors tokens : {report['drift']['defects']} défaut(s)",
         f"- Insight : {report['insight']}",
     ]

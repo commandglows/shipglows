@@ -175,8 +175,15 @@ deferSentryClient({
     [IO.File]::WriteAllText((Join-Path $hSite 'src\styles\global.css'), ':focus-visible { outline: 2px solid currentColor; } @media (prefers-reduced-motion: reduce) { * { transition: none; } }')
     [IO.File]::WriteAllText((Join-Path $hSite 'src\pages\index.astro'), "---`nimport SkipLink from '@shipglows/astro-ui/components/SkipLink.astro';`nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';`nimport AnalyticsOptOut from '@shipglows/astro-analytics/AnalyticsOptOut.astro';`n---`n<html><body><SkipLink /><main id=`"main-content`"><h1>Hardened</h1><AnalyticsOptOut /></main><Analytics /></body></html>")
     [IO.File]::WriteAllText((Join-Path $hardened 'shipglows_data\technical\design-system-authority.md'), "# Design System Authority`n")
-    [IO.File]::WriteAllText((Join-Path $hSite 'public\favicon.png'), 'png')
-    [IO.File]::WriteAllText((Join-Path $hSite 'public\apple-touch-icon.png'), 'png')
+    $validSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#10b981"/></svg>'
+    [byte[]]$validPng = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+    [byte[]]$validIco = @(0x00,0x00,0x01,0x00,0x01,0x00,0x10,0x10,0x00,0x00,0x01,0x00,0x20,0x00,0x00,0x00,0x00,0x00,0x16,0x00,0x00,0x00)
+    [IO.Directory]::CreateDirectory((Join-Path $hardened 'shipglows_data\branding\assets\logo')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $hardened 'shipglows_data\branding\assets\logo\favicon.svg'), $validSvg)
+    [IO.File]::WriteAllText((Join-Path $hSite 'public\favicon.svg'), $validSvg)
+    [IO.File]::WriteAllBytes((Join-Path $hSite 'public\favicon.png'), $validPng)
+    [IO.File]::WriteAllBytes((Join-Path $hSite 'public\apple-touch-icon.png'), $validPng)
+    [IO.File]::WriteAllBytes((Join-Path $hSite 'public\favicon.ico'), $validIco)
     [IO.File]::WriteAllText((Join-Path $hSite 'public\llms.txt'), '# Hardened')
 
     $res2 = Invoke-StackScanChecks $hardened
@@ -228,6 +235,11 @@ export default defineConfig(defineShipGlowsSite({
     [IO.File]::WriteAllText((Join-Path $oSite 'src\pages\index.astro'), "---`nimport SkipLink from '@shipglows/astro-ui/components/SkipLink.astro';`nimport Analytics from '@shipglows/astro-analytics/Analytics.astro';`nimport AnalyticsOptOut from '@shipglows/astro-analytics/AnalyticsOptOut.astro';`n---`n<html><body><SkipLink /><main id=`"main-content`"><h1>One</h1><AnalyticsOptOut /></main><Analytics /></body></html>")
     [IO.File]::WriteAllText((Join-Path $oSite 'src\pages\llms.txt.ts'), 'export function GET() { return new Response("ok"); }')
     [IO.File]::WriteAllText((Join-Path $oneCall 'shipglows_data\technical\design-system-authority.md'), "# Design System Authority`n")
+    [IO.Directory]::CreateDirectory((Join-Path $oneCall 'shipglows_data\branding\assets\logo')) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $oneCall 'shipglows_data\branding\assets\logo\favicon.svg'), $validSvg)
+    [IO.File]::WriteAllText((Join-Path $oSite 'public\favicon.svg'), $validSvg)
+    [IO.File]::WriteAllBytes((Join-Path $oSite 'public\apple-touch-icon.png'), $validPng)
+    [IO.File]::WriteAllBytes((Join-Path $oSite 'public\favicon.ico'), $validIco)
     $res3 = Invoke-StackScanChecks $oneCall
     Assert-Sg ($res3.astro_sites -eq 1) "Expected 1 Astro site in fixture 3, got $($res3.astro_sites)"
     Assert-Sg ($res3.errors -eq 0 -and $res3.warns -eq 0 -and $res3.infos -eq 0) "Fixture 3 expected zero findings, got: $($res3.checks | ConvertTo-Json -Compress)"

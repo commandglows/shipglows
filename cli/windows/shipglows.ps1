@@ -1088,6 +1088,364 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
     return ,$findings
 }
 
+function Get-SgSha256Hex([byte[]]$Bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = $sha.ComputeHash($Bytes)
+        return ([BitConverter]::ToString($hash).Replace('-', '').ToLowerInvariant())
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+function Test-SgIconConfined([string]$RootFull, [string]$CandidatePath) {
+    # Returns @{ Exists = bool; Valid = bool; FullPath = string; Reason = string }
+    $rootPrefix = $RootFull.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    if (-not (Test-Path -LiteralPath $CandidatePath)) {
+        try {
+            $item = Get-Item -LiteralPath $CandidatePath -Force -ErrorAction Stop
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'broken symlink' }
+            }
+        } catch { }
+        return @{ Exists = $false; Valid = $false; FullPath = ''; Reason = '' }
+    }
+    try {
+        $item = Get-Item -LiteralPath $CandidatePath -Force -ErrorAction Stop
+    } catch {
+        return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'unreadable path' }
+    }
+    $resolved = [IO.Path]::GetFullPath($item.FullName)
+    $current = $item
+    $depth = 0
+    while ($current.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        $depth += 1
+        if ($depth -gt 8) {
+            return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'symlink loop' }
+        }
+        $target = $null
+        if ($current.PSObject.Properties['LinkTarget'] -and $current.LinkTarget) {
+            $target = [string]$current.LinkTarget
+        } elseif ($current.PSObject.Properties['Target'] -and $current.Target) {
+            $rawT = $current.Target
+            $target = if ($rawT -is [Array]) { [string]$rawT[0] } else { [string]$rawT }
+        }
+        if ([string]::IsNullOrWhiteSpace($target)) {
+            return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'unresolved symlink' }
+        }
+        if (-not [IO.Path]::IsPathRooted($target)) {
+            $target = Join-Path (Split-Path -Parent $current.FullName) $target
+        }
+        $resolved = [IO.Path]::GetFullPath($target)
+        if (-not ($resolved.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -or $resolved -ieq $RootFull.TrimEnd('\', '/'))) {
+            return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'symlink escapes repository root' }
+        }
+        if (-not (Test-Path -LiteralPath $resolved)) {
+            return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'broken symlink' }
+        }
+        $current = Get-Item -LiteralPath $resolved -Force -ErrorAction Stop
+    }
+    if (-not ($resolved.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -or $resolved -ieq $RootFull.TrimEnd('\', '/'))) {
+        return @{ Exists = $true; Valid = $false; FullPath = ''; Reason = 'path escapes repository root' }
+    }
+    if ($current.PSIsContainer) {
+        return @{ Exists = $false; Valid = $false; FullPath = ''; Reason = '' }
+    }
+    return @{ Exists = $true; Valid = $true; FullPath = $resolved; Reason = '' }
+}
+
+function Test-SgIconBytesValid([byte[]]$Bytes, [string]$RelPath) {
+    $maxBytes = 512 * 1024
+    $maxSvgBytes = 256 * 1024
+    if ($Bytes.Length -le 0) { return @{ Ok = $false; Reason = 'empty file' } }
+    if ($Bytes.Length -gt $maxBytes) { return @{ Ok = $false; Reason = "file exceeds $maxBytes bytes" } }
+    # PNG
+    if ($Bytes.Length -ge 8 -and $Bytes[0] -eq 0x89 -and $Bytes[1] -eq 0x50 -and $Bytes[2] -eq 0x4E -and $Bytes[3] -eq 0x47 -and $Bytes[4] -eq 0x0D -and $Bytes[5] -eq 0x0A -and $Bytes[6] -eq 0x1A -and $Bytes[7] -eq 0x0A) {
+        return @{ Ok = $true; Reason = '' }
+    }
+    # WebP
+    if ($Bytes.Length -ge 12 -and $Bytes[0] -eq 0x52 -and $Bytes[1] -eq 0x49 -and $Bytes[2] -eq 0x46 -and $Bytes[3] -eq 0x46 -and $Bytes[8] -eq 0x57 -and $Bytes[9] -eq 0x45 -and $Bytes[10] -eq 0x42 -and $Bytes[11] -eq 0x50) {
+        return @{ Ok = $true; Reason = '' }
+    }
+    # JPEG
+    if ($Bytes.Length -ge 3 -and $Bytes[0] -eq 0xFF -and $Bytes[1] -eq 0xD8 -and $Bytes[2] -eq 0xFF) {
+        return @{ Ok = $true; Reason = '' }
+    }
+    # GIF
+    if ($Bytes.Length -ge 6) {
+        $gifHdr = [Text.Encoding]::ASCII.GetString($Bytes, 0, 6)
+        if ($gifHdr -ceq 'GIF87a' -or $gifHdr -ceq 'GIF89a') { return @{ Ok = $true; Reason = '' } }
+    }
+    # ICO
+    if ($Bytes.Length -ge 6 -and $Bytes[0] -eq 0x00 -and $Bytes[1] -eq 0x00 -and $Bytes[2] -eq 0x01 -and $Bytes[3] -eq 0x00) {
+        return @{ Ok = $true; Reason = '' }
+    }
+    # Safe SVG
+    if ($Bytes.Length -le $maxSvgBytes -and [Array]::IndexOf($Bytes, [byte]0) -lt 0) {
+        try {
+            $svgText = [Text.UTF8Encoding]::new($false, $true).GetString($Bytes)
+            if ($svgText -match '(?i)<svg[\s>]' -and $svgText -notmatch '(?i)<script\b|<foreignObject\b|javascript\s*:') {
+                return @{ Ok = $true; Reason = '' }
+            }
+        } catch { }
+    }
+    if ($RelPath -match '(?i)\.svg$') {
+        if ($Bytes.Length -gt $maxSvgBytes) { return @{ Ok = $false; Reason = "SVG exceeds $maxSvgBytes bytes" } }
+        return @{ Ok = $false; Reason = 'unsafe or invalid SVG' }
+    }
+    return @{ Ok = $false; Reason = 'unrecognized or invalid icon format' }
+}
+
+function Get-SgStackFaviconChecks([string]$ProjectRoot) {
+    # Read-only canonical favicon & Flutter/Vite stock placeholder checks across all project surfaces.
+    # Mirror verbatim from shipglows_app/runner/src/projects/projectFavicon.ts and skills/references/project-favicon-contract.md.
+    $stockPlaceholders = @{
+        '7ab2525f4b86b65d3e4c70358a17e5a1aaf6f437f99cbcc046dad73d59bb9015' = 'Flutter web/favicon.png'
+        '3dce99077602f70421c1c6b2a240bc9b83d64d86681d45f2154143310c980be3' = 'Flutter web/icons/Icon-192.png'
+        'baccb205ae45f0b421be1657259b4943ac40c95094ab877f3bcbe12cd544dcbe' = 'Flutter web/icons/Icon-512.png'
+        'd2c842e22a9f4ec9d996b23373a905c88d9a203b220c5c151885ad621f974b5c' = 'Flutter Icon-maskable-192.png'
+        '6aee06cdcab6b2aef74b1734c4778f4421d2da100b0ff9e52b21b55240202929' = 'Flutter Icon-maskable-512.png'
+        '3c34e1f298d0c9ea3455d46db6b7759c8211a49e9ec6e44b635fc5c87dfb4180' = 'Flutter Android xxxhdpi ic_launcher.png'
+        '4d470bf22d5c17d84edc5f82516d1ba8a1c09559cd761cefb792f86d9f52b540' = 'Flutter Android xxhdpi ic_launcher.png'
+        'e14aa40904929bf313fded22cf7e7ffcbf1d1aac4263b5ef1be8bfce650397aa' = 'Flutter Android xhdpi ic_launcher.png'
+        '319d34f9202e5755eca5b5682e99f72ab79f7e119684a59e3c5f6513a1ca86b2' = 'Vite stock logo.png'
+    }
+    $canonicalMasters = @(
+        'shipglows_data/branding/assets/logo/favicon.svg',
+        'shipglows_data/branding/assets/logo/app-icon.png'
+    )
+    $legacyMasters = @('shipglows_data/branding/assets/logo/icone-app.png')
+
+    $rootFull = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\', '/')
+    $findings = New-Object Collections.Generic.List[object]
+    $inspected = @{}
+    $reported = @{}
+
+    $addFinding = {
+        param([string]$Surface, [string]$Severity, [string]$Code, [string]$Path, [string]$Message)
+        $findings.Add([ordered]@{ surface = $Surface; severity = $Severity; code = $Code; path = $Path; package = 'sg-design'; message = $Message })
+    }
+
+    $inspectOnce = {
+        param([string]$RelPath)
+        $norm = $RelPath.Replace('\', '/').TrimStart('/')
+        if ($inspected.ContainsKey($norm)) { return $inspected[$norm] }
+        $fullCandidate = Join-Path $rootFull ($norm -replace '/', '\')
+        $check = Test-SgIconConfined -RootFull $rootFull -CandidatePath $fullCandidate
+        if (-not $check.Exists) {
+            $inspected[$norm] = $null
+            return $null
+        }
+        if (-not $check.Valid) {
+            $res = @{ Kind = 'invalid'; Reason = $check.Reason; Label = '' }
+            $inspected[$norm] = $res
+            return $res
+        }
+        try {
+            $bytes = [IO.File]::ReadAllBytes($check.FullPath)
+        } catch {
+            $res = @{ Kind = 'invalid'; Reason = 'read error'; Label = '' }
+            $inspected[$norm] = $res
+            return $res
+        }
+        if ($bytes.Length -le 0) {
+            $res = @{ Kind = 'invalid'; Reason = 'empty file'; Label = '' }
+            $inspected[$norm] = $res
+            return $res
+        }
+        if ($bytes.Length -le 512 * 1024) {
+            $sha = Get-SgSha256Hex -Bytes $bytes
+            if ($stockPlaceholders.ContainsKey($sha)) {
+                $res = @{ Kind = 'stock_placeholder'; Reason = ''; Label = [string]$stockPlaceholders[$sha] }
+                $inspected[$norm] = $res
+                return $res
+            }
+        }
+        $fmt = Test-SgIconBytesValid -Bytes $bytes -RelPath $norm
+        if (-not $fmt.Ok) {
+            $res = @{ Kind = 'invalid'; Reason = [string]$fmt.Reason; Label = '' }
+            $inspected[$norm] = $res
+            return $res
+        }
+        $res = @{ Kind = 'valid'; Reason = ''; Label = '' }
+        $inspected[$norm] = $res
+        return $res
+    }
+
+    # Discover UI surfaces (root, first-level dirs, and extensions/*).
+    $skipped = @('node_modules', 'build', 'dist', '.output', 'target', 'vendor', 'third_party', 'public', 'shipglows_data')
+    $surfaceDirs = New-Object Collections.Generic.List[object]
+    $surfaceDirs.Add(@{ Rel = '.'; Path = $rootFull })
+    foreach ($child in @(Get-ChildItem -LiteralPath $rootFull -Directory -Force -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        if ($child.Name -match '^\.' -or $skipped -contains $child.Name -or ($child.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        $surfaceDirs.Add(@{ Rel = $child.Name; Path = $child.FullName })
+        if ($child.Name -ieq 'extensions') {
+            foreach ($sub in @(Get-ChildItem -LiteralPath $child.FullName -Directory -Force -ErrorAction SilentlyContinue | Sort-Object Name)) {
+                if ($sub.Name -match '^\.' -or $skipped -contains $sub.Name -or ($sub.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+                $surfaceDirs.Add(@{ Rel = ($child.Name + '/' + $sub.Name); Path = $sub.FullName })
+            }
+        }
+    }
+
+    $uiSurfaces = New-Object Collections.Generic.List[object]
+    foreach ($dir in $surfaceDirs) {
+        $dPath = [string]$dir.Path
+        $dRel = [string]$dir.Rel
+        $pkgText = Read-SgStackFileText (Join-Path $dPath 'package.json')
+        $deps = @()
+        $pkgName = ''
+        if ($pkgText) {
+            try {
+                $pkg = $pkgText | ConvertFrom-Json
+                if ($null -ne $pkg) {
+                    if ($pkg.PSObject.Properties['name']) { $pkgName = [string]$pkg.name }
+                    foreach ($sec in 'dependencies', 'devDependencies', 'optionalDependencies') {
+                        if ($pkg.PSObject.Properties[$sec] -and $pkg.$sec) {
+                            $deps += @($pkg.$sec.PSObject.Properties | ForEach-Object { $_.Name })
+                        }
+                    }
+                }
+            } catch { }
+        }
+        if (($deps -contains 'astro') -and -not $pkgName.StartsWith('@shipglows/astro-')) {
+            $uiSurfaces.Add(@{ Kind = 'astro'; Rel = $dRel })
+        }
+        $pubspecText = Read-SgStackFileText (Join-Path $dPath 'pubspec.yaml')
+        if ($pubspecText -and $pubspecText -match '(?m)^\s*(?:sdk\s*:\s*flutter|flutter\s*:)') {
+            $uiSurfaces.Add(@{ Kind = 'flutter'; Rel = $dRel })
+        }
+        if ((Test-SgStackPath $dPath 'src-tauri\Cargo.toml' 'Leaf') -or (Test-SgStackPath $dPath 'src-tauri\tauri.conf.json' 'Leaf')) {
+            $uiSurfaces.Add(@{ Kind = 'tauri'; Rel = $dRel })
+        }
+        $isExt = ($deps -contains 'wxt') -or ($deps -contains '@crxjs/vite-plugin')
+        if (-not $isExt) {
+            $mfText = Read-SgStackFileText (Join-Path $dPath 'manifest.json')
+            if ($mfText) {
+                try {
+                    $mf = $mfText | ConvertFrom-Json
+                    if ($mf -is [pscustomobject] -and $mf.PSObject.Properties['manifest_version']) { $isExt = $true }
+                } catch { }
+            }
+        }
+        if ($isExt) {
+            $uiSurfaces.Add(@{ Kind = 'extension'; Rel = $dRel })
+        }
+    }
+
+    # 1. Inspect master icons.
+    $canonicalValid = New-Object Collections.Generic.List[string]
+    $legacyValid = New-Object Collections.Generic.List[string]
+    foreach ($rel in $canonicalMasters) {
+        $res = & $inspectOnce $rel
+        if ($null -eq $res) { continue }
+        if ($res.Kind -eq 'valid') { $canonicalValid.Add($rel) }
+        elseif ($res.Kind -eq 'stock_placeholder') {
+            $reported[$rel] = $true
+            & $addFinding 'master' 'error' 'favicon-stock-placeholder' $rel "Stock template placeholder icon detected ($($res.Label)). Replace with real brand icon."
+        } else {
+            $reported[$rel] = $true
+            & $addFinding 'master' 'error' 'favicon-invalid' $rel "Invalid master favicon ($($res.Reason))."
+        }
+    }
+    foreach ($rel in $legacyMasters) {
+        $res = & $inspectOnce $rel
+        if ($null -eq $res) { continue }
+        if ($res.Kind -eq 'valid') { $legacyValid.Add($rel) }
+        elseif ($res.Kind -eq 'stock_placeholder') {
+            $reported[$rel] = $true
+            & $addFinding 'master' 'error' 'favicon-stock-placeholder' $rel "Stock template placeholder icon detected ($($res.Label)). Replace with real brand icon."
+        } else {
+            $reported[$rel] = $true
+            & $addFinding 'master' 'error' 'favicon-invalid' $rel "Invalid legacy master favicon ($($res.Reason))."
+        }
+    }
+    $hasMaster = ($canonicalValid.Count -gt 0 -or $legacyValid.Count -gt 0)
+    if ($legacyValid.Count -gt 0 -and $canonicalValid.Count -eq 0) {
+        & $addFinding 'master' 'info' 'favicon-master-legacy-name' $legacyValid[0] "Legacy master icon name 'icone-app.png' is tolerated; prefer 'shipglows_data/branding/assets/logo/favicon.svg' or 'app-icon.png'."
+    }
+
+    # 2. Candidate lists per surface kind.
+    $candidatesByKind = @{
+        astro = @('public/favicon.svg', 'public/favicon.png', 'public/favicon-64x64.png', 'public/favicon-32x32.png', 'public/icon-192.png', 'public/apple-touch-icon.png', 'public/favicon.ico', 'public/logo-512.png', 'public/logo.png')
+        flutter = @('web/favicon.svg', 'web/favicon.png', 'web/favicon.ico', 'web/icons/Icon-192.png', 'web/icons/Icon-512.png', 'web/icons/Icon-maskable-192.png', 'web/icons/Icon-maskable-512.png', 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png', 'android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png', 'android/app/src/main/res/mipmap-xhdpi/ic_launcher.png', 'android/app/src/main/res/mipmap-hdpi/ic_launcher.png', 'android/app/src/main/res/mipmap-mdpi/ic_launcher.png', 'windows/runner/resources/app_icon.ico', 'assets/icon.png', 'assets/favicon.png', 'assets/images/logo.png')
+        tauri = @('src-tauri/icons/icon.png', 'src-tauri/icons/128x128.png', 'src-tauri/icons/icon.ico')
+        extension = @('public/icons/icon-128.png', 'public/icons/icon-48.png', 'public/icons/icon-32.png', 'public/icons/icon-16.png', 'public/icons/icon128.png', 'public/icons/icon48.png', 'public/icon-128.png', 'public/favicon.svg', 'public/brand/logo-mark.svg', 'src/assets/logo.png')
+    }
+    $rootExtras = @('public/favicon.svg', 'public/favicon.png', 'public/favicon.ico', 'public/apple-touch-icon.png', 'public/logo.png', 'favicon.svg', 'favicon.png', 'favicon.ico', 'logo.svg', 'logo.png')
+
+    $validSurfaceIcons = New-Object Collections.Generic.List[string]
+    $validBySurface = @{}
+    foreach ($surf in $uiSurfaces) {
+        $key = "$($surf.Kind):$($surf.Rel)"
+        $validHere = New-Object Collections.Generic.List[string]
+        foreach ($cand in $candidatesByKind[[string]$surf.Kind]) {
+            $rel = if ($surf.Rel -eq '.') { $cand } else { "$($surf.Rel)/$cand" }
+            $res = & $inspectOnce $rel
+            if ($null -eq $res) { continue }
+            if ($res.Kind -eq 'valid') {
+                $validHere.Add($rel)
+                if (-not $validSurfaceIcons.Contains($rel)) { $validSurfaceIcons.Add($rel) }
+            } elseif ($res.Kind -eq 'stock_placeholder' -and -not $reported.ContainsKey($rel)) {
+                $reported[$rel] = $true
+                & $addFinding ([string]$surf.Rel) 'error' 'favicon-stock-placeholder' $rel "Stock template placeholder icon detected ($($res.Label)). Replace with real brand icon."
+            } elseif ($res.Kind -eq 'invalid' -and -not $reported.ContainsKey($rel)) {
+                $reported[$rel] = $true
+                & $addFinding ([string]$surf.Rel) 'error' 'favicon-invalid' $rel "Invalid favicon file ($($res.Reason))."
+            }
+        }
+        $validBySurface[$key] = $validHere
+    }
+
+    foreach ($cand in $rootExtras) {
+        $res = & $inspectOnce $cand
+        if ($null -eq $res) { continue }
+        if ($res.Kind -eq 'valid') {
+            if (-not $validSurfaceIcons.Contains($cand)) { $validSurfaceIcons.Add($cand) }
+        } elseif ($res.Kind -eq 'stock_placeholder' -and -not $reported.ContainsKey($cand)) {
+            $reported[$cand] = $true
+            & $addFinding '.' 'error' 'favicon-stock-placeholder' $cand "Stock template placeholder icon detected ($($res.Label)). Replace with real brand icon."
+        } elseif ($res.Kind -eq 'invalid' -and -not $reported.ContainsKey($cand)) {
+            $reported[$cand] = $true
+            & $addFinding '.' 'error' 'favicon-invalid' $cand "Invalid favicon file ($($res.Reason))."
+        }
+    }
+
+    $hasReal = ($hasMaster -or $validSurfaceIcons.Count -gt 0)
+    if ($uiSurfaces.Count -gt 0) {
+        if (-not $hasReal) {
+            & $addFinding '.' 'error' 'favicon-missing' $canonicalMasters[0] 'No real brand favicon found (neither canonical master under shipglows_data/branding/assets/logo/ nor any valid UI surface icon).'
+        }
+        foreach ($surf in $uiSurfaces) {
+            $key = "$($surf.Kind):$($surf.Rel)"
+            $validHere = $validBySurface[$key]
+            if ($validHere.Count -eq 0) {
+                & $addFinding ([string]$surf.Rel) 'error' 'favicon-surface-missing' ([string]$surf.Rel) "$($surf.Kind) surface '$($surf.Rel)' has no valid real brand favicon."
+            } elseif ($surf.Kind -eq 'astro') {
+                $pSvg = if ($surf.Rel -eq '.') { 'public/favicon.svg' } else { "$($surf.Rel)/public/favicon.svg" }
+                $pPng = if ($surf.Rel -eq '.') { 'public/favicon.png' } else { "$($surf.Rel)/public/favicon.png" }
+                if ($validHere.Contains($pSvg) -or $validHere.Contains($pPng)) {
+                    $missingComp = @()
+                    foreach ($c in 'public/apple-touch-icon.png', 'public/favicon.ico') {
+                        $cp = if ($surf.Rel -eq '.') { $c } else { "$($surf.Rel)/$c" }
+                        if (-not $validHere.Contains($cp)) { $missingComp += $c }
+                    }
+                    if ($missingComp.Count -gt 0) {
+                        $firstMissing = if ($surf.Rel -eq '.') { $missingComp[0] } else { "$($surf.Rel)/$($missingComp[0])" }
+                        & $addFinding ([string]$surf.Rel) 'info' 'favicon-astro-incomplete' $firstMissing ("Astro surface is missing companion icon(s): " + ($missingComp -join ', ') + '.')
+                    }
+                }
+            }
+        }
+        if ($validSurfaceIcons.Count -gt 0 -and -not $hasMaster) {
+            & $addFinding 'master' 'warn' 'favicon-master-missing' $canonicalMasters[0] 'Real surface favicon exists, but canonical master copy is missing under shipglows_data/branding/assets/logo/favicon.svg (or app-icon.png).'
+        }
+    } elseif (-not $hasMaster) {
+        & $addFinding 'master' 'info' 'favicon-master-missing-non-public' $canonicalMasters[0] 'Repository has no public UI surface; optional master icon is absent under shipglows_data/branding/assets/logo/ (do not create a fake public/ folder).'
+    }
+
+    return ,$findings
+}
+
 function ConvertTo-SgStackChecksJson([Collections.Generic.List[object]]$Findings, [int]$SiteCount) {
     $lines = New-Object Collections.Generic.List[string]
     $lines.Add('{')
@@ -1210,6 +1568,8 @@ function Invoke-SgStack([string[]]$Arguments) {
             $siteFindings = Get-SgStackSiteChecks -Site $site -ProjectRoot $root
             foreach ($finding in $siteFindings) { $findings.Add($finding) }
         }
+        $faviconFindings = Get-SgStackFaviconChecks -ProjectRoot $root
+        foreach ($finding in $faviconFindings) { $findings.Add($finding) }
         Write-Output ((ConvertTo-SgStackChecksJson -Findings $findings -SiteCount $sites.Count).TrimEnd("`n"))
         exit 0
     }

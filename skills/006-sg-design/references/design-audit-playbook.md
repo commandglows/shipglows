@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-07-15"
 updated: "2026-12-19"
@@ -108,6 +108,11 @@ On ShipGlows web/Astro surfaces, run `shipglows-ui-audit site <path> --live` (or
 - platform-safe keyboard/IME and safe-area behavior
 - visible focus, meaningful target size, disabled/loading/empty/error/success states
 - native/headless primitives preferred when custom behavior creates accessibility or maintenance risk
+
+### Brand Favicon And Stock Placeholders
+
+- Verify a real brand master icon under `shipglows_data/branding/assets/logo/favicon.svg` (or `app-icon.png` `512x512`; legacy `icone-app.png` tolerated read-only) and matching surface copies per `skills/references/project-favicon-contract.md`.
+- Run `python tools/project_favicon_audit.py project <repo>` (alongside `shipglows-ui-audit site <path>`) and flag any missing surface favicon, unsafe SVG, or verbatim stock Flutter/Vite placeholder icon as a defect.
 
 ### Cross-Section Coherence
 

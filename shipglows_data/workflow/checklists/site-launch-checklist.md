@@ -1,7 +1,7 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-06-28"
 updated: "2026-12-19"
@@ -113,6 +113,10 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 - [ ] Fail-closed Turnstile gating is enforced (when `turnstile: true` and `PUBLIC_TURNSTILE_SITE_KEY` is missing, the signup form is not rendered and the site domain is registered on the Cloudflare Turnstile widget)
 - [ ] CSP3 allows `https://www.commandglows.com` (`connect-src`, `form-action` — or `'self'` on the central host) and `https://challenges.cloudflare.com` (`script-src`, `frame-src`) when a restrictive CSP is declared
 - [ ] Public archive routes (`/newsletter`, `/fr/newsletter`, …) render real issues and every `#newsletter-signup` anchor resolves cleanly; central CORS (`OPTIONS`) responds cleanly for the production origin
+
+### 4e. Brand Identity & Favicon
+
+- [ ] `python tools/project_favicon_audit.py project <repo>` reports zero blocking errors (real brand master icon at `shipglows_data/branding/assets/logo/favicon.svg` or `app-icon.png` `512x512`, `site/public/favicon.svg`, `apple-touch-icon.png`, and `favicon.ico` present, and zero stock Flutter/Vite placeholder icons)
 
 ### 5. Search Console Property
 

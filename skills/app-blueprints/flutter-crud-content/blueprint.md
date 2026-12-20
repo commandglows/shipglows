@@ -205,6 +205,10 @@ Patterns utilisés :
 - `fromJson()` / `toJson()` manuels
 - Enums pour status/type
 
+### Favicon et icônes de plateforme
+
+Remplacer toutes les icônes par défaut du template Flutter (`web/favicon.png`, `web/icons/Icon-{192,512}.png`, `web/icons/Icon-maskable-{192,512}.png`, `android/app/src/main/res/mipmap-*/ic_launcher.png`, `ios/Runner/Assets.xcassets/AppIcon.appiconset/`, `windows/runner/resources/app_icon.ico`) à partir de la source maîtresse `shipglows_data/branding/assets/logo/favicon.svg` (ou `app-icon.png` `512x512`) selon `skills/references/project-favicon-contract.md`. Vérifier avec `python $SHIPGLOWS_ROOT/tools/project_favicon_audit.py project <repo>`.
+
 ## Theme
 
 - Material 3 (`useMaterial3: true`)

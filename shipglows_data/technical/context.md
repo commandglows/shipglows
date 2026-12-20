@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.20.0"
+artifact_version: "0.21.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-17"
+updated: "2026-12-19"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -60,6 +60,7 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `tui/`: cockpit terminal optionnel en lecture seule pour projets, taches, audits, specs et diagnostics.
 - `templates/`: templates d'artefacts versionnes.
 - `tools/shipglows_metadata_lint.py`: linter des frontmatters ShipGlows.
+- `tools/project_favicon_audit.py`: audit lecture seule stdlib du favicon canonique (`shipglows_data/branding/assets/logo/favicon.svg` ou `app-icon.png` `512x512` + copies de surface) et des 9 empreintes SHA-256 d'icônes par défaut Flutter/Vite, adossé à `skills/references/project-favicon-contract.md` et intégré à `tools/shipglows_ui_audit.py` et `shipglows stack scan -Checks`.
 - `tools/code_antipattern_probe.py`: sonde locale stdlib sans dependance externe (CRAP, signaux structurels, duplicatas, hotspots churn × complexite, faux garde-fous IA, signaux faible preuve et tests fragiles/redondants `flaky_timer_tests`/`type_redundant_tests` via `scan`/`diff`), adossee a `skills/references/code-antipattern-audit-playbook.md`.
 - `tools/security_pattern_probe.py`: sonde statique locale sécurité et supply-chain stdlib sans dependance externe (schema `1.1`, 19 classes de vulnerabilites, journal d'exhaustivite fail-closed `--fail-on-incomplete`, flux/taint local par fonction, empreintes `[fp:<hash>]`, `scan`/`diff`/`baseline`), adossee a `skills/references/owasp-application-security-awareness.md` et `skills/references/owasp-stack-vulnerability-class-checklist.md`.
 - `cli/contract/` et `tools/cli_agent_evals.py`: couche contrat agent stdlib (enveloppe JSON 7 cles opt-in `--envelope`/`-Envelope`, registre de 26 codes d'erreur et `--exit-codes sysexits`, masquage centralise, double guidance `next_actions`/`operator_actions`, catalogue auto-descriptif `schema`, executeur strict `run`, pont MCP stdio `mcp`, moteur de workflows resumables SQLite WAL `workflow` avec verrous OS et verrou d'arret operateur, et evaluations hors ligne), decrite dans `shipglows_data/technical/cli-agent-contract.md`.

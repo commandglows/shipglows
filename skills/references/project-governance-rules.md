@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-06-30"
-updated: "2026-12-06"
+updated: "2026-12-19"
 status: active
 source_skill: 900-shipglows-core
 scope: governed-project-rules
@@ -75,7 +75,7 @@ Root `archive/`, `bugs/`, `docs/`, `specs/`, `research/`, `BUGS.md`, and `TEST_L
 - Keep fast-moving operational trackers under `shipglows_data/workflow/` without forcing frontmatter onto tracker files.
 - Keep technical governance under `shipglows_data/technical/`.
 - Keep business and product truth under `shipglows_data/business/`.
-- Keep evergreen brand asset foundations under `shipglows_data/branding/assets/` and marketing, social, store, and video assets under `shipglows_data/marketing/assets/` (with heavy media tracked via Git LFS).
+- Keep evergreen brand asset foundations under `shipglows_data/branding/assets/` (canonical master favicon at `shipglows_data/branding/assets/logo/favicon.svg` or `app-icon.png` with zero stock Flutter/Vite placeholders per `skills/references/project-favicon-contract.md`) and marketing, social, store, and video assets under `shipglows_data/marketing/assets/` (with heavy media tracked via Git LFS).
 - Keep public-content and claim governance under `shipglows_data/editorial/`.
 - Keep specs, audits, reviews, playbooks, checklists, and evidence under `shipglows_data/workflow/`.
 

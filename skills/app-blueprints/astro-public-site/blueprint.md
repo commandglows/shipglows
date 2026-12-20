@@ -201,6 +201,7 @@ deferSentryClient({
 ## Theme
 
 - Tokens CSS comme source unique de vérité ; styles de composants scopés dans `<style>` `.astro`.
+- Favicon canonique : dériver `site/public/{favicon.svg,apple-touch-icon.png,favicon.ico}` depuis `shipglows_data/branding/assets/logo/favicon.svg` (ou `app-icon.png` `512x512`) selon `skills/references/project-favicon-contract.md` (zéro icône par défaut Flutter/Vite).
 - Polices auto-hébergées via l'API native Astro 7 (`shipglowsFonts` + `<ShipGlowsFonts />`) avec `optimizedFallbacks: true` et zéro requête `fonts.googleapis.com`.
 - Images raster de contenu stockées dans `src/` (jamais `public/`) et rendues via `<Image>`/`<Picture>` (`image.layout: "constrained"`, `responsiveStyles: false` avec Tailwind v4) ; l'image LCP en `loading="eager"` + `fetchpriority="high"`, toutes les autres en `lazy`.
 - **Aucune animation d'apparition `opacity: 0`** (`animate-fade-up`, `animate-text-reveal`, `animate-slide-down`, `data-reveal`) sur le titre `<h1>` ou le héros au-dessus de la ligne de flottaison.
@@ -222,3 +223,4 @@ deferSentryClient({
   7. `shipglows-product-audit site <repo> --live` (vie produit : nouveautés, roadmap, CORS `/updates.json` + `/roadmap.json` via `includeUpdatesCors` / `includeRoadmapCors`, liens croisés `shippedIn`/`relatedRoadmap` via `shipglowsProductLifecycleGate`, parité version/packages Flutter ; `portfolio --live` pour tout le parc).
   8. `shipglows-seo-audit perf <url-preview-ou-prod> --runs 3` (médiane mobile 390×844 bridée 4× CPU / Fast 4G) visant LCP ≤ 2,5 s, TBT < 200 ms, CLS ≤ 0,1.
   9. Pour diagnostiquer un build lent sur Astro 7.4+/7.5+ : `astro build --timings` (et `experimental.collectionStorageDrivers` si très grande collection de plusieurs milliers de fichiers).
+  10. `python $SHIPGLOWS_ROOT/tools/project_favicon_audit.py project <repo>` -> aucune erreur (source maîtresse sous `shipglows_data/branding/assets/logo/`, copies `site/public/` présentes, zéro icône par défaut Flutter/Vite).

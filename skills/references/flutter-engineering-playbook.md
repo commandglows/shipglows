@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-10-20"
 updated: "2026-12-19"
@@ -119,6 +119,7 @@ lib/
 - **FE-STRUCT-8** No `lib/src/` and no barrel file in the app package. Those are package conventions only.
 - **FE-STRUCT-9** A workspace package exposes one public barrel over `lib/src/`. A pure core depends on `meta` only, so a stray Flutter or `DateTime.now()` import becomes a build error.
 - **FE-STRUCT-10** Product apps paired with a ShipGlows Astro site (`.shipglows.product-updates.json`) wire What's New, Roadmap registry/votes/opt-in notifications & moderated comments (RF-UPV-01/02), Feedback, and an optional Release Updater adapter through the unified `shipglows_product_lifecycle` facade (`flutter/bundles/shipglows_product_lifecycle`: `ShipglowsProductLifecycle`, `ShipglowsProductLifecycleConfig`, `ShipglowsProductLifecycleSettingsSection`, `CallbackProductLifecycleUpdaterAdapter` — safe for iOS apps without self-updater plugins) instead of wiring `shipglows_updates`, `shipglows_user_feedback`, and `shipglows_updater` piecemeal; keep `pubspec.yaml` version aligned with published site updates (`shipglows-product-audit site <repo>`).
+- **FE-STRUCT-11** Replace every stock Flutter template icon (`web/favicon.png`, `web/icons/Icon-{192,512}.png`, `web/icons/Icon-maskable-{192,512}.png`, `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`, `ios/Runner/Assets.xcassets/AppIcon.appiconset/`, `windows/runner/resources/app_icon.ico`) with brand icons derived from `shipglows_data/branding/assets/logo/favicon.svg` (or `app-icon.png` `512x512`) per `skills/references/project-favicon-contract.md`, verified with `python tools/project_favicon_audit.py project <repo>`.
 
 ## 3. State Management (Riverpod)
 

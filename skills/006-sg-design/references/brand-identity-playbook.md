@@ -1,7 +1,7 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-22"
 updated: "2026-12-19"
@@ -84,6 +84,10 @@ Standardize evergreen brand governance under `shipglows_data/branding/` using th
 - chosen family, required weights/axes, and license/hosting model;
 - an open-source or free equivalent (such as Google Fonts or Fontsource) whenever a commercial, proprietary, or reference typeface is involved;
 - an explicit non-web fallback stack for video, presentation slides, email, and PDF/print.
+
+## Canonical Project Favicon
+
+Every project keeps its single master favicon under `shipglows_data/branding/assets/logo/favicon.svg` (or `shipglows_data/branding/assets/logo/app-icon.png` at `512x512` for raster/illustrated marks; legacy `icone-app.png` remains tolerated read-only). Surface delivery copies for Astro, Flutter, Tauri, and browser extensions are derived from that master icon per `skills/references/project-favicon-contract.md`, and repositories without a public surface keep only the master file without creating a fake `public/` folder. Never ship stock Flutter or Vite template icons; verify compliance with `python tools/project_favicon_audit.py project <repo>`.
 
 ## Visual Brand Sheet (Distinct From Technical Playground)
 

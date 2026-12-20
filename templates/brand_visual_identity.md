@@ -1,7 +1,7 @@
 ---
 artifact: brand_visual_identity
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: "<project>"
 created: "YYYY-MM-DD"
 updated: "YYYY-MM-DD"
@@ -57,10 +57,10 @@ next_step: "/sg-design identity"
 
 ## Logo, Marks And Misuse Rules (Do / Don't)
 
-- **Variants:** primary light-background mark, primary dark-background mark, monochrome mark, app icon / favicon.
+- **Variants:** primary light-background mark, primary dark-background mark, monochrome mark, app icon / favicon (canonical master at `shipglows_data/branding/assets/logo/favicon.svg`, or `app-icon.png` `512x512` if raster; see `skills/references/project-favicon-contract.md`).
 - **Clearspace & minimum size:** `<clearspace rule, e.g. 1x mark height>`; minimum size `<e.g. 24px icon / 96px wordmark>`.
-- **Do:** preserve aspect ratio, use approved light/dark/monochrome variants on matching contrast surfaces, switch to the simplified mark below minimum wordmark width.
-- **Don't:** stretch, recolor outside the semantic palette, add unapproved drop shadows/outlines, or place low-contrast marks on busy imagery without a scrim.
+- **Do:** preserve aspect ratio, use approved light/dark/monochrome variants on matching contrast surfaces, derive all web/Flutter/Tauri/extension icons from the canonical master, switch to the simplified mark below minimum wordmark width.
+- **Don't:** stretch, recolor outside the semantic palette, add unapproved drop shadows/outlines, leave stock Flutter/Vite template icons on any surface, or place low-contrast marks on busy imagery without a scrim.
 
 ## Imagery, Iconography And Motion
 
