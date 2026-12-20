@@ -24,6 +24,7 @@ depends_on: []
 supersedes: []
 evidence:
   - "Axis 1 (2026-12-20): canonical local agent-control standard aligned with CommunityGlows desktop/src-tauri/src/agent_mcp.rs and ShipGlows cli/contract/."
+  - "Pilot alignment (2026-12-20): multi-candidate dev/prod connection_files, Windows owner-only icacls + atomic write, symlink refusal, and GET /tools + POST /call with POST /v1/request fallback."
 next_review: "2027-06-20"
 next_step: none
 ---
@@ -59,9 +60,10 @@ Running apps publish connection metadata to an app-local data file (`agent-conne
 }
 ```
 
-- Enforce user-only ACLs (`0700`/`0600` on POSIX, current-SID `icacls` on Windows via `cli/contract/redaction.py`) and refuse symlinks.
+- Enforce user-only ACLs (`0700`/`0600` on POSIX, current-SID `icacls` on Windows via `cli/contract/redaction.py` and in desktop bridges such as `communityglows/desktop/src-tauri/src/agent_mcp.rs` using atomic temp-file writes) and refuse symlinks on both writer and reader sides.
 - Delete stale connection files on startup and clean shutdown; never log tokens or request payloads.
 - Clients MUST pass any bearer token read from `connection.json` into `extra_secrets=(token,)` before emitting envelopes or diagnostics.
+- Loopback HTTP desktop bridges SHOULD expose `GET /tools` and `POST /call` (returning `{"ok": true, "data": ...}` or `result`); `glows-mcp` also falls back to `POST /v1/request` (`{"action": "list_tools"}` / `{"action": tool, "params": arguments}`) for compatibility with existing bridges such as CommunityGlows.
 
 ## Local Master Switch Registry
 
@@ -75,6 +77,7 @@ Rules:
 
 - External apps default to `"enabled": false` until explicitly enabled by the operator (`glows-mcp apps enable <app_id>`).
 - **Zero-secret invariant**: `apps.json` MUST NEVER contain `token` or `secret` keys; the loader rejects them fail-closed.
+- Apps with separate `dev` and `prod` builds declare `"connection_files": [...]` (repeatable `--connection-file` on `apps register`). The gateway expands `%VAR%` environment placeholders, refuses symlinks, skips dead ports, and picks the most recently modified live candidate.
 - Optional `launch_command` MUST be a non-empty argv array executed with `shell=False` only when lazy-start is allowed.
 - The built-in `shipglows` control plane is always present and routes directly through `cli/contract/runner.py`.
 

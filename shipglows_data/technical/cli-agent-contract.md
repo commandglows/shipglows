@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-06"
-updated: "2026-12-06"
+updated: "2026-12-20"
 status: reviewed
 source_skill: 102-sg-start
 scope: cli-agent-contract
@@ -25,6 +25,8 @@ linked_systems:
   - cli/contract/runner.py
   - cli/contract/shipglows_run.py
   - cli/contract/mcp_server.py
+  - cli/contract/mcp_gateway.py
+  - cli/contract/path_confinement.py
   - cli/contract/workflow.py
   - cli/contract/shipglows_workflow.py
   - cli/shipglows.sh
@@ -35,6 +37,7 @@ linked_systems:
   - tools/cli_agent_evals.py
   - tools/test_cli_contract.py
   - tools/test_cli_agent_evals.py
+  - tools/test_mcp_gateway.py
   - tests/windows/cli-contract-parity.ps1
 depends_on:
   - artifact: "shipglows_data/technical/architecture.md"
@@ -47,6 +50,7 @@ supersedes: []
 evidence:
   - "2026-12-06: Added stdlib-only unified CLI contract layer (cli/contract/), opt-in --envelope / -Envelope across Python and Windows CLIs, centralized redaction & ACL hygiene, self-describing schema catalog & thin MCP stdio bridge, SQLite WAL resumable workflow engine with OS locks and operator stop-latch, cross-CLI contract tests, Windows/Unix parity tests, and fixture-first agent evals."
   - "2026-12-06: Added standard technical_module_context sections (Owned Files, Entrypoints, Invariants, Reader Checklist, Maintenance Rule) during docs alignment."
+  - "2026-12-20: Added glows-mcp 4-meta-tool gateway (cli/contract/mcp_gateway.py), portable Windows path confinement (cli/contract/path_confinement.py), and multi-candidate CommunityGlows dev/prod bridge support."
 next_review: "2027-06-06"
 next_step: "/sg-docs technical audit cli-agent-contract"
 ---

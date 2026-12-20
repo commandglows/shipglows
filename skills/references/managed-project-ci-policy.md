@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-27"
-updated: "2026-08-27"
+updated: "2026-12-20"
 status: active
 source_skill: 900-shipglows-core
 scope: managed-project-required-ci-policy
@@ -27,6 +27,7 @@ supersedes: []
 evidence:
   - "ContentGlows audit 2026-08-27 proved that directly requiring a path-filtered Android workflow can deadlock unrelated pull requests."
   - "The ShipGlows repository gate proves that an always-triggered stable status can report no-impact success while retaining full relevant proof."
+  - "2026-12-20: Added automatic zero-secret check_pins step, lane-level engine_setup, and explicit allow_github_hosted_runner opt-in; reconciled 16/16 workspace repos to 0 drift."
 next_review: "2026-11-27"
 next_step: "/103-sg-verify managed-project required CI policy"
 ---
@@ -43,7 +44,9 @@ Path selectivity belongs inside the workflow. Relevant lanes run their declared 
 
 - Detect Node, Flutter, and Python roots from project manifests and lockfiles.
 - Use only conventional validation commands that are present and non-destructive. A project with different commands declares them in `.shipglows/required-gate.json`, which may also set `"trigger": "auto"` (default) or `"manual"`.
-- Keep generated CI least-privileged with `contents: read`, exact-revision checkout, pinned maintained actions, bounded timeout, no secrets, and no privileged pull-request event.
+- Projects referencing shared sibling engines (`shipglows-*-engine`), `engine-refs`, or `run-provide-engines.sh` automatically gain a zero-secret `Check shared engine pins and lockfiles` step (`"check_pins": true|false` overrides). Lanes requiring private engines declare step-scoped `"engine_setup"` (`ENGINE_DEPLOY_KEY_*` secrets only, optional verified `security_ok_comments`).
+- Blacksmith runners are the default; repositories not onboarded on Blacksmith may explicitly opt into `ubuntu-latest` or `ubuntu-24.04` with `"allow_github_hosted_runner": true`.
+- Keep generated CI least-privileged with `contents: read`, exact-revision checkout, pinned maintained actions, bounded timeout, no workflow-global secrets, and no privileged pull-request event.
 - Default the production branch to `main` only when the delivery policy does not declare another branch.
 - Archived, non-GitHub, generated mirror, or intentionally unprotected repositories require an explicit documented exception and remain visible as non-compliant until that exception is reviewed.
 

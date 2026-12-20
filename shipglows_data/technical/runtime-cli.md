@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.62.0"
+artifact_version: "1.63.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-17"
+updated: "2026-12-20"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -48,6 +48,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "2026-12-20: Added `check-pins`, `house-rules`, and `glows-mcp` (`shipglows mcp --gateway` / `shipglows glows-mcp [serve|apps ...]`) control-plane dispatchers with multi-candidate `connection_files` support for dual dev/prod desktop apps."
   - "2026-12-17: Added `perf` and `portfolio` subcommands to `shipglows-seo-audit` (MCP `web.seo_audit_perf` / `web.seo_audit_portfolio`) for real throttled mobile CWV medians and sequential cross-site ranking, plus `trailing-slash-unset`, `llms-txt-missing`, `seo-head-custom`, and `defineShipGlowsSite` awareness in `shipglows stack scan -Checks`."
   - "2026-12-17: ShipGlows.BackendSupervisor.ps1 now reads its JSON launch payload and starts the declared backend command before Import-Module ShipGlows.DevServer.psm1 so the backend boots in parallel with module loading, protected by strict-mode-safe try/catch/finally cleanup (whole-Job termination via native fallback if module import fails, or child tree kill if the Job is unproved) and fast early-exit handling while the backend mutex is held. Measured across 5 isolated Initialize-SgBackend launches on Windows: median launch_to_child dropped from 13,120.5 ms to 11,894.2 ms (-1.23 s) and median launch_to_ready from 16,660.5 ms to 14,462.5 ms (-2.20 s; isolated Import-Module median 9,859 ms before / 6,434 ms after, min 823 ms); proof in tests/windows/devserver-backend-supervision.ps1."
   - "2026-12-16: Extended shipglows-seo-audit with optional `authority` subcommand (tools/shipglows_openpagerank.py, MCP web.seo_audit_authority) for Common Crawl Open Page Rank domain qualification with monthly caching and IPv4-lock error handling, preserving zero-key `page`/`site` defaults."
@@ -426,6 +427,7 @@ ShipGlows preserves the existing owner and reports the conflict.
 - `shipglows check-pins check --repo <path>|--workspace <dir> [--engines-root <dir>] [--default-branch main] [--offline] [--format text|json]` (`s check-pins ...` on Windows) forwards to `tools/check_pins.py`, the single source of truth for sibling engine discovery (`engine-refs`) shared with `tools/pre_push_gate.py`. It validates all 6 shared engines against `origin/<default-branch>` (plus live read-only `git ls-remote` unless `--offline`, never running `git fetch`), malformed/duplicate/orphaned `engine-refs`, Node/Astro/TS lockfile and `packageManager` alignment, retired `@shipglows/astro-engine` references, `pubspec.lock` sibling engine pins, and `run-provide-engines.sh` wrapper hygiene. `check-pins update --repo <path>` refreshes `engine-refs` from local engine HEADs.
 - `shipglows house-rules check --repo <path>|--workspace <dir> [--include-user-home] [--user-home <path>] [--format text|json]` (`s house-rules ...` on Windows) forwards to `tools/house_rules.py` to audit LF-normalized SHA-256 drift across `run-provide-engines.sh` (vs canonical `templates/ci/run-provide-engines.sh`), managed ShipGlows instruction blocks (vs `cli/windows/ShipGlows.AgentInstructions.psm1`), and generated `.github/workflows/shipglows-required-gate.yml` files. `house-rules sync --repo <path> [--rule provide_engines_wrapper|required_gate_workflow|all] [--apply]` is dry-run by default and refuses symlink escapes.
 - Both tools support opt-in `--envelope` and `--exit-codes sysexits`, bypass the DevServer bootstrap and menu, and are exposed as read-only agent operations (`supply_chain.check_pins` / `shipglows_check_pins`, `supply_chain.house_rules` / `shipglows_house_rules`). Unit tests: `tools.test_check_pins`, `tools.test_house_rules`.
+- `shipglows glows-mcp [serve|apps <list|enable|disable|register>]` (alias `shipglows mcp --gateway`, `s glows-mcp ...` on Windows) forwards to `cli/contract/mcp_gateway.py`, exposing the 4-meta-tool MCP stdio gateway (`list_apps`, `find_tools`, `describe_tool`, `call_tool`) over the zero-secret local `apps.json` master switch registry (`%LOCALAPPDATA%\ShipGlows\mcp\apps.json` on Windows, `${XDG_CONFIG_HOME:-~/.config}/shipglows/mcp/apps.json` on POSIX). Registered external desktop apps stay disabled by default, support repeatable `--connection-file` (`connection_files` with `%VAR%` expansion, newest-live selection, and symlink refusal), and talk to `GET /tools` + `POST /call` with `POST /v1/request` fallback. Contract: `skills/references/app-agent-control-contract.md`. Unit tests: `tools.test_mcp_gateway`.
 
 ## Linux Flox environment boundaries
 

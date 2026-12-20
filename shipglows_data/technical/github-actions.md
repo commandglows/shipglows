@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-05-26"
-updated: "2026-08-27"
+updated: "2026-12-20"
 status: draft
 source_skill: sg-docs
 scope: github-actions-ci-cost-cache-and-monorepo-guardrails
@@ -28,6 +28,7 @@ evidence:
   - "WinFlowz monorepo CI incident on 2026-05-26: Flutter Android workflow used multiple Blacksmith jobs with repeated setup and broad path triggers after monorepo migration."
   - "WinFlowz CI quota review on 2026-05-26: workflow needed concurrency cancellation, narrower monorepo paths, one Android CI job, and deploy gating for Firestore-only changes."
   - "Blacksmith reference now documents provider-specific runner and observability guidance; this note documents GitHub Actions workflow design guardrails."
+  - "2026-12-20: Added automatic zero-secret check_pins step, lane-level engine_setup, explicit allow_github_hosted_runner opt-in, and 3 SHA-pinned reusable workflow_call templates; reconciled 16/16 workspace repos to 0 house_rules drift."
 next_review: "2026-06-26"
 next_step: "/sg-docs technical audit"
 ---
