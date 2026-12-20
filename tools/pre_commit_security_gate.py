@@ -99,6 +99,8 @@ LIVE_TOKEN_PREFIX_RE = re.compile(
     r"|AKIA[0-9A-Z]{16}"
     r"|AIza[0-9A-Za-z_-]{35}"
     r"|whsec_[A-Za-z0-9]{20,}"
+    r"|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}"
+    r"|opr_live_[A-Za-z0-9_-]{8,}"
     r"|sbp_[a-f0-9]{30,}"
     r"|re_(?=[A-Za-z0-9_]{0,40}[0-9A-Z])[A-Za-z0-9_]{20,}"
     r")"

@@ -115,6 +115,34 @@ class PreCommitSecurityGateTests(unittest.TestCase):
         findings = gate.scan_staged_diff(["src/public.ts", "app/lib/audio_config.dart"], diff)
         self.assertEqual(findings, [])
 
+    def test_shipglows_secret_prefixes_blocked_and_entity_ids_allowed(self) -> None:
+        fake_sg_live = "sg_live_" + "AbCdEf1234567890"
+        fake_sg_hook = "sg_hook_" + "ZyXwVu9876543210"
+        fake_opr = "opr_live_" + "1234abcd"
+        pem_hdr = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+        diff = (
+            "diff --git a/src/tokens.ts b/src/tokens.ts\n"
+            "+++ b/src/tokens.ts\n"
+            "@@ -0,0 +1,7 @@\n"
+            f'+const a = "{fake_sg_live}";\n'
+            f'+const b = "{fake_sg_hook}";\n'
+            f'+const c = "{fake_opr}";\n'
+            f'+const d = "{pem_hdr}";\n'
+            '+const taskId = "task_01JXYZ1234567890ABCDEF";\n'
+            '+const feedbackId = "fb_01JXYZ1234567890ABCDEF";\n'
+            '+const shortHint = "sg_live_short";\n'
+        )
+        findings = gate.scan_staged_diff(["src/tokens.ts"], diff)
+        self.assertEqual(len(findings), 4, findings)
+        self.assertEqual(
+            {f.sub_signal for f in findings},
+            {"live_provider_token_prefix", "private_key_block"},
+        )
+        self.assertEqual([f.line for f in findings], [1, 2, 3, 4])
+        rendered = json.dumps([f.to_dict() for f in findings])
+        for secret in (fake_sg_live, fake_sg_hook, fake_opr, pem_hdr):
+            self.assertNotIn(secret, rendered)
+
     def test_real_git_repo_staged_only_delta_and_bypass(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"

@@ -151,6 +151,54 @@ class RedactionContractTests(unittest.TestCase):
         self.assertEqual(cleaned["token_expires_in"], 3600)
         self.assertEqual(cleaned["estimated_tokens"], 450)
         self.assertIn("page=2", cleaned["url"])
+        self.assertNotIn('"leaf": "ok"', json.dumps(cleaned["deep"]))
+        self.assertEqual(redact("Digest opaque-digest-value"), "[REDACTED]")
+
+    def test_shipglows_and_provider_prefixes_redact_while_entity_ids_stay_visible(self) -> None:
+        fake_sg_live = "sg_live_" + "AbCdEf1234567890"
+        fake_sg_hook = "sg_hook_" + "ZyXwVu9876543210"
+        fake_sg_pat = "sg_pat_" + "0123456789abcdef"
+        fake_whsec = "whsec_" + "1234567890abcdefghij"
+        fake_akia = "AKIA" + "1234567890ABCDEF"
+        extra_val = "CustomOpaqueValueForExtraTest42"
+        payload = {
+            "live_note": f"leaked {fake_sg_live}",
+            "hook_val": fake_sg_hook,
+            "pat_val": fake_sg_pat,
+            "webhook": f"sig {fake_whsec}",
+            "aws": fake_akia,
+            "extra_note": f"value={extra_val}",
+            "task_id": "task_01JXYZ1234567890ABCDEF",
+            "job_id": "job_01JXYZ1234567890ABCDEF",
+            "feedback_id": "fb_01JXYZ1234567890ABCDEF",
+            "workflow_id": "wfr_1234567890abcdef",
+        }
+        cleaned = redact(payload, extra_secrets=(extra_val,))
+        serialized = json.dumps(cleaned)
+        for secret in (fake_sg_live, fake_sg_hook, fake_sg_pat, fake_whsec, fake_akia, extra_val):
+            self.assertNotIn(secret, serialized)
+        for entity_id in (
+            "task_01JXYZ1234567890ABCDEF",
+            "job_01JXYZ1234567890ABCDEF",
+            "fb_01JXYZ1234567890ABCDEF",
+            "wfr_1234567890abcdef",
+        ):
+            self.assertIn(entity_id, serialized)
+
+    def test_protect_private_path_refuses_symlinks(self) -> None:
+        import os
+        from cli.contract.redaction import PrivatePathError, protect_private_path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "real.json"
+            target.write_text("{}", encoding="utf-8")
+            link = Path(tmp) / "link.json"
+            try:
+                os.symlink(target, link)
+            except OSError as exc:
+                self.skipTest(f"OS does not permit symlinks without elevation: {exc}")
+            with self.assertRaises(PrivatePathError):
+                protect_private_path(link)
 
 
 class RunnerValidationAndTimeoutTests(unittest.TestCase):

@@ -144,6 +144,9 @@ class CodebaseMcpSecurityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     srv._resolve_contained_path(self.root, candidate)
 
+        with self.assertRaisesRegex(ValueError, "Path escapes project root"):
+            srv._resolve_contained_path(self.root, "../outside.txt")
+
     def test_resolve_contained_path_rejects_sensitive_files(self):
         sensitive_paths = [
             ".env",

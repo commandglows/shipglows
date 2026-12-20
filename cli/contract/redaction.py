@@ -63,6 +63,11 @@ _CREDENTIAL_VALUE_RE = re.compile(
     r"|sk-[A-Za-z0-9_-]{16,}"
     r"|AIza[A-Za-z0-9_-]{16,}"
     r"|opr_live_[A-Za-z0-9_-]{8,}"
+    r"|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}"
+    r"|whsec_[A-Za-z0-9]{16,}"
+    r"|(?-i:AKIA[0-9A-Z]{16})"
+    r"|sbp_[a-f0-9]{30,}"
+    r"|(?-i:re_(?=[A-Za-z0-9_]{0,40}[0-9A-Z])[A-Za-z0-9_]{20,})"
     r"|xox[baprs]-\S+)$",
     re.IGNORECASE,
 )
@@ -108,7 +113,21 @@ _TEXT_PATTERNS = (
         r"\g<prefix>" + REDACTED,
     ),
     (
-        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{16,}|opr_live_[A-Za-z0-9_-]{8,}|xox[baprs]-[A-Za-z0-9-]+)"),
+        re.compile(
+            r"\b(?:"
+            r"gh[pousr]_[A-Za-z0-9]{16,}"
+            r"|github_pat_[A-Za-z0-9_]{16,}"
+            r"|sk-[A-Za-z0-9_-]{16,}"
+            r"|AIza[A-Za-z0-9_-]{16,}"
+            r"|opr_live_[A-Za-z0-9_-]{8,}"
+            r"|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}"
+            r"|whsec_[A-Za-z0-9]{16,}"
+            r"|AKIA[0-9A-Z]{16}"
+            r"|sbp_[a-f0-9]{30,}"
+            r"|re_(?=[A-Za-z0-9_]{0,40}[0-9A-Z])[A-Za-z0-9_]{20,}"
+            r"|xox[baprs]-[A-Za-z0-9-]+"
+            r")"
+        ),
         REDACTED,
     ),
 )

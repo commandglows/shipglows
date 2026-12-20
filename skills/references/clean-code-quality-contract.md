@@ -71,7 +71,7 @@ Apply this gate when authored or materially modified code introduces or changes 
 
 Keep three identity layers distinct:
 
-- A **technical instance ID**, such as a UUID or ULID, identifies one record, event, job, session, file, or other instance.
+- A **technical instance ID**, such as a UUID or ULID, identifies one record, event, job, session, file, or other instance. For prefixed instance IDs (`task_`, `job_`, `fb_`, `wfr_`) and scannable secret prefixes (`sg_live_`, `sg_hook_`), see `ids-and-secrets-convention.md`.
 - A short **canonical domain code** identifies a shared concept. Default to readable ASCII uppercase segments separated by `_` and prefixed by the owning domain, such as `FMT_REEL` or `PLC_REEL_COVER`. Do not impose one universal length limit.
 - A mutable **localized label**, description, slug, or other presentation value is resolved from the canonical code and is never used as machine identity.
 
