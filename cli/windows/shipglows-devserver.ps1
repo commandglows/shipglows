@@ -174,6 +174,14 @@ if ($Action.Trim().ToLowerInvariant() -eq 'doc') {
     Invoke-SgToolScript 'doc' 'doc_patch.py' @($ShortcutPath)
 }
 
+if ($Action.Trim().ToLowerInvariant() -eq 'check-pins') {
+    Invoke-SgToolScript 'check-pins' 'check_pins.py' @($ShortcutPath)
+}
+
+if ($Action.Trim().ToLowerInvariant() -eq 'house-rules') {
+    Invoke-SgToolScript 'house-rules' 'house_rules.py' @($ShortcutPath)
+}
+
 function Invoke-SgContractScript([string]$Label, [string]$ScriptName, [string[]]$ContractArguments) {
     $contractCandidates = @(
         [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\contract\$ScriptName")),

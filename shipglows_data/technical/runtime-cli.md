@@ -421,6 +421,12 @@ ShipGlows preserves the existing owner and reports the conflict.
 - Windows lookup: the tools come from the source checkout (`cli\windows\..\..\tools`) when the wrapper runs from a clone, otherwise from `<SHIPGLOWS_WINDOWS_WORKSPACE or %USERPROFILE%\ShipGlows>\shipglows\tools`. If neither exists, the command exits 2.
 - Parity: `tests/windows/cli-resource-commands.ps1` checks the Windows and Unix wrappers (run with the managed pwsh; it needs Git Bash). Unit tests: `tools.test_markdown_sections`, `tools.test_resource_resolver`, `tools.test_doc_patch`.
 
+### Supply-chain pins and house-rules control planes
+
+- `shipglows check-pins check --repo <path>|--workspace <dir> [--engines-root <dir>] [--default-branch main] [--offline] [--format text|json]` (`s check-pins ...` on Windows) forwards to `tools/check_pins.py`, the single source of truth for sibling engine discovery (`engine-refs`) shared with `tools/pre_push_gate.py`. It validates all 6 shared engines against `origin/<default-branch>` (plus live read-only `git ls-remote` unless `--offline`, never running `git fetch`), malformed/duplicate/orphaned `engine-refs`, Node/Astro/TS lockfile and `packageManager` alignment, retired `@shipglows/astro-engine` references, `pubspec.lock` sibling engine pins, and `run-provide-engines.sh` wrapper hygiene. `check-pins update --repo <path>` refreshes `engine-refs` from local engine HEADs.
+- `shipglows house-rules check --repo <path>|--workspace <dir> [--include-user-home] [--user-home <path>] [--format text|json]` (`s house-rules ...` on Windows) forwards to `tools/house_rules.py` to audit LF-normalized SHA-256 drift across `run-provide-engines.sh` (vs canonical `templates/ci/run-provide-engines.sh`), managed ShipGlows instruction blocks (vs `cli/windows/ShipGlows.AgentInstructions.psm1`), and generated `.github/workflows/shipglows-required-gate.yml` files. `house-rules sync --repo <path> [--rule provide_engines_wrapper|required_gate_workflow|all] [--apply]` is dry-run by default and refuses symlink escapes.
+- Both tools support opt-in `--envelope` and `--exit-codes sysexits`, bypass the DevServer bootstrap and menu, and are exposed as read-only agent operations (`supply_chain.check_pins` / `shipglows_check_pins`, `supply_chain.house_rules` / `shipglows_house_rules`). Unit tests: `tools.test_check_pins`, `tools.test_house_rules`.
+
 ## Linux Flox environment boundaries
 
 The Linux backend separates repository discovery from runtime initialization.

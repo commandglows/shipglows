@@ -96,6 +96,32 @@ if [ "${1:-}" = "doc" ]; then
     exec python3 "$SCRIPT_DIR/../tools/doc_patch.py" "$@"
 fi
 
+if [ "${1:-}" = "check-pins" ]; then
+    shift
+    if ! shipglows_python3_ready; then
+        shipglows_python3_diagnose "ShipGlows check-pins commands"
+        exit 2
+    fi
+    if [ ! -f "$SCRIPT_DIR/../tools/check_pins.py" ]; then
+        echo "ShipGlows check-pins script not found: tools/check_pins.py is missing from this checkout." >&2
+        exit 2
+    fi
+    exec python3 "$SCRIPT_DIR/../tools/check_pins.py" "$@"
+fi
+
+if [ "${1:-}" = "house-rules" ]; then
+    shift
+    if ! shipglows_python3_ready; then
+        shipglows_python3_diagnose "ShipGlows house-rules commands"
+        exit 2
+    fi
+    if [ ! -f "$SCRIPT_DIR/../tools/house_rules.py" ]; then
+        echo "ShipGlows house-rules script not found: tools/house_rules.py is missing from this checkout." >&2
+        exit 2
+    fi
+    exec python3 "$SCRIPT_DIR/../tools/house_rules.py" "$@"
+fi
+
 # Closed application control plane. Input and output are JSON; it bypasses the
 # interactive DevServer bootstrap and accepts no shell command fragments.
 if [ "${1:-}" = "project" ]; then

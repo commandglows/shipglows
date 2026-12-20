@@ -243,6 +243,26 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
         cli_args.extend([args["file"], "--base-sha256", args["base_sha256"], "--ops", args["ops_file"]])
         if args.get("check"):
             cli_args.append("--check")
+    elif op == "supply_chain.check_pins":
+        if "repo" in args:
+            cli_args.extend(["--repo", args["repo"]])
+        if "workspace" in args:
+            cli_args.extend(["--workspace", args["workspace"]])
+        if "engines_root" in args:
+            cli_args.extend(["--engines-root", args["engines_root"]])
+        if "default_branch" in args:
+            cli_args.extend(["--default-branch", args["default_branch"]])
+        if args.get("offline"):
+            cli_args.append("--offline")
+    elif op == "supply_chain.house_rules":
+        if "repo" in args:
+            cli_args.extend(["--repo", args["repo"]])
+        if "workspace" in args:
+            cli_args.extend(["--workspace", args["workspace"]])
+        if args.get("include_user_home"):
+            cli_args.append("--include-user-home")
+        if "user_home" in args:
+            cli_args.extend(["--user-home", args["user_home"]])
     elif op == "web.search":
         for q in args["queries"]:
             cli_args.extend(["--query", q])

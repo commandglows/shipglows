@@ -1024,6 +1024,44 @@ class PrePushGateTests(unittest.TestCase):
         )
         self.assertEqual(rc_cg, 0, errs_cg)
 
+    def test_engine_pin_on_non_main_branch_and_dual_lockfiles_blocked(self) -> None:
+        astro_bare = self._make_bare("astro-engine")
+        astro = self.root / "shipglows-astro-engine"
+        _init_git_repo(astro, with_origin=True, bare_remote=astro_bare)
+        _git(astro, "checkout", "-b", "feature/unmerged")
+        (astro / "x.txt").write_text("x\n", encoding="utf-8")
+        _git(astro, "add", "x.txt")
+        _git(astro, "commit", "-m", "side branch")
+        _git(astro, "push", "-u", "origin", "feature/unmerged")
+        side_sha = _git(astro, "rev-parse", "HEAD")
+
+        repo = self.root / "consumer_site"
+        _init_git_repo(repo)
+        site = repo / "site"
+        site.mkdir(parents=True)
+        (site / "package.json").write_text(
+            json.dumps({
+                "name": "site",
+                "packageManager": "pnpm@10.0.0",
+                "dependencies": {"@shipglows/astro-content": "link:../../shipglows-astro-engine/packages/content"},
+            }),
+            encoding="utf-8",
+        )
+        (site / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+        (site / "package-lock.json").write_text("{}\n", encoding="utf-8")
+        (site / "engine-refs").write_text(f"astro-engine {side_sha}\n", encoding="utf-8")
+
+        rc, errs = gate.run_check(
+            repo,
+            explicit_changed_files=["site/package.json"],
+            runner=lambda cmd, cwd: (0, "", ""),
+        )
+        self.assertEqual(rc, 1)
+        joined = "\n".join(errs)
+        self.assertIn("NOT on origin/main", joined)
+        self.assertIn("multiple_lockfiles", joined)
+        self.assertIn("package_manager_lockfile_mismatch", joined)
+
 
 if __name__ == "__main__":
     unittest.main()

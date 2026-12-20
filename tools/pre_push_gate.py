@@ -24,43 +24,36 @@ if __package__ in (None, ""):
     if _repo_root not in sys.path:
         sys.path.insert(0, _repo_root)
 
+from tools import check_pins
 from tools import pre_commit_security_gate as pre_commit_sec
 from tools import security_pattern_probe as sec_probe
+from tools.check_pins import (
+    ENGINE_DIR_TO_REPO,
+    LINK_DEP_RE,
+    PATH_DEP_RE,
+    SHA_RE,
+    SKIP_DIRS,
+    _engines_from_package_json,
+    _engines_from_pubspec,
+    _git_head,
+    _git_is_pushed,
+    _match_engine_segment,
+    _walk_project_dirs,
+    cmd_engine_refs,
+    discover_all_engine_ref_dirs,
+    discover_consumer_dirs,
+    find_consumer_engines,
+    inspect_consumer_engines,
+    read_engine_refs,
+)
 from tools.shipglows_astro_site_meta import (
     detect_astro_site_url,
     is_public_html_vercel_source,
     strip_js_comments,
 )
 
-ENGINE_DIR_TO_REPO: dict[str, str] = {
-    "shipglows-app-engine": "app-engine",
-    "shipglows-audio-engine": "audio-engine",
-    "shipglows-email-engine": "email-engine",
-    "shipglows-analytics-engine": "analytics-engine",
-    "shipglows-astro-engine": "astro-engine",
-    "shipglows-window-engine": "window-engine",
-}
-
-SKIP_DIRS: set[str] = {
-    ".git",
-    "node_modules",
-    ".dart_tool",
-    "build",
-    "dist",
-    ".astro",
-    ".next",
-    ".turbo",
-    ".vercel",
-    "__pycache__",
-    ".venv",
-    "venv",
-}
-
 ZERO_SHA = "0" * 40
 BYPASS_ENV = "SHIPGLOWS_PREPUSH_BYPASS_REASON"
-PATH_DEP_RE = re.compile(r"""^\s+path:\s*["']?([^"'\s#]+)""", re.MULTILINE)
-LINK_DEP_RE = re.compile(r"^(?:link|file):(.+)$")
-SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 CommandRunner = Callable[[Sequence[str], Path], tuple[int, str, str]]
 
@@ -93,235 +86,6 @@ def _resolve_executable(name: str) -> str:
 
 def _run_git(repo: Path, args: Sequence[str]) -> tuple[int, str, str]:
     return _default_runner(["git", "-C", str(repo), *args], repo)
-
-
-def _git_head(checkout: Path) -> str:
-    rc, out, _ = _run_git(checkout, ["rev-parse", "HEAD"])
-    return out.strip() if rc == 0 else ""
-
-
-def _git_is_pushed(checkout: Path, commit: str) -> bool:
-    if not SHA_RE.match(commit):
-        return False
-    rc, out, _ = _run_git(checkout, ["branch", "-r", "--contains", commit])
-    return rc == 0 and bool(out.strip())
-
-
-def _walk_project_dirs(repo_root: Path) -> list[Path]:
-    dirs: list[Path] = []
-    for root, subdirs, _ in os.walk(repo_root):
-        subdirs[:] = sorted(d for d in subdirs if d not in SKIP_DIRS)
-        dirs.append(Path(root))
-    return sorted(set(dirs))
-
-
-def _match_engine_segment(
-    target_path: Path, engines_root: Path | None, self_repo_root: Path | None = None
-) -> tuple[str, Path] | None:
-    parts = target_path.parts
-    self_resolved = self_repo_root.resolve() if self_repo_root is not None else None
-    for idx, part in enumerate(parts):
-        repo_short = ENGINE_DIR_TO_REPO.get(part)
-        if not repo_short:
-            continue
-        candidate = Path(*parts[: idx + 1])
-        if engines_root is not None and (engines_root / part).exists():
-            candidate = engines_root / part
-        if self_resolved is not None and candidate.resolve() == self_resolved:
-            continue
-        return repo_short, candidate
-    return None
-
-
-def _engines_from_pubspec(
-    consumer_dir: Path, engines_root: Path | None, self_repo_root: Path | None = None
-) -> dict[str, Path]:
-    engines: dict[str, Path] = {}
-    seen: set[Path] = set()
-    queue: list[Path] = [consumer_dir.resolve()]
-    while queue:
-        directory = queue.pop()
-        if directory in seen:
-            continue
-        seen.add(directory)
-        pubspec = directory / "pubspec.yaml"
-        if not pubspec.is_file():
-            continue
-        text = pubspec.read_text(encoding="utf-8", errors="replace")
-        for match in PATH_DEP_RE.finditer(text):
-            rel = match.group(1)
-            raw_target = Path(os.path.normpath(str(directory / rel)))
-            matched = _match_engine_segment(raw_target, engines_root, self_repo_root)
-            if matched:
-                repo_short, checkout = matched
-                engines[repo_short] = checkout
-                resolved_sub = raw_target
-                if engines_root is not None and not resolved_sub.exists():
-                    parts = raw_target.parts
-                    idx = parts.index(checkout.name)
-                    resolved_sub = engines_root / checkout.name / Path(*parts[idx + 1 :])
-                if resolved_sub.exists():
-                    queue.append(resolved_sub.resolve())
-            elif raw_target.exists():
-                queue.append(raw_target.resolve())
-    return engines
-
-
-def _engines_from_package_json(
-    consumer_dir: Path, engines_root: Path | None, self_repo_root: Path | None = None
-) -> dict[str, Path]:
-    pkg_file = consumer_dir / "package.json"
-    if not pkg_file.is_file():
-        return {}
-    try:
-        pkg = json.loads(pkg_file.read_text(encoding="utf-8", errors="replace"))
-    except json.JSONDecodeError:
-        return {}
-    engines: dict[str, Path] = {}
-    for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
-        deps = pkg.get(section)
-        if not isinstance(deps, dict):
-            continue
-        for spec in deps.values():
-            if not isinstance(spec, str):
-                continue
-            m = LINK_DEP_RE.match(spec.strip())
-            if not m:
-                continue
-            raw_target = Path(os.path.normpath(str(consumer_dir.resolve() / m.group(1))))
-            matched = _match_engine_segment(raw_target, engines_root, self_repo_root)
-            if matched:
-                repo_short, checkout = matched
-                engines[repo_short] = checkout
-    return engines
-
-
-def find_consumer_engines(
-    consumer_dir: Path, engines_root: Path | None = None, self_repo_root: Path | None = None
-) -> dict[str, Path]:
-    """Return mapping of engine short name -> local checkout directory for a consumer dir."""
-    engines: dict[str, Path] = {}
-    if (consumer_dir / "pubspec.yaml").is_file():
-        engines.update(_engines_from_pubspec(consumer_dir, engines_root, self_repo_root))
-    if (consumer_dir / "package.json").is_file():
-        engines.update(_engines_from_package_json(consumer_dir, engines_root, self_repo_root))
-    return dict(sorted(engines.items()))
-
-
-def discover_consumer_dirs(repo_root: Path, engines_root: Path | None = None) -> list[Path]:
-    """Find all directories inside repo_root that depend on sibling shared engines."""
-    consumers: list[Path] = []
-    for directory in _walk_project_dirs(repo_root):
-        if not ((directory / "pubspec.yaml").is_file() or (directory / "package.json").is_file()):
-            continue
-        if find_consumer_engines(directory, engines_root=engines_root, self_repo_root=repo_root):
-            consumers.append(directory)
-    return consumers
-
-
-def read_engine_refs(consumer_dir: Path) -> dict[str, str]:
-    refs_file = consumer_dir / "engine-refs"
-    pins: dict[str, str] = {}
-    if not refs_file.is_file():
-        return pins
-    for line in refs_file.read_text(encoding="utf-8", errors="replace").splitlines():
-        parts = line.strip().split()
-        if len(parts) == 2:
-            pins[parts[0]] = parts[1]
-    return pins
-
-
-def inspect_consumer_engines(
-    consumer_dir: Path, engines_root: Path | None = None, self_repo_root: Path | None = None
-) -> tuple[dict[str, Path], list[dict[str, str]]]:
-    engines = find_consumer_engines(consumer_dir, engines_root=engines_root, self_repo_root=self_repo_root)
-    pins = read_engine_refs(consumer_dir)
-    statuses: list[dict[str, str]] = []
-    for repo_short, checkout in engines.items():
-        pin = pins.get(repo_short, "")
-        if not (checkout / ".git").exists():
-            statuses.append(
-                {
-                    "repository": repo_short,
-                    "checkout": str(checkout),
-                    "pin": pin,
-                    "head": "",
-                    "state": "missing_checkout",
-                    "ok": "false",
-                }
-            )
-            continue
-        head = _git_head(checkout)
-        if not pin:
-            state = "missing_pin"
-        elif not _git_is_pushed(checkout, pin):
-            state = "unpushed"
-        elif pin != head:
-            state = "behind_head"
-        else:
-            state = "current"
-        statuses.append(
-            {
-                "repository": repo_short,
-                "checkout": str(checkout),
-                "pin": pin,
-                "head": head,
-                "state": state,
-                "ok": "true" if state == "current" else "false",
-            }
-        )
-    return engines, statuses
-
-
-def cmd_engine_refs(
-    action: str, repo_root: Path, engines_root: Path | None = None
-) -> tuple[int, list[str]]:
-    repo_root = repo_root.resolve()
-    consumers = discover_consumer_dirs(repo_root, engines_root=engines_root)
-    messages: list[str] = []
-    if not consumers:
-        messages.append("No shared engine dependencies found.")
-        return 0, messages
-
-    problems = 0
-    for cdir in consumers:
-        rel = cdir.relative_to(repo_root).as_posix()
-        label = "." if rel == "." else rel
-        engines = find_consumer_engines(cdir, engines_root=engines_root, self_repo_root=repo_root)
-        if action == "update":
-            lines: list[str] = []
-            for repo_short, checkout in sorted(engines.items()):
-                head = _git_head(checkout) if (checkout / ".git").exists() else ""
-                if not head:
-                    messages.append(f"[{label}] {repo_short}: missing git checkout at {checkout}")
-                    problems += 1
-                    continue
-                lines.append(f"{repo_short} {head}")
-                pushed_note = "pushed" if _git_is_pushed(checkout, head) else "NOT PUSHED YET"
-                messages.append(f"[{label}] pinned {repo_short} -> {head[:8]} ({pushed_note})")
-            if lines:
-                (cdir / "engine-refs").write_text("\n".join(lines) + "\n", encoding="utf-8")
-            continue
-
-        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root, self_repo_root=repo_root)
-        for st in statuses:
-            repo_short = st["repository"]
-            state = st["state"]
-            pin8 = st["pin"][:8] if st["pin"] else "-"
-            head8 = st["head"][:8] if st["head"] else "-"
-            if state == "current":
-                messages.append(f"[{label}] {repo_short}: {pin8} current")
-            else:
-                problems += 1
-                if state == "missing_pin":
-                    messages.append(f"[{label}] {repo_short}: missing pin in engine-refs (HEAD {head8})")
-                elif state == "unpushed":
-                    messages.append(f"[{label}] {repo_short}: pinned commit {pin8} is not pushed to remote")
-                elif state == "behind_head":
-                    messages.append(f"[{label}] {repo_short}: {pin8} behind local HEAD {head8}")
-                else:
-                    messages.append(f"[{label}] {repo_short}: checkout missing at {st['checkout']}")
-    return (1 if problems > 0 else 0), messages
 
 
 def parse_ref_lines(lines: Iterable[str]) -> list[tuple[str, str, str, str]]:
@@ -1081,8 +845,8 @@ def run_check(
     errors: list[str] = []
     notes: list[str] = []
 
-    # Gate A: Shared engine pins
-    for cdir in discover_consumer_dirs(repo_root, engines_root=engines_root):
+    # Gate A: Shared engine pins (strict origin/main ancestry) & touched lockfile coherence
+    for cdir in discover_all_engine_ref_dirs(repo_root, engines_root=engines_root):
         rel_cdir = "" if cdir == repo_root else cdir.relative_to(repo_root).as_posix()
         label = "." if not rel_cdir else rel_cdir
         touched = any(
@@ -1091,7 +855,12 @@ def run_check(
             or (bool(rel_cdir) and f == f"{rel_cdir}/engine-refs")
             for f in changed_files
         )
-        _, statuses = inspect_consumer_engines(cdir, engines_root=engines_root, self_repo_root=repo_root)
+        _, statuses = inspect_consumer_engines(
+            cdir,
+            engines_root=engines_root,
+            self_repo_root=repo_root,
+            verify_remote=False,
+        )
         for st in statuses:
             state = st["state"]
             repo_short = st["repository"]
@@ -1102,7 +871,16 @@ def run_check(
                     f"[{label}] engine-refs pins {repo_short}@{pin8} which is NOT pushed on GitHub yet. "
                     f"Push {repo_short} first."
                 )
-            elif touched and state != "current":
+            elif state == "not_on_main":
+                errors.append(
+                    f"[{label}] engine-refs pins {repo_short}@{pin8} which is NOT on origin/main. "
+                    f"Merge or push {repo_short} to main first."
+                )
+            elif state in {"invalid_pin", "duplicate_pin"}:
+                errors.append(
+                    f"[{label}] engine-refs has {state} for {repo_short}: {st.get('detail', pin8)}"
+                )
+            elif touched and state != "current" and state != "orphaned_pin":
                 if state == "missing_pin":
                     errors.append(
                         f"[{label}] missing {repo_short} pin in {label}/engine-refs. "
@@ -1115,8 +893,17 @@ def run_check(
                     )
                 else:
                     errors.append(f"[{label}] local checkout missing for {repo_short} ({st['checkout']}).")
-        if touched and not any(st["state"] != "current" for st in statuses):
+        if touched and not any(st["state"] not in {"current", "orphaned_pin"} for st in statuses):
             notes.append(f"[{label}] engine-refs current ({len(statuses)} engine(s))")
+
+    blocking_lockfile_codes = {
+        "multiple_lockfiles",
+        "package_manager_lockfile_mismatch",
+        "retired_engine_reference",
+    }
+    for lf in check_pins.check_lockfiles(repo_root, changed_files=changed_files):
+        if lf["code"] in blocking_lockfile_codes:
+            errors.append(f"[lockfile:{lf['code']}] {lf['path']}: {lf['detail']}")
 
     # Gate B: Proportional static / schema / format checks on touched surfaces
     errors.extend(_check_astro_sites(repo_root, changed_files, runner))

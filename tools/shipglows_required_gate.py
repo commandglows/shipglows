@@ -25,6 +25,15 @@ CHECKOUT_PIN = "3d3c42e5aac5ba805825da76410c181273ba90b1"  # v7.0.1
 SETUP_NODE_PIN = "49933ea5288caeca8642d1e84afbd3f7d6820020"  # v4
 SETUP_PYTHON_PIN = "a26af69be951a213d495a4c3e4e4022e16d87065"  # v5
 FLUTTER_PIN = "1a449444c387b1966244ae4d4f8c696479add0b2"  # v2
+ENGINE_DIR_TO_REPO = {
+    "shipglows-app-engine": "app-engine",
+    "shipglows-audio-engine": "audio-engine",
+    "shipglows-email-engine": "email-engine",
+    "shipglows-analytics-engine": "analytics-engine",
+    "shipglows-astro-engine": "astro-engine",
+    "shipglows-window-engine": "window-engine",
+}
+SCAN_IGNORED_DIRS = {".git", ".dart_tool", ".flox", ".venv", "venv", "node_modules", "build", "dist", ".astro", ".next", ".turbo", ".vercel", "__pycache__"}
 LANE_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 FORBIDDEN_COMMAND = re.compile(
     r"(?i)(^|\s)(deploy|publish|release|destroy|rm\s+-rf|git\s+push|gh\s+api|gh\s+release|doppler\s+secrets|firebase\s+deploy|vercel|wrangler\s+deploy|terraform\s+apply|kubectl\s+(apply|delete))([\s:]|$)"
@@ -53,6 +62,44 @@ class ProjectContract:
     lanes: tuple[Lane, ...]
     source: str
     trigger: str = "auto"  # "auto": push/PR on production branch; "manual": workflow_dispatch only
+    check_pins: bool = False
+
+
+def has_engine_consumers(project: Path) -> bool:
+    """Return True if project references shared sibling engines, engine-refs, or run-provide-engines.sh."""
+    project = project.resolve()
+    engine_names = tuple(ENGINE_DIR_TO_REPO)
+    path_dep_re = re.compile(r"""^\s+path:\s*["']?([^"'\s#]+)""", re.MULTILINE)
+    link_dep_re = re.compile(r"^(?:link|file):(.+)$")
+    for current, subdirs, filenames in __import__("os").walk(project):
+        subdirs[:] = sorted(d for d in subdirs if d not in SCAN_IGNORED_DIRS)
+        cur_path = Path(current)
+        if cur_path.relative_to(project).parts[:1] == ("templates",):
+            subdirs[:] = []
+            continue
+        if "engine-refs" in filenames or "run-provide-engines.sh" in filenames:
+            return True
+        if "pubspec.yaml" in filenames:
+            text = (cur_path / "pubspec.yaml").read_text(encoding="utf-8", errors="replace")
+            for match in path_dep_re.finditer(text):
+                if any(name in match.group(1) for name in engine_names):
+                    return True
+        if "package.json" in filenames:
+            try:
+                pkg = json.loads((cur_path / "package.json").read_text(encoding="utf-8", errors="replace"))
+            except (OSError, json.JSONDecodeError):
+                pkg = None
+            if isinstance(pkg, dict):
+                for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+                    deps = pkg.get(section)
+                    if not isinstance(deps, dict):
+                        continue
+                    for spec in deps.values():
+                        if isinstance(spec, str):
+                            m = link_dep_re.match(spec.strip())
+                            if m and any(name in m.group(1) for name in engine_names):
+                                return True
+    return False
 
 
 def _posix(path: Path) -> str:
@@ -140,7 +187,13 @@ def _configured_contract(project: Path, config: Path) -> ProjectContract:
         raise GateError("Every configured lane must be an object and at least one lane is required")
     if len({lane.id for lane in lanes}) != len(lanes):
         raise GateError("Configured lane ids must be unique")
-    return ProjectContract(branch, runner, lanes, str(config.relative_to(project).as_posix()), trigger)
+    if "check_pins" in raw:
+        if not isinstance(raw["check_pins"], bool):
+            raise GateError(f"{config}: check_pins must be a boolean")
+        check_pins = raw["check_pins"]
+    else:
+        check_pins = has_engine_consumers(project)
+    return ProjectContract(branch, runner, lanes, str(config.relative_to(project).as_posix()), trigger, check_pins)
 
 
 def _declared_production_branch(project: Path) -> str:
@@ -276,7 +329,13 @@ def inspect_project(project: Path) -> ProjectContract:
     ids = [lane.id for lane in lanes]
     if len(ids) != len(set(ids)):
         raise GateError(f"Detected lane ids collide: {ids}; use an explicit project declaration")
-    return ProjectContract(_declared_production_branch(project), DEFAULT_RUNNER, tuple(lanes), "detected")
+    return ProjectContract(
+        _declared_production_branch(project),
+        DEFAULT_RUNNER,
+        tuple(lanes),
+        "detected",
+        check_pins=has_engine_consumers(project),
+    )
 
 
 def _yaml_quote(value: str) -> str:
@@ -360,6 +419,95 @@ def render_workflow(contract: ProjectContract) -> str:
         "                  print(f'{lane}: {\"run\" if impacted else \"no impact\"}')",
         "          PY",
     ]
+    if contract.check_pins:
+        lines.extend([
+            "",
+            "      - name: Check shared engine pins and lockfiles",
+            "        shell: bash",
+            "        run: |",
+            "          python - <<'PY'",
+            "          import json, os, re",
+            "          from pathlib import Path",
+            f"          engines = json.loads({json.dumps(json.dumps(ENGINE_DIR_TO_REPO, sort_keys=True))})",
+            "          ignored = {'.git', '.dart_tool', '.flox', '.venv', 'venv', 'node_modules', 'build', 'dist', '.astro', '.next', '.turbo', '.vercel', '__pycache__'}",
+            "          lockfiles = ('pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb')",
+            "          pm_locks = {'pnpm': {'pnpm-lock.yaml'}, 'npm': {'package-lock.json'}, 'yarn': {'yarn.lock'}, 'bun': {'bun.lock', 'bun.lockb'}}",
+            "          sha_re = re.compile(r'^[0-9a-f]{40}$')",
+            "          path_re = re.compile(r'^\\s+path:\\s*[\"\\x27]?([^\"\\x27\\s#]+)', re.MULTILINE)",
+            "          link_re = re.compile(r'^(?:link|file):(.+)$')",
+            "          curl_pipe_re = re.compile(r'\\bcurl\\b[^\\n|]*\\|\\s*(?:ba)?sh\\b')",
+            "          hardcoded_sha_re = re.compile(r'[\"\\x27][0-9a-f]{40}[\"\\x27]')",
+            "          resolve_re = re.compile(r'\\bresolve_pinned_ref\\b')",
+            "          errors = []",
+            "          for cur, subdirs, files in os.walk('.'):",
+            "              subdirs[:] = sorted(d for d in subdirs if d not in ignored)",
+            "              d = Path(cur)",
+            "              needed = set()",
+            "              if 'pubspec.yaml' in files:",
+            "                  text = (d / 'pubspec.yaml').read_text(encoding='utf-8', errors='replace')",
+            "                  for m in path_re.finditer(text):",
+            "                      for seg in m.group(1).replace('\\\\', '/').split('/'):",
+            "                          if seg in engines:",
+            "                              needed.add(engines[seg])",
+            "              if 'package.json' in files:",
+            "                  try:",
+            "                      pkg = json.loads((d / 'package.json').read_text(encoding='utf-8', errors='replace'))",
+            "                  except (OSError, json.JSONDecodeError):",
+            "                      pkg = None",
+            "                  present = [name for name in lockfiles if (d / name).is_file()]",
+            "                  if len(present) > 1:",
+            "                      errors.append(f'{d}: multiple lockfiles present: {present}')",
+            "                  if isinstance(pkg, dict):",
+            "                      pm = pkg.get('packageManager')",
+            "                      if isinstance(pm, str) and '@' in pm and present:",
+            "                          expected = pm_locks.get(pm.split('@', 1)[0].strip().lower())",
+            "                          if expected and any(name not in expected for name in present):",
+            "                              errors.append(f'{d}: packageManager={pm!r} conflicts with {present}')",
+            "                      for sec in ('dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'):",
+            "                          deps = pkg.get(sec)",
+            "                          if not isinstance(deps, dict):",
+            "                              continue",
+            "                          for spec in deps.values():",
+            "                              if isinstance(spec, str):",
+            "                                  m = link_re.match(spec.strip())",
+            "                                  if m:",
+            "                                      for seg in m.group(1).replace('\\\\', '/').split('/'):",
+            "                                          if seg in engines:",
+            "                                              needed.add(engines[seg])",
+            "              pins = {}",
+            "              refs = d / 'engine-refs'",
+            "              if refs.is_file():",
+            "                  for idx, raw in enumerate(refs.read_text(encoding='utf-8', errors='replace').splitlines(), 1):",
+            "                      line = raw.strip()",
+            "                      if not line or line.startswith('#'):",
+            "                          continue",
+            "                      parts = line.split()",
+            "                      if len(parts) != 2:",
+            "                          errors.append(f'{refs}:{idx}: invalid engine-refs line')",
+            "                          continue",
+            "                      repo, sha = parts",
+            "                      if repo in pins:",
+            "                          errors.append(f'{refs}:{idx}: duplicate pin for {repo}')",
+            "                          continue",
+            "                      if not sha_re.match(sha):",
+            "                          errors.append(f'{refs}:{idx}: invalid SHA for {repo}: {sha!r}')",
+            "                          continue",
+            "                      pins[repo] = sha",
+            "              for repo in sorted(needed):",
+            "                  if repo not in pins:",
+            "                      errors.append(f'{d}: missing {repo} pin in engine-refs')",
+            "              wrapper = d / 'run-provide-engines.sh'",
+            "              if wrapper.is_file():",
+            "                  code = '\\n'.join(l for l in wrapper.read_text(encoding='utf-8', errors='replace').splitlines() if not l.lstrip().startswith('#'))",
+            "                  if curl_pipe_re.search(code):",
+            "                      errors.append(f'{wrapper}: unhardened curl | bash detected')",
+            "                  if resolve_re.search(code) or hardcoded_sha_re.search(code):",
+            "                      errors.append(f'{wrapper}: hardcoded engine commit SHA detected')",
+            "          if errors:",
+            "              raise SystemExit('\\n'.join(errors))",
+            "          print('engine-refs and lockfiles OK')",
+            "          PY",
+        ])
     for lane in contract.lanes:
         condition = f"steps.impact.outputs['{lane.id}'] == 'true'"
         if lane.runtime == "node":
@@ -445,6 +593,7 @@ def audit_project(project: Path) -> dict[str, Any]:
         "production_branch": contract.production_branch,
         "contract_source": contract.source,
         "trigger": contract.trigger,
+        "check_pins": contract.check_pins,
         "lanes": [asdict(lane) for lane in contract.lanes],
         "findings": findings,
     }

@@ -299,6 +299,64 @@ class RequiredGateContractTests(unittest.TestCase):
         self.assertIn("ruleset-plan", hygiene)
         self.assertIn("no-impact", verification)
 
+    def test_check_pins_disabled_by_default_without_sibling_engines(self):
+        contract = self.configured_contract()
+        self.assertFalse(contract.check_pins)
+        workflow = gate.render_workflow(contract)
+        self.assertNotIn("Check shared engine pins and lockfiles", workflow)
+        self.assertFalse(gate.audit_project(self.project)["check_pins"])
+
+    def test_check_pins_emitted_and_executable_when_engines_present(self):
+        import re
+        import subprocess
+        import sys
+        import textwrap
+
+        self.write(
+            "site/package.json",
+            json.dumps({
+                "engines": {"node": "24"},
+                "packageManager": "pnpm@10.0.0",
+                "scripts": {"check": "astro check"},
+                "dependencies": {"@shipglows/astro-content": "link:../../shipglows-astro-engine/packages/content"},
+            }),
+        )
+        self.write("site/pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+        self.write("site/engine-refs", f"astro-engine {'a' * 40}\n")
+        contract = gate.inspect_project(self.project)
+        self.assertTrue(contract.check_pins)
+        workflow = gate.render_workflow(contract)
+        self.assertIn("Check shared engine pins and lockfiles", workflow)
+        self.assertNotIn("secrets.", workflow)
+        self.assertTrue(gate.audit_project(self.project)["check_pins"])
+
+        # Execute the exact generated inline Python snippet on compliant and broken fixtures
+        marker = "      - name: Check shared engine pins and lockfiles\n        shell: bash\n        run: |\n          python - <<'PY'\n"
+        start = workflow.index(marker) + len(marker)
+        end = workflow.index("\n          PY\n", start)
+        snippet = textwrap.dedent(workflow[start:end])
+
+        ok_proc = subprocess.run([sys.executable, "-c", snippet], cwd=self.project, capture_output=True, text=True)
+        self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr + ok_proc.stdout)
+
+        # Break engine-refs and add duplicate lockfile
+        self.write("site/engine-refs", "astro-engine main\n")
+        self.write("site/package-lock.json", "{}\n")
+        bad_proc = subprocess.run([sys.executable, "-c", snippet], cwd=self.project, capture_output=True, text=True)
+        self.assertNotEqual(bad_proc.returncode, 0)
+        self.assertIn("invalid SHA", bad_proc.stderr)
+        self.assertIn("multiple lockfiles", bad_proc.stderr)
+
+        # Explicit check_pins=false override in required-gate.json
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "check_pins": False,
+                "lanes": [{"id": "site", "runtime": "node", "node_version": "24", "root": "site", "paths": ["site/**"], "commands": ["pnpm run check"]}],
+            }),
+        )
+        self.assertFalse(gate.inspect_project(self.project).check_pins)
+
 
 if __name__ == "__main__":
     unittest.main()
