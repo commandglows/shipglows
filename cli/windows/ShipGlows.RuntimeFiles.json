@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "purpose": "Single source of truth for the native Windows runtime payload. install-shipglows.ps1 derives archive extraction, staging and managed paths from it; install-devserver.ps1 derives the runtime/bin copies from it. Add or remove a runtime file here only.",
+  "tools": ["memory_search.py", "semantic_rank.py", "zone_memory.py", "code_context_graph.py"],
   "windows": [
     "ShipGlows.RuntimeFiles.json",
     "ShipGlows.CliLauncher.cs",

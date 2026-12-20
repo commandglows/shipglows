@@ -156,6 +156,7 @@ function Extract-ShipglowsWindowsFiles([string]$ArchivePath, [string]$Destinatio
             @($runtimeManifest.windows | ForEach-Object { "cli/windows/$_" }) +
             @($runtimeManifest.environment | ForEach-Object { "cli/environment/$_" }) +
             @($runtimeManifest.cli | ForEach-Object { "cli/$_" }) +
+            @($runtimeManifest.tools | ForEach-Object { "tools/$_" }) +
             @('shipglows-version.json')
         )
         foreach ($relative in $declared) {
@@ -539,9 +540,10 @@ try {
         $windowsFiles = @($runtimeManifest.windows)
         $environmentFiles = @($runtimeManifest.environment)
         $cliFiles = @($runtimeManifest.cli)
+        $toolFiles = @($runtimeManifest.tools)
         $binFiles = @($runtimeManifest.bin)
         foreach ($binFile in $binFiles) { if ($windowsFiles -notcontains $binFile) { Fail "The ShipGlows runtime manifest copies $binFile to bin but does not ship it in cli/windows." } }
-        $managedRelativePaths = @($windowsFiles | ForEach-Object { "cli/windows/$_" }) + @($environmentFiles | ForEach-Object { "cli/environment/$_" }) + @($cliFiles | ForEach-Object { "cli/$_" }) + @('shipglows-version.json','private_data.py') + @($binFiles | ForEach-Object { "bin/$_" }) + @('bin/shipglows-dev.exe','bin/sg.exe')
+        $managedRelativePaths = @($windowsFiles | ForEach-Object { "cli/windows/$_" }) + @($environmentFiles | ForEach-Object { "cli/environment/$_" }) + @($cliFiles | ForEach-Object { "cli/$_" }) + @($toolFiles | ForEach-Object { "tools/$_" }) + @('shipglows-version.json','private_data.py') + @($binFiles | ForEach-Object { "bin/$_" }) + @('bin/shipglows-dev.exe','bin/sg.exe')
         $actionGeneratedRelativePaths = @('bin/shipglows-dev.exe','bin/sg.exe')
         $stagedWindows = Join-Path $payloadRoot 'cli\windows'
         $stagedCli = Join-Path $payloadRoot 'cli'
@@ -553,6 +555,13 @@ try {
             if ([IO.Path]::GetExtension($windowsFile) -in @('.ps1','.psm1')) { Assert-PowerShellSyntax -Path (Join-Path $stagedWindows $windowsFile) }
         }
         $cliSourceRoot = Split-Path -Parent $windowsCandidates[0].FullName
+        foreach ($toolFile in $toolFiles) {
+            if ($toolFile -notmatch '^[a-zA-Z0-9_]+[.]py$') { Fail 'Invalid Python tool in runtime manifest.' }
+            $toolRoot = Join-Path (Split-Path -Parent $cliSourceRoot) 'tools'
+            $stagedTools = Join-Path $payloadRoot 'tools'
+            New-Item -ItemType Directory -Path $stagedTools -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $toolRoot $toolFile) -Destination (Join-Path $stagedTools $toolFile)
+        }
         foreach ($cliFile in $cliFiles) {
             $cliSource = Join-Path $cliSourceRoot $cliFile
             if (-not (Test-Path -LiteralPath $cliSource -PathType Leaf)) { Fail "ShipGlows CLI file was not found in the archive: cli/$cliFile" }

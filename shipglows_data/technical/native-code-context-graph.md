@@ -110,6 +110,14 @@ bounded and expose `truncated: true` when their neighborhood exceeds the cap.
   or misses a changed path, they inspect the exact canonical source and
   `code-docs-map.md` before classifying documentation impact.
 
+## Local project memory search
+
+From a project root run `s recall --query "mouvements de cette illustration"` or use the codebase MCP tool `memory_search` with `query` and optional relative `paths`. Discovery is limited to eight active project rules. If truncated, use the complete path lookup for invariants. No chat text or private profile is indexed. The context capsule ranks guidance within the path scope after mandatory rules. Personal preferences remain in each host's existing instruction channel.
+
+Run `python tools/semantic_rank.py --install` once per user to download the pinned MIT-licensed minishlab/blink-multilingual-64M-int8 tokenizer and weights. Installation checks both SHA-256 digests. Queries never download files. Missing or invalid weights retain local word and product vocabulary matching. The pure Python scorer averages normalized WordPiece token vectors with cosine ranking, exact word coverage and a small bilingual vocabulary. ContentGlows vendors the same module under lab/api/services for independent deployment. Keep the two files byte-identical on updates.
+
+Run `python -m tools.evaluate_memory_search` at the ShipGlows root. The fixture compares top results above 0.35 on ten synthetic French questions, including exact terms, product vocabulary, paraphrases and a difficult indirect query. Keep misses distinct from wrong answers. This small regression set does not estimate field accuracy.
+
 ## Zone Memory & Pre-Commit Impact Gate
 
 A promoted rule can carry a `source_message` event ID paired with its

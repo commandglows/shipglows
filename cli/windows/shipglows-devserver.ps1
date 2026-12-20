@@ -142,6 +142,7 @@ function Invoke-SgToolScript([string]$Label, [string]$ScriptName, [string[]]$Too
     $workspace = if ($env:SHIPGLOWS_WINDOWS_WORKSPACE) { $env:SHIPGLOWS_WINDOWS_WORKSPACE } else { Join-Path $env:USERPROFILE 'ShipGlows' }
     $toolCandidates = @(
         [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\..\tools\$ScriptName")),
+        [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\tools\$ScriptName")),
         [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetFullPath($workspace)) "shipglows\tools\$ScriptName"))
     )
     $toolScript = $toolCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
@@ -159,6 +160,10 @@ function Invoke-SgToolScript([string]$Label, [string]$ScriptName, [string[]]$Too
     }
     & $python.Source $toolScript @ToolArguments
     exit $LASTEXITCODE
+}
+
+if ($Action.Trim().ToLowerInvariant() -eq 'recall') {
+    Invoke-SgToolScript 'recall' 'memory_search.py' (@('--project-root', (Get-Location).ProviderPath) + @($ShortcutPath))
 }
 
 if ($Action.Trim().ToLowerInvariant() -eq 'resource') {

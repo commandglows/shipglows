@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from tools.context_receipt import validate_read_receipt
+from tools.semantic_rank import rank_texts
+from tools.zone_memory import load_zone_memory
 try:
     from tools.zone_memory import ZoneMemoryError, matches_glob, normalize_rel_path
 except ImportError:
@@ -144,7 +146,7 @@ def _read_receipt(
 
 
 def _match_zone_memories(
-    zone_memories: Iterable[Any], evidence_paths: list[str]
+    zone_memories: Iterable[Any], evidence_paths: list[str], task: str = ""
 ) -> list[dict[str, Any]]:
     normalized_paths = sorted({normalize_rel_path(p) for p in evidence_paths if isinstance(p, str) and normalize_rel_path(p)})
     selected: list[dict[str, Any]] = []
@@ -176,7 +178,11 @@ def _match_zone_memories(
                 "watch_out": list(item.get("watch_out") or [])[:5],
             }
         )
-    selected.sort(key=lambda entry: (0 if entry["severity"] == "blocking" else 1, entry["id"]))
+    if task and len(selected) > 1:
+        scores = rank_texts(task, [m["title"] + " " + " ".join(m["decided"]) for m in selected])
+        for item, score in zip(selected, scores):
+            item["relevance"] = score
+    selected.sort(key=lambda entry: (entry["severity"] != "blocking", -entry.get("relevance", 0), entry["id"]))
     return selected[:16]
 
 
@@ -225,7 +231,7 @@ def build_capsule(
             }
         )
     evidence_paths = [str(item["path"]) for item in evidence if item.get("path")]
-    matched_memories = _match_zone_memories(zone_memories, evidence_paths)
+    matched_memories = _match_zone_memories(zone_memories, evidence_paths, task)
     constraints = ["canonical_truth_outranks_derived_context", "context_never_authorizes_mutation"]
     for memory in matched_memories:
         if memory["severity"] == "blocking" and memory["id"]:
@@ -301,6 +307,7 @@ def write_evaluation(path: Path, evaluation: dict[str, Any]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graph", type=Path, required=True)
+    parser.add_argument("--project-root", type=Path, help="Attach active rules from the selected project")
     parser.add_argument("--task", required=True)
     parser.add_argument("--accepted-outcome", required=True)
     parser.add_argument("--seed", action="append", default=[])
@@ -309,7 +316,8 @@ def main() -> int:
     parser.add_argument("--evaluation-output", type=Path)
     args = parser.parse_args()
     graph = json.loads(args.graph.read_text(encoding="utf-8"))
-    capsule = build_capsule(graph, task=args.task, accepted_outcome=args.accepted_outcome, explicit_seeds=args.seed, max_items=args.max_items)
+    capsule = build_capsule(graph, task=args.task, accepted_outcome=args.accepted_outcome, explicit_seeds=args.seed, max_items=args.max_items,
+                            zone_memories=load_zone_memory(args.project_root)[0] if args.project_root else ())
     print(json.dumps(capsule, indent=2, ensure_ascii=False))
     if args.evaluation_output:
         write_evaluation(args.evaluation_output, evaluate_selection(capsule, expected_paths=args.expected_path))

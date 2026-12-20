@@ -20,6 +20,16 @@ done
 SCRIPT_DIR="$(cd -P "$(dirname "$SCRIPT_SOURCE")" && pwd)"
 source "$SCRIPT_DIR/python-runtime.sh"
 
+# Read-only project memory search, independent of server bootstrap.
+if [ "${1:-}" = "recall" ]; then
+    shift
+    if ! shipglows_python3_ready; then
+        shipglows_python3_install_hint >&2
+        exit 2
+    fi
+    exec python3 "$SCRIPT_DIR/../tools/memory_search.py" --project-root "$PWD" "$@"
+fi
+
 # Self-update is deliberately independent from the legacy DevServer bootstrap.
 # `s u` remains the package-update menu action; `shipglows update` owns only
 # the ShipGlows runtime and delegates its writes to the canonical bootstrap.

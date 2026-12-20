@@ -102,6 +102,10 @@ Select sources by decision impact, authority, freshness, and risk. File count an
 
 An unresolved target blocks dependent mutation. Do not call context ready merely because a retrieval tool returned files.
 
+## Targeted memory retrieval
+
+Apply current operator preferences and active project constraints first. When a prior decision matters and its wording or file is uncertain, use the codebase MCP `memory_search` or `s recall --query "<short topic>"` in the selected project root. Supply known relative paths with `--path`. Use a minimal non-sensitive topic. Follow the returned source pointer and confirm current applicability. An empty result, a partial list or an unavailable model is not evidence that no rule exists. Never copy private operator notes, credentials or conversations to another project or to a search service. The authorized original application alone resolves historical messages.
+
 ## Invalidation And Refresh
 
 Re-evaluate the capsule when Git `HEAD`/branch or dirty state, spec/version/status, dependency/lockfile, environment/runtime, confirmed product decision, external source/version, or validation target changes. Revalidate only dependent claims and consumers; do not reload the whole repository. Preserve unaffected claims.

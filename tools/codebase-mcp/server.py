@@ -948,6 +948,7 @@ PROJECT_TOOLS = [
     types.Tool(name="list_components", description="List all components (Astro, Vue, React)", inputSchema={"type": "object", "properties": {}}),
     types.Tool(name="list_content", description="List Astro content collections", inputSchema={"type": "object", "properties": {}}),
     types.Tool(name="search_content", description="Search text across content/markdown files", inputSchema={"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
+    types.Tool(name="memory_search", description="Search project memory in read-only mode.", inputSchema={"type": "object", "properties": {"query": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}}, "required": ["query"], "additionalProperties": False}),
     types.Tool(name="zone_memory_lookup", description="Look up active zone memory rules and blocking invariants matching relative repository paths.", inputSchema={"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}, "default": []}}}),
     types.Tool(name="precommit_impact_check", description="Run deterministic blast-radius, blocking invariant, and code-docs-map pre-commit check.", inputSchema={"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}}}}),
 ]
@@ -1009,11 +1010,14 @@ def main():
     async def call_tool(name: str, arguments: dict) -> list:
         try:
             # Update turn query on any call if provided
-            if arguments.get("query") and name not in ("search_content", "find_usages"):
+            if arguments.get("query") and name not in ("search_content", "find_usages", "memory_search"):
                 session.turn_query = arguments["query"]
 
             # Context tools
-            if name == "context_continue":
+            if name == "memory_search":
+                from memory_search import search_memory
+                result = json.dumps(search_memory(root, arguments["query"], arguments.get("paths")), ensure_ascii=False)
+            elif name == "context_continue":
                 result = tool_context_continue(session)
             elif name == "context_retrieve":
                 result = tool_context_retrieve(index, session, arguments["query"], arguments.get("limit", 10))

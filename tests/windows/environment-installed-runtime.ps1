@@ -72,7 +72,7 @@ try {
     $archiveLocal = Join-Path $archiveSource 'local'
     New-Item -ItemType Directory -Path $archiveWindows,(Join-Path $archiveEnvironment 'schemas'),$archiveLocal -Force | Out-Null
     # The fixture archive is the checkout's declared payload plus an undeclared decoy the installer must leave out.
-    $declaredArchivePaths = @(@($runtimeManifest.windows | ForEach-Object { "cli/windows/$_" }) + @($runtimeManifest.environment | ForEach-Object { "cli/environment/$_" }) + @($runtimeManifest.cli | ForEach-Object { "cli/$_" }) + @('shipglows-version.json'))
+    $declaredArchivePaths = @(@($runtimeManifest.windows | ForEach-Object { "cli/windows/$_" }) + @($runtimeManifest.environment | ForEach-Object { "cli/environment/$_" }) + @($runtimeManifest.cli | ForEach-Object { "cli/$_" }) + @($runtimeManifest.tools | ForEach-Object { "tools/$_" }) + @('shipglows-version.json'))
     foreach ($declared in $declaredArchivePaths) {
         $fixtureDestination = Join-Path $archiveSource $declared.Replace('/','\')
         New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureDestination) -Force | Out-Null
@@ -86,6 +86,10 @@ try {
     $extract = Join-Path $tempRoot 'archive-extract'
     New-Item -ItemType Directory -Path $extract | Out-Null
     $entries = @(Extract-ShipglowsWindowsFiles -ArchivePath $archive -DestinationPath $extract -FullMode $true)
+    $recallScript = Get-ChildItem -LiteralPath $extract -Filter 'memory_search.py' -Recurse -File | Select-Object -First 1
+    if (-not $recallScript) { throw 'Packaged memory search is missing.' }
+    $recallResult = & python -B $recallScript.FullName --project-root $extract --query 'example' | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $null -eq $recallResult -or $recallResult.matches.Count -ne 0) { throw 'Packaged memory search failed.' }
     if ($entries.Count -ne $declaredArchivePaths.Count) { throw "Installer extracted $($entries.Count) files instead of the $($declaredArchivePaths.Count) the runtime manifest declares." }
     if ($entries -match 'undeclared-decoy\.txt$') { throw 'Installer extracted a file the runtime manifest does not declare.' }
     if (-not ($entries -match 'ShipGlows\.CliLauncher\.cs$')) { throw 'Installer did not extract the native CLI launcher source.' }
