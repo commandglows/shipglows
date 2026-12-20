@@ -203,6 +203,8 @@ For active ShipGlows-managed GitHub repositories, use the canonical pattern from
 - Node lanes inherit the project's runtime contract from the nearest `.node-version` or `.nvmrc`, with `package.json#engines.node` as fallback. The generator refuses to invent a Node version when none is declared.
 - Flutter lanes auto-detect to `stable` by default and can be pinned in `.shipglows/required-gate.json` via a `flutter_version` key per Flutter lane.
 - When a project references shared sibling engines (`shipglows-*-engine`), contains an `engine-refs` file, or ships a `run-provide-engines.sh` wrapper, the generator automatically adds a zero-secret `Check shared engine pins and lockfiles` step inside the required job (validating 40-char lowercase SHAs, duplicate/missing pins, single lockfile and `packageManager` alignment, and absence of `curl | bash` or hardcoded wrapper SHAs). Projects without sibling engines keep the exact unchanged workflow; `.shipglows/required-gate.json` may explicitly set `"check_pins": true|false`.
+- Lanes needing private shared engines may declare `"engine_setup"` (`name`, `command`, `working_directory`, `deploy_keys` restricted to `ENGINE_DEPLOY_KEY_*`, and optional `security_ok_comments` matching `# sg-security-ok: [fp:<12-hex>] <reason>`), emitted as a step-scoped env block between runtime setup and lane execution.
+- Blacksmith runners stay the default; explicit opt-in `"allow_github_hosted_runner": true` permits `ubuntu-latest` or `ubuntu-24.04` for repos not onboarded on Blacksmith.
 - Inspect provider drift with `ruleset-plan`; use the separately explicit guarded `ruleset-apply` only inside approved GitHub reconciliation scope. Before switching a project to `manual`, run `audit --repository <owner/repo> --ruleset-id <id>` to confirm its ruleset no longer requires the gate.
 
 For repositories outside ShipGlows management, use one of these compatible patterns:
@@ -234,6 +236,18 @@ Artifacts should be uploaded only when a human, QA flow, release process, or dow
 - Set `retention-days` to the shortest useful period for daily QA.
 - Verify the expected file path before upload so a successful job cannot publish an empty or wrong artifact.
 - Do not upload broad build directories unless the consumer needs the whole directory.
+
+## Reusable Workflows (`workflow_call`)
+
+`commandglows/shipglows` is public, so private and public `commandglows/*` repositories can call these SHA-pinned reusable workflows under `.github/workflows/`:
+
+| Workflow | Purpose | Runner default | Secrets |
+| --- | --- | --- | --- |
+| `.github/workflows/reusable-check-pins-and-sync.yml` | Zero-secret `engine-refs`, lockfile singularity/`packageManager`, and `run-provide-engines.sh` hygiene gate with optional canonical SHA-256 wrapper check | `blacksmith-4vcpu-ubuntu-2404` | None |
+| `.github/workflows/reusable-flutter-android-apk.yml` | Flutter Android debug/release APK build with Java/Gradle/Flutter cache, optional engine provisioning, `.sha256` output, and temp keystore cleanup (`if: always()`) | `blacksmith-4vcpu-ubuntu-2404` | Explicit optional secrets (never `secrets: inherit`) |
+| `.github/workflows/reusable-flutter-windows-installer.yml` | Flutter Windows release build with optional pinned Inno Setup, optional WinSparkle DSA signing (`try/finally` temp key cleanup), and `.sha256` checksum artifact | `blacksmith-4vcpu-windows-2025` | Explicit optional secrets (never `secrets: inherit`) |
+
+Always reference them by full 40-char commit SHA (`commandglows/shipglows/.github/workflows/reusable-check-pins-and-sync.yml@<40-char-sha>`), pass explicit `secrets:` entries (never `secrets: inherit`), and keep callers manual (`workflow_dispatch`) unless a required status gate explicitly opts into `auto`. Validate edits with `python -m unittest tools.test_reusable_workflows`.
 
 ## Validation
 

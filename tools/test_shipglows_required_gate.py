@@ -357,6 +357,144 @@ class RequiredGateContractTests(unittest.TestCase):
         )
         self.assertFalse(gate.inspect_project(self.project).check_pins)
 
+    def test_allow_github_hosted_runner_opt_in(self):
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "runner": "ubuntu-latest",
+                "allow_github_hosted_runner": True,
+                "lanes": [{"id": "web", "runtime": "node", "node_version": "24", "root": ".", "paths": ["**"], "commands": ["npm test"]}],
+            }),
+        )
+        contract = gate.inspect_project(self.project)
+        self.assertEqual("ubuntu-latest", contract.runner)
+        workflow = gate.render_workflow(contract)
+        self.assertIn("    runs-on: ubuntu-latest", workflow)
+        self.assertIn(f"actions/setup-node@{gate.SETUP_NODE_PIN}", workflow)
+
+        # Arbitrary non-GitHub-hosted label stays rejected even with opt-in
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "runner": "self-hosted-custom",
+                "allow_github_hosted_runner": True,
+                "lanes": [{"id": "web", "runtime": "shell", "paths": ["**"], "commands": ["true"]}],
+            }),
+        )
+        with self.assertRaisesRegex(gate.GateError, "must be a Blacksmith runner"):
+            gate.inspect_project(self.project)
+
+        # Non-boolean flag rejected
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "runner": "ubuntu-latest",
+                "allow_github_hosted_runner": "yes",
+                "lanes": [{"id": "web", "runtime": "shell", "paths": ["**"], "commands": ["true"]}],
+            }),
+        )
+        with self.assertRaisesRegex(gate.GateError, "allow_github_hosted_runner must be a boolean"):
+            gate.inspect_project(self.project)
+
+    def test_engine_setup_renders_scoped_deploy_keys_and_validates(self):
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "lanes": [
+                    {
+                        "id": "app-flutter",
+                        "runtime": "flutter",
+                        "flutter_version": "3.47.1",
+                        "root": "app",
+                        "paths": ["app/**"],
+                        "commands": ["flutter pub get", "flutter test"],
+                        "engine_setup": {
+                            "name": "Provide shared engines for app-flutter",
+                            "command": "bash ./scripts/configure-private-dependencies.sh",
+                            "working_directory": "app",
+                            "deploy_keys": ["ENGINE_DEPLOY_KEY_APP_ENGINE", "ENGINE_DEPLOY_KEY_ASTRO_ENGINE"],
+                            "security_ok_comments": {
+                                "ENGINE_DEPLOY_KEY_ASTRO_ENGINE": "# sg-security-ok: [fp:57184fbbf6c2] step-scoped deploy key"
+                            },
+                        },
+                    }
+                ],
+            }),
+        )
+        contract = gate.inspect_project(self.project)
+        workflow = gate.render_workflow(contract)
+        self.assertIn("      - name: Provide shared engines for app-flutter\n", workflow)
+        self.assertIn('        working-directory: "app"\n', workflow)
+        self.assertIn("          ENGINE_DEPLOY_KEY_APP_ENGINE: ${{ secrets.ENGINE_DEPLOY_KEY_APP_ENGINE }}\n", workflow)
+        self.assertIn("          # sg-security-ok: [fp:57184fbbf6c2] step-scoped deploy key\n", workflow)
+        self.assertIn("          ENGINE_DEPLOY_KEY_ASTRO_ENGINE: ${{ secrets.ENGINE_DEPLOY_KEY_ASTRO_ENGINE }}\n", workflow)
+        self.assertLess(workflow.index("Set up Flutter for app-flutter"), workflow.index("Provide shared engines for app-flutter"))
+        self.assertLess(workflow.index("Provide shared engines for app-flutter"), workflow.index("Run app-flutter"))
+
+        # Reject non-ENGINE_DEPLOY_KEY_* secret names
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "lanes": [
+                    {
+                        "id": "app",
+                        "runtime": "shell",
+                        "paths": ["**"],
+                        "commands": ["true"],
+                        "engine_setup": {
+                            "command": "bash ./scripts/setup.sh",
+                            "deploy_keys": ["STRIPE_SECRET_KEY"],
+                        },
+                    }
+                ],
+            }),
+        )
+        with self.assertRaisesRegex(gate.GateError, "ENGINE_DEPLOY_KEY_"):
+            gate.inspect_project(self.project)
+
+        # Reject forbidden commands in engine_setup
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "lanes": [
+                    {
+                        "id": "app",
+                        "runtime": "shell",
+                        "paths": ["**"],
+                        "commands": ["true"],
+                        "engine_setup": {
+                            "command": "firebase deploy",
+                            "deploy_keys": ["ENGINE_DEPLOY_KEY_APP_ENGINE"],
+                        },
+                    }
+                ],
+            }),
+        )
+        with self.assertRaisesRegex(gate.GateError, "forbidden command"):
+            gate.inspect_project(self.project)
+
+        # Reject malformed security_ok_comments
+        self.write(
+            ".shipglows/required-gate.json",
+            json.dumps({
+                "lanes": [
+                    {
+                        "id": "app",
+                        "runtime": "shell",
+                        "paths": ["**"],
+                        "commands": ["true"],
+                        "engine_setup": {
+                            "command": "bash ./scripts/setup.sh",
+                            "deploy_keys": ["ENGINE_DEPLOY_KEY_APP_ENGINE"],
+                            "security_ok_comments": {"ENGINE_DEPLOY_KEY_APP_ENGINE": "# invalid comment"},
+                        },
+                    }
+                ],
+            }),
+        )
+        with self.assertRaisesRegex(gate.GateError, "sg-security-ok"):
+            gate.inspect_project(self.project)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,199 @@
+name: Reusable check pins and lockfile sync
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Optional git ref or SHA to check out
+        required: false
+        type: string
+        default: ""
+      runner:
+        description: Runner label (Blacksmith by default)
+        required: false
+        type: string
+        default: "blacksmith-4vcpu-ubuntu-2404"
+      expected_wrapper_sha256:
+        description: Optional canonical SHA-256 expected for run-provide-engines.sh wrappers
+        required: false
+        type: string
+        default: ""
+      timeout_minutes:
+        description: Job timeout in minutes
+        required: false
+        type: number
+        default: 15
+    outputs:
+      checked_dirs:
+        description: Number of scanned directories containing engine pins, lockfiles, or wrappers
+        value: ${{ jobs.check-pins.outputs.checked_dirs }}
+      wrapper_count:
+        description: Number of run-provide-engines.sh wrappers verified
+        value: ${{ jobs.check-pins.outputs.wrapper_count }}
+
+permissions:
+  contents: read
+
+jobs:
+  check-pins:
+    name: Check shared engine pins and lockfiles
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    outputs:
+      checked_dirs: ${{ steps.audit.outputs.checked_dirs }}
+      wrapper_count: ${{ steps.audit.outputs.wrapper_count }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Validate engine-refs, lockfiles, and provide-engines wrappers
+        id: audit
+        shell: bash
+        env:
+          EXPECTED_WRAPPER_SHA256: ${{ inputs.expected_wrapper_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+
+          engines = {
+              "shipglows-app-engine": "app-engine",
+              "shipglows-audio-engine": "audio-engine",
+              "shipglows-email-engine": "email-engine",
+              "shipglows-analytics-engine": "analytics-engine",
+              "shipglows-astro-engine": "astro-engine",
+              "shipglows-window-engine": "window-engine",
+          }
+          ignored = {
+              ".git", ".dart_tool", ".flox", ".venv", "venv", "node_modules",
+              "build", "dist", ".astro", ".next", ".turbo", ".vercel", "__pycache__",
+          }
+          lockfiles = ("pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb")
+          pm_locks = {
+              "pnpm": {"pnpm-lock.yaml"},
+              "npm": {"package-lock.json"},
+              "yarn": {"yarn.lock"},
+              "bun": {"bun.lock", "bun.lockb"},
+          }
+          sha_re = re.compile(r"^[0-9a-f]{40}$")
+          expected_sha_re = re.compile(r"^[0-9a-f]{64}$")
+          path_re = re.compile(r'^\s+path:\s*["\']?([^"\'\s#]+)', re.MULTILINE)
+          link_re = re.compile(r"^(?:link|file):(.+)$")
+          curl_pipe_re = re.compile(r"\bcurl\b[^\n|]*\|\s*(?:ba)?sh\b")
+          hardcoded_sha_re = re.compile(r'["\'][0-9a-f]{40}["\']')
+          resolve_re = re.compile(r"\bresolve_pinned_ref\b")
+
+          expected_wrapper = os.environ.get("EXPECTED_WRAPPER_SHA256", "").strip().lower()
+          if expected_wrapper and not expected_sha_re.match(expected_wrapper):
+              raise SystemExit(f"Invalid expected_wrapper_sha256: {expected_wrapper!r}")
+
+          errors = []
+          checked_dirs = 0
+          wrapper_count = 0
+
+          for cur, subdirs, files in os.walk("."):
+              subdirs[:] = sorted(d for d in subdirs if d not in ignored)
+              d = Path(cur)
+              if d.parts[:1] == ("templates",):
+                  subdirs[:] = []
+                  continue
+              needed = set()
+              touched = False
+              if "pubspec.yaml" in files:
+                  text = (d / "pubspec.yaml").read_text(encoding="utf-8", errors="replace")
+                  for m in path_re.finditer(text):
+                      for seg in m.group(1).replace("\\", "/").split("/"):
+                          if seg in engines:
+                              needed.add(engines[seg])
+              if "package.json" in files:
+                  touched = True
+                  try:
+                      pkg = json.loads((d / "package.json").read_text(encoding="utf-8", errors="replace"))
+                  except (OSError, json.JSONDecodeError):
+                      pkg = None
+                  present = [name for name in lockfiles if (d / name).is_file()]
+                  if len(present) > 1:
+                      errors.append(f"{d}: multiple lockfiles present: {present}")
+                  if isinstance(pkg, dict):
+                      pm = pkg.get("packageManager")
+                      if isinstance(pm, str) and "@" in pm and present:
+                          expected = pm_locks.get(pm.split("@", 1)[0].strip().lower())
+                          if expected and any(name not in expected for name in present):
+                              errors.append(f"{d}: packageManager={pm!r} conflicts with {present}")
+                      for sec in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+                          deps = pkg.get(sec)
+                          if not isinstance(deps, dict):
+                              continue
+                          for spec in deps.values():
+                              if isinstance(spec, str):
+                                  m = link_re.match(spec.strip())
+                                  if m:
+                                      for seg in m.group(1).replace("\\", "/").split("/"):
+                                          if seg in engines:
+                                              needed.add(engines[seg])
+              pins = {}
+              refs = d / "engine-refs"
+              if refs.is_file():
+                  touched = True
+                  for idx, raw in enumerate(refs.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                      line = raw.strip()
+                      if not line or line.startswith("#"):
+                          continue
+                      parts = line.split()
+                      if len(parts) != 2:
+                          errors.append(f"{refs}:{idx}: invalid engine-refs line")
+                          continue
+                      repo, sha = parts
+                      if repo in pins:
+                          errors.append(f"{refs}:{idx}: duplicate pin for {repo}")
+                          continue
+                      if not sha_re.match(sha):
+                          errors.append(f"{refs}:{idx}: invalid SHA for {repo}: {sha!r}")
+                          continue
+                      pins[repo] = sha
+              for repo in sorted(needed):
+                  if repo not in pins:
+                      errors.append(f"{d}: missing {repo} pin in engine-refs")
+              wrapper = d / "run-provide-engines.sh"
+              if wrapper.is_file():
+                  touched = True
+                  wrapper_count += 1
+                  raw_bytes = wrapper.read_bytes().replace(b"\r\n", b"\n")
+                  code = "\n".join(
+                      l for l in raw_bytes.decode("utf-8", errors="replace").splitlines()
+                      if not l.lstrip().startswith("#")
+                  )
+                  if curl_pipe_re.search(code):
+                      errors.append(f"{wrapper}: unhardened remote curl pipe-to-shell detected")
+                  if resolve_re.search(code) or hardcoded_sha_re.search(code):
+                      errors.append(f"{wrapper}: hardcoded engine commit SHA detected")
+                  if expected_wrapper:
+                      actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+                      if actual_sha != expected_wrapper:
+                          errors.append(f"{wrapper}: wrapper SHA-256 mismatch (got {actual_sha}, expected {expected_wrapper})")
+              if touched or needed:
+                  checked_dirs += 1
+
+          output_path = os.environ.get("GITHUB_OUTPUT", "")
+          if output_path:
+              with open(output_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"checked_dirs={checked_dirs}\n")
+                  fh.write(f"wrapper_count={wrapper_count}\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          if summary_path:
+              status_label = "FAILED" if errors else "OK"
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"### Engine Pins & Lockfiles ({status_label})\n")
+                  fh.write(f"- Checked directories: {checked_dirs}\n")
+                  fh.write(f"- Verified wrappers: {wrapper_count}\n")
+                  for err in errors:
+                      fh.write(f"- ERROR: `{err}`\n")
+
+          if errors:
+              raise SystemExit("\n".join(errors))
+          print(f"engine-refs, lockfiles, and {wrapper_count} wrapper(s) OK across {checked_dirs} dir(s)")
+          PY

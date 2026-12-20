@@ -10,7 +10,7 @@ import json
 import re
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 from urllib.parse import quote
@@ -18,13 +18,16 @@ from urllib.parse import quote
 
 REQUIRED_CHECK = "ShipGlows required gate"
 DEFAULT_RUNNER = "blacksmith-4vcpu-ubuntu-2404"
+GITHUB_HOSTED_RUNNERS = frozenset({"ubuntu-latest", "ubuntu-24.04"})
 WORKFLOW_RELATIVE = Path(".github/workflows/shipglows-required-gate.yml")
 CONFIG_RELATIVE = Path(".shipglows/required-gate.json")
 TRIGGERS = ("auto", "manual")
 CHECKOUT_PIN = "3d3c42e5aac5ba805825da76410c181273ba90b1"  # v7.0.1
-SETUP_NODE_PIN = "49933ea5288caeca8642d1e84afbd3f7d6820020"  # v4
-SETUP_PYTHON_PIN = "a26af69be951a213d495a4c3e4e4022e16d87065"  # v5
+SETUP_NODE_PIN = "949feb2413d6458794dcd2491c4babbbce0c15c1"  # v7.1.0
+SETUP_PYTHON_PIN = "5fda3b95a4ea91299a34e894583c3862153e4b97"  # v6
 FLUTTER_PIN = "1a449444c387b1966244ae4d4f8c696479add0b2"  # v2
+DEPLOY_KEY_NAME = re.compile(r"^ENGINE_DEPLOY_KEY_[A-Z0-9_]+$")
+SECURITY_OK_COMMENT = re.compile(r"^# sg-security-ok: \[fp:[0-9a-f]{12}\] [^\r\n]+$")
 ENGINE_DIR_TO_REPO = {
     "shipglows-app-engine": "app-engine",
     "shipglows-audio-engine": "audio-engine",
@@ -45,6 +48,15 @@ class GateError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class EngineSetup:
+    name: str
+    command: str
+    deploy_keys: tuple[str, ...]
+    working_directory: str
+    security_ok_comments: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Lane:
     id: str
     runtime: str
@@ -53,6 +65,7 @@ class Lane:
     commands: tuple[str, ...]
     node_version: str | None = None
     flutter_version: str | None = None
+    engine_setup: EngineSetup | None = None
 
 
 @dataclass(frozen=True)
@@ -128,6 +141,47 @@ def _validate_flutter_version(value: str, context: str) -> str:
     return version
 
 
+def _validate_engine_setup(raw: Any, lane_id: str, lane_root: str) -> EngineSetup:
+    if not isinstance(raw, dict):
+        raise GateError(f"Lane {lane_id} engine_setup must be an object")
+    name = str(raw.get("name", f"Provide shared engines for {lane_id}")).strip()
+    if not name or "\n" in name or "\r" in name:
+        raise GateError(f"Lane {lane_id} engine_setup name must be a non-empty single-line string")
+    command = str(raw.get("command", "")).strip()
+    if not command or "\n" in command or "\r" in command or FORBIDDEN_COMMAND.search(command):
+        raise GateError(f"Lane {lane_id} engine_setup contains an invalid or forbidden command: {command!r}")
+    working_directory = str(raw.get("working_directory", lane_root)).strip("/") or "."
+    if (
+        not re.fullmatch(r"[A-Za-z0-9._/-]+", working_directory)
+        or PurePosixPath(working_directory).is_absolute()
+        or ".." in PurePosixPath(working_directory).parts
+    ):
+        raise GateError(f"Lane {lane_id} engine_setup working_directory must stay inside the project: {working_directory!r}")
+    raw_keys = raw.get("deploy_keys")
+    if not isinstance(raw_keys, list) or not raw_keys:
+        raise GateError(f"Lane {lane_id} engine_setup deploy_keys must be a non-empty array")
+    deploy_keys: list[str] = []
+    seen: set[str] = set()
+    for item in raw_keys:
+        if not isinstance(item, str) or not DEPLOY_KEY_NAME.fullmatch(item):
+            raise GateError(f"Lane {lane_id} engine_setup deploy key must match ENGINE_DEPLOY_KEY_*: {item!r}")
+        if item in seen:
+            raise GateError(f"Lane {lane_id} engine_setup has duplicate deploy key: {item!r}")
+        seen.add(item)
+        deploy_keys.append(item)
+    raw_comments = raw.get("security_ok_comments") or {}
+    if not isinstance(raw_comments, dict):
+        raise GateError(f"Lane {lane_id} engine_setup security_ok_comments must be an object")
+    security_ok_comments: dict[str, str] = {}
+    for key, comment in raw_comments.items():
+        if key not in seen:
+            raise GateError(f"Lane {lane_id} engine_setup security_ok_comments references unknown key: {key!r}")
+        if not isinstance(comment, str) or not SECURITY_OK_COMMENT.fullmatch(comment):
+            raise GateError(f"Lane {lane_id} engine_setup security_ok_comments[{key!r}] must match '# sg-security-ok: [fp:<12-hex>] <reason>'")
+        security_ok_comments[key] = comment
+    return EngineSetup(name, command, tuple(deploy_keys), working_directory, security_ok_comments)
+
+
 def _validate_lane(raw: dict[str, Any]) -> Lane:
     lane_id = str(raw.get("id", ""))
     runtime = str(raw.get("runtime", ""))
@@ -166,7 +220,8 @@ def _validate_lane(raw: dict[str, Any]) -> Lane:
         raise GateError(f"Non-Node lane {lane_id} cannot declare node_version")
     if runtime != "flutter" and flutter_version is not None:
         raise GateError(f"Non-Flutter lane {lane_id} cannot declare flutter_version")
-    return Lane(lane_id, runtime, root, paths, commands, node_version, flutter_version)
+    engine_setup = _validate_engine_setup(raw["engine_setup"], lane_id, root) if "engine_setup" in raw and raw["engine_setup"] is not None else None
+    return Lane(lane_id, runtime, root, paths, commands, node_version, flutter_version, engine_setup)
 
 
 def _configured_contract(project: Path, config: Path) -> ProjectContract:
@@ -179,8 +234,13 @@ def _configured_contract(project: Path, config: Path) -> ProjectContract:
     trigger = str(raw.get("trigger", "auto"))
     if trigger not in TRIGGERS:
         raise GateError(f"Invalid gate trigger: {trigger!r}; expected one of {', '.join(TRIGGERS)}")
+    allow_github_hosted = raw.get("allow_github_hosted_runner", False)
+    if not isinstance(allow_github_hosted, bool):
+        raise GateError(f"{config}: allow_github_hosted_runner must be a boolean")
     runner = str(raw.get("runner", DEFAULT_RUNNER)).strip()
-    if not re.fullmatch(r"blacksmith-[a-z0-9][a-z0-9._-]{0,79}", runner):
+    is_blacksmith = bool(re.fullmatch(r"blacksmith-[a-z0-9][a-z0-9._-]{0,79}", runner))
+    is_allowed_github = allow_github_hosted and runner in GITHUB_HOSTED_RUNNERS
+    if not is_blacksmith and not is_allowed_github:
         raise GateError(f"Runner must be a Blacksmith runner label: {runner!r}")
     lanes = tuple(_validate_lane(item) for item in raw["lanes"] if isinstance(item, dict))
     if len(lanes) != len(raw["lanes"]) or not lanes:
@@ -500,7 +560,7 @@ def render_workflow(contract: ProjectContract) -> str:
             "              if wrapper.is_file():",
             "                  code = '\\n'.join(l for l in wrapper.read_text(encoding='utf-8', errors='replace').splitlines() if not l.lstrip().startswith('#'))",
             "                  if curl_pipe_re.search(code):",
-            "                      errors.append(f'{wrapper}: unhardened curl | bash detected')",
+            "                      errors.append(f'{wrapper}: unhardened remote curl pipe-to-shell detected')",
             "                  if resolve_re.search(code) or hardcoded_sha_re.search(code):",
             "                      errors.append(f'{wrapper}: hardcoded engine commit SHA detected')",
             "          if errors:",
@@ -538,6 +598,23 @@ def render_workflow(contract: ProjectContract) -> str:
                 f"          flutter-version: {_yaml_quote(lane.flutter_version or 'stable')}",
                 "          channel: stable",
                 "          cache: true",
+            ])
+        if lane.engine_setup is not None:
+            env_lines: list[str] = []
+            for key in lane.engine_setup.deploy_keys:
+                comment = lane.engine_setup.security_ok_comments.get(key)
+                if comment:
+                    env_lines.append(f"          {comment}")
+                env_lines.append(f"          {key}: ${{{{ secrets.{key} }}}}")
+            lines.extend([
+                "",
+                f"      - name: {lane.engine_setup.name}",
+                f"        if: {condition}",
+                "        shell: bash",
+                f"        working-directory: {_yaml_quote(lane.engine_setup.working_directory)}",
+                "        env:",
+                *env_lines,
+                f"        run: {lane.engine_setup.command}",
             ])
         lines.extend([
             "",

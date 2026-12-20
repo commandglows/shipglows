@@ -346,6 +346,148 @@ class McpGatewayTests(unittest.TestCase):
         self.assertEqual([t["name"] for t in replies[2]["result"]["tools"]], ["list_apps", "find_tools", "describe_tool", "call_tool"])
         self.assertFalse(replies[3]["result"]["isError"])
 
+    def test_multi_candidate_connection_files_newest_live_wins_and_preserved(self) -> None:
+        tok_old = "old_tok_" + "11111111111111111111111111111111"
+        tok_new = "new_tok_" + "22222222222222222222222222222222"
+        srv_old, port_old = _make_mock_app_server(tok_old)
+        srv_new, port_new = _make_mock_app_server(tok_new)
+        try:
+            old_conn = self.base / "old_connection.json"
+            new_conn = self.base / "new_connection.json"
+            dead_conn = self.base / "dead_connection.json"
+            old_conn.write_text(
+                json.dumps({"version": 1, "transport": "loopback-http", "port": port_old, "token": tok_old}),
+                encoding="utf-8",
+            )
+            new_conn.write_text(
+                json.dumps({"version": 1, "transport": "loopback-http", "port": port_new, "token": tok_new}),
+                encoding="utf-8",
+            )
+            dead_conn.write_text(
+                json.dumps({"version": 1, "transport": "loopback-http", "port": 1, "token": "dead_token_value"}),
+                encoding="utf-8",
+            )
+            os.utime(old_conn, (1_700_000_000, 1_700_000_000))
+            os.utime(new_conn, (1_700_000_100, 1_700_000_100))
+            os.utime(dead_conn, (1_700_000_200, 1_700_000_200))
+
+            old_env = os.environ.get("SG_TEST_CONN_DIR")
+            os.environ["SG_TEST_CONN_DIR"] = str(self.base)
+            try:
+                rc = gw.main([
+                    "apps", "register", "community",
+                    "--display-name", "CommunityGlows",
+                    "--connection-file", "%SG_TEST_CONN_DIR%/old_connection.json",
+                    "--connection-file", "%SG_TEST_CONN_DIR%/new_connection.json",
+                    "--connection-file", "%SG_TEST_CONN_DIR%/dead_connection.json",
+                    "--apps-config", str(self.registry),
+                ])
+                self.assertEqual(rc, 0)
+                self.assertEqual(gw.main(["apps", "enable", "community", "--apps-config", str(self.registry)]), 0)
+                self.assertEqual(gw.main(["apps", "disable", "community", "--apps-config", str(self.registry)]), 0)
+                self.assertEqual(gw.main(["apps", "enable", "community", "--apps-config", str(self.registry)]), 0)
+
+                entries = gw.load_registry(self.registry)
+                self.assertEqual(len(entries["community"].connection_files), 3)
+                status, chosen = gw._app_runtime_status(entries["community"])
+                self.assertEqual(status, "online")
+                assert chosen is not None
+                self.assertEqual(chosen["port"], port_new)
+
+                # Symlink candidate is refused silently while healthy file stays usable
+                sym_conn = self.base / "sym_connection.json"
+                try:
+                    sym_conn.symlink_to(old_conn)
+                except OSError:
+                    pass
+                else:
+                    with self.assertRaises(gw.ConnectionFileError):
+                        gw.read_connection_file(sym_conn)
+            finally:
+                if old_env is None:
+                    os.environ.pop("SG_TEST_CONN_DIR", None)
+                else:
+                    os.environ["SG_TEST_CONN_DIR"] = old_env
+        finally:
+            srv_old.shutdown()
+            srv_old.server_close()
+            srv_new.shutdown()
+            srv_new.server_close()
+
+    def test_v1_request_fallback_and_result_envelope_unwrap(self) -> None:
+        token = "cg_tok_" + "abcdef0123456789abcdef0123456789"
+        tools_list = [
+            {
+                "name": "status",
+                "description": "Inspect app status",
+                "inputSchema": {"type": "object", "properties": {}},
+                "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
+            }
+        ]
+
+        class LegacyHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+            def _send_json(self, code: int, obj: Any) -> None:
+                raw = json.dumps(obj).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self) -> None:  # noqa: N802
+                self._send_json(404, {"ok": False, "error": "unknown endpoint"})
+
+            def do_POST(self) -> None:  # noqa: N802
+                if self.headers.get("Authorization") != f"Bearer {token}":
+                    self._send_json(401, {"ok": False, "error": "invalid token"})
+                    return
+                length = int(self.headers.get("Content-Length") or "0")
+                body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+                if self.path == "/v1/request":
+                    action = body.get("action")
+                    if action == "list_tools":
+                        self._send_json(200, {"ok": True, "result": {"tools": tools_list}, "tools": tools_list})
+                    elif action == "status":
+                        self._send_json(200, {"ok": True, "result": {"activeProfileId": "p1"}})
+                    else:
+                        self._send_json(200, {"ok": False, "error": f"unknown action: {action}"})
+                else:
+                    self._send_json(404, {"ok": False, "error": "unknown endpoint"})
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), LegacyHandler)
+        port = server.server_address[1]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            conn_file = self.base / "cg_connection.json"
+            conn_file.write_text(
+                json.dumps({"version": 1, "transport": "loopback-http", "port": port, "token": token}),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                gw.main([
+                    "apps", "register", "cglegacy",
+                    "--display-name", "CG Legacy",
+                    "--connection-file", str(conn_file),
+                    "--enabled",
+                    "--apps-config", str(self.registry),
+                ]),
+                0,
+            )
+            found = _call_meta("find_tools", {"app": "cglegacy", "query": "status"}, self.registry)
+            self.assertTrue(found["ok"], found)
+            self.assertEqual([m["tool"] for m in found["data"]["matches"]], ["status"])
+
+            called = _call_meta("call_tool", {"app": "cglegacy", "tool": "status", "arguments": {}}, self.registry)
+            self.assertEqual(validate_envelope(called), [])
+            self.assertTrue(called["ok"], called)
+            self.assertEqual(called["data"], {"activeProfileId": "p1"})
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

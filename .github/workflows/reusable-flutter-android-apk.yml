@@ -1,0 +1,277 @@
+name: Reusable Flutter Android APK build
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git branch, tag, or SHA to build
+        required: false
+        type: string
+        default: ""
+      runner:
+        description: Runner label (Blacksmith Ubuntu by default)
+        required: false
+        type: string
+        default: "blacksmith-4vcpu-ubuntu-2404"
+      app_dir:
+        description: Flutter application directory relative to repository root
+        required: false
+        type: string
+        default: "app"
+      flutter_version_file:
+        description: Optional Flutter version file path relative to repository root
+        required: false
+        type: string
+        default: ""
+      flutter_version:
+        description: Optional explicit Flutter version when flutter_version_file is empty
+        required: false
+        type: string
+        default: "stable"
+      java_version:
+        description: Java JDK major version for Gradle
+        required: false
+        type: string
+        default: "17"
+      build_mode:
+        description: Build mode (debug or release)
+        required: false
+        type: string
+        default: "debug"
+      provide_engines_command:
+        description: Optional bash command run inside app_dir to provision private shared engines
+        required: false
+        type: string
+        default: ""
+      pre_build_command:
+        description: Optional bash command run inside app_dir after flutter pub get
+        required: false
+        type: string
+        default: ""
+      run_analyze:
+        description: Run flutter analyze before building
+        required: false
+        type: boolean
+        default: true
+      run_tests:
+        description: Run flutter test before building
+        required: false
+        type: boolean
+        default: false
+      extra_build_args:
+        description: Optional extra flags passed to flutter build apk
+        required: false
+        type: string
+        default: ""
+      artifact_name:
+        description: Uploaded artifact name
+        required: true
+        type: string
+      artifact_path:
+        description: Glob or relative path to the produced APK
+        required: false
+        type: string
+        default: "app/build/app/outputs/flutter-apk/*.apk"
+      retention_days:
+        description: Artifact retention in days
+        required: false
+        type: number
+        default: 7
+      timeout_minutes:
+        description: Job timeout in minutes
+        required: false
+        type: number
+        default: 45
+    secrets:
+      ENGINE_DEPLOY_KEY_APP_ENGINE:
+        description: Optional read-only deploy key for shipglows-app-engine
+        required: false
+      ANDROID_KEYSTORE_BASE64:
+        description: Optional base64-encoded release keystore
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        description: Optional keystore password
+        required: false
+      ANDROID_KEY_ALIAS:
+        description: Optional signing key alias
+        required: false
+      ANDROID_KEY_PASSWORD:
+        description: Optional signing key password
+        required: false
+      SENTRY_DSN:
+        description: Optional Sentry DSN injected during build
+        required: false
+    outputs:
+      apk_sha256:
+        description: SHA-256 hex digest of the primary built APK
+        value: ${{ jobs.build-apk.outputs.apk_sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Flutter Android APK
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    outputs:
+      apk_sha256: ${{ steps.checksum.outputs.apk_sha256 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+          cache: gradle
+
+      - name: Set up Flutter from version file
+        if: inputs.flutter_version_file != ''
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version-file: ${{ inputs.flutter_version_file }}
+          cache: true
+
+      - name: Set up Flutter from explicit version
+        if: inputs.flutter_version_file == ''
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: ${{ inputs.flutter_version }}
+          cache: true
+
+      - name: Provide shared engines
+        if: inputs.provide_engines_command != ''
+        shell: bash
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+          PROVIDE_ENGINES_COMMAND: ${{ inputs.provide_engines_command }}
+          ENGINE_DEPLOY_KEY_APP_ENGINE: ${{ secrets.ENGINE_DEPLOY_KEY_APP_ENGINE }}
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          bash -c "$PROVIDE_ENGINES_COMMAND"
+
+      - name: Install Flutter dependencies
+        shell: bash
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          flutter pub get
+
+      - name: Run static analysis
+        if: inputs.run_analyze
+        shell: bash
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          flutter analyze
+
+      - name: Run Flutter tests
+        if: inputs.run_tests
+        shell: bash
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          flutter test
+
+      - name: Run optional pre-build command
+        if: inputs.pre_build_command != ''
+        shell: bash
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+          PRE_BUILD_COMMAND: ${{ inputs.pre_build_command }}
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          bash -c "$PRE_BUILD_COMMAND"
+
+      - name: Decode optional Android signing keystore
+        if: inputs.build_mode == 'release'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            keystore_path="$RUNNER_TEMP/release-signing.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+            chmod 600 "$keystore_path"
+            echo "ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android APK
+        shell: bash
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+          BUILD_MODE: ${{ inputs.build_mode }}
+          EXTRA_BUILD_ARGS: ${{ inputs.extra_build_args }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          set -euo pipefail
+          case "$BUILD_MODE" in
+            debug|release) ;;
+            *) echo "::error::Unsupported build_mode: $BUILD_MODE"; exit 1 ;;
+          esac
+          cd "$APP_DIR"
+          extra_args=()
+          if [ -n "$EXTRA_BUILD_ARGS" ]; then
+            read -r -a extra_args <<< "$EXTRA_BUILD_ARGS"
+          fi
+          flutter build apk "--$BUILD_MODE" "${extra_args[@]}"
+
+      - name: Generate APK SHA-256 checksums
+        id: checksum
+        shell: bash
+        env:
+          ARTIFACT_PATTERN: ${{ inputs.artifact_path }}
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, os
+          from pathlib import Path
+
+          pattern = os.environ["ARTIFACT_PATTERN"]
+          matches = sorted(p for p in (Path(m) for m in glob.glob(pattern)) if p.is_file() and not p.name.endswith(".sha256"))
+          if not matches:
+              raise SystemExit(f"No APK files matched artifact_path={pattern!r}")
+          primary_hash = ""
+          for apk in matches:
+              digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+              apk.with_name(f"{apk.name}.sha256").write_text(f"{digest}  {apk.name}\n", encoding="utf-8")
+              if not primary_hash:
+                  primary_hash = digest
+              print(f"{digest}  {apk}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"apk_sha256={primary_hash}\n")
+          PY
+
+      - name: Clean up temporary Android keystore
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/release-signing.keystore"
+
+      - name: Upload APK and checksum artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: |
+            ${{ inputs.artifact_path }}
+            ${{ inputs.artifact_path }}.sha256
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}

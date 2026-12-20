@@ -106,6 +106,7 @@ class AppEntry:
     kind: str  # "builtin" | "local-http"
     description: str = ""
     connection_file: str | None = None
+    connection_files: tuple[str, ...] = ()
     launch_command: tuple[str, ...] = ()
     declared_tools: tuple[dict[str, Any], ...] = field(default_factory=tuple)
 
@@ -158,6 +159,16 @@ def _parse_app_entry(app_id: str, raw: Mapping[str, Any]) -> AppEntry:
     conn_file = raw.get("connection_file")
     if conn_file is not None and (not isinstance(conn_file, str) or not conn_file.strip()):
         raise RegistryError(f"apps.{app_id}: connection_file must be a non-empty string")
+    raw_conn_files = raw.get("connection_files")
+    conn_files: tuple[str, ...] = ()
+    if raw_conn_files is not None:
+        if (
+            not isinstance(raw_conn_files, list)
+            or not raw_conn_files
+            or not all(isinstance(part, str) and part.strip() for part in raw_conn_files)
+        ):
+            raise RegistryError(f"apps.{app_id}: connection_files must be a non-empty list of strings")
+        conn_files = tuple(part.strip() for part in raw_conn_files)
     raw_launch = raw.get("launch_command")
     launch_cmd: tuple[str, ...] = ()
     if raw_launch is not None:
@@ -178,6 +189,7 @@ def _parse_app_entry(app_id: str, raw: Mapping[str, Any]) -> AppEntry:
         kind=kind,
         description=description,
         connection_file=conn_file,
+        connection_files=conn_files,
         launch_command=launch_cmd,
         declared_tools=tuple(raw_tools),
     )
@@ -235,6 +247,8 @@ def save_registry(entries: Mapping[str, AppEntry], path: Path | None = None) -> 
             item["description"] = entry.description
         if entry.connection_file:
             item["connection_file"] = entry.connection_file
+        if entry.connection_files:
+            item["connection_files"] = list(entry.connection_files)
         if entry.launch_command:
             item["launch_command"] = list(entry.launch_command)
         if entry.declared_tools:
@@ -316,17 +330,24 @@ class LocalHttpAppClient:
     def list_tools(self) -> list[dict[str, Any]]:
         status, data = self._request("GET", "/tools")
         if status in (404, 405):
+            status, data = self._request("POST", "/v1/request", {"action": "list_tools"})
+        if status in (404, 405):
             status, data = self._request("POST", "/rpc", {"action": "list_tools"})
         if status < 200 or status >= 300:
             raise RuntimeError(f"App returned HTTP {status} listing tools")
         if isinstance(data, Mapping) and isinstance(data.get("tools"), list):
             return [t for t in data["tools"] if isinstance(t, dict) and isinstance(t.get("name"), str)]
+        if isinstance(data, Mapping) and isinstance(data.get("result"), Mapping) and isinstance(data["result"].get("tools"), list):
+            return [t for t in data["result"]["tools"] if isinstance(t, dict) and isinstance(t.get("name"), str)]
         if isinstance(data, list):
             return [t for t in data if isinstance(t, dict) and isinstance(t.get("name"), str)]
         return []
 
     def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> tuple[int, Any]:
-        return self._request("POST", "/call", {"tool": tool_name, "arguments": arguments})
+        status, data = self._request("POST", "/call", {"tool": tool_name, "arguments": arguments})
+        if status in (404, 405):
+            status, data = self._request("POST", "/v1/request", {"action": tool_name, "params": arguments})
+        return status, data
 
 
 def _tool_flags(tool_meta: Mapping[str, Any]) -> tuple[bool, bool, bool]:
@@ -337,20 +358,36 @@ def _tool_flags(tool_meta: Mapping[str, Any]) -> tuple[bool, bool, bool]:
     return read_only, destructive, approval_required
 
 
+def _candidate_connection_paths(entry: AppEntry) -> tuple[Path, ...]:
+    raw_paths: list[str] = []
+    if entry.connection_files:
+        raw_paths.extend(entry.connection_files)
+    elif entry.connection_file:
+        raw_paths.append(entry.connection_file)
+    return tuple(Path(os.path.expandvars(raw)) for raw in raw_paths)
+
+
 def _app_runtime_status(entry: AppEntry) -> tuple[str, dict[str, Any] | None]:
     if entry.kind == "builtin":
         return ("builtin" if entry.enabled else "disabled"), None
     if not entry.enabled:
         return "disabled", None
-    if not entry.connection_file:
+    candidates = _candidate_connection_paths(entry)
+    if not candidates:
         return "offline", None
-    try:
-        conn = read_connection_file(Path(entry.connection_file))
-    except ConnectionFileError:
+    live: list[tuple[float, dict[str, Any]]] = []
+    for candidate in candidates:
+        try:
+            conn = read_connection_file(candidate)
+            mtime = candidate.stat().st_mtime
+        except (ConnectionFileError, OSError):
+            continue
+        if _is_tcp_port_open(conn["port"]):
+            live.append((mtime, conn))
+    if not live:
         return "offline", None
-    if not _is_tcp_port_open(conn["port"]):
-        return "offline", None
-    return "online", conn
+    live.sort(key=lambda item: item[0], reverse=True)
+    return "online", live[0][1]
 
 
 def _app_tools(
@@ -395,7 +432,8 @@ def _app_tools(
 def _lazy_start_app(entry: AppEntry, timeout: float = DEFAULT_LAZY_START_TIMEOUT) -> dict[str, Any]:
     if not entry.launch_command:
         raise RuntimeError(f"App {entry.app_id!r} has no launch_command configured.")
-    if not entry.connection_file:
+    candidates = _candidate_connection_paths(entry)
+    if not candidates:
         raise RuntimeError(f"App {entry.app_id!r} has no connection_file configured.")
     kwargs: dict[str, Any] = {
         "shell": False,
@@ -410,14 +448,14 @@ def _lazy_start_app(entry: AppEntry, timeout: float = DEFAULT_LAZY_START_TIMEOUT
     subprocess.Popen(list(entry.launch_command), **kwargs)
 
     deadline = time.monotonic() + min(max(timeout, 1.0), 30.0)
-    conn_path = Path(entry.connection_file)
     while time.monotonic() < deadline:
-        try:
-            conn = read_connection_file(conn_path)
-            if _is_tcp_port_open(conn["port"], timeout=0.25):
-                return conn
-        except ConnectionFileError:
-            pass
+        for conn_path in candidates:
+            try:
+                conn = read_connection_file(conn_path)
+                if _is_tcp_port_open(conn["port"], timeout=0.25):
+                    return conn
+            except ConnectionFileError:
+                pass
         time.sleep(0.05)
     raise TimeoutError(f"App {entry.app_id!r} did not expose a live connection file within {timeout:g}s.")
 
@@ -640,7 +678,17 @@ def _op_call_tool(
             data=body.get("data"),
             extra_secrets=extra_secrets,
         )
-    result_data = body.get("data") if isinstance(body, Mapping) and "ok" in body and "data" in body else body
+    if isinstance(body, Mapping) and body.get("ok") is True:
+        if "data" in body:
+            result_data = body.get("data")
+        elif "result" in body:
+            result_data = body.get("result")
+        else:
+            result_data = body
+    elif isinstance(body, Mapping) and "ok" in body and "data" in body:
+        result_data = body.get("data")
+    else:
+        result_data = body
     return build_success_envelope(
         f"glows_mcp.{app_id}.{tool_name}",
         result_data,
@@ -794,7 +842,7 @@ def build_parser() -> argparse.ArgumentParser:
     reg_p = apps_sub.add_parser("register", help="Register an external local-http desktop app (disabled by default)")
     reg_p.add_argument("app_id")
     reg_p.add_argument("--display-name", required=True)
-    reg_p.add_argument("--connection-file", default=None)
+    reg_p.add_argument("--connection-file", action="append", default=None)
     reg_p.add_argument("--description", default="")
     reg_p.add_argument("--launch-arg", action="append", default=None)
     reg_p.add_argument("--enabled", action="store_true")
@@ -845,6 +893,7 @@ def main(argv: list[str] | None = None) -> int:
             kind=old.kind,
             description=old.description,
             connection_file=old.connection_file,
+            connection_files=old.connection_files,
             launch_command=old.launch_command,
             declared_tools=old.declared_tools,
         )
@@ -857,13 +906,17 @@ def main(argv: list[str] | None = None) -> int:
             app_id = _validate_app_id(args.app_id)
             if app_id == BUILTIN_APP_ID:
                 raise RegistryError("Cannot overwrite built-in 'shipglows' app.")
+            conn_args = [p.strip() for p in (args.connection_file or []) if p and p.strip()]
+            single_conn = conn_args[0] if len(conn_args) == 1 else None
+            multi_conn = tuple(conn_args) if len(conn_args) > 1 else ()
             entry = AppEntry(
                 app_id=app_id,
                 display_name=args.display_name,
                 enabled=bool(args.enabled),
                 kind="local-http",
                 description=args.description,
-                connection_file=args.connection_file,
+                connection_file=single_conn,
+                connection_files=multi_conn,
                 launch_command=tuple(args.launch_arg or ()),
             )
             entries[app_id] = entry
