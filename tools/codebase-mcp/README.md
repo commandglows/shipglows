@@ -27,7 +27,7 @@ Then restart Claude Code. The server starts automatically.
 
 ## How it works
 
-The server exposes **21 MCP tools** in 3 groups. Claude calls them based on rules injected into each project's `CLAUDE.md`. The core loop:
+The server exposes **22 MCP tools** in 3 groups. Claude calls them based on rules injected into each project's `CLAUDE.md`. The core loop:
 
 ```
 Every turn:
@@ -219,7 +219,13 @@ List Astro content collections with file counts. Essential for large content sit
 #### `search_content(query)`
 Search for text across `.md`, `.mdx`, `.astro` content files. Returns file path + line number + matching line preview.
 
-### Group 3 (cont.): Zone Memory & Impact Gate (2)
+### Group 3 (cont.): Zone Memory & Impact Gate (3)
+
+#### `memory_search`
+
+Use a short topic when the file or wording is unknown. For example, send `{"query":"ralentir les mouvements","paths":["ui/player.ts"]}`. Omit `paths` to search all active rules in the configured project. The equivalent CLI command from the project root is `s recall --query "ralentir les mouvements" --path ui/player.ts`.
+
+Read `mode` to distinguish local embeddings (`hybrid`) from word and vocabulary matching (`lexical`). Inspect the original `source_path` before acting. Results include at most eight rules and two decision excerpts per rule. If `truncated` is true or `skipped` is nonzero, check the exact paths and diagnostics. A `has_source` flag only indicates a stored reference. Chat messages and private profiles are outside this tool's scope.
 
 #### `zone_memory_lookup`
 Read relevant project memory entries (`shipglows_data/memory/*.md`) and context/impact hints for candidate files or zones before editing.
