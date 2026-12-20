@@ -576,7 +576,19 @@ def verify_codex_dynamic_schema(thread_start, call_params, call_response):
         params = call_params["properties"]
         require({"arguments", "callId", "threadId", "tool", "turnId"} <=
                 set(call_params["required"]), "Codex dynamic call schema changed")
-        response_props = call_response["properties"]
+        response_props = call_response.get("properties")
+        if not (isinstance(response_props, dict) and "contentItems" in response_props):
+            resp_defs = call_response.get("definitions", {})
+            response_props = None
+            for variant in list(call_response.get("anyOf", [])) + list(call_response.get("oneOf", [])):
+                target = variant
+                if isinstance(variant, dict) and isinstance(variant.get("$ref"), str):
+                    target = resp_defs.get(variant["$ref"].rsplit("/", 1)[-1], {})
+                candidate = target.get("properties") if isinstance(target, dict) else None
+                if isinstance(candidate, dict) and "contentItems" in candidate:
+                    response_props = candidate
+                    break
+        require(isinstance(response_props, dict), "Codex dynamic tool response schema changed")
         item_ref = response_props["contentItems"]["items"]["$ref"].rsplit("/", 1)[-1]
         item_schema = call_response["definitions"][item_ref]["oneOf"]
         text_item = next(x for x in item_schema if "inputText" in
@@ -783,7 +795,7 @@ def _start_codex_probe_thread(send, response, home_path, feature_data, updated, 
     require(type(updated) is dict and update_names <= names and not invalid_values
             and not missing_ack,
             "Codex feature disablement receipt is incomplete or invalid; missing_ack=" +
-            ",".join(missing_ack[:40]) + "; invalid=" + ",".join(invalid_values[:40]))
+            ",".join(missing_ack) + "; invalid=" + ",".join(invalid_values))
     require(type(disabled) is dict and disabled.get("nextCursor") is None,
             "Codex feature inventory is paginated or malformed")
     disabled_names = _codex_feature_names(disabled.get("data"), names, all_disabled=True)

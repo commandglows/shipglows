@@ -30,7 +30,7 @@ next_step: none
 
 # Verification Baseline
 
-Run the standard pass; the activation contract supplies shared gates.
+Run standard pass; activation contract supplies shared gates.
 
 ## Order
 
@@ -38,30 +38,18 @@ Run the standard pass; the activation contract supplies shared gates.
 2. Verify outcome, observable success, and forbidden states.
 3. Compare tasks, acceptance, invariants, dependencies, and consequences with reality.
 4. Run proportional checks and applicable risk, quality, docs, and routing gates.
-5. Return the strongest supported verdict; missing proof stays `partial` or worse.
+5. Return strongest supported verdict; missing proof stays `partial` or worse.
 
-For material work, refresh the bounded capsule and check reasons, invalidated dependents, gaps, and truncation against evidence. Small exact verification stays targeted. Wrong accepted outcome is `not verified`.
+For material work, refresh the bounded capsule and check reasons, invalidated dependents, gaps, and truncation against evidence. Small exact checks stay targeted. Wrong accepted outcome is `not verified`.
 
-## Success And Error
+## Success, Proof Fit, And External Proof
 
-Report observable success/error evidence. Unproven moderate risk is `partial`; unproven high-risk security, data, money, destructive, or critical gaps stay `not verified` or `blocked`.
-
-## Proof Path Fit
-
-Proof must match the surface; unrelated checks cannot upgrade verdicts. Atomic work uses focused evidence.
-
-## Development And External Proof
-
-Classify the validation surface. Missing required hosted, browser, or manual proof blocks ship readiness and routes to its owner. Use canonical `fresh-docs` verdicts.
+Report observable success/error evidence. Unproven moderate risk is `partial`; unproven high-risk security, data, money, destructive, or critical gaps stay `not verified` or `blocked`. Proof must match the surface; unrelated checks never upgrade verdicts. Classify validation surface; missing required hosted, browser, or manual proof blocks ship readiness and routes to its owner. Use canonical `fresh-docs` verdicts.
 
 ## Requirement Stickiness
 
-Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited assertions that pinned a requirement (requiring an explicit rationale before changing any wrong test), newly introduced `.only` focus filters, or unjustified `.skip` unit tests (`disabled_or_focused_tests`). Verify that cross-layer E2E proofs confirm real persistence without working around failed steps and that data-reading features report an explicit performance pass (`EXPLAIN ANALYZE` above ~10k rows, bounded pagination, no `SELECT *`). For each critical or counter-intuitive requirement, a distinct agent writes, after implementation and unseen by the implementer, a property-level check across inputs, not one example. Measure claimed memory, time, or size externally. Apply `executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). On code changes run `tools.zone_memory check` (`skills/references/zone-memory-and-impact-gate.md`): `blocked` prevents `verified`; cover dependents, routes, and docs. Failing or dropped requirements stay `partial` or `not verified`.
+Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited requirement assertions (rationale required before changing wrong tests), new `.only` filters, or unjustified `.skip` tests (`disabled_or_focused_tests`). Verify cross-layer E2E confirms real persistence without working around failed steps, and data reads report a performance pass (`EXPLAIN ANALYZE` >~10k rows, bounded pagination, no `SELECT *`). For critical/counter-intuitive requirements, a distinct agent writes, after implementation and unseen by the implementer, a property-level check across inputs. Measure claimed memory/time/size externally. Apply `executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). On code changes run `tools.zone_memory check` (`zone-memory-and-impact-gate.md`): `blocked` prevents `verified`; cover dependents, routes, docs. Failing/dropped requirements stay `partial` or `not verified`.
 
-## Decision And Structure
+## Decision And Result
 
-Challenge shortcuts; require intended outcome, owner boundaries, durable structure, and proportional behavior-focused quality.
-
-## Baseline Result
-
-Summarize outcome, success/error, proof fit, correctness, validation surface, risks, docs, and owner routes. Standard success is `verified`, never `excellent`.
+Challenge shortcuts; require intended outcome, owner boundaries, durable structure, and behavior-focused quality. Summarize outcome, success/error, proof fit, correctness, validation surface, risks, docs, and owner routes. Standard success is `verified`, never `excellent`.

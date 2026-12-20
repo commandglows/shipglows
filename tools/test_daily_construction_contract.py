@@ -30,15 +30,15 @@ class DailyConstructionContractTests(unittest.TestCase):
 
     def test_daily_validation_is_zero_or_one_focused_check(self) -> None:
         self.assertIn("zero or one sufficient focused check", self.ship)
-        self.assertIn("use no automated check for a low-risk localized change", self.ship_execution)
-        self.assertIn("otherwise run one focused owner test", self.ship_execution)
+        self.assertIn("use no extra automated check for a low-risk doc-only change outside `site/`", self.ship_execution)
+        self.assertIn("otherwise run focused owner checks", self.ship_execution)
         self.assertIn("zero or one focused scenario/contract check", self.core_build)
 
     def test_broad_validation_requires_a_material_trigger(self) -> None:
         for text in (self.core, self.lifecycle, self.ship_execution, self.core_build):
             self.assertIn("release", text.lower())
             self.assertIn("audit", text.lower())
-        self.assertIn("do not automatically combine lint, typecheck, build, tests", self.ship_execution)
+        self.assertIn("without turning quick daily shipping into a full-repo release rehearsal", self.ship_execution)
 
     def test_safety_and_truth_boundaries_remain(self) -> None:
         approval = (ROOT / "skills/references/mutation-plan-approval.md").read_text(encoding="utf-8")

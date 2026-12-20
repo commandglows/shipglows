@@ -14,6 +14,9 @@ from tools import conditional_skill_routing_runner as r
 OPENCODE_INSTALLED = os.name == "nt" and (
     Path(os.environ.get("APPDATA", "")) / "npm" / "node_modules" / "opencode-ai" / "bin" / "opencode.exe"
 ).is_file()
+CODEX_INSTALLED = os.name == "nt" and (
+    Path(os.environ.get("APPDATA", "")) / "npm" / "codex.cmd"
+).is_file()
 
 
 def bundle():
@@ -1239,16 +1242,69 @@ class BoundaryTests(unittest.TestCase):
         with self.assertRaisesRegex(r.RunnerError, "operator home"):
             r.validate_mock_delivery(decoded, "c:/private/operator")
 
+    def test_verify_codex_dynamic_schema_accepts_direct_and_anyof_response_variants(self):
+        thread_start = {
+            "properties": {"dynamicTools": {"items": {"$ref": "#/definitions/DynamicToolSpec"}}},
+            "definitions": {
+                "DynamicToolSpec": {"oneOf": [{
+                    "properties": {
+                        "type": {"enum": ["namespace"]},
+                        "tools": {"items": {"$ref": "#/definitions/DynamicToolNamespaceTool"}},
+                    },
+                    "required": ["type", "name", "description", "tools"],
+                }]},
+                "DynamicToolNamespaceTool": {"oneOf": [{
+                    "properties": {"type": {"enum": ["function"]}},
+                    "required": ["type", "name", "description", "inputSchema"],
+                }]},
+            },
+        }
+        call_params = {
+            "properties": {},
+            "required": ["arguments", "callId", "threadId", "tool", "turnId"],
+        }
+        item_defs = {
+            "DynamicToolCallOutputContentItem": {"oneOf": [{
+                "properties": {"type": {"enum": ["inputText"]}, "text": {"type": "string"}},
+                "required": ["type", "text"],
+            }]}
+        }
+        legacy_response = {
+            "properties": {
+                "contentItems": {"items": {"$ref": "#/definitions/DynamicToolCallOutputContentItem"}},
+                "success": {"type": "boolean"},
+            },
+            "definitions": item_defs,
+        }
+        anyof_response = {
+            "anyOf": [{"$ref": "#/definitions/DynamicToolCallContentItems"}],
+            "definitions": {
+                **item_defs,
+                "DynamicToolCallContentItems": {
+                    "properties": {
+                        "contentItems": {"items": {"$ref": "#/definitions/DynamicToolCallOutputContentItem"}},
+                        "success": {"type": "boolean"},
+                    },
+                    "required": ["contentItems", "success"],
+                },
+            },
+        }
+        for schema in (legacy_response, anyof_response):
+            result = r.verify_codex_dynamic_schema(thread_start, call_params, schema)
+            self.assertEqual(result["status"], "compatible")
+            self.assertEqual(result["tools"], list(r.TOOLS))
+
+    @unittest.skipUnless(CODEX_INSTALLED, "installed Windows Codex wrapper (%APPDATA%\\npm\\codex.cmd) is required")
     def test_installed_codex_dynamic_tool_protocol_schema(self):
         protocol = r.inspect_codex()
-        if protocol["version"] != "codex-cli 0.160.1":
-            self.skipTest(f"installed {protocol['version']} differs from the pinned codex-cli 0.160.1 protocol")
+        self.assertTrue(protocol["version"].startswith("codex-cli "), protocol["version"])
         self.assertTrue(protocol["dynamic_tools_declared"])
         self.assertEqual(protocol["dynamic_tool_protocol"]["status"], "compatible")
         self.assertEqual(protocol["dynamic_tool_protocol"]["tools"], list(r.TOOLS))
         self.assertFalse(protocol["app_server_started"])
         self.assertFalse(protocol["model_calls"])
 
+    @unittest.skipUnless(CODEX_INSTALLED, "installed Windows Codex wrapper (%APPDATA%\\npm\\codex.cmd) is required")
     def test_live_codex_probe_fails_closed_when_builtins_cannot_be_disabled(self):
         with self.assertRaisesRegex(r.RunnerError, "receipt is incomplete") as caught:
             r.probe_codex_app_server()
