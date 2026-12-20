@@ -15,8 +15,12 @@ from datetime import datetime, timezone
 import sys as _sys
 
 _PARENT_TOOLS = str(Path(__file__).resolve().parent.parent)
-if _PARENT_TOOLS not in _sys.path:
-    _sys.path.append(_PARENT_TOOLS)
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+for _extra_path in (_PARENT_TOOLS, _REPO_ROOT):
+    if _extra_path not in _sys.path:
+        _sys.path.append(_extra_path)
+
+from cli.contract.path_confinement import check_portable_path_segments  # noqa: E402
 
 try:
     from zone_memory import load_zone_memory, match_zone_memory, run_precommit_check
@@ -126,6 +130,10 @@ def _resolve_contained_path(root: Path, file_path: str) -> Path:
     ):
         raise ValueError(f"Absolute or drive-qualified path is not allowed: {file_path}")
 
+    segment_err = check_portable_path_segments(file_path)
+    if segment_err is not None:
+        raise ValueError(segment_err)
+
     normalized = raw.replace("\\", "/")
     rel_candidate = PurePosixPath(normalized)
     root_resolved = root.resolve()
@@ -161,6 +169,8 @@ def walk_files(root: Path, exts: set = None) -> list:
             if d not in skip_dirs and not (Path(dirpath) / d).is_symlink()
         ]
         for f in filenames:
+            if check_portable_path_segments(f) is not None:
+                continue
             p = Path(dirpath) / f
             if exts is not None and p.suffix not in exts:
                 continue

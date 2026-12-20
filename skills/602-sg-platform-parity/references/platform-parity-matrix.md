@@ -29,8 +29,17 @@ Use this reference when `602-sg-platform-parity` needs durable evidence or hando
 
 ## Matrix Columns
 
-| Capability | User expectation | Platform | Verdict | Evidence | Gap | Owner route | QA route | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Capability | User expectation | Platform | Agent reach | Verdict | Evidence | Gap | Owner route | QA route | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+Agent reach values (see `skills/references/app-agent-control-contract.md`):
+
+- `cli-mcp`: available headlessly via CLI and MCP gateway (`glows-mcp`)
+- `cli-only`: available headlessly via CLI, not yet exposed via MCP
+- `mcp-only`: available via MCP bridge, no standalone CLI command
+- `ui-only`: desktop/web UI interaction only (no headless/agent surface)
+- `engine-missing`: shared engine capability absent on this platform
+- `n/a`: not applicable to an agent-controllable surface
 
 Verdicts:
 

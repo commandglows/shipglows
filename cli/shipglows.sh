@@ -163,7 +163,7 @@ fi
 
 # Unified agent CLI contract surfaces (schema, workflow, runner, thin MCP stdio).
 # These run directly without DevServer menu or Flox/PM2/Caddy bootstrap.
-for _sg_contract_cmd in schema workflow run mcp; do
+for _sg_contract_cmd in schema workflow run mcp glows-mcp; do
     if [ "${1:-}" = "$_sg_contract_cmd" ]; then
         shift
         if ! shipglows_python3_ready; then
@@ -174,7 +174,8 @@ for _sg_contract_cmd in schema workflow run mcp; do
             schema)   exec python3 "$SCRIPT_DIR/contract/shipglows_schema.py" "$@" ;;
             workflow) exec python3 "$SCRIPT_DIR/contract/shipglows_workflow.py" "$@" ;;
             run)      exec python3 "$SCRIPT_DIR/contract/shipglows_run.py" "$@" ;;
-            mcp)      exec python3 "$SCRIPT_DIR/contract/mcp_server.py" "$@" ;;
+            mcp)       exec python3 "$SCRIPT_DIR/contract/mcp_server.py" "$@" ;;
+            glows-mcp) exec python3 "$SCRIPT_DIR/contract/mcp_gateway.py" "$@" ;;
         esac
     fi
 done

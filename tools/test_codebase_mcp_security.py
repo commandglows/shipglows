@@ -146,6 +146,29 @@ class CodebaseMcpSecurityTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "Path escapes project root"):
             srv._resolve_contained_path(self.root, "../outside.txt")
+        with self.assertRaisesRegex(ValueError, "Empty path or NUL byte"):
+            srv._resolve_contained_path(self.root, "src/app.py\x00.txt")
+        with self.assertRaisesRegex(ValueError, "Absolute or drive-qualified"):
+            srv._resolve_contained_path(self.root, "C:relative.txt")
+
+    def test_resolve_contained_path_rejects_windows_device_names_ads_and_trailing_dots(self):
+        windows_hazards = [
+            "CON",
+            "NUL",
+            "prn",
+            "aux.md",
+            "src/COM1.txt",
+            "src/LPT9.log",
+            "README.md:ads",
+            "src/app.py::$DATA",
+            ".env.",
+            "src/app.py ",
+            "src/bad\tname.py",
+        ]
+        for candidate in windows_hazards:
+            with self.subTest(path=candidate):
+                with self.assertRaises(ValueError):
+                    srv._resolve_contained_path(self.root, candidate)
 
     def test_resolve_contained_path_rejects_sensitive_files(self):
         sensitive_paths = [

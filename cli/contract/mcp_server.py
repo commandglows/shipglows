@@ -129,11 +129,21 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="shipglows mcp", description=__doc__)
     parser.add_argument("--platform", choices=("all", "current"), default="all")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    parser.add_argument("--gateway", action="store_true", help="Serve the compact 4-meta-tool glows-mcp gateway.")
+    parser.add_argument("--apps-config", type=Path, default=None, help="Optional apps.json override for --gateway.")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.gateway:
+        from cli.contract.mcp_gateway import serve_gateway_stdio
+
+        return serve_gateway_stdio(
+            apps_config=args.apps_config,
+            platform_filter=args.platform,
+            timeout=args.timeout,
+        )
     return serve_stdio(platform_filter=args.platform, timeout=args.timeout)
 
 

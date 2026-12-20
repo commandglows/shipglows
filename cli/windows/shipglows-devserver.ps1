@@ -201,10 +201,10 @@ function Invoke-SgContractScript([string]$Label, [string]$ScriptName, [string[]]
         exit 2
     }
     $forwarded = New-Object 'System.Collections.Generic.List[string]'
-    if ($PSBoundParameters.ContainsKey('Envelope') -and $Envelope.IsPresent -and $Label -notin @('schema','run','workflow','mcp')) {
+    if ($PSBoundParameters.ContainsKey('Envelope') -and $Envelope.IsPresent -and $Label -notin @('schema','run','workflow','mcp','glows-mcp')) {
         [void]$forwarded.Add('--envelope')
     }
-    if ($PSBoundParameters.ContainsKey('ExitCodes') -and $Label -ne 'mcp') {
+    if ($PSBoundParameters.ContainsKey('ExitCodes') -and $Label -notin @('mcp','glows-mcp')) {
         [void]$forwarded.Add('--exit-codes')
         [void]$forwarded.Add($ExitCodes)
     }
@@ -218,6 +218,7 @@ if ($contractAction -eq 'schema') { Invoke-SgContractScript 'schema' 'shipglows_
 if ($contractAction -eq 'workflow') { Invoke-SgContractScript 'workflow' 'shipglows_workflow.py' @($ShortcutPath) }
 if ($contractAction -eq 'run') { Invoke-SgContractScript 'run' 'shipglows_run.py' @($ShortcutPath) }
 if ($contractAction -eq 'mcp') { Invoke-SgContractScript 'mcp' 'mcp_server.py' @($ShortcutPath) }
+if ($contractAction -eq 'glows-mcp') { Invoke-SgContractScript 'glows-mcp' 'mcp_gateway.py' @($ShortcutPath) }
 
 function Test-SgImmediateAction([string]$RequestedAction, [string[]]$RemainingPath) {
     return @($RemainingPath).Count -eq 0 -and $RequestedAction.Trim().ToLowerInvariant() -in @('h','help','x','exit')

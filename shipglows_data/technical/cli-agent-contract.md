@@ -97,6 +97,8 @@ Every `--envelope` (or PowerShell `-Envelope`) call emits a single JSON object o
 - Formats: `native`, `openai-tools`, `anthropic-tools` (flattening top-level combinators like `anyOf` into `description` for strict provider compatibility), and `mcp-tools`.
 - `cli/contract/runner.py` (`shipglows run`) validates inputs strictly before spawning isolated subprocesses (`shell=False`) and enforces timeout/redaction/envelope invariants.
 - `cli/contract/mcp_server.py` (`shipglows mcp`) is a thin stdlib JSON-RPC 2.0 stdio adapter delegating every `tools/call` to subprocesses via `runner.invoke_operation` and deriving `tools/list` directly from `format_schema("mcp-tools")`.
+- `cli/contract/mcp_gateway.py` (`shipglows mcp --gateway` / `shipglows glows-mcp`) federates built-in ShipGlows operations and local desktop apps behind 4 compact meta-tools (`list_apps`, `find_tools`, `describe_tool`, `call_tool`), backed by the zero-secret master switch registry (`apps.json`), CommunityGlows-compatible loopback Bearer `connection.json` bridge, `APPROVAL_REQUIRED` gating on destructive/approval-required calls, and controlled `shell=False` lazy-start. See `skills/references/app-agent-control-contract.md`.
+- `cli/contract/path_confinement.py` provides shared portable path confinement (`Roots`, `resolve_confined_path`, `check_portable_path_segments`) rejecting traversal, NUL/control bytes, Windows reserved device names (`CON`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), NTFS Alternate Data Streams (`:`), and trailing dots/spaces.
 - `shipglows.cli-capabilities.v1` (`s capabilities`) stays closed and unchanged (31 availability records); `s capabilities -Envelope` wraps that exact snapshot in the 7-key envelope.
 
 ### 4. Persisted Resumable Workflow Engine & Offline Agent Evals
@@ -121,6 +123,7 @@ Every `--envelope` (or PowerShell `-Envelope`) call emits a single JSON object o
 - `shipglows schema [--format native|openai-tools|anthropic-tools|mcp-tools]`: inspect self-describing operation schemas.
 - `shipglows run <operation> [--input-json <json|->]`: strict schema-validated isolated subprocess execution.
 - `shipglows mcp`: JSON-RPC 2.0 stdio bridge exposing registered core operations to MCP clients.
+- `shipglows mcp --gateway` / `shipglows glows-mcp [serve|apps <list|enable|disable|register>]`: compact 4-meta-tool MCP gateway and local `apps.json` master switch registry.
 - `shipglows workflow <catalog|start|status|resume|stop|list>`: resumable checkpointed workflows with per-`run_id` OS locks and stop-latch guards.
 - `s ... -Envelope [-ExitCodes sysexits]` / `--envelope [--exit-codes sysexits]`: opt-in 7-key machine contract on Windows and Unix CLIs.
 

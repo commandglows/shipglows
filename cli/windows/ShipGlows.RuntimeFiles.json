@@ -97,6 +97,8 @@
     "contract/runner.py",
     "contract/shipglows_run.py",
     "contract/mcp_server.py",
+    "contract/mcp_gateway.py",
+    "contract/path_confinement.py",
     "contract/workflow.py",
     "contract/shipglows_workflow.py"
   ]
