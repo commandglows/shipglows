@@ -1,13 +1,13 @@
-# Shared architecture pilot
+# Shared architecture radar
 
-Status: pilot implemented locally, rollout on hold
+Status: local portfolio rollout approved after pilot review
 Owner: ShipGlows Core, registry generation and CLI. Product integration consumes optional fields separately.
-Scope: BeatGlows, ContentGlows, CommandGlows. No migration of client code, automatic extraction, pin changes, remote writes or rollout.
+Scope: local application repositories and framework sources. No automatic extraction, pin changes or publication.
 
 ## Acceptance
 - Track Dart development consumers, keep archived engines out of recommendations and prefer direct functional matches in both languages.
 - Compose package cards from manifest facts, references to decisions, usage examples and project links. Never copy conversation text.
-- Surface local reuse candidates with evidence, estimated effort and risk. Treat them as review suggestions only.
+- Surface local reuse candidates with evidence and project coverage. Treat them as review suggestions only.
 - Exercise discovery, impact, audit and drift on local snapshots. Verify old reader compatibility and report pilot results before expansion.
 - Distribution stays unchanged. Existing CLI and agent bindings share the same generator, with no new install step.
 
@@ -21,8 +21,16 @@ The audio bridge ranks first for “lecture audio” and “audio playback”. T
 
 The three pilot choices, rationale, rejected coupling, reopening conditions and source fingerprints live in tools/architecture_decisions.json. The index, package search, impact and product UI consume generated views. Change an evidence fingerprint only after re-reading both sources. A changed source, missing file or ambiguous dependency reopens review at sync. Treat the records as pilot recommendations.
 
-The radar now compares sequences of call names and shared public class names with common imports. It no longer predicts effort or risk from vocabulary. The settings pair and theme pair matched before applying the recorded decisions. The audio adapters were assessed manually. Generic Flutter painting operations previously paired a board with a chart and now have a regression test. The pilot has no remaining new leads. This is static matching, not proof of functional equivalence. Generated files, untracked sources, ambiguous home paths and files over 512000 bytes are excluded. Keep rollout on hold.
+The radar now compares sequences of call names and shared public class names with common imports. It no longer predicts effort or risk from vocabulary. The settings pair and theme pair matched before applying the recorded decisions. The audio adapters were assessed manually. Generic Flutter painting operations previously paired a board with a chart and now have a regression test. The pilot has no remaining new leads. This is static matching, not proof of functional equivalence. Generated files, untracked sources, ambiguous home paths and files over 512000 bytes are excluded. The initial hold ended after operator approval.
 
 ### Verification
 
 Core registry, contract and pilot tests, real CLI search and impact, local sync check, runner search, routing, access checks and Flutter widget tests at 390 and 1440 pixels. No remote publication or live authenticated UI verification.
+
+## Portfolio rollout · 2026-12-21
+
+All eligible local Git projects enter discovery at sync, including projects without shared dependencies. The private data store and personal dotfiles stay outside source analysis. Engines retain their dedicated package inventory. Tracked application, site, extension, package, runner, backend and framework source paths feed comparisons. Tests and owner docs provide reference examples separately. Coverage counts reflect supported tracked files only.
+
+The registry links eight architectural recommendations across all twelve direct consumers. It lists reviewed choices with sources and review conditions. Within candidate pairs the radar prioritizes identical text after newline normalization. Other matches are structural leads, including framework boilerplate. The app filters by project and shows five matches per page.
+
+Temuglowz was compared separately at 712c557714a246e8a482022ec1424276fefc4093 (129 source files in the one-time comparison). Similar Convex schema calls require manual review. Its checkout is absent locally, so future local syncs exclude it until a checkout is available. The remote scan does not persist source content.

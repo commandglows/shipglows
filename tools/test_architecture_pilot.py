@@ -1,4 +1,4 @@
-"""Regression cases for the local architecture pilot."""
+"""Regression cases for the portfolio architecture radar."""
 from pathlib import Path
 import tempfile
 import unittest
@@ -45,7 +45,7 @@ class PilotTests(unittest.TestCase):
     def test_renamed_candidates_are_evidence_only(self):
         package = {"id": "test", "name": "shipglows_audio", "keywords": []}
         registry = {"projects": [{"slug": slug, "consumed_capabilities": ["test"]}
-                                 for slug in pilot.PILOT[:2]],
+                                 for slug in ("outside-a", "outside-b")],
                     "capabilities": [package], "audit": {}}
         body = "import 'package:shipglows_audio/a.dart'; " + " ".join(
             f"privateIdentifier{n}();" for n in range(30)
@@ -55,6 +55,7 @@ class PilotTests(unittest.TestCase):
         ]):
             pilot.enrich(Path("."), registry)
         self.assertEqual(len(registry["audit"]["reuse_candidates"]), 1)
+        self.assertIn("Texte identique", registry["audit"]["reuse_candidates"][0])
         self.assertEqual(len(package["references"]), 2)
         self.assertNotIn("privateIdentifier", str(registry))
         self.assertIn("playback", package["keywords"])
@@ -99,3 +100,40 @@ class PilotTests(unittest.TestCase):
         self.assertFalse(pilot.suggest(rows, {pair}, classes))
         rows[pair[0]] = (set(), set())
         self.assertFalse(pilot.suggest(rows, set(), classes))
+
+    def test_portfolio_coverage_counts_sources_separately_and_skips_private_repos(self):
+        registry = {
+            "projects": [{"slug": slug, "consumed_capabilities": ["ui"]}
+                         for slug in ("new-project", "dotfiles", "shipglows-private")],
+            "capabilities": [{"id": "ui", "name": "@shipglows/astro-ui"}],
+            "audit": {},
+        }
+        files = [
+            ("site/src/main.astro", "import Icon from '@shipglows/astro-ui/icons/Icon.astro'"),
+            ("runner/test/a.test.ts", "test()"),
+            ("shipglows_data/technical/ui.md", "@shipglows/astro-ui"),
+        ]
+        with patch.object(pilot, "sources", return_value=files) as read:
+            pilot.enrich(Path("."), registry)
+        read.assert_called_once_with(Path("new-project"))
+        self.assertIn("new-project/site/src/main.astro", registry["capabilities"][0]["references"])
+        self.assertEqual(registry["audit"]["architecture_coverage"],
+                         ["new-project · 1 sources · 2 tests et documents"])
+
+    def test_tracked_files_include_real_product_layouts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            keep = ["app/lib/main.dart", "packages/core/src/A.vue", "site/src/pages/[slug].astro",
+                    "runner/src/main.ts", "backend/convex/sync.ts", "lab/api/main.py",
+                    "ext/src/content.js", "popup.js"]
+            drop = ["site/node_modules/lib/index.js", "app/lib/a.g.dart",
+                    "backend/convex/_generated/api.js", "shipglows_data/business/plan.md",
+                    ".env", "app/third_party/a.dart", "src/untracked.js"]
+            for name in keep + drop:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("example")
+            tracked = "\0".join(keep + drop[:-1]).encode()
+            with patch.object(pilot.subprocess, "run") as git:
+                git.return_value.stdout = tracked
+                self.assertEqual(sorted(keep), [key for key, _ in pilot.sources(root)])

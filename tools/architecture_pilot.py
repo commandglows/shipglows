@@ -1,4 +1,4 @@
-"""Read-only pilot. Keep source references, never source text, in the registry."""
+"""Portfolio architecture radar. Keep source references, never source text, in the registry."""
 from collections import defaultdict
 from itertools import combinations
 import hashlib
@@ -6,8 +6,15 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import stat
 
-PILOT = ("beatglows", "commandglows", "contentglows")
+EXCLUDED = {"private", "tools", "archives", "engines", "shipglows-private", "dotfiles"}
+SURFACES = {"app", "src", "web", "site", "packages", "lib", "runner", "backend",
+            "lab", "obsidian", "ext", "extension", "convex", "api", "cli", "tools"}
+SKIP = {"node_modules", "vendor", "third_party", "generated", "_generated", "dist", "build", "fixtures", "coverage", "__snapshots__"}
+DOCS = ("shipglows_data/technical/", "shipglows_data/memory/",
+        "shipglows_data/workflow/specs/", "shipglows_data/workflow/bugs/")
+WEB_IMPORT = re.compile(r"""(?:from\s+|import\s*(?:\(\s*)?|require\(\s*)['"](@shipglows/[\w.-]+)""")
 IMPORT = re.compile(r"""^\s*(?:import|export)\s+['"]package:([a-z0-9_]+)/""", re.M)
 # Ignore literals and comments when matching executable identifiers.
 NON_CODE = re.compile(r"""//[^\n]*|/\*.*?\*/|'{3}.*?'{3}|"{3}.*?"{3}|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*" """.strip(), re.S)
@@ -23,12 +30,13 @@ def signature(text):
     return set(zip(calls, calls[1:], calls[2:]))
 
 
-def suggest(rows, reviewed, contracts=None):
+def suggest(rows, reviewed, contracts=None, fingerprints=None):
     # Index ordered call triples across files, independent of file or class names.
     index = defaultdict(list)
     for path, (windows, _) in rows.items():
         for triple in windows:
             index[triple].append(path)
+    fingerprints = fingerprints or {}
     contracts = contracts or {}
     for path, names in contracts.items():
         for name in names:
@@ -54,10 +62,13 @@ def suggest(rows, reviewed, contracts=None):
             reason = f"{len(classes)} classes publiques de même nom et une dépendance commune"
         else:
             continue
+        identical = a in fingerprints and fingerprints[a] == fingerprints.get(b)
+        if identical:
+            reason = "Texte identique · fins de ligne normalisées"
         label = f"{reason}\n{a}\n{b}"
         if shared:
             label += "\nDéjà partagé · " + ", ".join(shared)
-        hits.append((len(common), label))
+        hits.append(((identical, len(common)), label))
     return [label for _, label in sorted(hits, reverse=True)]
 
 
@@ -77,7 +88,7 @@ def apply_decisions(registry, decisions, fingerprints):
             continue
         cap = matches[0]
         changed = [path for path in pair if fingerprints.get(path) != evidence[path]]
-        status = "À réexaminer" if changed else "Décision du pilote"
+        status = "À réexaminer" if changed else "Décision architecturale"
         if changed:
             alerts.append(f"{status} · {cap['name']}\nSources modifiées ou absentes\n" + "\n".join(changed))
         else:
@@ -90,19 +101,38 @@ def apply_decisions(registry, decisions, fingerprints):
 
 def sources(repo: Path):
     paths = subprocess.run(
-        ["git", "-C", str(repo), "ls-files", "-z", "--", "app/lib/*.dart",
-         "app/test/*.dart", "shipglows_data/technical/*.md", "shipglows_data/memory/*.md",
-         "shipglows_data/workflow/specs/*.md", "shipglows_data/workflow/bugs/*.md"],
+        ["git", "-C", str(repo), "ls-files", "-z"],
         capture_output=True, check=True, timeout=30,
     ).stdout.decode("utf-8").split("\0")
+    parents = {}
     for rel in sorted(paths):
-        if not re.fullmatch(r"[a-zA-Z0-9_./-]+", rel) or rel.endswith((".g.dart", ".freezed.dart")):
+        if not re.fullmatch(r"[a-zA-Z0-9_./@\[\]()-]+", rel) or rel.endswith((".g.dart", ".freezed.dart")):
+            continue
+        parts = rel.split("/")
+        if SKIP.intersection(parts) or rel.endswith((".min.js", ".d.ts", ".generated.ts")):
+            continue
+        if rel.endswith(".md"):
+            if not rel.startswith(DOCS):
+                continue
+        elif (len(parts) > 1 and parts[0] not in SURFACES) or Path(rel).suffix.lower() not in {
+            ".dart", ".ts", ".tsx", ".js", ".jsx", ".vue", ".astro", ".py", ".mjs", ".svelte"
+        }:
             continue
         # A nested home directory is ambiguous for portable registry readers.
         if "/home/" in rel or "/Users/" in rel:
             continue
         path = repo / rel
-        if not path.is_file() or path.resolve() != path or path.stat().st_size > 512_000:
+        if path.parent not in parents:
+            parents[path.parent] = path.parent.resolve() == path.parent
+        if not parents[path.parent]:
+            continue
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 512_000 or (
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
             continue
         yield rel, path.read_text(encoding="utf-8", errors="replace")
 
@@ -129,31 +159,37 @@ def enrich(root, registry):
         "shipglows_test_kit": ["tests", "widgets", "fixtures", "testkit"],
         "shipglows_audio": ["lecture", "playback", "enregistrement", "recording"],
     }
+    eligible = {slug for slug, project in projects.items()
+             if slug.lower() not in EXCLUDED and project.get("type", "app") not in {"tool", "engine", "archive", "private"}}
     for cap in caps:
         if cap["name"] in hints:
             cap["keywords"] = sorted(set(cap["keywords"]) | set(hints[cap["name"]]))
-        if cap.get("engine_dir") and (cap["name"] in hints or set(PILOT).intersection(cap["used_by_projects"])):
+        if cap.get("engine_dir") and (cap["name"] in hints or eligible.intersection(cap["used_by_projects"])):
             doc = root / cap["engine_dir"] / cap["path"] / "README.md"
             if doc.is_file() and doc.resolve() == doc and doc.is_relative_to(root):
                 cap.setdefault("references", []).append(doc.relative_to(root).as_posix())
                 with doc.open(encoding="utf-8-sig", errors="replace") as stream:
                     cap["lifecycle"] = declared_status(stream.read(1024))
-    for slug in PILOT:
-        if slug not in projects:
-            continue
+    coverage = []
+    for slug in sorted(eligible):
         by_name = {c["name"]: c for c in caps if c["id"] in projects[slug]["consumed_capabilities"]}
-        mentions = re.compile(r"\b(?:shipglows_[a-z0-9_]+)\b")
+        mentions = re.compile(r"(?:\bshipglows_[a-z0-9_]+|@shipglows/[\w.-]+)\b")
         seen = set()
-        for rel, text in sources(root / slug):
+        scanned = examples = 0
+        for rel, text in sources(root / projects[slug].get("repo_dir", slug)):
             is_doc = rel.endswith(".md")
-            kind = rel.split("/")[1]
-            names = mentions.findall(text) if is_doc else IMPORT.findall(text)
+            test = bool({"test", "tests", "__tests__", "integration_test"}.intersection(rel.split("/"))
+                        or re.search(r"(?:_test|\.test|\.spec)\.", rel))
+            kind = rel.split("/")[1] if is_doc else ("test" if test else rel.split("/")[0])
+            names = mentions.findall(text) if is_doc else IMPORT.findall(text) + WEB_IMPORT.findall(text)
             for name in sorted(set(names) & by_name.keys()):
                 if (kind, name) not in seen:
                     by_name[name].setdefault("references", []).append(f"{slug}/{rel}")
                     seen.add((kind, name))
-            if not rel.startswith("app/lib/") or rel.endswith("/main.dart"):
+            if is_doc or test:
+                examples += 1
                 continue
+            scanned += 1
             path = f"{slug}/{rel}"
             if path in tracked:
                 fingerprints[path] = hashlib.sha256(text.encode()).hexdigest()
@@ -163,5 +199,8 @@ def enrich(root, registry):
                 contracts[path] = classes
             if len(windows) >= 3 or path in contracts:
                 rows[path] = windows, set(names)
+                fingerprints[path] = hashlib.sha256(text.encode()).hexdigest()
+        coverage.append(f"{slug} · {scanned} sources · {examples} tests et documents")
     reviewed, alerts = apply_decisions(registry, decisions, fingerprints)
-    registry["audit"]["reuse_candidates"] = alerts + suggest(rows, reviewed, contracts)
+    registry["audit"]["reuse_candidates"] = alerts + suggest(rows, reviewed, contracts, fingerprints)
+    registry["audit"]["architecture_coverage"] = coverage

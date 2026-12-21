@@ -80,17 +80,17 @@ Run `shipglows capabilities audit` to inspect:
 - `pin_drift_consumers`: consumer surfaces with stale, missing, or unpushed pins (offline ref check);
 - `projects_missing_stack_json`: scanned project repos lacking `shipglows_data/stack.json`.
 
-## Pilot feedback loop
+## Portfolio feedback loop
 
-For BeatGlows, CommandGlows and ContentGlows, inspect package references returned by search.
+For every project, inspect package references returned by search.
 Read the relevant owner decision and usage before choosing reuse, extension or local code.
 On a fix, inspect affected consumers for the same failure and report evidence separately.
 Record constraints, rejected alternatives and follow-up in the existing owner spec.
 Review audit suggestions against product behavior, existing shared imports and change cost.
-Pilot search and impact return decision notes from tools/architecture_decisions.json.
+Search and impact return decision notes from tools/architecture_decisions.json.
 For À réexaminer, check both sources and the reopening condition before relying on the choice.
 Never refresh evidence fingerprints just to clear a warning.
-Similarity is a lead only. Never extract or propagate changes automatically.
+Check architecture_coverage for actual local sources, tests and docs. Missing checkouts are unverified. Shared engines are inventoried separately. Similarity is a lead only. Never extract or propagate changes automatically.
 At closure check snapshot drift, including reference changes. Keep regeneration approval explicit.
 
 ## Reporting

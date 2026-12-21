@@ -31,5 +31,60 @@
       "beatglows/app/lib/core/audio_engine/windows_playback_adapter.dart": "6dfbf7d4ff77cb42142cdb56a630c07ab503d2445de8fa00df09aa8d2ae320e5",
       "contentglows/app/lib/core/video_timeline/live_preview/windows_audio_scrub_controller.dart": "e64c8430bef9893d67748acf9f9b2ed2c13c15045ae5aef6a4b3cf16e012ade2"
     }
+  },
+  {
+    "package": "shipglows_window",
+    "date": "2026-12-21",
+    "choice": "Réutiliser la session de fenêtre. Conserver la politique de réouverture dans chaque application.",
+    "why": "DreamGlows restaure sa vue Windows. ShipGlows App doit aussi vérifier quelles pages peuvent rouvrir après authentification. Une politique unique risquerait de rouvrir une page trop tôt.",
+    "review": "Revoir si un contrat commun couvre la restauration autorisée et le démarrage sans session.",
+    "evidence": {
+      "dreamglows/app/lib/main_windows.dart": "ee871c49767626442bb7b0053a3f9a4444a1d9e4cdedca5d46bf3c63e8b99fa8",
+      "shipglows_app/app/lib/core/desktop_window_session.dart": "9d7ed5d409cb8451672a5c5889ec0802458655bd99cf7882154caf5ceb450b6d"
+    }
+  },
+  {
+    "package": "shipglows_theme",
+    "date": "2026-12-21",
+    "choice": "Partager les primitives de thème et laisser chaque produit définir ses rôles visuels.",
+    "why": "Claiire utilise ses propres ambiances et transitions. ReplayGlows relie sa palette aux préférences de démarrage. Fusionner les adaptateurs imposerait les mêmes préférences aux deux produits.",
+    "review": "Revoir si les deux applications demandent le même mode de démarrage et le même comportement de transition.",
+    "evidence": {
+      "claiire/app/lib/theme/claiire_theme.dart": "1f8ee7ff3f862b14ba350d0530b6427a07bb17c7d1295656233564ff10ee1fa6",
+      "replayglows/app/lib/app/theme.dart": "b13d27f83896e5cbd60d608477ebaa49a7f3100d7b3beffcc9478daa55fb024c"
+    }
+  },
+  {
+    "package": "@shipglows/astro-ui",
+    "date": "2026-12-21",
+    "choice": "Conserver le composant commun de suppression de compte et ses sections personnalisables.",
+    "why": "CommunityGlows explique le devenir des comptes tiers. ReplayGlows affiche des liens complémentaires. Une page identique masquerait ces différences.",
+    "review": "Revoir si les sections complémentaires adoptent la même structure dans les deux langues.",
+    "evidence": {
+      "communityglows/site/src/components/AccountDeletionPage.astro": "eaf23836208032727ac206eaeb2d6e2d9f517df2a2b3174d86753d00ecee7e36",
+      "replayglows/site/src/components/AccountDeletionPage.astro": "1272509345d1079435fa5dea14a27ee89a8f1be12a571ba2afb423d5b8e97196"
+    }
+  },
+  {
+    "package": "@shipglows/astro-ui",
+    "date": "2026-12-21",
+    "choice": "Paramétrer le parcours de suppression par produit dans le composant partagé.",
+    "why": "GoCharbon oriente vers le profil du quiz. NoCocaïne indique le menu Plus puis Compte selon la langue. Un chemin figé serait erroné.",
+    "review": "Revoir si chaque application expose un lien direct stable vers les réglages du compte.",
+    "evidence": {
+      "gocharbon/site/src/pages/fr/suppression-du-compte.astro": "8d1cb75c3ea84d990661f4f10966901c2ad41ccd44af893972f3603c1236ceb4",
+      "nococaine/site/src/pages/suppression-du-compte.astro": "fcd4703aaaa825b9d6f7fade042610daf36c5a747af586408066826281420297"
+    }
+  },
+  {
+    "package": "@shipglows/astro-i18n",
+    "date": "2026-12-21",
+    "choice": "Réutiliser la génération de chemins localisés. Conserver les traductions dans chaque site.",
+    "why": "Diane Defôres construit les liens de navigation et NoteFinderz expose un utilitaire de traduction. Dupliquer le calcul des chemins introduirait deux conventions de routage.",
+    "review": "Revoir si les règles de préfixe et les langues par défaut divergent du contrat commun.",
+    "evidence": {
+      "dianedefores/site/src/components/Navbar.astro": "89730aa2230938c564ec1c5bafb3d518f74317ff4a24559fedb52d6f25274086",
+      "notefinderz/site/src/lib/i18n.ts": "1b34f8e29ab0abe6171dfd2d544e69e82f855b54c37470eb2b262d49b7849222"
+    }
   }
 ]

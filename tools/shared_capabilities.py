@@ -1123,7 +1123,7 @@ def scan_workspace(
     try:
         architecture_pilot.enrich(workspace_root, payload)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise CapabilitiesError("pilot sources unavailable; registry unchanged") from exc
+        raise CapabilitiesError("architecture sources unavailable; registry unchanged") from exc
     _assert_no_absolute_paths_in_payload(payload)
     return payload
 
@@ -1201,11 +1201,15 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
     decisions = [(cap["name"], note) for cap in registry["capabilities"]
                  for note in cap.get("decisions", [])]
     if decisions:
-        lines.extend(["## Pilot · décisions architecturales", ""])
+        lines.extend(["## Décisions architecturales", ""])
         for name, note in decisions:
             lines.extend([f"### {name}", "", note.replace("\n", "\n\n"), ""])
+    if registry["audit"].get("architecture_coverage"):
+        lines.extend(["## Couverture du radar", "", "Sources Git locales suivies, hors dépendances et fichiers de plus de 512 Ko.", ""])
+        lines.extend("- " + row for row in registry["audit"]["architecture_coverage"])
+        lines.append("")
     if registry["audit"].get("reuse_candidates"):
-        lines.extend(["## Pilot · review before extraction", ""])
+        lines.extend(["## Pistes à examiner", ""])
         for candidate in registry["audit"]["reuse_candidates"]:
             lines.append("- " + candidate.replace("\n", " · "))
     rendered = "\n".join(lines).rstrip() + "\n"
@@ -1628,6 +1632,8 @@ def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> st
         f"mirror_drifts={len(audit.get('contract_mirror_drifts', []))} "
         f"pin_drifts={len(audit.get('pin_drift_consumers', []))}"
     ]
+    for row in audit.get("architecture_coverage", []):
+        lines.append(f"- [coverage] {row}")
     for candidate in audit.get("reuse_candidates", []):
         lines.append(f"- [review] {candidate}")
     for dup in audit.get("duplicate_capabilities", []):
