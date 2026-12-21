@@ -90,6 +90,8 @@ observable, record `Fast: unknown/not applied` internally and continue.
 
 ## Execution invariants
 
+- Before selecting reusable work, apply `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md`. Reuse maintained matches, justify exceptions and flag repeated local implementations for DRY extraction without expanding write scope.
+
 - Safety, authority, root confinement, evidence, cross-conversation claims,
   dirty-file ownership, and readiness gate the candidate pool.
 - Within that pool, expected durable value per wall-clock minute is the primary

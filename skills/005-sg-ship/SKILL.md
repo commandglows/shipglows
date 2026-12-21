@@ -55,6 +55,8 @@ After terminal post-push proof, always load `$SHIPGLOWS_ROOT/skills/references/g
 
 ## Stops Before Mutation
 
+- For shared engine manifest or API changes, require the delivery checks in `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` before shipping. Unresolved consumer impact or drift blocks clearance.
+
 Stop before staging or committing when:
 
 - the target repo or bounded staging scope is ambiguous;

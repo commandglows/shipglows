@@ -1331,6 +1331,9 @@
           ],
           "records-remediation": [
             "skills/400-sg-audit/references/audit-records-and-remediation.md"
+          ],
+          "shared-capabilities-reuse-gate": [
+            "skills/references/shared-capabilities-reuse-gate.md"
           ]
         }
       },
@@ -1381,6 +1384,9 @@
           ],
           "long-chantier-execution-fidelity": [
             "skills/references/long-chantier-execution-fidelity.md"
+          ],
+          "shared-capabilities-reuse-gate": [
+            "skills/references/shared-capabilities-reuse-gate.md"
           ]
         }
       },
@@ -1409,6 +1415,9 @@
           ],
           "long-chantier-execution-fidelity": [
             "skills/references/long-chantier-execution-fidelity.md"
+          ],
+          "shared-capabilities-reuse-gate": [
+            "skills/references/shared-capabilities-reuse-gate.md"
           ]
         }
       },
@@ -1487,6 +1496,9 @@
           ],
           "windows-runtime": [
             "skills/references/windows-bootstrap-development-workflow.md"
+          ],
+          "shared-capabilities-reuse-gate": [
+            "skills/references/shared-capabilities-reuse-gate.md"
           ]
         }
       }

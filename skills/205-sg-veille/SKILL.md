@@ -44,6 +44,8 @@ Scenario anchors: `VEILLE-MODE-BARE-COMPAT`, `VEILLE-EMPTY-QUESTION`, and `VEILL
 
 ## Conditional Loaders
 
+- For cross-product technical signals, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to identify the owning shared engine. Route once to that confirmed owner with affected products as context. Keep ambiguous matches in triage.
+
 - `question-contract.md`: before the one missing-input question or a decision question.
 - `source-intake-classification.md`: for every external, marketplace, competitor, or ambiguous source; select only governed project context that changes classification. Treat this as the shared first pass.
 - `editorial-content-corpus.md`: before any public-content, public-doc, claim, product, or surface recommendation.

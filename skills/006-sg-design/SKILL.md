@@ -49,6 +49,8 @@ Before parsing an explicit invocation, load `$SHIPGLOWS_ROOT/skills/references/s
 
 ## Scope Gate
 
+- For reusable UI, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to search before creating a component and inspect consumer impact before changing shared tokens or components.
+
 Use direct routing for read-only design questions, one focused specialist action, one narrow page/component fix, or playground scaffolding when the token layer and route are clear. Detail: `references/design-reference-index.md#scope-detail`.
 
 Require spec-first for broad redesigns, whole-page or multi-section animation implementation, multi-page or cross-component token migration, new visual direction, palette, typography, brand shifts, public/product-critical UI surfaces, accessibility remediation across flows, no-regression claims across many pages, or changes affecting screenshots, public claims, onboarding, pricing, docs, or trust signals.

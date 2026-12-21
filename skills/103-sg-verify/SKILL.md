@@ -35,6 +35,8 @@ excellence: Once readiness passes, what material quality gap remains?
 
 ## Progressive Verification Packs
 
+- For shared engine manifest or API changes, apply the delivery checks in `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md`. Require current impact, registry and pin evidence before a passing verdict.
+
 Central identity/consent/access proof loads `$SHIPGLOWS_ROOT/skills/references/identity-consent-access-contract.md`; actual Auth0 proof loads `$SHIPGLOWS_ROOT/skills/references/auth0-integration-playbook.md`. Email-work-routing selects Postmark/newsletter proof only for those surfaces, never unrelated auth/email fields.
 
 Local leaves never chain. `references/verification-gates.md` is only a compatibility index.

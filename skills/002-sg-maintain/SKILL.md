@@ -66,6 +66,8 @@ selects the safe `010-sg-technical github clean` workflow.
 
 ## Lifecycle And Gates
 
+- For project `hygiene` or `tidy` covering shared code or dependencies, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` and group relevant `shipglows capabilities audit` findings. Verify usage before proposing cleanup.
+
 Follow the shared lifecycle: intake -> triage -> work-item/spec gate -> owner execution -> focused validation -> documentation and editorial update plans when changed surfaces require them -> `103-sg-verify` -> closure -> ship/deploy. Run dependent phases sequentially and retain only evidence-backed findings.
 
 Use a full spec for production behavior, auth, permissions, data, payments, webhooks, secrets, migrations, dependencies, deployment/rollback risk, multiple files or owners, public claims/docs, or staged proof. Do not implement until `101-sg-ready` is `ready`; a mini-contract is only for a low-risk, local, verifiable fix.

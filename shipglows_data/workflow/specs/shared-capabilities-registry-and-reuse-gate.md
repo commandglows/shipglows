@@ -6,8 +6,8 @@ project: "ShipGlows"
 created: "2026-12-21"
 created_at: "2026-12-21 14:30:00 UTC"
 updated: "2026-12-21"
-updated_at: "2026-12-21 14:30:00 UTC"
-status: implemented
+updated_at: "2026-12-21 21:05:25 UTC"
+status: active
 source_skill: 100-sg-spec
 source_model: "unknown"
 scope: feature
@@ -41,7 +41,7 @@ supersedes: []
 evidence:
   - "2026-12-21 ecosystem audit across 6 shared engines (115+ Dart/TS/contract capabilities) and consumer repos: no unified cross-ecosystem catalog, no Build-vs-Reuse Gate, no cross-repo impact analysis, duplicate shipglows_window across app-engine and window-engine."
   - "Operator approval 2026-12-21 (Temps 1): build auto-generated registry and agent reuse gate in shipglows Core + first generation in shipglows-private, reusing existing CLI/infra bricks, leaving shipglows_app untouched for Temps 2."
-next_step: "/102-sg-start shared-capabilities-registry-and-reuse-gate"
+next_step: "Local closure only"
 ---
 
 # Spec: Shared Capabilities Registry & Build-vs-Reuse Gate
@@ -125,7 +125,7 @@ Add a single zero-dependency stdlib generator and query CLI (`tools/shared_capab
 ## Links & Consequences
 
 - Upstream systems: engine manifests (`pubspec.yaml`, `package.json`, `pyproject.toml`, `shared/`, `contracts/`, optional `shipglows.capabilities.json`), consumer manifests and `engine-refs`, `shipglows-private/.shipglows-private-data.json`.
-- Downstream systems: `tools/check_pins.py`, `cli/contract/` (`schema`, `run`, `mcp`), `tools/codebase-mcp/server.py`, skills (`implementation-excellence-preflight`, `100-sg-spec`, `306-sg-scaffold`, `102-sg-start`, `301-sg-context`), and future Temps 2 `shipglows_app` consumer.
+- Downstream systems: `tools/check_pins.py`, `cli/contract/` (`schema`, `run`, `mcp`), `tools/codebase-mcp/server.py`, skills (`implementation-excellence-preflight`, `100-sg-spec`, `306-sg-scaffold`, `102-sg-start`, `301-sg-context`), the Temps 2 `shipglows_app` consumer and the 14 additional skill engines covered by `tools/test_shared_capabilities_contract.py`.
 - Cross-cutting checks: security (redaction, symlink/traversal confinement, credential-stripped Git remotes), Windows/Unix parity, skill context budgets, metadata lint, activation graph.
 
 ## Documentation Coherence
@@ -252,6 +252,7 @@ None
 |----------|-------|-------|--------|--------|-----------|
 | 2026-12-21 14:30:00 UTC | 100-sg-spec | unknown | Created spec for shared-capabilities-registry-and-reuse-gate | ready | /102-sg-start |
 | 2026-12-21 14:36:00 UTC | 102-sg-start | unknown | Implemented CLI/contract/MCP/skill reuse gate + first live sync (6 engines, 134 capabilities) | 72/72 tests OK; lint/graph/budget/security green | Temps 2 (`shipglows_app`) on demand |
+| 2026-12-21 21:05:25 UTC | 900-shipglows-core | gpt-6.3-astra | Temps 3 conditional reuse and impact gates | 14 engines wired, public wrappers unchanged | Local closure |
 
 ## Current Chantier Flow
 
@@ -262,4 +263,4 @@ None
 - `sg-end`: ready for local closure (no push requested).
 - `sg-ship`: not requested (local commits only).
 
-Next step: Temps 2 (`shipglows_app` integration) when requested.
+Temps 2 (`shipglows_app` integration) and Temps 3 (skill routing) implemented locally. No publication requested.

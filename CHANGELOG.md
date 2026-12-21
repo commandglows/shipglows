@@ -36,6 +36,8 @@ next_step: "/300-sg-docs audit CHANGELOG.md"
 
 ## [Unreleased]
 
+- Extended shared capability checks to 14 skill engines covering design, readiness, technical review, maintenance, audits, diagnosis, fixes, verification, shipping, signal routing, autonomous work, help and core checks. Public wrappers remain unchanged.
+
 - Added auto-generated shared capabilities registry and Build-vs-Reuse Gate (`tools/shared_capabilities.py`, `skills/references/shared-capabilities-reuse-gate.md`, `shipglows capabilities <sync|search|impact|show|audit>`): reuses `cli/private_data.py`, `tools/check_pins.py` (with safe dynamic engine discovery), `tools/semantic_rank.py`, and `cli/contract/` (`capabilities.search`, `capabilities.impact`, `capabilities.audit`), exposes `shared_capabilities_search` and `shared_capabilities_impact` in Codebase MCP (24 tools total), grants standing read-only access to `capabilities/` alongside `projects/` in `private-data-repo-contract.md`, keeps `s capabilities` untouched as the closed 31-record DevServer snapshot, and wires budget-safe Build-vs-Reuse pointers into preflight, spec, scaffold, start, and context skills.
 
 - Removed the `shipglows-parallel` command (`cli/shipglows-parallel.sh`, its Linux symlink and Windows launcher, the `research` Task and `monitor` subcommands): it called one provider with no fallback, so an agent stopped on Parallel's HTTP 402. `tools/shipglows_parallel.py` remains as the Search/Extract provider library of `shipglows-search` and `shipglows-fetch`; both installers delete a leftover launcher. No Parallel monitor existed on the account at removal.

@@ -80,6 +80,8 @@ Malformed input never activates a mode. If multiple bug IDs are present, ask whi
 
 ## Lifecycle Gates
 
+- When a shared dependency may explain the defect, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to trace the failing version to its owner and inspect consumer impact before proposing an app workaround.
+
 The bug file under `shipglows_data/workflow/bugs/*.md` is authoritative; an optional `BUGS.md` index never overrides it.
 
 - `open`, `needs-repro`, `needs-info`, `in-diagnosis` -> gather missing proof or diagnose before closure.

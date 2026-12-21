@@ -37,6 +37,20 @@ class SharedCapabilitiesContractTests(unittest.TestCase):
             "skills/306-sg-scaffold/references/scaffold-discovery-playbook.md",
             "skills/102-sg-start/references/implementation-and-proof.md",
             "skills/301-sg-context/SKILL.md",
+            "skills/002-sg-maintain/SKILL.md",
+            "skills/003-sg-bug/SKILL.md",
+            "skills/005-sg-ship/SKILL.md",
+            "skills/006-sg-design/SKILL.md",
+            "skills/010-sg-technical/SKILL.md",
+            "skills/101-sg-ready/SKILL.md",
+            "skills/103-sg-verify/SKILL.md",
+            "skills/106-sg-fix/SKILL.md",
+            "skills/205-sg-veille/SKILL.md",
+            "skills/302-sg-help/SKILL.md",
+            "skills/400-sg-audit/SKILL.md",
+            "skills/708-sg-blitz/SKILL.md",
+            "skills/709-sg-auto/SKILL.md",
+            "skills/900-shipglows-core/SKILL.md",
         )
         for rel in wired_files:
             content = (REPO_ROOT / rel).read_text(encoding="utf-8")
@@ -47,7 +61,14 @@ class SharedCapabilitiesContractTests(unittest.TestCase):
                 )
 
         reg = (REPO_ROOT / "skills" / "references" / "skill-invocation-registry.json").read_text(encoding="utf-8")
-        self.assertGreaterEqual(reg.count('"shared-capabilities-reuse-gate"'), 2)
+        profiles = json.loads(reg)["activation_profiles"]["skills"]
+        for rel in wired_files:
+            owner = Path(rel).parts[1]
+            if owner in profiles:
+                with self.subTest(profile=owner):
+                    profile = profiles[owner]
+                    self.assertEqual(profile["gates"][gate.stem], [gate.relative_to(REPO_ROOT).as_posix()])
+                    self.assertNotIn(gate.relative_to(REPO_ROOT).as_posix(), profile["baseline"])
 
     def test_cli_windows_unix_parity_and_devserver_isolation(self) -> None:
         sh = (REPO_ROOT / "cli" / "shipglows.sh").read_text(encoding="utf-8")

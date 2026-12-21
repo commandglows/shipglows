@@ -60,6 +60,8 @@ Route directly instead of staying in `400-sg-audit` when the scope is already na
 
 ## Core Execution Rules
 
+- For code or product audits involving shared functionality, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` and scope `shipglows capabilities audit` findings to affected products. Confirm suspected duplication or disuse against source.
+
 - Findings first; prioritize cross-domain P1/P2 clusters and systemic risk.
 - For projects with UI, treat missing or bypassed design-system authority as a systemic design/governance risk and ensure the Design lane checks `skills/references/design-system-token-contract.md`.
 - Evaluate `Chantier potentiel` when findings require multi-domain remediation, staged fixes, or owner-skill follow-up.

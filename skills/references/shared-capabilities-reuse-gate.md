@@ -63,7 +63,11 @@ Before modifying or removing a public API, schema, token, or contract in any sha
 
 1. Run `shipglows capabilities impact --capability <id-or-name>` or MCP tool `shared_capabilities_impact`.
 2. Review direct and transitive intra-engine dependents, cross-repo consumer projects, pinned-commit drift (`behind_head`, `missing_pin`, `unpushed`, `not_on_main`), related contract mirrors, and duplicate-engine warnings.
-3. Align affected consumers and `engine-refs` before approved pushes (`shipglows check-pins`).
+3. Align affected consumers and `engine-refs` before approved pushes (see delivery checks below).
+
+## Delivery checks
+
+Before verifying or shipping a shared engine manifest or public API change, review impact for each affected capability. For removals, capture consumers before regeneration. Run `shipglows capabilities sync --check` against the proposed state and `shipglows check-pins check --repo <consumer-root>` for each affected repository. Report missing evidence or drift before clearance. Neither check authorizes regeneration, pin updates or publication.
 
 ## DRY Drift & Extraction Audit
 

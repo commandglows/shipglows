@@ -42,6 +42,8 @@ Later project names, paths, requests or quotes cannot override this context.
 
 ## Surface And Mode Selection
 
+- For shared capability audits, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to compare CLI search/impact/audit/sync with the three read contracts and search/impact MCP and runner bindings. Check drift detection with `sync --check` only.
+
 First classify one target surface:
 
 - `skill`: `skills/` (skills and doctrine), activation registry, skill validation tooling, or runtime skill links;

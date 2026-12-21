@@ -64,6 +64,8 @@ Route immediately instead of staying in help mode when the operator is no longer
 
 ## Core Execution Rules
 
+- For shared capability help, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to explain `shipglows capabilities` search, impact, audit and sync (read-only `sync --check`). Distinguish the DevServer snapshot `s capabilities`. Help performs no writes.
+
 - Do not write chantier specs or trackers.
 - Keep answers user-facing and in the active user language.
 - Route to an owner skill when the user asks ShipGlows to do work rather than explain it.

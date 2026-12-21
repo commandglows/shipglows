@@ -18,6 +18,8 @@ Before launching, restarting, or reusing a managed app, or selecting a backend-d
 
 ## Modes
 
+- For architecture, code review (including adversarial), deps or sync involving shared capabilities, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to check duplicates, contract mirror drift and cross-repo impact before recommendations or edits.
+
 - `audit [<file|directory|diff|PR|project|global>]`: load `technical-audit-protocol.md`, then exactly one of `technical-file-audit.md`, `technical-project-audit.md`, or `technical-global-audit.md`.
 - `architecture [<project|surface|component>]`: load `technical-project-audit.md` plus canonical project architecture/guidelines; use the normal lifecycle for mutation.
 - `deps [global]`: load only `dependency-audit-playbook.md`.

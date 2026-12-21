@@ -37,6 +37,8 @@ Load at most one local pack before the first substantive decision.
 
 ## Conditional Authorities
 
+- For reusable additions or shared engine changes, require Build-vs-Reuse evidence per `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` before readiness. Missing search, reuse decision or applicable consumer impact keeps the spec pending.
+
 Load `$SHIPGLOWS_ROOT/skills/references/product-decision-chain.md` for product decisions. Load applicable `$SHIPGLOWS_ROOT/skills/references/documentation-freshness-gate.md`, `$SHIPGLOWS_ROOT/skills/references/preferred-stacks.md`, `$SHIPGLOWS_ROOT/skills/references/atlas-protection-preflight.md`, `$SHIPGLOWS_ROOT/skills/references/design-system-token-contract.md`, and `$SHIPGLOWS_ROOT/skills/references/owasp-application-security-awareness.md`. Inspect project `CLAUDE.md`/`SHIPGLOWS.md`; ShipGlows contract/copy work also reads `shipglows_data/technical/guidelines.md` when present.
 
 Load `$SHIPGLOWS_ROOT/skills/references/context-quality-contract.md` when target/outcome authority, freshness, conflict, memory, or handoff sufficiency is material. A `context_partial`, `context_conflict`, or `context_stale` gap that affects implementation prevents `ready`.

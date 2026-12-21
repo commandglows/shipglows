@@ -39,6 +39,8 @@ Choose `regression-first`, `evidence-first`, or `exception-with-proof`. For non-
 
 ## Conditional Reference Map
 
+- For suspected shared defects, use `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md` to distinguish engine faults from consumer misuse at the pinned revision. Inspect affected products and route fixes to the proven owner within scope.
+
 - For a `direct` classification, load `references/bug-fix-workflow.md` before bug-memory mutation or repair.
 - Load `bug-validation-gate.md` after evidence, before bug writes/fixes (`PASS|KILL|CHAIN-REQUIRED|DOWNGRADE`).
 - Before the first code write, load `implementation-excellence-preflight.md`, emit `🛡️ GARDE-FOUS`, then load `git-persistence-preflight.md`, `task-application-loop.md`, and `clean-code-quality-contract.md`.
