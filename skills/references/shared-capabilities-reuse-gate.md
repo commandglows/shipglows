@@ -80,6 +80,16 @@ Run `shipglows capabilities audit` to inspect:
 - `pin_drift_consumers`: consumer surfaces with stale, missing, or unpushed pins (offline ref check);
 - `projects_missing_stack_json`: scanned project repos lacking `shipglows_data/stack.json`.
 
+## Pilot feedback loop
+
+For BeatGlows, CommandGlows and ContentGlows, inspect package references returned by search.
+Read the relevant owner decision and usage before choosing reuse, extension or local code.
+On a fix, inspect affected consumers for the same failure and report evidence separately.
+Record constraints, rejected alternatives and follow-up in the existing owner spec.
+Review audit suggestions against product behavior, existing shared imports and change cost.
+Similarity is a lead only. Never extract or propagate changes automatically.
+At closure check snapshot drift, including reference changes. Keep regeneration approval explicit.
+
 ## Reporting
 
 - `report=user`: state in plain language which shared brick is reused (or why a new one is justified), which consumer products are impacted by a shared-engine change, and any duplicate or drift found.

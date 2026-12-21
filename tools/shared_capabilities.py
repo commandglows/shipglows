@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -41,7 +42,7 @@ from cli.private_data import (
     is_windows_compatible_git_path,
     load_config as load_private_data_config,
 )
-from tools import check_pins
+from tools import architecture_pilot, check_pins
 from tools.semantic_rank import rank_texts
 
 SCHEMA_VERSION = 1
@@ -292,7 +293,8 @@ def parse_pubspec_fields(text: str) -> dict[str, Any]:
                 version = stripped.split(":", 1)[1].strip().strip("\"'")
             elif stripped == "workspace:" or stripped.startswith("workspace:"):
                 is_workspace_root = True
-            elif stripped == "dependencies:":
+            elif stripped in ("dependencies:", "dev_dependencies:"):
+                scope = stripped[:-1]
                 in_deps = True
             elif stripped.startswith("description:"):
                 rest = stripped.split(":", 1)[1].strip()
@@ -347,7 +349,7 @@ def parse_pubspec_fields(text: str) -> dict[str, Any]:
             if dep_match:
                 current_dep = dep_match.group(1)
                 after = stripped.split(":", 1)[1].strip().strip("\"'") if ":" in stripped else ""
-                deps[current_dep] = {"spec": after}
+                deps[current_dep] = {"spec": after, "scope": scope}
             elif current_dep is not None:
                 path_match = _PATH_DEP_LINE_RE.match(raw)
                 if path_match:
@@ -583,7 +585,7 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
             if pkg_name and not is_umbrella:
                 if "analyzer_plugins" in rel_dir.split("/"):
                     eco = "analyzer_plugin"
-                elif "flutter" in parsed["dependencies"]:
+                elif parsed["dependencies"].get("flutter", {}).get("scope") == "dependencies":
                     eco = "flutter"
                 else:
                     eco = "dart"
@@ -598,6 +600,8 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                         "description": _sanitize_text(parsed["description"], f"{slug}:{rel_dir}:desc", 400),
                         "is_demo": _is_demo_path(rel_dir, pkg_name),
                         "raw_dependencies": dep_names,
+                        "raw_dev": [name for name in dep_names
+                                    if parsed["dependencies"][name]["scope"] == "dev_dependencies"],
                         "depends_on": [],
                         "source": "pubspec.yaml",
                     }
@@ -811,6 +815,10 @@ def _collect_consumer_projects(
                         matches = [c for c in capabilities_by_name.get(dep_name, []) if c["engine"] == eng_slug]
                         if matches:
                             surface_caps.add(matches[0]["id"])
+                            if info.get("scope") == "dev_dependencies":
+                                consumers = matches[0].setdefault("development_consumers", [])
+                                if slug not in consumers:
+                                    consumers.append(slug)
                     elif dep_name in capabilities_by_name:
                         # Fallback only when exact package name comes from a known pathless match inside an engine?
                         # Only match if pubspec explicitly has a path dependency.
@@ -984,8 +992,15 @@ def scan_workspace(
     contract_mirrors: list[dict[str, str]] = []
     engine_dir_map: dict[str, str] = {}
 
+    archived: list[str] = []
     for eng_name in sorted(engine_paths.keys(), key=str.lower):
         eng_dir = engine_paths[eng_name]
+        readme = eng_dir / "README.md"
+        if readme.is_file() and not readme.is_symlink():
+            with readme.open(encoding="utf-8-sig", errors="replace") as stream:
+                if re.fullmatch(r"# .+\(archived\)", stream.readline(512).strip(), re.I):
+                    archived.append(eng_name)
+                    continue
         meta, caps, mirrors = _scan_engine(eng_dir, workspace_root if eng_dir.resolve().is_relative_to(workspace_root) else eng_dir)
         engines.append(meta)
         capabilities.extend(caps)
@@ -1002,6 +1017,7 @@ def scan_workspace(
     used_by_caps: dict[str, set[str]] = {c["id"]: set() for c in capabilities}
     for cap in capabilities:
         resolved_deps: set[str] = set(cap.get("depends_on", []))
+        dev_only = set(cap.pop("raw_dev", []))
         for raw_dep in cap.get("raw_dependencies", []):
             candidates = cap_by_name.get(raw_dep, [])
             if not candidates:
@@ -1009,7 +1025,10 @@ def scan_workspace(
             same_engine = [cand for cand in candidates if cand["engine"] == cap["engine"]]
             chosen = same_engine[0] if same_engine else candidates[0]
             if chosen["id"] != cap["id"]:
-                resolved_deps.add(chosen["id"])
+                if raw_dep in dev_only:
+                    chosen.setdefault("development_dependents", []).append(cap["id"])
+                else:
+                    resolved_deps.add(chosen["id"])
         cap["depends_on"] = sorted(resolved_deps)
         for dep_id in resolved_deps:
             if dep_id in used_by_caps:
@@ -1021,7 +1040,7 @@ def scan_workspace(
 
     # Collect consumer projects
     projects, pin_drift_consumers = _collect_consumer_projects(
-        workspace_root, engine_dir_map, cap_by_name, engines_root=engines_root
+        workspace_root, {**engine_dir_map, **dict.fromkeys(archived, "")}, cap_by_name, engines_root=engines_root
     )
     used_by_projects: dict[str, set[str]] = {c["id"]: set() for c in capabilities}
     for proj in projects:
@@ -1067,6 +1086,7 @@ def scan_workspace(
         and cap["ecosystem"] != "contract"
         and not cap["used_by_projects"]
         and not cap["used_by_capabilities"]
+        and not cap.get("development_dependents")
     )
 
     projects_missing_stack = sorted(p["slug"] for p in projects if not p["has_stack_json"])
@@ -1091,6 +1111,7 @@ def scan_workspace(
         "capabilities": capabilities,
         "projects": projects,
         "audit": {
+            "archived_engines": archived,
             "duplicate_capabilities": duplicates,
             "orphan_engines": orphan_engines,
             "unused_capabilities": unused_capabilities,
@@ -1099,6 +1120,10 @@ def scan_workspace(
             "projects_missing_stack_json": projects_missing_stack,
         },
     }
+    try:
+        architecture_pilot.enrich(workspace_root, payload)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise CapabilitiesError("pilot sources unavailable; registry unchanged") from exc
     _assert_no_absolute_paths_in_payload(payload)
     return payload
 
@@ -1173,6 +1198,10 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
             )
         lines.append("")
 
+    if registry["audit"].get("reuse_candidates"):
+        lines.extend(["## Pilot · review before extraction", ""])
+        for candidate in registry["audit"]["reuse_candidates"]:
+            lines.append("- " + candidate.replace("\n", " · "))
     rendered = "\n".join(lines).rstrip() + "\n"
     _assert_no_secrets(rendered, INDEX_FILENAME)
     if _ABS_PATH_RE.search(rendered):
@@ -1288,6 +1317,8 @@ def search_capabilities(
 
     candidates: list[dict[str, Any]] = []
     for cap in registry.get("capabilities", []):
+        if cap.get("lifecycle") in ("deprecated", "archived") and q not in (cap["name"], cap["id"]):
+            continue
         if not include_demos and cap.get("is_demo"):
             continue
         if ecosystem and cap.get("ecosystem") != ecosystem:
@@ -1330,6 +1361,7 @@ def search_capabilities(
         elif q_norm in name_norm:
             boost += 0.55
         if q_tokens:
+            boost += 0.6 * len(set(q_tokens) & set(_tokenize(cap["name"]))) / len(q_tokens)
             exact_hits = sum(1 for tok in q_tokens if tok in doc_tokens)
             concept_hits = sum(1 for tok in q_tokens if tok in doc_expanded)
             boost += 0.45 * (exact_hits / len(q_tokens))
@@ -1352,6 +1384,9 @@ def search_capabilities(
             "layer": cap["layer"],
             "path": cap["path"],
             "description": cap.get("description", ""),
+            "lifecycle": cap.get("lifecycle", "unknown"),
+            "references": cap.get("references", []),
+            "development_consumers": cap.get("development_consumers", []),
             "consumer_count": len(cap.get("used_by_projects", [])),
             "used_by_projects": cap.get("used_by_projects", []),
             "score": score,
@@ -1444,8 +1479,12 @@ def compute_impact(
                     "ecosystem": target["ecosystem"],
                     "layer": target["layer"],
                     "path": target["path"],
+                    "development_consumers": target.get("development_consumers", []),
+                    "lifecycle": target.get("lifecycle", "unknown"),
+                    "references": target.get("references", []),
                     "description": target.get("description", ""),
                 },
+                "development_dependents": target.get("development_dependents", []),
                 "direct_dependent_capabilities": direct_caps,
                 "transitive_dependent_capabilities": transitive_caps,
                 "direct_consumer_projects": direct_projects,
@@ -1504,7 +1543,11 @@ def run_sync(
         if not reg_path.is_file() or reg_path.is_symlink():
             return 1, {"status": "missing", "stats": payload["stats"]}
         existing = json.loads(_safe_read_text(reg_path, max_bytes=MAX_REGISTRY_BYTES))
-        in_sync = _canonical_without_timestamp(existing) == _canonical_without_timestamp(payload)
+        in_sync = (
+            _canonical_without_timestamp(existing) == _canonical_without_timestamp(payload)
+            and idx_path.is_file() and not idx_path.is_symlink()
+            and _safe_read_text(idx_path, max_bytes=MAX_REGISTRY_BYTES) == render_index_markdown(existing)
+        )
         return (0 if in_sync else 1), {
             "status": "in_sync" if in_sync else "drifted",
             "stats": payload["stats"],
@@ -1539,6 +1582,10 @@ def _format_search_text(result: Mapping[str, Any]) -> str:
         lines.append(
             f"- {item['id']} ({item['layer']}, consumers={item['consumer_count']}, score={item['score']}){dup} — {item['description'][:120]}"
         )
+        if item.get("lifecycle", "unknown") != "unknown":
+            lines.append(f"  status: {item['lifecycle']}")
+        for reference in item.get("references", [])[:3]:
+            lines.append(f"  - {reference}")
     return "\n".join(lines)
 
 
@@ -1551,6 +1598,10 @@ def _format_impact_text(result: Mapping[str, Any]) -> str:
         lines.append(f"- {cap['id']} ({cap['path']})")
         lines.append(f"  direct_dependents: {len(entry['direct_dependent_capabilities'])} | transitive_dependents: {len(entry['transitive_dependent_capabilities'])}")
         lines.append(f"  direct_projects: {', '.join(entry['direct_consumer_projects']) or 'none'}")
+        if entry.get("development_dependents"):
+            lines.append(f"  development_only_packages: {len(entry['development_dependents'])}")
+        if cap.get("development_consumers"):
+            lines.append("  development: " + ", ".join(cap["development_consumers"]))
         if entry["transitive_consumer_projects"]:
             lines.append(f"  transitive_projects: {', '.join(entry['transitive_consumer_projects'])}")
         if entry["pin_drift_consumers"]:
@@ -1567,6 +1618,8 @@ def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> st
         f"mirror_drifts={len(audit.get('contract_mirror_drifts', []))} "
         f"pin_drifts={len(audit.get('pin_drift_consumers', []))}"
     ]
+    for candidate in audit.get("reuse_candidates", []):
+        lines.append(f"- [review] {candidate}")
     for dup in audit.get("duplicate_capabilities", []):
         lines.append(f"- [duplicate] {dup['name']}: {', '.join(dup['engines'])}")
     for eng in audit.get("orphan_engines", []):
