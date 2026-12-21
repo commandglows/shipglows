@@ -1157,6 +1157,30 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
         execution_target={"kind": "python", "script": "tools/shipglows_gsc.py", "subcommand": ["performance"]},
     ),
     CommandSpec(
+        operation_id="web.gsc_sitemaps_audit",
+        tool_name="shipglows_gsc_sitemaps_audit",
+        group="web",
+        cli_command=("shipglows-gsc", "sitemaps-audit"),
+        description="Audit sitemap registration and errors across accessible Google Search Console properties (read-only).",
+        platforms=("windows", "unix"),
+        read_only=True,
+        replay_safe=True,
+        destructive=False,
+        approval_required=False,
+        side_effects="network_read",
+        input_schema=_obj_schema(
+            {
+                "profile": {"type": "string", "minLength": 1},
+                "site": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1},
+                },
+            }
+        ),
+        error_codes=_common_error_codes("AUTH_REQUIRED", "NETWORK_ERROR"),
+        execution_target={"kind": "python", "script": "tools/shipglows_gsc.py", "subcommand": ["sitemaps-audit"]},
+    ),
+    CommandSpec(
         operation_id="web.seo_audit_page",
         tool_name="shipglows_seo_audit_page",
         group="web",
@@ -1324,6 +1348,13 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 "short_words": {"type": "integer", "minimum": 1},
                 "thin_topic": {"type": "integer", "minimum": 0},
                 "long_without_h2": {"type": "integer", "minimum": 1},
+                "max_title_chars": {"type": "integer", "minimum": 1},
+                "max_description_chars": {"type": "integer", "minimum": 1},
+                "check": {"type": "boolean"},
+                "changed_paths": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1},
+                },
                 "no_save": {"type": "boolean"},
             },
             required=("path",),
@@ -1358,6 +1389,8 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 "short_words": {"type": "integer", "minimum": 1},
                 "thin_topic": {"type": "integer", "minimum": 0},
                 "long_without_h2": {"type": "integer", "minimum": 1},
+                "max_title_chars": {"type": "integer", "minimum": 1},
+                "max_description_chars": {"type": "integer", "minimum": 1},
                 "no_save": {"type": "boolean"},
             },
         ),

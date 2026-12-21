@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-19"
+updated: "2026-12-21"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -362,6 +362,7 @@ Proof, and only proof:
 2. Locale parity: every changed entry's peer exists, shares the same `translationKey` (or project identity field), and its `locale` value is correct. Missing peers are reported as gaps.
 3. Editorial quality against `content-quality-rubric.md`, the editorial corpus, the claim register for any sensitive claim, and the voice rules.
 4. Dates are real, `draft` is set as intended, and no secret or private path appears in the text.
+5. On `content-tree-model` sites (`.shipglows.content.json`), run `shipglows-content-audit site <repo> --no-save --check --changed-path <changed files...>` to deterministically enforce schema/wikilinks, locale parity, and snippet budgets (title ≤ 60, description ≤ 158) without running a build.
 
 Never run a build, check, lint, or test to claim editorial quality on content-only edits. Schema conformity (`astro check` / `astro sync`) validates collection schemas before push, while code/template/config changes run proportional `astro check`, lint, focused tests, and—when genuinely verifying bundle/prerender behavior—a cleaned-up local `astro build` with recorded proof. A passing build is never reported as proof of content quality.
 

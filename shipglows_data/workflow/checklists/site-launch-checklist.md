@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-12-19"
+updated: "2026-12-21"
 status: draft
 source_skill: 300-sg-docs
 scope: site-launch-checklist
@@ -68,12 +68,12 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 ### 3. Public SEO Files
 
 - [ ] `robots.txt` returns `200`
-- [ ] `sitemap.xml` returns `200`
+- [ ] `sitemap-index.xml` (or `sitemap.xml` if single-file) returns `200` and parses as valid XML
 - [ ] `llms.txt` returns `200` when part of the standard
 - [ ] `robots.txt` does not accidentally block the whole site
 - [ ] `robots.txt` excludes private surfaces where needed
-- [ ] `sitemap.xml` contains only public production URLs
-- [ ] `sitemap.xml` uses the canonical origin consistently
+- [ ] `sitemap-index.xml` (or `sitemap.xml`) contains only public production URLs
+- [ ] `sitemap-index.xml` (or `sitemap.xml`) uses the canonical origin consistently
 - [ ] `llms.txt` contains no private or non-production links
 
 ### 4. Canonical HTML Checks
@@ -118,11 +118,16 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 
 - [ ] `python tools/project_favicon_audit.py project <repo>` reports zero blocking errors (real brand master icon at `shipglows_data/branding/assets/logo/favicon.svg` or `app-icon.png` `512x512`, `site/public/favicon.svg`, `apple-touch-icon.png`, and `favicon.ico` present, and zero stock Flutter/Vite placeholder icons)
 
+### 4f. Content Tree & Snippet Hygiene (when `.shipglows.content.json` is present)
+
+- [ ] `shipglows-content-audit site <repo> --no-save --check` passes with zero broken wikilinks, zero missing translations, zero missing descriptions, and titles ≤ 60 / descriptions ≤ 158 characters
+- [ ] Practical product/workflow guides flag any missing original visual proof (screenshot, GIF, or demo)
+
 ### 5. Search Console Property
 
 - [ ] Search Console property created or confirmed
-- [ ] `Domain` property used when possible
-- [ ] URL-prefix fallback used only when necessary
+- [ ] URL-prefix property (`<canonical-origin>/`) used by default for single-host sites (avoids technical-subdomain noise such as `clerk.*`)
+- [ ] `Domain` property used only when tracking multiple public subdomains together or as a DNS verification anchor
 - [ ] Property verification completed
 
 ### 6. Sitemap Submission
@@ -130,6 +135,7 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 - [ ] Sitemap preconditions validated
 - [ ] Sitemap submitted in Search Console
 - [ ] Submission status recorded
+- [ ] Verified via `shipglows-gsc sitemaps` (note: right after submission, `isPending: true` with `errors: "0"` may still show as "Couldn't fetch" in the UI for 24–48h)
 - [ ] No sitemap error reported by Search Console
 
 ### 7. Priority URL Inspection
@@ -150,6 +156,7 @@ Use for a first launch, relaunch, domain migration, SEO recovery launch, or any 
 - [ ] `noindex` exclusions reviewed
 - [ ] Duplicate/canonical conflicts reviewed
 - [ ] Important pages marked explored or crawled but not indexed are listed for follow-up
+- [ ] Real failures (`5xx`, unintended `404`) separated from expected benign entries (intentional redirects, `www.` canonicals, RSS feeds, intentional `noindex`, technical subdomains) — never click "Validate fix" on benign entries
 
 ### 9. Post-Launch Follow-Up
 

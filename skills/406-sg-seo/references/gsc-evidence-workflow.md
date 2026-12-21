@@ -48,7 +48,7 @@ For the largest losses, compare `performance` with repeated dimensions page, que
 
 ## Automatic Sitemap And Key-Page Indexation Check
 
-On every site/project, launch, and portfolio SEO audit with a confirmed GSC property, automatically run `sitemaps --site <property>` once per property (read-only). Treat an empty `{}` response as a **missing sitemap registration in Search Console**, even when `robots.txt` declares `Sitemap:` and the XML file is reachable online; report the exact sitemap URL to submit.
+On every site/project, launch, and portfolio SEO audit with a confirmed GSC property, automatically run `sitemaps --site <property>` once per property (read-only). For portfolio-wide checks across every accessible property in one call, run `sitemaps-audit` (with optional repeated `--site`). Treat an empty `{}` response (or `status: "missing"`) as a **missing sitemap registration in Search Console**, even when `robots.txt` declares `Sitemap:` and the XML file is reachable online; report the exact sitemap URL to submit.
 
 Distinguish a pending first fetch (`isPending: true`, `errors: "0"`, `warnings: "0"`, no `lastDownloaded`) from a real error. Search Console's web UI frequently shows "Couldn't fetch" / "Impossible de lire le sitemap" right after submission while `isPending` is still true; verify HTTP `200` and valid XML on the live sitemap before reporting a defect, and recheck after 24–48 hours.
 
@@ -70,7 +70,8 @@ Use only the smallest queries needed for the requested outcome:
 
 - `performance`: compare clicks, impressions, CTR, average position, pages, and queries over explicit date ranges. Record the date range, search type, dimensions, and row limit with the interpretation.
 - `report-monthly`: compare ordinary Google web clicks with generative AI clicks, list AI page impressions/clicks, and flag high-impression, low-CTR pages. Use a complete calendar month when possible; partial periods are labelled and should not be compared as full months.
-- `sitemaps`: verify submitted sitemap status and API-reported errors or warnings.
+- `sitemaps`: verify submitted sitemap status and API-reported errors or warnings for one property.
+- `sitemaps-audit`: check sitemap registration, pending state, and errors across all accessible properties (or a repeated `--site` list) in one read-only pass.
 - `inspect`: inspect only explicit fully qualified URLs attached to the selected property.
 - `sites`: establish accessible properties and permission levels; do not expose unrelated property names in a user-facing report.
 

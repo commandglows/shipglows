@@ -126,6 +126,49 @@ class GscTests(unittest.TestCase):
         self.assertTrue(report["page_limit_reached"])
         self.assertEqual(report["high_impressions_low_clicks"][0]["page"], "https://example.com/a")
 
+    def test_sitemaps_audit_classifies_statuses_and_handles_errors(self):
+        self.assertEqual(gsc._resolve_gsc_command(["sitemaps-audit"]), "web.gsc_sitemaps_audit")
+
+        def fake_request(url, method="GET", data=None, token=None):
+            if url.endswith("/sites"):
+                return {
+                    "siteEntry": [
+                        {"siteUrl": "sc-domain:ok.test", "permissionLevel": "siteOwner"},
+                        {"siteUrl": "sc-domain:pending.test", "permissionLevel": "siteOwner"},
+                        {"siteUrl": "sc-domain:missing.test", "permissionLevel": "siteOwner"},
+                        {"siteUrl": "sc-domain:broken.test", "permissionLevel": "siteOwner"},
+                        {"siteUrl": "sc-domain:boom.test", "permissionLevel": "siteOwner"},
+                    ]
+                }
+            if "ok.test" in url:
+                return {"sitemap": [{"path": "https://ok.test/sitemap-index.xml", "isPending": False, "lastDownloaded": "2026-12-20T00:00:00Z", "errors": "0", "warnings": "1"}]}
+            if "pending.test" in url:
+                return {"sitemap": [{"path": "https://pending.test/sitemap-index.xml", "isPending": True, "lastSubmitted": "2026-12-21T00:00:00Z", "errors": "0", "warnings": "0"}]}
+            if "missing.test" in url:
+                return {}
+            if "broken.test" in url:
+                return {"sitemap": [{"path": "https://broken.test/sitemap-index.xml", "isPending": False, "errors": "2", "warnings": "0"}]}
+            raise gsc.GscError("Google API error (500): temporary")
+
+        args = gsc.parser().parse_args(["sitemaps-audit"])
+        with mock.patch.object(gsc, "refresh_token", return_value="tok"), mock.patch.object(gsc, "request_json", side_effect=fake_request):
+            report = gsc.command_sitemaps_audit(args)
+
+        self.assertEqual(report["summary"], {"total_sites": 5, "ok": 1, "pending": 1, "missing": 1, "error": 2})
+        self.assertEqual(report["missing_sites"], ["sc-domain:missing.test"])
+        self.assertEqual(report["error_sites"], ["sc-domain:boom.test", "sc-domain:broken.test"])
+        by_url = {row["siteUrl"]: row for row in report["sites"]}
+        self.assertEqual(by_url["sc-domain:ok.test"]["status"], "ok")
+        self.assertEqual(by_url["sc-domain:ok.test"]["warnings"], 1)
+        self.assertEqual(by_url["sc-domain:pending.test"]["status"], "pending")
+        self.assertEqual(by_url["sc-domain:boom.test"]["status"], "error")
+
+        filtered_args = gsc.parser().parse_args(["sitemaps-audit", "--site", "sc-domain:missing.test"])
+        with mock.patch.object(gsc, "refresh_token", return_value="tok"), mock.patch.object(gsc, "request_json", side_effect=fake_request):
+            filtered = gsc.command_sitemaps_audit(filtered_args)
+        self.assertEqual(filtered["summary"]["total_sites"], 1)
+        self.assertEqual(filtered["missing_sites"], ["sc-domain:missing.test"])
+
 
 if __name__ == "__main__":
     unittest.main()

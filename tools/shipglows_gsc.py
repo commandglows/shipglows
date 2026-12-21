@@ -127,6 +127,80 @@ def command_sitemaps(args):
     return request_json(f"{api_url(args.site)}/sitemaps", token=refresh_token(args.profile))
 
 
+def command_sitemaps_audit(args):
+    token = refresh_token(args.profile)
+    if args.site:
+        targets = [{"siteUrl": site_url, "permissionLevel": None} for site_url in args.site]
+    else:
+        entries = request_json(f"{WEBMASTERS_URL}/sites", token=token).get("siteEntry") or []
+        targets = sorted(entries, key=lambda item: item.get("siteUrl", ""))
+    results = []
+    for target in targets:
+        site_url = target["siteUrl"]
+        permission_level = target.get("permissionLevel")
+        try:
+            payload = request_json(f"{api_url(site_url)}/sitemaps", token=token)
+        except GscError as err:
+            results.append(
+                {
+                    "siteUrl": site_url,
+                    "permissionLevel": permission_level,
+                    "status": "error",
+                    "error": str(err),
+                    "sitemapCount": 0,
+                    "errors": 0,
+                    "warnings": 0,
+                    "sitemaps": [],
+                }
+            )
+            continue
+        sitemaps = payload.get("sitemap") or []
+        total_errors = sum(int(item.get("errors") or 0) for item in sitemaps)
+        total_warnings = sum(int(item.get("warnings") or 0) for item in sitemaps)
+        if not sitemaps:
+            status = "missing"
+        elif total_errors > 0:
+            status = "error"
+        elif all(bool(item.get("isPending")) and not item.get("lastDownloaded") for item in sitemaps):
+            status = "pending"
+        else:
+            status = "ok"
+        results.append(
+            {
+                "siteUrl": site_url,
+                "permissionLevel": permission_level,
+                "status": status,
+                "sitemapCount": len(sitemaps),
+                "errors": total_errors,
+                "warnings": total_warnings,
+                "sitemaps": [
+                    {
+                        "path": item.get("path"),
+                        "isPending": bool(item.get("isPending")),
+                        "lastSubmitted": item.get("lastSubmitted"),
+                        "lastDownloaded": item.get("lastDownloaded"),
+                        "errors": int(item.get("errors") or 0),
+                        "warnings": int(item.get("warnings") or 0),
+                    }
+                    for item in sitemaps
+                ],
+            }
+        )
+    return {
+        "profile": args.profile,
+        "summary": {
+            "total_sites": len(results),
+            "ok": sum(1 for item in results if item["status"] == "ok"),
+            "pending": sum(1 for item in results if item["status"] == "pending"),
+            "missing": sum(1 for item in results if item["status"] == "missing"),
+            "error": sum(1 for item in results if item["status"] == "error"),
+        },
+        "missing_sites": [item["siteUrl"] for item in results if item["status"] == "missing"],
+        "error_sites": [item["siteUrl"] for item in results if item["status"] == "error"],
+        "sites": results,
+    }
+
+
 def command_performance(args):
     dimensions = args.dimension or ["page"]
     allowed = {"date", "query", "page", "country", "device", "searchAppearance"}
@@ -334,6 +408,7 @@ def parser():
     auth.add_parser("logout").set_defaults(handler=command_logout)
     commands.add_parser("sites").set_defaults(handler=command_sites)
     sitemap = commands.add_parser("sitemaps"); sitemap.add_argument("--site", required=True); sitemap.set_defaults(handler=command_sitemaps)
+    sitemaps_audit = commands.add_parser("sitemaps-audit", help="Audit sitemap registration across accessible GSC properties"); sitemaps_audit.add_argument("--site", action="append"); sitemaps_audit.set_defaults(handler=command_sitemaps_audit)
     perf = commands.add_parser("performance"); perf.add_argument("--site", required=True); perf.add_argument("--start-date", required=True, type=require_date); perf.add_argument("--end-date", required=True, type=require_date); perf.add_argument("--dimension", action="append"); perf.add_argument("--search-type", default="web", choices=["web", "webMultimodal", "image", "video", "news", "discover", "googleNews"]); perf.add_argument("--scope", choices=["generativeAi"]); perf.add_argument("--row-limit", default=1000, type=int); perf.set_defaults(handler=command_performance)
     alerts = commands.add_parser("ctr-alerts", help="Find CTR losses over two consecutive 28-day periods")
     alerts.add_argument("--site", required=True)
@@ -357,7 +432,7 @@ def _resolve_gsc_command(argv: list[str]) -> str:
         if token.startswith("--profile="):
             continue
         if not token.startswith("-"):
-            return f"web.gsc_{token}"
+            return f"web.gsc_{token.replace('-', '_')}"
     return "web.gsc"
 
 

@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-12-06"
+updated: "2026-12-21"
 status: draft
 source_skill: 300-sg-docs
 scope: site-launch-playbook
@@ -94,13 +94,13 @@ If production ends in `500`, `404`, DNS failure, or the final origin differs fro
 Before any Search Console submission, confirm that these public files are reachable on the canonical origin:
 
 - `robots.txt`
-- `sitemap.xml`
+- `sitemap-index.xml` (or `sitemap.xml` when the framework emits a single sitemap file; Astro `@astrojs/sitemap` emits `sitemap-index.xml`)
 - `llms.txt` when AI visibility is part of the launch standard
 
 Required behavior:
 
 - `robots.txt` returns `200`
-- `sitemap.xml` returns `200`
+- `sitemap-index.xml` (or `sitemap.xml`) returns `200` and parses as valid XML
 - no private or non-production URLs appear in the sitemap
 - `llms.txt` is coherent with the same canonical origin when present
 
@@ -126,13 +126,10 @@ For every sampled page:
 
 ### 5. Register Or Verify Search Console Property
 
-Preferred path:
+Choose the property type based on host topology:
 
-- create a `Domain` property using the root domain only
-
-Fallback path:
-
-- create a URL-prefix property using the exact canonical origin
+- **Default for single-host sites** (especially when technical subdomains such as `clerk.*` or `api.*` exist): create a **URL-prefix** property using the exact canonical origin (`https://<domain>/`) so Search Console reports and alerts stay free of technical-subdomain noise.
+- **Multi-host public sites** (multiple public subdomains such as `docs.`, `app.`, `shop.`, or active `www` migration monitoring): create a **Domain** property (`sc-domain:<domain>`), or keep it only as a DNS verification anchor while using URL-prefix for routine monitoring.
 
 Do not treat old Search Console UI concepts such as historical canonical-domain toggles as blocking requirements. The runtime truth comes from redirects, canonical tags, sitemap, and URL inspection.
 
@@ -150,8 +147,9 @@ Preconditions:
 Then:
 
 - open Search Console `Sitemaps`
-- submit the canonical sitemap URL
+- submit the canonical sitemap URL (`sitemap-index.xml` on Astro sites)
 - record submission date and status
+- verify with `shipglows-gsc sitemaps`: right after submission, Search Console's web UI often displays "Couldn't fetch" / "Impossible de lire le sitemap" while `isPending: true` and `errors: "0"` — confirm live HTTP `200`, valid XML, and `errors: "0"`, then recheck after 24–48 hours
 
 ### 7. Inspect Priority URLs
 
@@ -183,6 +181,8 @@ Separate:
 - blockers to fix now
 - expected exclusions
 - warnings to monitor
+
+Click **Validate fix** only for real resolved technical failures (`5xx`, unintended `404` on important live pages). Never validate expected benign entries (intentional `301`/`308` redirects, `www.`/`http` canonicals, RSS `feed.xml` feeds, intentional `noindex`, or technical subdomains).
 
 ## Decision Gates
 

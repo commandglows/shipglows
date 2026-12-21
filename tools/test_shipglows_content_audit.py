@@ -740,6 +740,67 @@ class SnapshotAdoptionAndInsightTests(unittest.TestCase):
             self.assertEqual(portfolio["aggregates"]["total_long_descriptions"], 1)
             self.assertEqual(portfolio["aggregates"]["total_without_media"], 1)
 
+    def test_check_flag_site_and_changed_path_modes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "check-demo" / "site"
+            _create_manifest(site, ["en", "fr"], default_locale="en")
+            _write(
+                site / "src/content/taxonomy.yaml",
+                "- id: core\n  labels:\n    en: { slug: core, title: Core, description: Desc }\n    fr: { slug: core, title: Core, description: Desc }\n",
+            )
+            en_clean = site / "src/content/articles/en/clean-en.md"
+            fr_clean = site / "src/content/articles/fr/clean-fr.md"
+            en_legacy = site / "src/content/articles/en/legacy-bad.md"
+            fr_legacy = site / "src/content/articles/fr/legacy-bad-fr.md"
+            _write(
+                en_clean,
+                "---\ntitle: Clean EN\ndescription: Short EN desc.\ntopic: core\ntranslationKey: clean\npublishDate: 2026-12-01\n---\nText.\n",
+            )
+            _write(
+                fr_clean,
+                "---\ntitle: Clean FR\ndescription: Short FR desc.\ntopic: core\ntranslationKey: clean\npublishDate: 2026-12-01\n---\nTexte.\n",
+            )
+            _write(
+                en_legacy,
+                f"---\ntitle: {'L' * 65}\ndescription: Desc.\ntopic: core\ntranslationKey: legacy\npublishDate: 2026-12-01\n---\n[[missing-target]]\n",
+            )
+            _write(
+                fr_legacy,
+                "---\ntitle: Legacy FR\ntopic: core\ntranslationKey: legacy\npublishDate: 2026-12-01\n---\nTexte.\n",
+            )
+
+            # Full-site --check fails (long title, missing description, broken wikilink).
+            out_site = io.StringIO()
+            with redirect_stdout(out_site):
+                rc_site = ca.main(["site", str(site), "--no-save", "--check"], now=FIXED_NOW)
+            self.assertEqual(rc_site, 1)
+            data_site = json.loads(out_site.getvalue())
+            self.assertFalse(data_site["check"]["passed"])
+            self.assertEqual(data_site["check"]["blocking"]["long_titles"], ["en/legacy-bad"])
+            self.assertEqual(data_site["check"]["blocking"]["missing_descriptions"], ["fr/legacy-bad-fr"])
+            self.assertEqual(data_site["check"]["blocking"]["broken_wikilinks"], ["en/legacy-bad: [[missing-target]]"])
+
+            # Scoped --check on clean pair passes despite dirty untouched legacy pair; without_media is warning-only.
+            out_pair = io.StringIO()
+            with redirect_stdout(out_pair):
+                rc_pair = ca.main(
+                    ["site", str(site), "--no-save", "--check", "--changed-path", str(en_clean), "--changed-path", str(fr_clean), "--format", "markdown"],
+                    now=FIXED_NOW,
+                )
+            self.assertEqual(rc_pair, 0)
+            self.assertIn("Check:** PASSED (scope=changed_paths, checked=2, blocking=0, warnings_without_media=2)", out_pair.getvalue())
+
+            # Scoped --check on only one locale of a pair fails with one_sided_updates.
+            out_one = io.StringIO()
+            with redirect_stdout(out_one):
+                rc_one = ca.main(
+                    ["site", str(site), "--no-save", "--check", "--changed-path", str(en_clean)],
+                    now=FIXED_NOW,
+                )
+            self.assertEqual(rc_one, 1)
+            data_one = json.loads(out_one.getvalue())
+            self.assertEqual(data_one["check"]["blocking"]["one_sided_updates"], ["clean: unchanged fr"])
+
 
 if __name__ == "__main__":
     unittest.main()

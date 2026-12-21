@@ -1420,6 +1420,8 @@ def audit_site(
     long_without_h2: int = 600,
     max_title_chars: int = 60,
     max_description_chars: int = 158,
+    check: bool = False,
+    changed_paths: list[str | Path] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Audit a single ShipGlows content-tree site directory or repo root."""
@@ -1437,6 +1439,7 @@ def audit_site(
     # Exact parity with buildContentGraph: keep duplicate wikilinks as separate edges.
     link_edges: list[dict[str, str]] = []
     broken_list: list[str] = []
+    broken_entries: list[tuple[str, str]] = []
     draft_waiting_list: list[str] = []
     for article in published:
         from_id = f"{article.locale}/topic:{article.hub_for}" if article.hub_for else article.id
@@ -1445,7 +1448,9 @@ def audit_site(
             slug = link["slug"] or ""
             target = locale_targets.get(slug)
             if target is None:
-                broken_list.append(f"{article.id}: [[{slug}]]")
+                msg = f"{article.id}: [[{slug}]]"
+                broken_list.append(msg)
+                broken_entries.append((article.id, msg))
             elif target["draft"]:
                 draft_waiting_list.append(f"{article.id}: [[{slug}]]")
             else:
@@ -1595,7 +1600,7 @@ def audit_site(
         stale_days=stale_days,
     )
 
-    return {
+    report: dict[str, Any] = {
         "schema": AUDIT_SCHEMA,
         "name": _site_display_name(site_root),
         "site_root": str(site_root),
@@ -1674,6 +1679,63 @@ def audit_site(
             "without_media": without_media_ids[:SAMPLE_LIMIT],
         },
     }
+
+    if check:
+        changed_set = (
+            {Path(p).expanduser().resolve() for p in changed_paths}
+            if changed_paths
+            else None
+        )
+        scope_articles = regular if changed_set is None else [a for a in regular if a.path.resolve() in changed_set]
+        scope_ids = {a.id for a in scope_articles}
+        scope_keys = sorted({a.translation_key for a in scope_articles if a.translation_key})
+        key_all_locales: dict[str, list[ArticleRecord]] = defaultdict(list)
+        if len(active_locales) >= 2:
+            for article in regular:
+                if article.translation_key and article.locale in active_locale_set:
+                    key_all_locales[article.translation_key].append(article)
+        chk_broken = (
+            sorted(broken_list)
+            if changed_set is None
+            else sorted(msg for src_id, msg in broken_entries if src_id in scope_ids)
+        )
+        chk_missing_tr: list[str] = []
+        chk_one_sided: list[str] = []
+        if len(active_locales) >= 2:
+            keys_to_check = sorted(key_all_locales) if changed_set is None else scope_keys
+            for key in keys_to_check:
+                peers = key_all_locales.get(key, [])
+                seen = {a.locale for a in peers}
+                missing_locs = sorted(active_locale_set - seen)
+                if missing_locs:
+                    chk_missing_tr.append(f"{key}: missing {', '.join(missing_locs)}")
+                elif changed_set is not None:
+                    untouched = sorted({a.locale for a in peers if a.path.resolve() not in changed_set})
+                    if untouched:
+                        chk_one_sided.append(f"{key}: unchanged {', '.join(untouched)}")
+        blocking = {
+            "broken_wikilinks": chk_broken,
+            "missing_translations": chk_missing_tr,
+            "one_sided_updates": chk_one_sided,
+            "long_titles": sorted(a.id for a in scope_articles if len(a.title.strip()) > max_title_chars),
+            "missing_descriptions": sorted(a.id for a in scope_articles if not a.description),
+            "long_descriptions": sorted(
+                a.id for a in scope_articles if a.description and len(a.description.strip()) > max_description_chars
+            ),
+        }
+        blocking_count = sum(len(items) for items in blocking.values())
+        report["check"] = {
+            "passed": blocking_count == 0,
+            "scope": "changed_paths" if changed_set is not None else "site",
+            "checked_articles": len(scope_articles),
+            "blocking_count": blocking_count,
+            "blocking": blocking,
+            "warnings": {
+                "without_media": sorted(a.id for a in scope_articles if not a.has_media),
+            },
+        }
+
+    return report
 
 
 def _is_astro_site_dir(candidate: Path) -> bool:
@@ -2116,6 +2178,14 @@ def _render_site_markdown(report: dict[str, Any]) -> str:
         f"- **Metadata:** long_titles={meta.get('long_titles', 0)}, missing_descriptions={meta.get('missing_descriptions', 0)}, long_descriptions={meta.get('long_descriptions', 0)}, without_media={meta.get('without_media', 0)}",
         f"- **Manifest:** trailingSlash={report['manifest']['trailing_slash'] or 'unset'}, content_graph_endpoint={report['manifest']['has_content_graph_endpoint']}",
     ]
+    chk = report.get("check")
+    if isinstance(chk, dict):
+        warn_media = len((chk.get("warnings") or {}).get("without_media") or [])
+        lines.append(
+            f"- **Check:** {'PASSED' if chk.get('passed') else 'FAILED'} "
+            f"(scope={chk.get('scope')}, checked={chk.get('checked_articles')}, "
+            f"blocking={chk.get('blocking_count')}, warnings_without_media={warn_media})"
+        )
     if report["by_pillar"]:
         lines.extend(["", "## By Pillar", "", "| Pillar | Total | Orphans | Dead Ends | Isolated |", "| --- | ---: | ---: | ---: | ---: |"])
         for pid, stats in report["by_pillar"].items():
@@ -2199,6 +2269,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_site = sub.add_parser("site", help="Audit one repo root or site/ directory holding .shipglows.content.json.")
     p_site.add_argument("path", help="Target repository root or site/ directory.")
+    p_site.add_argument("--check", action="store_true", help="Exit 1 on blocking graph, parity, or snippet violations.")
+    p_site.add_argument("--changed-path", action="append", dest="changed_paths", help="Restrict --check to specified article path(s).")
     _add_shared_flags(p_site)
 
     p_portfolio = sub.add_parser("portfolio", help="Audit up to 30 content-tree repos and rank worst-first.")
@@ -2280,6 +2352,8 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 long_without_h2=args.long_without_h2,
                 max_title_chars=args.max_title_chars,
                 max_description_chars=args.max_description_chars,
+                check=args.check,
+                changed_paths=args.changed_paths,
                 now=now,
             )
             if args.save and not args.no_save:
@@ -2318,6 +2392,8 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
         return exc.exit_code
 
     print(rendered)
+    if args.subcommand == "site" and args.check and not result["check"]["passed"]:
+        return 1
     return 0
 
 
