@@ -1198,6 +1198,12 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
             )
         lines.append("")
 
+    decisions = [(cap["name"], note) for cap in registry["capabilities"]
+                 for note in cap.get("decisions", [])]
+    if decisions:
+        lines.extend(["## Pilot · décisions architecturales", ""])
+        for name, note in decisions:
+            lines.extend([f"### {name}", "", note.replace("\n", "\n\n"), ""])
     if registry["audit"].get("reuse_candidates"):
         lines.extend(["## Pilot · review before extraction", ""])
         for candidate in registry["audit"]["reuse_candidates"]:
@@ -1385,6 +1391,7 @@ def search_capabilities(
             "path": cap["path"],
             "description": cap.get("description", ""),
             "lifecycle": cap.get("lifecycle", "unknown"),
+            "decisions": cap.get("decisions", []),
             "references": cap.get("references", []),
             "development_consumers": cap.get("development_consumers", []),
             "consumer_count": len(cap.get("used_by_projects", [])),
@@ -1481,6 +1488,7 @@ def compute_impact(
                     "path": target["path"],
                     "development_consumers": target.get("development_consumers", []),
                     "lifecycle": target.get("lifecycle", "unknown"),
+                    "decisions": target.get("decisions", []),
                     "references": target.get("references", []),
                     "description": target.get("description", ""),
                 },
@@ -1584,6 +1592,7 @@ def _format_search_text(result: Mapping[str, Any]) -> str:
         )
         if item.get("lifecycle", "unknown") != "unknown":
             lines.append(f"  status: {item['lifecycle']}")
+        lines.extend(item.get("decisions", []))
         for reference in item.get("references", [])[:3]:
             lines.append(f"  - {reference}")
     return "\n".join(lines)
@@ -1598,6 +1607,7 @@ def _format_impact_text(result: Mapping[str, Any]) -> str:
         lines.append(f"- {cap['id']} ({cap['path']})")
         lines.append(f"  direct_dependents: {len(entry['direct_dependent_capabilities'])} | transitive_dependents: {len(entry['transitive_dependent_capabilities'])}")
         lines.append(f"  direct_projects: {', '.join(entry['direct_consumer_projects']) or 'none'}")
+        lines.extend(cap.get("decisions", []))
         if entry.get("development_dependents"):
             lines.append(f"  development_only_packages: {len(entry['development_dependents'])}")
         if cap.get("development_consumers"):

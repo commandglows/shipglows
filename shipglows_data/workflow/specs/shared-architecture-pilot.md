@@ -17,11 +17,11 @@ Registry check passed for 133 entries across five current engines. The archived 
 
 The audio bridge ranks first for “lecture audio” and “audio playback”. The test kit has three direct development consumers. Eight packages use it for development only. Their clients must not inherit that dependency. The 37 engine pin alerts concern versions and do not establish functional failures.
 
-### Decision on proposed extractions
+### Decision review · 2026-12-21
 
-- Keep the settings panels local for now. Both use shipglows_sync. ContentGlows resolves project names for conflict review. CommandGlows handles service downtime. Reconsider a shared panel only after validating those two behaviors independently.
-- Keep the product theme adapters separate. Both import shipglows_motion. A common filename and 16 percent token overlap do not establish equivalent behavior.
-- Do not expand yet. Pilot suggestions estimate review effort from vocabulary size and risk from overlap. Evaluate on known positive examples before relying on ranking. Paths containing ambiguous home segments, generated Dart files, untracked sources and files over 512000 bytes are excluded. Explicit decisions are linked only when a source mentions the package.
+The three pilot choices, rationale, rejected coupling, reopening conditions and source fingerprints live in tools/architecture_decisions.json. The index, package search, impact and product UI consume generated views. Change an evidence fingerprint only after re-reading both sources. A changed source, missing file or ambiguous dependency reopens review at sync. Treat the records as pilot recommendations.
+
+The radar now compares sequences of call names and shared public class names with common imports. It no longer predicts effort or risk from vocabulary. The settings pair and theme pair matched before applying the recorded decisions. The audio adapters were assessed manually. Generic Flutter painting operations previously paired a board with a chart and now have a regression test. The pilot has no remaining new leads. This is static matching, not proof of functional equivalence. Generated files, untracked sources, ambiguous home paths and files over 512000 bytes are excluded. Keep rollout on hold.
 
 ### Verification
 

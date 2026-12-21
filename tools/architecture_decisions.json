@@ -1,0 +1,35 @@
+[
+  {
+    "package": "shipglows_sync",
+    "date": "2026-12-21",
+    "choice": "Garder les panneaux de synchronisation dans chaque produit. Réutiliser le moteur de synchronisation.",
+    "why": "ContentGlows résout les noms de projets lors des conflits. CommandGlows gère les interruptions du service. Un panneau unique mélangerait ces règles.",
+    "review": "Revoir si un même composant passe les tests de conflit avec noms de projets et de service indisponible sans dépendance au produit.",
+    "evidence": {
+      "commandglows/app/lib/features/settings/presentation/settings_sync_ui.dart": "f8423b12f63d37d29d1a3171270e5db123bf1b059f336f680679135441d6806f",
+      "contentglows/app/lib/presentation/widgets/settings_sync_ui.dart": "af6843be70fa05c21949ca1834baab1d9136f276ad6aca1907f2214430065dc3"
+    }
+  },
+  {
+    "package": "shipglows_motion",
+    "date": "2026-12-21",
+    "choice": "Conserver les adaptateurs de thème propres à chaque application. Partager les primitives de mouvement.",
+    "why": "CommandGlows configure sa barre de commandes. ContentGlows synchronise les couleurs d’état avec la luminosité. Un thème unique couplerait ces comportements.",
+    "review": "Revoir si les mêmes rôles visuels sont vérifiés en clair et sombre sur les deux applications, y compris la barre de commandes.",
+    "evidence": {
+      "commandglows/app/lib/core/theme/app_theme.dart": "73f35ed1aefbaaa58f71016085e66ddd666ea2075d164e7fec39e6a70b8f0ed9",
+      "contentglows/app/lib/presentation/theme/app_theme.dart": "c8a7923b5e49e02f0c70a58270231813bb383be8b3cefbd704bb86bc870202eb"
+    }
+  },
+  {
+    "package": "shipglows_audio",
+    "date": "2026-12-21",
+    "choice": "Réutiliser le pont audio natif. Garder les contrôleurs de lecture distincts.",
+    "why": "BeatGlows relaie les commandes et l’état du lecteur. ContentGlows pilote les déplacements rapides dans la vidéo. Fusionner les contrôleurs couplerait leurs cycles de lecture.",
+    "review": "Revoir si les deux parcours partagent les mêmes règles de lecture, pause et déplacement rapide, validées avec le son sous Windows.",
+    "evidence": {
+      "beatglows/app/lib/core/audio_engine/windows_playback_adapter.dart": "6dfbf7d4ff77cb42142cdb56a630c07ab503d2445de8fa00df09aa8d2ae320e5",
+      "contentglows/app/lib/core/video_timeline/live_preview/windows_audio_scrub_controller.dart": "e64c8430bef9893d67748acf9f9b2ed2c13c15045ae5aef6a4b3cf16e012ade2"
+    }
+  }
+]

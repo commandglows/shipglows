@@ -1,13 +1,91 @@
 """Read-only pilot. Keep source references, never source text, in the registry."""
 from collections import defaultdict
+from itertools import combinations
+import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
 
 PILOT = ("beatglows", "commandglows", "contentglows")
 IMPORT = re.compile(r"""^\s*(?:import|export)\s+['"]package:([a-z0-9_]+)/""", re.M)
-WORD = re.compile(r"[a-z][a-z0-9_]{3,}")
-IGNORE = set("class final const void return this true false required static override async build context widget child children string import package flutter material dart extends super null late state".split())
+# Ignore literals and comments when matching executable identifiers.
+NON_CODE = re.compile(r"""//[^\n]*|/\*.*?\*/|'{3}.*?'{3}|"{3}.*?"{3}|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*" """.strip(), re.S)
+CALL = re.compile(r"\b([A-Za-z_]\w*)\s*(?:<[\w ,?]+>)?\(")
+PUBLIC_CLASS = re.compile(r"\bclass\s+([A-Z]\w{4,})\b")
+GENERIC = set("paint shouldRepaint build watch read listen write update dispose initState setState if for while switch catch map where toList add remove copyWith notifyListeners toString print debugPrint".split())
+
+
+def signature(text):
+    code = NON_CODE.sub(" ", text)
+    calls = [name for name in CALL.findall(code)
+             if len(name) >= 5 and name[0].islower() and name not in GENERIC]
+    return set(zip(calls, calls[1:], calls[2:]))
+
+
+def suggest(rows, reviewed, contracts=None):
+    # Index ordered call triples across files, independent of file or class names.
+    index = defaultdict(list)
+    for path, (windows, _) in rows.items():
+        for triple in windows:
+            index[triple].append(path)
+    contracts = contracts or {}
+    for path, names in contracts.items():
+        for name in names:
+            index[name].append(path)
+    pairs = set()
+    for paths in index.values():
+        if 2 <= len(paths) <= 8:
+            pairs.update(combinations(sorted(paths), 2))
+    hits = []
+    for a, b in sorted(pairs):
+        if a.split("/")[0] == b.split("/")[0] or (a, b) in reviewed:
+            continue
+        left, imports = rows[a]
+        right, other = rows[b]
+        common = left & right
+        count = len(set().union(*common))
+        coverage = len(common) / max(1, min(len(left), len(right)))
+        shared = sorted(n for n in imports & other if n.startswith("shipglows_"))
+        classes = contracts.get(a, set()) & contracts.get(b, set())
+        if count >= 5 and len(common) >= 3 and coverage >= .35:
+            reason = f"{count} appels distincts · {len(common)} séquences communes de trois appels"
+        elif shared and len(classes) >= 2:
+            reason = f"{len(classes)} classes publiques de même nom et une dépendance commune"
+        else:
+            continue
+        label = f"{reason}\n{a}\n{b}"
+        if shared:
+            label += "\nDéjà partagé · " + ", ".join(shared)
+        hits.append((len(common), label))
+    return [label for _, label in sorted(hits, reverse=True)]
+
+
+def apply_decisions(registry, decisions, fingerprints):
+    reviewed = set()
+    alerts = []
+    for record in decisions:
+        evidence = record["evidence"]
+        pair = tuple(sorted(evidence))
+        consumers = {path.split("/")[0] for path in pair}
+        if "projects" in registry and not consumers.issubset({p["slug"] for p in registry["projects"]}):
+            continue
+        matches = [cap for cap in registry["capabilities"] if cap["name"] == record["package"]
+                   and consumers.issubset(cap.get("used_by_projects", []))]
+        if len(matches) != 1:
+            alerts.append(f"À réexaminer · {record['package']} · dépendance absente ou ambiguë")
+            continue
+        cap = matches[0]
+        changed = [path for path in pair if fingerprints.get(path) != evidence[path]]
+        status = "À réexaminer" if changed else "Décision du pilote"
+        if changed:
+            alerts.append(f"{status} · {cap['name']}\nSources modifiées ou absentes\n" + "\n".join(changed))
+        else:
+            reviewed.add(pair)
+        note = (f"{status} · {record['date']}\n{record['choice']}\n{record['why']}\n"
+                f"{record['review']}\n" + "\n".join(pair))
+        cap.setdefault("decisions", []).append(note)
+    return reviewed, alerts
 
 
 def sources(repo: Path):
@@ -39,7 +117,11 @@ def declared_status(readme):
 
 
 def enrich(root, registry):
-    groups = defaultdict(list)
+    rows = {}
+    contracts = {}
+    decisions = json.loads(Path(__file__).with_name("architecture_decisions.json").read_text(encoding="utf-8"))
+    tracked = {path for record in decisions for path in record["evidence"]}
+    fingerprints = {}
     projects = {p["slug"]: p for p in registry["projects"]}
     caps = registry["capabilities"]
     hints = {
@@ -72,38 +154,14 @@ def enrich(root, registry):
                     seen.add((kind, name))
             if not rel.startswith("app/lib/") or rel.endswith("/main.dart"):
                 continue
-            words = set(WORD.findall(text.lower())) - IGNORE
-            if len(words) >= 20:
-                groups[Path(rel).stem].append((slug, rel, words, set(names)))
-    # Also compare differently named files that share uncommon identifiers.
-    index = defaultdict(list)
-    for rows in groups.values():
-        for row in rows:
-            for word in sorted(row[2]):
-                if len(word) >= 10:
-                    index[word].append(row)
-    for word, rows in index.items():
-        if 2 <= len(rows) <= 5:
-            groups["~" + word] = rows
-    radar = []
-    compared = set()
-    for feature, rows in groups.items():
-        for i, (a, pa, wa, imports) in enumerate(rows):
-            for b, pb, wb, other in rows[i+1:]:
-                if a == b or (a, pa, b, pb) in compared:
-                    continue
-                compared.add((a, pa, b, pb))
-                similarity = len(wa & wb) / len(wa | wb)
-                renamed = feature.startswith("~")
-                if similarity < (.72 if renamed else .12):
-                    continue
-                effort = "faible" if len(wa | wb) < 120 else "élevé"
-                risk = "modéré" if similarity >= .5 else "élevé"
-                shared = sorted(n for n in imports & other if n.startswith("shipglows_"))
-                label = Path(pa).stem + " / " + Path(pb).stem if renamed else feature
-                radar.append((round(100 * similarity), label, f"{a}/{pa}", f"{b}/{pb}", effort, risk, shared))
-    registry["audit"]["reuse_candidates"] = [
-        f"{name} · {score}% de vocabulaire commun · effort {effort} · risque {risk}\n{a}\n{b}"
-        + ("\nDéjà partagé : " + ", ".join(shared) if shared else "")
-        for score, name, a, b, effort, risk, shared in sorted(radar, reverse=True)
-    ]
+            path = f"{slug}/{rel}"
+            if path in tracked:
+                fingerprints[path] = hashlib.sha256(text.encode()).hexdigest()
+            windows = signature(text)
+            classes = set(PUBLIC_CLASS.findall(NON_CODE.sub(" ", text)))
+            if len(classes) >= 2:
+                contracts[path] = classes
+            if len(windows) >= 3 or path in contracts:
+                rows[path] = windows, set(names)
+    reviewed, alerts = apply_decisions(registry, decisions, fingerprints)
+    registry["audit"]["reuse_candidates"] = alerts + suggest(rows, reviewed, contracts)

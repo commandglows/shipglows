@@ -48,7 +48,7 @@ class PilotTests(unittest.TestCase):
                                  for slug in pilot.PILOT[:2]],
                     "capabilities": [package], "audit": {}}
         body = "import 'package:shipglows_audio/a.dart'; " + " ".join(
-            f"privateIdentifier{n}" for n in range(30)
+            f"privateIdentifier{n}();" for n in range(30)
         )
         with patch.object(pilot, "sources", side_effect=[
             [("app/lib/foo.dart", body)], [("app/lib/bar.dart", body)]
@@ -58,3 +58,44 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(len(package["references"]), 2)
         self.assertNotIn("privateIdentifier", str(registry))
         self.assertIn("playback", package["keywords"])
+
+    def test_false_matches_and_reordered_calls(self):
+        code = "prepare(); decode(); convert(); validate(); persist();"
+        self.assertFalse(pilot.signature(f"// {code}\n/* {code} */ print('{code}');"))
+        a = pilot.signature(code)
+        b = pilot.signature("persist(); validate(); convert(); decode(); prepare();")
+        self.assertFalse(pilot.suggest({"a/ui.dart": (a, set()), "b/ui.dart": (b, set())}, set()))
+        self.assertFalse(pilot.suggest({"a/one.dart": (a, set()), "a/two.dart": (a, set())}, set()))
+
+    def test_decisions_expire_if_evidence_changes_or_disappears(self):
+        pair = ("a/one.dart", "b/two.dart")
+        evidence = dict.fromkeys(pair, "original")
+        entry = dict(package="shared", date="2026-12-21", choice="keep", why="reason",
+                     review="review", evidence=evidence)
+        cap = dict(name="shared", used_by_projects=["a", "b"])
+        registry = {"capabilities": [cap]}
+        reviewed, alerts = pilot.apply_decisions(registry, [entry], evidence)
+        self.assertEqual((reviewed, alerts), ({pair}, []))
+        calls = pilot.signature("prepare(); decode(); convert(); validate(); persist();")
+        self.assertFalse(pilot.suggest(dict.fromkeys(pair, (calls, set())), reviewed))
+        for changed in ({}, dict.fromkeys(pair, "modified")):
+            reviewed, alerts = pilot.apply_decisions(registry, [entry], changed)
+            self.assertFalse(reviewed)
+            self.assertIn("réexaminer", alerts[0])
+        cap["used_by_projects"] = ["a"]
+        reviewed, alerts = pilot.apply_decisions(registry, [entry], evidence)
+        self.assertFalse(reviewed)
+        self.assertIn("dépendance absente", alerts[0])
+
+    def test_flutter_drawing_is_not_a_shared_feature(self):
+        drawing = pilot.signature("paint(); moveTo(); lineTo(); moveTo(); lineTo(); drawPath(); shouldRepaint();")
+        self.assertFalse(pilot.suggest(dict.fromkeys(("a/board.dart", "b/chart.dart"), (drawing, set())), set()))
+
+    def test_shared_contract_needs_two_names_and_common_dependency(self):
+        pair = ("a/settings.dart", "b/panel.dart")
+        rows = dict.fromkeys(pair, (set(), {"shipglows_sync"}))
+        classes = dict.fromkeys(pair, {"SettingsSyncPanel", "SettingsSyncGate"})
+        self.assertEqual(len(pilot.suggest(rows, set(), classes)), 1)
+        self.assertFalse(pilot.suggest(rows, {pair}, classes))
+        rows[pair[0]] = (set(), set())
+        self.assertFalse(pilot.suggest(rows, set(), classes))
