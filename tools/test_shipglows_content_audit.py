@@ -684,6 +684,62 @@ class SnapshotAdoptionAndInsightTests(unittest.TestCase):
         msg = ca._build_site_insight(**base_kwargs)
         self.assertEqual(msg, "Maillage sain (0 orphelin, 0 cassé), 3/4 hubs avec intro.")
 
+    def test_metadata_snippet_budgets_media_and_portfolio_aggregation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "meta-demo" / "site"
+            _create_manifest(site, ["fr"], default_locale="fr")
+            _write(site / "src/content/taxonomy.yaml", "- id: core\n  labels:\n    fr: { slug: core, title: Core, description: Desc }\n")
+            long_title = "T" * 65
+            long_desc = "D" * 165
+            # Missing description + long title + image only inside code fence (counts as without_media)
+            _write(
+                site / "src/content/articles/fr/a-long-no-media.md",
+                f"---\ntitle: {long_title}\ntopic: core\ntranslationKey: a\npublishDate: 2026-12-01\n---\nText.\n\n```md\n![ignored](fake.png)\n```\n",
+            )
+            # Long description + frontmatter image (has_media=True)
+            _write(
+                site / "src/content/articles/fr/b-frontmatter-img.md",
+                f"---\ntitle: Short Title\ndescription: {long_desc}\nimage: cover.png\ntopic: core\ntranslationKey: b\npublishDate: 2026-12-01\n---\nText.\n",
+            )
+            # Valid title/desc + inline markdown image (has_media=True)
+            _write(
+                site / "src/content/articles/fr/c-body-img.md",
+                "---\ntitle: Clean\ndescription: Short valid description.\ntopic: core\ntranslationKey: c\npublishDate: 2026-12-01\n---\n![Proof](proof.png)\n",
+            )
+
+            report = ca.audit_site(site, now=FIXED_NOW)
+            self.assertEqual(
+                report["metadata"],
+                {
+                    "long_titles": 1,
+                    "missing_descriptions": 1,
+                    "long_descriptions": 1,
+                    "without_media": 1,
+                },
+            )
+            self.assertEqual(report["samples"]["long_titles"], ["fr/a-long-no-media"])
+            self.assertEqual(report["samples"]["missing_descriptions"], ["fr/a-long-no-media"])
+            self.assertEqual(report["samples"]["long_descriptions"], ["fr/b-frontmatter-img"])
+            self.assertEqual(report["samples"]["without_media"], ["fr/a-long-no-media"])
+            self.assertEqual(report["thresholds"]["max_title_chars"], 60)
+            self.assertEqual(report["thresholds"]["max_description_chars"], 158)
+
+            # Custom thresholds
+            custom = ca.audit_site(site, max_title_chars=70, max_description_chars=170, now=FIXED_NOW)
+            self.assertEqual(custom["metadata"]["long_titles"], 0)
+            self.assertEqual(custom["metadata"]["long_descriptions"], 0)
+
+            # Markdown line renders cleanly
+            md = ca._render_site_markdown(report)
+            self.assertIn("- **Metadata:** long_titles=1, missing_descriptions=1, long_descriptions=1, without_media=1", md)
+
+            # Portfolio aggregates
+            portfolio = ca.audit_portfolio([], workspace=tmp, now=FIXED_NOW)
+            self.assertEqual(portfolio["aggregates"]["total_long_titles"], 1)
+            self.assertEqual(portfolio["aggregates"]["total_missing_descriptions"], 1)
+            self.assertEqual(portfolio["aggregates"]["total_long_descriptions"], 1)
+            self.assertEqual(portfolio["aggregates"]["total_without_media"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

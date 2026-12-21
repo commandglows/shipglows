@@ -1,10 +1,10 @@
 ---
 artifact: checklist
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-28"
-updated: "2026-07-28"
+updated: "2026-12-21"
 status: reviewed
 source_skill: 203-sg-research
 scope: "checklist maître SEO technique"
@@ -58,7 +58,8 @@ Utiliser avant, pendant et apres:
 ### 2. Crawl et indexation
 
 - [ ] `technical-crawl-robots` — `robots.txt` est présent, valide et cohérent avec la stratégie d’accès.
-- [ ] `technical-crawl-sitemaps` — Les sitemaps sont générés, accessibles et déclarés.
+- [ ] `technical-crawl-sitemaps` — Les sitemaps sont générés, accessibles, déclarés dans `robots.txt` et soumis dans Search Console (API `sitemaps` non vide).
+- [ ] `technical-crawl-key-pages-indexed` — Les pages clés et articles prioritaires récents sont vérifiés indexés via Search Console (`inspect`) et les anciennes erreurs `5xx` de l’écran *Indexation > Pages* sont contrôlées.
 - [ ] `technical-crawl-directives` — Les directives `noindex`, `nofollow` et canonicals sont contrôlées.
 - [ ] `technical-crawl-http` — Les pages importantes renvoient des codes HTTP corrects.
 - [ ] `technical-crawl-errors-redirects` — Les erreurs 4xx/5xx, redirections et chaînes de redirections sont documentées.

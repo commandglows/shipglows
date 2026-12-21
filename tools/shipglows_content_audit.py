@@ -75,6 +75,7 @@ FENCE_RE = re.compile(r"^(```|~~~)[\s\S]*?^\1", re.MULTILINE)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]")
 H2_RE = re.compile(r"^##\s+", re.MULTILINE)
+MEDIA_RE = re.compile(r"!\[[^\]]*\]\([^)]+\)|<(?:img|figure|video|iframe)\b", re.IGNORECASE)
 DATE_ONLY_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 ISO_DT_RE = re.compile(
     r"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$"
@@ -758,6 +759,7 @@ class ArticleRecord:
     order: int | float | None
     url: str
     body: str
+    has_media: bool = False
 
 
 def _resolve_site_root(raw_path: str | Path) -> Path:
@@ -993,6 +995,7 @@ def _load_articles(
                     order=order,
                     url=url,
                     body=body,
+                    has_media=bool(data.get("image")) or bool(MEDIA_RE.search(_strip_code(body))),
                 )
             )
     return articles
@@ -1415,6 +1418,8 @@ def audit_site(
     short_words: int = 400,
     thin_topic: int = 1,
     long_without_h2: int = 600,
+    max_title_chars: int = 60,
+    max_description_chars: int = 158,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Audit a single ShipGlows content-tree site directory or repo root."""
@@ -1527,6 +1532,24 @@ def audit_site(
     short_ids.sort()
     long_no_h2_ids.sort()
 
+    long_title_ids: list[str] = []
+    missing_desc_ids: list[str] = []
+    long_desc_ids: list[str] = []
+    without_media_ids: list[str] = []
+    for article in regular:
+        if len(article.title.strip()) > max_title_chars:
+            long_title_ids.append(article.id)
+        if not article.description:
+            missing_desc_ids.append(article.id)
+        elif len(article.description.strip()) > max_description_chars:
+            long_desc_ids.append(article.id)
+        if not article.has_media:
+            without_media_ids.append(article.id)
+    long_title_ids.sort()
+    missing_desc_ids.sort()
+    long_desc_ids.sort()
+    without_media_ids.sort()
+
     default_locale = manifest["defaultLocale"]
     default_live_topics = _live_topic_ids(by_id, articles, default_locale)
     default_hub_intro_topics = {a.hub_for for a in hub_intros if a.hub_for and a.locale == default_locale}
@@ -1620,6 +1643,12 @@ def audit_site(
             "short_articles": len(short_ids),
             "long_without_h2": len(long_no_h2_ids),
         },
+        "metadata": {
+            "long_titles": len(long_title_ids),
+            "missing_descriptions": len(missing_desc_ids),
+            "long_descriptions": len(long_desc_ids),
+            "without_media": len(without_media_ids),
+        },
         "by_pillar": by_pillar,
         "thresholds": {
             "stale_days": stale_days,
@@ -1627,6 +1656,8 @@ def audit_site(
             "short_words": short_words,
             "thin_topic": thin_topic,
             "long_without_h2": long_without_h2,
+            "max_title_chars": max_title_chars,
+            "max_description_chars": max_description_chars,
         },
         "samples": {
             "orphans": orphan_ids[:SAMPLE_LIMIT],
@@ -1637,6 +1668,10 @@ def audit_site(
             "short_articles": short_ids[:SAMPLE_LIMIT],
             "long_without_h2": long_no_h2_ids[:SAMPLE_LIMIT],
             "thin_topics": thin_topic_ids[:SAMPLE_LIMIT],
+            "long_titles": long_title_ids[:SAMPLE_LIMIT],
+            "missing_descriptions": missing_desc_ids[:SAMPLE_LIMIT],
+            "long_descriptions": long_desc_ids[:SAMPLE_LIMIT],
+            "without_media": without_media_ids[:SAMPLE_LIMIT],
         },
     }
 
@@ -1836,6 +1871,10 @@ def _build_portfolio_payload(
     stale_365 = sum(int(r.get("freshness", {}).get("stale_365", 0)) for r in ranked)
     short_articles = sum(int(r.get("length", {}).get("short_articles", 0)) for r in ranked)
     long_without_h2 = sum(int(r.get("length", {}).get("long_without_h2", 0)) for r in ranked)
+    long_titles = sum(int(r.get("metadata", {}).get("long_titles", 0)) for r in ranked)
+    missing_descriptions = sum(int(r.get("metadata", {}).get("missing_descriptions", 0)) for r in ranked)
+    long_descriptions = sum(int(r.get("metadata", {}).get("long_descriptions", 0)) for r in ranked)
+    without_media = sum(int(r.get("metadata", {}).get("without_media", 0)) for r in ranked)
     hubs_with_intro = sum(int(r.get("hubs_with_intro", 0)) for r in ranked)
     topics_live = sum(int(r.get("topics_live", 0)) for r in ranked)
     hubs_without_intro = sum(max(0, int(r.get("topics_live", 0)) - int(r.get("hubs_with_intro", 0))) for r in ranked)
@@ -1882,6 +1921,10 @@ def _build_portfolio_payload(
         "total_stale_365": stale_365,
         "total_short_articles": short_articles,
         "total_long_without_h2": long_without_h2,
+        "total_long_titles": long_titles,
+        "total_missing_descriptions": missing_descriptions,
+        "total_long_descriptions": long_descriptions,
+        "total_without_media": without_media,
         "avg_health_score": avg_health_score,
     }
 
@@ -2001,6 +2044,8 @@ def audit_portfolio(
     short_words: int = 400,
     thin_topic: int = 1,
     long_without_h2: int = 600,
+    max_title_chars: int = 60,
+    max_description_chars: int = 158,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Audit multiple content-tree repos, ranking worst-first."""
@@ -2023,6 +2068,8 @@ def audit_portfolio(
                     short_words=short_words,
                     thin_topic=thin_topic,
                     long_without_h2=long_without_h2,
+                    max_title_chars=max_title_chars,
+                    max_description_chars=max_description_chars,
                     now=current_time,
                 )
             )
@@ -2050,6 +2097,7 @@ def _render_site_markdown(report: dict[str, Any]) -> str:
     art = report["articles"]
     fresh = report["freshness"]
     length = report["length"]
+    meta = report.get("metadata") or {}
     adoption = report.get("adoption") or {}
     adopted_bricks = sum(1 for val in adoption.values() if val)
     lines = [
@@ -2065,6 +2113,7 @@ def _render_site_markdown(report: dict[str, Any]) -> str:
         f"- **Hubs:** {report['hubs_with_intro']}/{report['topics_live']} live hubs with intro (thin_topics={report['thin_topics']})",
         f"- **Freshness:** median_age_days={fresh['median_age_days']}, stale_180={fresh['stale_180']}, stale_365={fresh['stale_365']}, with_updated_date={fresh['with_updated_date']}",
         f"- **Length:** avg_words={length['avg_words']}, short={length['short_articles']}, long_without_h2={length['long_without_h2']}",
+        f"- **Metadata:** long_titles={meta.get('long_titles', 0)}, missing_descriptions={meta.get('missing_descriptions', 0)}, long_descriptions={meta.get('long_descriptions', 0)}, without_media={meta.get('without_media', 0)}",
         f"- **Manifest:** trailingSlash={report['manifest']['trailing_slash'] or 'unset'}, content_graph_endpoint={report['manifest']['has_content_graph_endpoint']}",
     ]
     if report["by_pillar"]:
@@ -2135,6 +2184,8 @@ def _add_shared_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--short-words", type=int, default=400, help="Short-article word-count threshold (default: 400).")
     parser.add_argument("--thin-topic", type=int, default=1, help="Thin-topic regular-article threshold (default: 1).")
     parser.add_argument("--long-without-h2", type=int, default=600, help="Word threshold for articles lacking H2 (default: 600).")
+    parser.add_argument("--max-title-chars", type=int, default=60, help="Maximum article title length in characters (default: 60).")
+    parser.add_argument("--max-description-chars", type=int, default=158, help="Maximum article description length in characters (default: 158).")
     parser.add_argument("--save", action="store_true", help="Persist the audit result into the local portfolio snapshot.")
     parser.add_argument("--no-save", action="store_true", help=argparse.SUPPRESS)
 
@@ -2170,6 +2221,10 @@ def _validate_thresholds(args: argparse.Namespace) -> None:
         raise ContentAuditError("INVALID_PARAM", "--thin-topic must be >= 0.", exit_code=2)
     if args.long_without_h2 < 1:
         raise ContentAuditError("INVALID_PARAM", "--long-without-h2 must be >= 1.", exit_code=2)
+    if args.max_title_chars < 1:
+        raise ContentAuditError("INVALID_PARAM", "--max-title-chars must be >= 1.", exit_code=2)
+    if args.max_description_chars < 1:
+        raise ContentAuditError("INVALID_PARAM", "--max-description-chars must be >= 1.", exit_code=2)
 
 
 def _content_error_classifier(exit_code: int, message: str, stdout_data: Any, native_code: str | None) -> dict[str, Any]:
@@ -2223,6 +2278,8 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 short_words=args.short_words,
                 thin_topic=args.thin_topic,
                 long_without_h2=args.long_without_h2,
+                max_title_chars=args.max_title_chars,
+                max_description_chars=args.max_description_chars,
                 now=now,
             )
             if args.save and not args.no_save:
@@ -2242,6 +2299,8 @@ def _legacy_main(argv: list[str] | None = None, *, now: datetime | None = None) 
                 short_words=args.short_words,
                 thin_topic=args.thin_topic,
                 long_without_h2=args.long_without_h2,
+                max_title_chars=args.max_title_chars,
+                max_description_chars=args.max_description_chars,
                 now=now,
             )
             if args.save and not args.no_save:

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-19"
+updated: "2026-12-21"
 status: active
 source_skill: 007-sg-content
 scope: content-governance-and-quality
@@ -80,6 +80,14 @@ the video recommendation.
    If only the source failed, use `attach_source_to_idea` on the existing ID
    after confirming the link is missing. Report verified ideas, skipped
    duplicates and unresolved gaps separately. Never recreate a partial save.
+
+## Pre-Publication Search And Proof Hygiene
+
+Before marking an article or practical guide ready for publication:
+
+- **Snippet budgets:** Keep article `title` ≤ 60 characters (to avoid Google truncation when site templates append a brand suffix) and ensure `description` is present and ≤ 158 characters in every locale, unless the project explicitly declares different limits.
+- **Answer-first structure on practical guides:** On how-to and customer-question articles, place a short direct answer (clear rule or concrete steps) near the top using the reader's everyday vocabulary (e.g., "PC" when relevant, not only generic wording) before long background explanations.
+- **Original visual proof:** On product and workflow guides, verify whether real first-party visual proof (screenshot, GIF, diagram, or concrete demonstration) is included. When missing, surface the gap explicitly to the operator rather than treating a text-only guide as visually complete.
 
 ## Mandatory Article Locale Parity
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-10"
-updated: "2026-09-30"
+updated: "2026-12-21"
 status: active
 source_skill: 406-sg-seo
 scope: seo-gsc-evidence-workflow
@@ -45,6 +45,16 @@ This is a best-effort audit evidence step, not an audit gate. Continue the SEO a
 On every SEO audit with a confirmed property (including page audits, reporting only the requested URL there), and during regression monitoring, run `ctr-alerts --site <property>` once per property independently of the monthly report. Apply the same authorization and unavailable-evidence rules. Default to the latest reported final date. Pass `--end-date YYYY-MM-DD` for a reproducible snapshot. Compare the last 28 days with the previous 28. Flag relative CTR loss strictly above 20% with impressions within ±10% and position within ±1. State both windows, compared pages and any row cap. Zero comparable pages means insufficient evidence. Prioritize lost clicks and flag tiny samples as uncertain.
 
 For the largest losses, compare `performance` with repeated dimensions page, query, country and device in both windows, matching the same page and segments. Check for changes in query mix or device distribution. Inspect the current public results for the leading affected queries in the same locale and device where possible. Record date, observed snippets, competing titles, videos and AI features with evidence. A current feature cannot establish what caused a historical drop. If results or segments are unavailable, mark the cause unknown. Return one concrete next step per affected page (for example align the title with the query, or propose a demo when videos dominate), plus a 28-day recheck. Keep the audit read-only.
+
+## Automatic Sitemap And Key-Page Indexation Check
+
+On every site/project, launch, and portfolio SEO audit with a confirmed GSC property, automatically run `sitemaps --site <property>` once per property (read-only). Treat an empty `{}` response as a **missing sitemap registration in Search Console**, even when `robots.txt` declares `Sitemap:` and the XML file is reachable online; report the exact sitemap URL to submit.
+
+Distinguish a pending first fetch (`isPending: true`, `errors: "0"`, `warnings: "0"`, no `lastDownloaded`) from a real error. Search Console's web UI frequently shows "Couldn't fetch" / "Impossible de lire le sitemap" right after submission while `isPending` is still true; verify HTTP `200` and valid XML on the live sitemap before reporting a defect, and recheck after 24–48 hours.
+
+Run bounded `inspect --site <property> --url <url>` checks (up to 5–8 URLs) on declared core pages (home, features, pricing, download, help) plus recently published or priority articles in scope. Never treat a live HTTP `200` from technical crawling as proof of Google indexation; report `URL is unknown to Google` or stale `5xx` coverage states separately.
+
+**Indexing > Pages blind spot and noise triage:** The Search Console API does not expose the aggregate *Indexing > Pages* reasons table. Ask the operator to check *Indexing > Pages* only for real technical failures (Server error `5xx`, unintended `404` on important URLs) and never to click "Validate fix" on expected benign statuses: intentional `301`/`308` redirects, `www.`/`http` canonicals, RSS `feed.xml` feeds, intentional `noindex` pages, or technical subdomains such as `clerk.*` under a `sc-domain:` property. For single-host sites with noisy technical subdomains, note that a URL-prefix property (`https://example.com/`) provides subdomain-free reporting if the operator prefers it.
 
 ## Entry Gate
 

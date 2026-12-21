@@ -21,6 +21,7 @@ class Article:
     slug: str
     alternate_slug: str
     draft: str
+    uses_translation_key: bool = False
 
 
 def _unquote(value: str) -> str:
@@ -47,7 +48,25 @@ def _load_articles(root: Path) -> tuple[list[Article], list[str]]:
     articles: list[Article] = []
     errors: list[str] = []
     for path in sorted(root.rglob("*.md")):
+        if path.name.startswith("_"):
+            continue
         fields = _read_frontmatter(path)
+        has_legacy_fields = any(fields.get(field) for field in ("articleKey", "locale", "slug"))
+        if fields.get("translationKey") and not has_legacy_fields:
+            articles.append(
+                Article(
+                    path=path.resolve(),
+                    locale=path.parent.name,
+                    key=fields["translationKey"],
+                    slug=path.stem,
+                    alternate_slug="",
+                    draft=fields.get("draft", "false").lower(),
+                    uses_translation_key=True,
+                )
+            )
+            continue
+        if fields.get("hubFor") and not fields.get("articleKey") and not fields.get("translationKey"):
+            continue
         required = ("locale", "articleKey", "slug", "draft")
         missing = [field for field in required if not fields.get(field)]
         if missing:
@@ -109,7 +128,7 @@ def lint_article_locale_parity(
         if len({peer.draft for peer in selected}) != 1:
             errors.append(f"ARTICLE-LOCALE-METADATA {key}: publication state differs")
 
-        if len(selected) == 2:
+        if len(selected) == 2 and not all(peer.uses_translation_key for peer in selected):
             first, second = selected
             if first.alternate_slug != second.slug or second.alternate_slug != first.slug:
                 errors.append(

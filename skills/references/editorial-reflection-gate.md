@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-16"
-updated: "2026-09-01"
+updated: "2026-12-21"
 status: active
 source_skill: 900-shipglows-core
 scope: editorial-reflection-before-closure
@@ -36,8 +36,7 @@ next_step: none
 ## Purpose
 
 Prevent a closure from leaving public promises, onboarding, support copy, or
-declared audience surfaces silently behind the delivered behavior. Editorial
-Editorial impact is classified independently from documentation impact; one cannot stand
+declared audience surfaces silently behind the delivered behavior. Editorial impact is classified independently from documentation impact; one cannot stand
 in for the other.
 
 ## Trigger
@@ -55,6 +54,7 @@ editing public content is not.
 3. Which existing public pages, README promises, FAQ, support, pricing, public
    skill pages, install surfaces, or claims describe the changed outcome?
 4. Are those surfaces aligned, honestly unaffected, or still awaiting review?
+5. **Platform & capability drift scan:** when a change ships a new platform/surface (for example macOS, Android, iOS, Linux, or an extension), changes pricing/trial terms, or lifts a previously documented limitation, run a quick targeted scan across published public articles and guides in **all declared locales** for stale absence/limitation wording (such as "not yet", "pas encore", or outdated platform lists). If matching stale articles remain outside the current change scope, classify `Existing-surface alignment` as `needs review · <affected articles/pages>` rather than `not impacted`.
 
 ## Two Independent Axes
 
