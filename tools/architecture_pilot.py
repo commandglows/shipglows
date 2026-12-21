@@ -8,6 +8,8 @@ import re
 import subprocess
 import stat
 
+from tools import sync_semantic_rank as ranker
+
 EXCLUDED = {"private", "tools", "archives", "engines", "shipglows-private", "dotfiles"}
 SURFACES = {"app", "src", "web", "site", "packages", "lib", "runner", "backend",
             "lab", "obsidian", "ext", "extension", "convex", "api", "cli", "tools"}
@@ -171,6 +173,7 @@ def enrich(root, registry):
                 with doc.open(encoding="utf-8-sig", errors="replace") as stream:
                     cap["lifecycle"] = declared_status(stream.read(1024))
     coverage = []
+    distribution = {}
     for slug in sorted(eligible):
         by_name = {c["name"]: c for c in caps if c["id"] in projects[slug]["consumed_capabilities"]}
         mentions = re.compile(r"(?:\bshipglows_[a-z0-9_]+|@shipglows/[\w.-]+)\b")
@@ -191,6 +194,8 @@ def enrich(root, registry):
                 continue
             scanned += 1
             path = f"{slug}/{rel}"
+            if path in (ranker.SOURCE, ranker.COPY):
+                distribution[path] = text
             if path in tracked:
                 fingerprints[path] = hashlib.sha256(text.encode()).hexdigest()
             windows = signature(text)
@@ -202,5 +207,10 @@ def enrich(root, registry):
                 fingerprints[path] = hashlib.sha256(text.encode()).hexdigest()
         coverage.append(f"{slug} · {scanned} sources · {examples} tests et documents")
     reviewed, alerts = apply_decisions(registry, decisions, fingerprints)
+    if ranker.SOURCE in distribution and "contentglows" in eligible:
+        if distribution.get(ranker.COPY) == ranker.HEADER + distribution[ranker.SOURCE]:
+            reviewed.add(tuple(sorted((ranker.SOURCE, ranker.COPY))))
+        else:
+            alerts.append(f"À réexaminer · copie du classement sémantique divergente ou absente\n{ranker.SOURCE}\n{ranker.COPY}")
     registry["audit"]["reuse_candidates"] = alerts + suggest(rows, reviewed, contracts, fingerprints)
     registry["audit"]["architecture_coverage"] = coverage

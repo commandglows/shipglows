@@ -137,3 +137,20 @@ class PilotTests(unittest.TestCase):
             with patch.object(pilot.subprocess, "run") as git:
                 git.return_value.stdout = tracked
                 self.assertEqual(sorted(keep), [key for key, _ in pilot.sources(root)])
+
+    def test_controlled_ranker_distribution_requires_parity(self):
+        registry = {"projects": [{"slug": name, "consumed_capabilities": []}
+                                 for name in ("contentglows", "shipglows")],
+                    "capabilities": [], "audit": {}}
+        body = "prepare(); decode(); convert(); validate(); persist();"
+        for suffix in ("", " changed"):
+            with patch.object(pilot, "sources", side_effect=[
+                [("lab/api/services/semantic_rank.py", pilot.ranker.HEADER + body + suffix)],
+                [("tools/semantic_rank.py", body)],
+            ]):
+                pilot.enrich(Path("."), registry)
+            findings = registry["audit"]["reuse_candidates"]
+            if suffix:
+                self.assertIn("divergente", findings[0])
+            else:
+                self.assertFalse(findings)
