@@ -27,7 +27,7 @@ Then restart Claude Code. The server starts automatically.
 
 ## How it works
 
-The server exposes **22 MCP tools** in 3 groups. Claude calls them based on rules injected into each project's `CLAUDE.md`. The core loop:
+The server exposes **24 MCP tools** in 3 groups. Claude calls them based on rules injected into each project's `CLAUDE.md`. The core loop:
 
 ```
 Every turn:
@@ -232,6 +232,12 @@ Read relevant project memory entries (`shipglows_data/memory/*.md`) and context/
 
 #### `precommit_impact_check`
 Run the read-only deterministic AST/graph (`tools/zone_memory.py` + `code_context_graph.py` schema `2.2`) and zone-memory pre-commit impact check across staged or changed files.
+
+#### `shared_capabilities_search`
+Search the auto-generated shared capabilities registry (`capabilities/registry.json`, with read-only sibling workspace fallback) in FR or EN before building reusable components, services, modules, or contracts.
+
+#### `shared_capabilities_impact`
+Compute read-only direct and transitive intra-engine dependents, cross-repo consumer projects, pin drift, and duplicate-engine warnings before editing a shared engine package or contract.
 
 ---
 

@@ -182,6 +182,10 @@ if ($Action.Trim().ToLowerInvariant() -eq 'house-rules') {
     Invoke-SgToolScript 'house-rules' 'house_rules.py' @($ShortcutPath)
 }
 
+if ($Action.Trim().ToLowerInvariant() -eq 'shared-capabilities') {
+    Invoke-SgToolScript 'capabilities' 'shared_capabilities.py' @($ShortcutPath)
+}
+
 function Invoke-SgContractScript([string]$Label, [string]$ScriptName, [string[]]$ContractArguments) {
     $contractCandidates = @(
         [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\contract\$ScriptName")),

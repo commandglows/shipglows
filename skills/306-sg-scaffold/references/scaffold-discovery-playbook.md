@@ -34,6 +34,8 @@ Identify the actor, user-facing outcome, surface visibility, surrounding flow, s
 
 Find and read 2-3 complete examples of the requested type. Also inspect the nearest owner files:
 
+- reusable components, services, utilities, or contracts: check `shipglows capabilities search` (`skills/references/shared-capabilities-reuse-gate.md`) first so maintained shared packages are imported instead of duplicated;
+
 - page: layout, route group, navigation, metadata, loading and error states;
 - component: parent surface, primitives, styles, tests, and stories;
 - API: middleware, validators, service layer, neighboring endpoints, and contract tests;

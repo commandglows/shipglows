@@ -29,6 +29,8 @@ For a material adopted-repository task, use `tools/code_context_graph.py update`
 
 When the project adopts structured context history, load `$SHIPGLOWS_ROOT/skills/references/context-history-and-head.md`. Check and prefer a fresh bounded Context Head before broader retrieval; its generated code-context section already combines recent event references with the native bounded graph. Regenerate it only with applicable mutation authority, otherwise render it with `--no-write`. Revalidate material claims against canonical sources before `context_ready`.
 
+When a task introduces a reusable capability or modifies a shared engine, also check `$SHIPGLOWS_ROOT/skills/references/shared-capabilities-reuse-gate.md`.
+
 Route skill/workflow selection to `000-shipglows`, active-work continuation to `706-continue`, and cross-project status to `308-sg-status`. Empty task input asks one plain-language target question.
 
 ## Runtime-Adaptive Retrieval

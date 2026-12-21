@@ -263,6 +263,35 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
             cli_args.append("--include-user-home")
         if "user_home" in args:
             cli_args.extend(["--user-home", args["user_home"]])
+    elif op == "capabilities.search":
+        cli_args.extend(["--query", args["query"]])
+        if "ecosystem" in args:
+            cli_args.extend(["--ecosystem", args["ecosystem"]])
+        if "engine" in args:
+            cli_args.extend(["--engine", args["engine"]])
+        if "limit" in args:
+            cli_args.extend(["--limit", str(args["limit"])])
+        if args.get("include_demos"):
+            cli_args.append("--include-demos")
+        if args.get("lexical_only"):
+            cli_args.append("--lexical-only")
+        if "registry" in args:
+            cli_args.extend(["--registry", args["registry"]])
+        if "workspace" in args:
+            cli_args.extend(["--workspace", args["workspace"]])
+    elif op == "capabilities.impact":
+        cli_args.extend(["--capability", args["capability"]])
+        if "engine" in args:
+            cli_args.extend(["--engine", args["engine"]])
+        if "registry" in args:
+            cli_args.extend(["--registry", args["registry"]])
+        if "workspace" in args:
+            cli_args.extend(["--workspace", args["workspace"]])
+    elif op == "capabilities.audit":
+        if "registry" in args:
+            cli_args.extend(["--registry", args["registry"]])
+        if "workspace" in args:
+            cli_args.extend(["--workspace", args["workspace"]])
     elif op == "web.search":
         for q in args["queries"]:
             cli_args.extend(["--query", q])

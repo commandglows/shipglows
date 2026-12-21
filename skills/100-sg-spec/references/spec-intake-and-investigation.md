@@ -40,6 +40,8 @@ Read the nearest governance artifacts, target code, adjacent patterns, tests, co
 
 For greenfield work, establish launch/roadmap platform footprint before stack or blueprint selection. Apply compatible preferred presets before asking about uncovered material choices.
 
+Before designing a new reusable UI primitive, service, sync/auth/feedback/SEO/content/analytics module, or cross-surface contract, run a shared capabilities lookup (`skills/references/shared-capabilities-reuse-gate.md` via `shipglows capabilities search` or `shared_capabilities_search` MCP) and record adopted or intentionally declined capabilities.
+
 For external behavior, collect current official/primary documentation under the freshness gate. For UI, Atlas, product decisions, runtime, security, analytics, auth, tenant, data, money, or destructive work, identify the corresponding authority and unresolved decisions before authoring.
 
 Stop before authoring when material truth is missing or contradictory.

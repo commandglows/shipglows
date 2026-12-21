@@ -1646,6 +1646,12 @@ if ($CommandArguments[0] -ieq 'private-data') {
     Invoke-SgManagedDevServer -Arguments $CommandArguments
 }
 
+if ($CommandArguments[0] -ieq 'capabilities') {
+    [string[]]$forwarded = @('shared-capabilities')
+    if ($CommandArguments.Count -gt 1) { $forwarded += $CommandArguments[1..($CommandArguments.Count - 1)] }
+    Invoke-SgManagedDevServer -Arguments $forwarded
+}
+
 if ($CommandArguments[0] -in @('resource', 'doc', 'recall', 'check-pins', 'house-rules')) {
     Invoke-SgManagedDevServer -Arguments $CommandArguments
 }
@@ -1663,7 +1669,7 @@ if ($CommandArguments[0] -ieq 'stack') {
 }
 
 if ($CommandArguments[0] -ine 'rename') {
-    Stop-SgCommand "unknown command '$($CommandArguments[0])'; expected: shipglows update [status], shipglows check, shipglows stack scan, shipglows tools <status|update>, shipglows private-data ..., shipglows recall --query <text>, shipglows resource ..., shipglows doc ..., shipglows check-pins ..., shipglows house-rules ..., shipglows schema|workflow|run|mcp|glows-mcp ..., or shipglows rename rio <name>"
+    Stop-SgCommand "unknown command '$($CommandArguments[0])'; expected: shipglows update [status], shipglows check, shipglows stack scan, shipglows tools <status|update>, shipglows private-data ..., shipglows recall --query <text>, shipglows resource ..., shipglows doc ..., shipglows check-pins ..., shipglows house-rules ..., shipglows capabilities ..., shipglows schema|workflow|run|mcp|glows-mcp ..., or shipglows rename rio <name>"
 }
 if ($CommandArguments.Count -lt 2 -or $CommandArguments[1] -ine 'rio') {
     $target = if ($CommandArguments.Count -ge 2) { $CommandArguments[1] } else { '' }

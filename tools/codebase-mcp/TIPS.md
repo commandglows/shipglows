@@ -92,6 +92,8 @@ context_read("src/utils/api.ts::fetchUser")
 | `context_read` | Excerpts only matching portions (4K cap vs full file) |
 | `context_register_edit` | Invalidates stale cache so Claude doesn't re-derive decisions |
 | `context_decide` | Stores architectural choices cross-session (no re-discovery) |
+| `shared_capabilities_search` | Checks existing shared engines/packages before building a duplicate |
+| `shared_capabilities_impact` | Shows cross-repo consumers and pin drift before editing a shared engine |
 
 Turn budget: **18,000 chars/turn** for file reading via `context_read`.
 At ~4 chars/token, that's ~4,500 tokens of file content max per turn.

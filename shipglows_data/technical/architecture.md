@@ -152,7 +152,7 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
 - `skills/`: task-specific workflows and governance behavior.
 - `templates/`: normalized artifact structures.
 - `tools/shipglows_metadata_lint.py`: executable metadata contract validator.
-- `tools/` governance & quality harnesses: context graph and zone memory (`code_context_graph.py`, `zone_memory.py`), static security & supply-chain probe (`security_pattern_probe.py`, schema `1.1`, 19 classes), Atlas-linked verification and `audit-diff` (`shipglows_app_verify.py`), long-chantier decision logs (`chantier_decision_log.py`), Council-Lite synthesis (`council_synthesis.py`), FR/EN editorial anti-slop probing (`editorial_slop_probe.py`), and offline agent CLI contract evals (`cli_agent_evals.py`).
+- `tools/` governance & quality harnesses: context graph and zone memory (`code_context_graph.py`, `zone_memory.py`), shared capabilities registry and Build-vs-Reuse Gate (`shared_capabilities.py`), static security & supply-chain probe (`security_pattern_probe.py`, schema `1.1`, 19 classes), Atlas-linked verification and `audit-diff` (`shipglows_app_verify.py`), long-chantier decision logs (`chantier_decision_log.py`), Council-Lite synthesis (`council_synthesis.py`), FR/EN editorial anti-slop probing (`editorial_slop_probe.py`), and offline agent CLI contract evals (`cli_agent_evals.py`).
 - `tests/`: executable regression suites grouped by owning subsystem (`cli`, `governance`, `runtime`, `skills`, and `workflow`).
 
 ## Data And Control Flows

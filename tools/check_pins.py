@@ -73,6 +73,35 @@ HARDCODED_RESOLVE_RE = re.compile(r"\bresolve_pinned_ref\b")
 DEFAULT_REMOTE_TIMEOUT_SECONDS = 10
 
 
+def known_engine_dir_to_repo() -> dict[str, str]:
+    """Merge built-in ENGINE_DIR_TO_REPO with valid engines from the private capabilities registry."""
+    merged = dict(ENGINE_DIR_TO_REPO)
+    try:
+        from cli.private_data import load_config as load_private_data_config
+
+        data_dir = load_private_data_config().get("SHIPGLOWS_PRIVATE_DATA_DIR")
+        if not data_dir:
+            return merged
+        reg_path = Path(data_dir) / "capabilities" / "registry.json"
+        if not reg_path.is_file() or reg_path.is_symlink():
+            return merged
+        if reg_path.stat().st_size > 16 * 1024 * 1024:
+            return merged
+        payload = json.loads(reg_path.read_text(encoding="utf-8", errors="replace"))
+        if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+            return merged
+        for entry in payload.get("engines", []):
+            if not isinstance(entry, dict):
+                continue
+            repo_dir = entry.get("repo_dir")
+            slug = entry.get("slug")
+            if isinstance(repo_dir, str) and repo_dir and isinstance(slug, str) and slug:
+                merged.setdefault(repo_dir, slug)
+    except Exception:
+        return dict(ENGINE_DIR_TO_REPO)
+    return merged
+
+
 def _resolve_executable(name: str) -> str:
     if os.path.isabs(name):
         return name
@@ -215,9 +244,10 @@ def _match_engine_segment(
     target_path: Path, engines_root: Path | None, self_repo_root: Path | None = None
 ) -> tuple[str, Path] | None:
     parts = target_path.parts
+    engine_map = known_engine_dir_to_repo()
     self_resolved = self_repo_root.resolve() if self_repo_root is not None else None
     for idx, part in enumerate(parts):
-        repo_short = ENGINE_DIR_TO_REPO.get(part)
+        repo_short = engine_map.get(part)
         if not repo_short:
             continue
         candidate = Path(*parts[: idx + 1])
@@ -512,11 +542,12 @@ def _uncommented_shell_lines(text: str) -> str:
 
 def _pubspec_lock_engines(lock_path: Path) -> set[str]:
     text = lock_path.read_text(encoding="utf-8", errors="replace")
+    engine_map = known_engine_dir_to_repo()
     found: set[str] = set()
     for match in PATH_DEP_RE.finditer(text):
         raw_path = match.group(1).replace("\\", "/")
         for segment in raw_path.split("/"):
-            repo_short = ENGINE_DIR_TO_REPO.get(segment)
+            repo_short = engine_map.get(segment)
             if repo_short:
                 found.add(repo_short)
     return found

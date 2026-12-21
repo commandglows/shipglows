@@ -28,9 +28,11 @@ linked_systems:
   - skills/references/interactive-state-transition-contract.md
   - skills/references/executable-invariants-and-property-testing.md
   - skills/references/zone-memory-and-impact-gate.md
+  - skills/references/shared-capabilities-reuse-gate.md
   - tools/code_antipattern_probe.py
   - tools/security_pattern_probe.py
   - tools/zone_memory.py
+  - tools/shared_capabilities.py
 depends_on:
   - artifact: skills/references/design-system-token-contract.md
     artifact_version: "1.4.0"
@@ -65,7 +67,7 @@ Branch-free copy, comment, formatting, metadata, or documentation-only micro-edi
 
 ## Phase 1 — Classify Before The First Write
 
-Inspect the repository's architecture, conventions, design authority, shared components, data boundaries, matching zone memory (`python -m tools.zone_memory list --project-root <root> --path <target>` or `zone_memory_lookup` MCP per `skills/references/zone-memory-and-impact-gate.md`), and relevant tests so `blocking` invariants and `Ruled Out` decisions apply before the first write. Classify the intended write set as one or more of:
+Inspect the repository's architecture, conventions, design authority, shared components, data boundaries, matching zone memory (`python -m tools.zone_memory list --project-root <root> --path <target>` or `zone_memory_lookup` MCP per `skills/references/zone-memory-and-impact-gate.md`), and relevant tests so `blocking` invariants and `Ruled Out` decisions apply before the first write. Before adding any reusable UI component, service, domain core, Astro module, or contract—or modifying a shared engine package—check the shared capabilities registry (`shipglows capabilities search|impact` or `shared_capabilities_search|impact` MCP per `skills/references/shared-capabilities-reuse-gate.md`). Classify the intended write set as one or more of:
 
 `frontend · backend · shared/domain · infrastructure · documentation-only`
 
@@ -121,7 +123,7 @@ Load the OWASP contract directly for internet-facing or privileged work. No pass
 
 - Separate domain rules and pure decisions from framework, UI, storage, transport, and provider adapters when the rule has multiple consumers or independent test value.
 - Keep adapters stack-native; stack-agnostic means portable domain meaning, not a custom lowest-common-denominator framework.
-- Inspect existing abstractions before adding one. Reuse canonical knowledge, follow DRY/AHA and the Rule of Three, and avoid both copy-paste drift and speculative generalization.
+- Inspect existing abstractions and the shared capabilities registry (`skills/references/shared-capabilities-reuse-gate.md`) before adding one. Reuse canonical knowledge, follow DRY/AHA and the Rule of Three, and avoid both copy-paste drift and speculative generalization.
 - Keep configuration validated, least-privileged, reproducible, observable, and free of embedded secrets. Infrastructure changes retain rollback and environment-boundary proof.
 - Apply the clean-code contract to all authored code: intent, cohesion, controlled complexity, explicit side effects, behavior-focused tests, no dead/debug residue, and production-ready finish.
 - Write strict from the start (never author loose/untyped code to patch later): keep strict TypeScript compiler flags active (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax` where supported), reject direct `: any`, unjustified `as`/`!` casts, and `@ts-expect-error` without an upstream issue reference; apply ubiquitous project domain vocabulary (`Concept | Use | Never`), standardized CRUD verbs (`create`/`get`/`list`/`update`/`delete`), and assertion booleans (`is`/`has`/`can`); avoid unprompted new files/folders at repository root.

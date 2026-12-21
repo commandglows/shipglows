@@ -29,6 +29,19 @@ except ImportError:  # pragma: no cover
     match_zone_memory = None
     run_precommit_check = None
 
+try:
+    from shared_capabilities import (
+        CapabilitiesError as _CapabilitiesError,
+        compute_impact as _compute_capability_impact,
+        load_registry as _load_capabilities_registry,
+        search_capabilities as _search_capabilities,
+    )
+except ImportError:  # pragma: no cover
+    _CapabilitiesError = ValueError
+    _compute_capability_impact = None
+    _load_capabilities_registry = None
+    _search_capabilities = None
+
 import mcp.types as types
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
@@ -961,6 +974,8 @@ PROJECT_TOOLS = [
     types.Tool(name="memory_search", description="Search project memory in read-only mode.", inputSchema={"type": "object", "properties": {"query": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}}, "required": ["query"], "additionalProperties": False}),
     types.Tool(name="zone_memory_lookup", description="Look up active zone memory rules and blocking invariants matching relative repository paths.", inputSchema={"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}, "default": []}}}),
     types.Tool(name="precommit_impact_check", description="Run deterministic blast-radius, blocking invariant, and code-docs-map pre-commit check.", inputSchema={"type": "object", "properties": {"paths": {"type": "array", "items": {"type": "string"}}}}),
+    types.Tool(name="shared_capabilities_search", description="Search shared ShipGlows engines, packages, plugins, contracts, and services in FR or EN (read-only).", inputSchema={"type": "object", "properties": {"query": {"type": "string"}, "ecosystem": {"type": "string"}, "engine": {"type": "string"}, "limit": {"type": "integer", "default": 10}}, "required": ["query"], "additionalProperties": False}),
+    types.Tool(name="shared_capabilities_impact", description="Compute cross-repo blast radius and pin drift for a shared capability before modifying it (read-only).", inputSchema={"type": "object", "properties": {"capability": {"type": "string"}, "engine": {"type": "string"}}, "required": ["capability"], "additionalProperties": False}),
 ]
 
 
@@ -995,6 +1010,40 @@ def tool_precommit_impact_check(root: Path, paths: list | None) -> str:
     return json.dumps(report, indent=2, ensure_ascii=False)
 
 
+def tool_shared_capabilities_search(
+    root: Path,
+    query: str,
+    ecosystem: str | None = None,
+    engine: str | None = None,
+    limit: int = 10,
+) -> str:
+    if _load_capabilities_registry is None or _search_capabilities is None:
+        return json.dumps({"error": "shared_capabilities helper unavailable"})
+    try:
+        registry = _load_capabilities_registry(workspace=root.parent)
+        payload = _search_capabilities(
+            registry,
+            query,
+            ecosystem=ecosystem or None,
+            engine=engine or None,
+            limit=limit if isinstance(limit, int) else 10,
+        )
+        return json.dumps(payload, indent=2, ensure_ascii=False)
+    except (_CapabilitiesError, ValueError, OSError) as exc:
+        return json.dumps({"error": str(exc)}, ensure_ascii=False)
+
+
+def tool_shared_capabilities_impact(root: Path, capability: str, engine: str | None = None) -> str:
+    if _load_capabilities_registry is None or _compute_capability_impact is None:
+        return json.dumps({"error": "shared_capabilities helper unavailable"})
+    try:
+        registry = _load_capabilities_registry(workspace=root.parent)
+        payload = _compute_capability_impact(registry, capability, engine=engine or None)
+        return json.dumps(payload, indent=2, ensure_ascii=False)
+    except (_CapabilitiesError, ValueError, OSError) as exc:
+        return json.dumps({"error": str(exc)}, ensure_ascii=False)
+
+
 def main():
     if len(sys.argv) < 2:
         print("Usage: server.py /path/to/project", file=sys.stderr)
@@ -1020,7 +1069,7 @@ def main():
     async def call_tool(name: str, arguments: dict) -> list:
         try:
             # Update turn query on any call if provided
-            if arguments.get("query") and name not in ("search_content", "find_usages", "memory_search"):
+            if arguments.get("query") and name not in ("search_content", "find_usages", "memory_search", "shared_capabilities_search"):
                 session.turn_query = arguments["query"]
 
             # Context tools
@@ -1072,6 +1121,20 @@ def main():
             elif name == "precommit_impact_check":
                 raw_paths = arguments.get("paths")
                 result = tool_precommit_impact_check(root, raw_paths if isinstance(raw_paths, list) else None)
+            elif name == "shared_capabilities_search":
+                result = tool_shared_capabilities_search(
+                    root,
+                    str(arguments.get("query", "")),
+                    arguments.get("ecosystem"),
+                    arguments.get("engine"),
+                    arguments.get("limit", 10),
+                )
+            elif name == "shared_capabilities_impact":
+                result = tool_shared_capabilities_impact(
+                    root,
+                    str(arguments.get("capability", "")),
+                    arguments.get("engine"),
+                )
             else:
                 result = f"Unknown tool: {name}"
         except Exception as e:

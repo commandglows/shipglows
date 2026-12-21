@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.2.0"
 project: ShipGlows
 created: "2026-07-08"
-updated: "2026-08-28"
+updated: "2026-12-21"
 status: active
 source_skill: 307-sg-skills-refresh
 scope: private-data-repo-contract
@@ -98,9 +98,11 @@ does not grant access to other private data or authorize writes outside the
 ordinary mutation gate.
 
 One standing exception: the `projects/` portfolio index (`index.md`,
-`registry.json` and per-project pitch files) is ambient read-only context for any
-route whenever the operator's projects or pitches matter, without a named
-namespace or capability run. Writes to `projects/` keep the full gate.
+`registry.json` and per-project pitch files) and the generated `capabilities/`
+shared capabilities registry (`registry.json`, `index.md`) are ambient
+read-only context for any route whenever the operator's projects, pitches, or
+shared reusable bricks matter, without a named namespace or capability run.
+Writes to `projects/` or `capabilities/` keep the full gate.
 
 Use the control plane explicitly:
 

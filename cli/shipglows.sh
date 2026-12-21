@@ -122,6 +122,19 @@ if [ "${1:-}" = "house-rules" ]; then
     exec python3 "$SCRIPT_DIR/../tools/house_rules.py" "$@"
 fi
 
+if [ "${1:-}" = "capabilities" ]; then
+    shift
+    if ! shipglows_python3_ready; then
+        shipglows_python3_diagnose "ShipGlows capabilities commands"
+        exit 2
+    fi
+    if [ ! -f "$SCRIPT_DIR/../tools/shared_capabilities.py" ]; then
+        echo "ShipGlows capabilities script not found: tools/shared_capabilities.py is missing from this checkout." >&2
+        exit 2
+    fi
+    exec python3 "$SCRIPT_DIR/../tools/shared_capabilities.py" "$@"
+fi
+
 # Closed application control plane. Input and output are JSON; it bypasses the
 # interactive DevServer bootstrap and accepts no shell command fragments.
 if [ "${1:-}" = "project" ]; then

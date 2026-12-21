@@ -877,6 +877,9 @@
           "zone-memory-and-impact-gate": [
             "skills/references/zone-memory-and-impact-gate.md"
           ],
+          "shared-capabilities-reuse-gate": [
+            "skills/references/shared-capabilities-reuse-gate.md"
+          ],
           "sla-slo-sli-quality-gates": [
             "skills/references/sla-slo-sli-quality-gates.md"
           ],
@@ -1043,6 +1046,9 @@
           ],
           "zone-memory-and-impact-gate": [
             "skills/references/zone-memory-and-impact-gate.md"
+          ],
+          "shared-capabilities-reuse-gate": [
+            "skills/references/shared-capabilities-reuse-gate.md"
           ],
           "sla-slo-sli-quality-gates": [
             "skills/references/sla-slo-sli-quality-gates.md"

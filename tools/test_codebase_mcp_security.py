@@ -297,6 +297,64 @@ class CodebaseMcpSecurityTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, walked)
 
+    def test_shared_capabilities_mcp_tools_read_only_and_portable(self):
+        names = [tool.kwargs["name"] if hasattr(tool, "kwargs") else tool.name for tool in srv.PROJECT_TOOLS]
+        self.assertIn("shared_capabilities_search", names)
+        self.assertIn("shared_capabilities_impact", names)
+
+        # Create a sibling synthetic registry inside an isolated private-data dir
+        priv = self.base / "priv"
+        cap_dir = priv / "capabilities"
+        cap_dir.mkdir(parents=True)
+        (cap_dir / "registry.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "engines": [{"slug": "demo-eng", "repo_dir": "demo-eng", "github_repo": "org/demo-eng"}],
+                    "capabilities": [
+                        {
+                            "id": "demo-eng:flutter:demo_cal",
+                            "name": "demo_cal",
+                            "engine": "demo-eng",
+                            "engine_dir": "demo-eng",
+                            "ecosystem": "flutter",
+                            "layer": "components",
+                            "path": "flutter/components/demo_cal",
+                            "description": "Calendar picker widget.",
+                            "keywords": ["calendar", "calendrier"],
+                            "is_demo": False,
+                            "depends_on": [],
+                            "used_by_capabilities": [],
+                            "used_by_projects": ["sample-app"],
+                        }
+                    ],
+                    "projects": [
+                        {
+                            "slug": "sample-app",
+                            "engine_pin_states": {"demo-eng": "current"},
+                        }
+                    ],
+                    "audit": {"pin_drift_consumers": [], "contract_mirror_drifts": []},
+                }
+            ),
+            encoding="utf-8",
+        )
+        old_env = os.environ.get("SHIPGLOWS_PRIVATE_DATA_DIR")
+        os.environ["SHIPGLOWS_PRIVATE_DATA_DIR"] = str(priv)
+        try:
+            res_search = json.loads(srv.tool_shared_capabilities_search(self.root, "calendrier"))
+            self.assertEqual(res_search["matches"][0]["name"], "demo_cal")
+            self.assertNotIn(str(self.base), json.dumps(res_search))
+
+            res_impact = json.loads(srv.tool_shared_capabilities_impact(self.root, "demo_cal"))
+            self.assertEqual(res_impact["results"][0]["direct_consumer_projects"], ["sample-app"])
+            self.assertNotIn(str(self.base), json.dumps(res_impact))
+        finally:
+            if old_env is None:
+                os.environ.pop("SHIPGLOWS_PRIVATE_DATA_DIR", None)
+            else:
+                os.environ["SHIPGLOWS_PRIVATE_DATA_DIR"] = old_env
+
 
 if __name__ == "__main__":
     unittest.main()
