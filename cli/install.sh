@@ -2126,6 +2126,7 @@ configure_command_wrappers() {
     local ui_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-ui-audit.sh"
     local email_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-email-audit.sh"
     local product_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-product-audit.sh"
+    local i18n_audit_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-i18n-audit.sh"
     local readwise_target="$SHIPGLOWS_INSTALL_ROOT/cli/shipglows-readwise.sh"
     local turso_login_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-login.sh"
     local turso_ssh_target="$SHIPGLOWS_INSTALL_ROOT/local/turso-ssh.sh"
@@ -2175,6 +2176,9 @@ configure_command_wrappers() {
     if [ -f "$product_audit_target" ]; then
         write_shipglows_command_wrapper shipglows-product-audit "$product_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
     fi
+    if [ -f "$i18n_audit_target" ]; then
+        write_shipglows_command_wrapper shipglows-i18n-audit "$i18n_audit_target" "$SHIPGLOWS_INSTALL_ROOT" || return 1
+    fi
     if [ -f "$readwise_target" ]; then
         chmod +x "$readwise_target"
         ln -sf "$readwise_target" "$bin_dir/shipglows-readwise"
@@ -2187,7 +2191,7 @@ configure_command_wrappers() {
         ln -sf "$turso_ssh_target" "$bin_dir/shipglows-turso-ssh"
         ln -sf "$turso_ssh_target" "$bin_dir/turso-ssh"
     fi
-    chmod +x "$bin_dir/shipglows" "$bin_dir/sg" "$bin_dir/shipglows-gsc" "$bin_dir/gsc" "$bin_dir/shipglows-serp" "$bin_dir/shipglows-search" "$bin_dir/shipglows-fetch" "$bin_dir/shipglows-browse" "$bin_dir/shipglows-scraping" "$bin_dir/shipglows-alexandria" "$bin_dir/shipglows-seo-audit" "$bin_dir/shipglows-content-audit" "$bin_dir/shipglows-analytics-audit" "$bin_dir/shipglows-ui-audit" "$bin_dir/shipglows-email-audit" "$bin_dir/shipglows-product-audit" "$bin_dir/shipglows-turso-login" "$bin_dir/turso-login" "$bin_dir/shipglows-turso-ssh" "$bin_dir/turso-ssh" 2>/dev/null || true
+    chmod +x "$bin_dir/shipglows" "$bin_dir/sg" "$bin_dir/shipglows-gsc" "$bin_dir/gsc" "$bin_dir/shipglows-serp" "$bin_dir/shipglows-search" "$bin_dir/shipglows-fetch" "$bin_dir/shipglows-browse" "$bin_dir/shipglows-scraping" "$bin_dir/shipglows-alexandria" "$bin_dir/shipglows-seo-audit" "$bin_dir/shipglows-content-audit" "$bin_dir/shipglows-analytics-audit" "$bin_dir/shipglows-ui-audit" "$bin_dir/shipglows-email-audit" "$bin_dir/shipglows-product-audit" "$bin_dir/shipglows-i18n-audit" "$bin_dir/shipglows-turso-login" "$bin_dir/turso-login" "$bin_dir/shipglows-turso-ssh" "$bin_dir/turso-ssh" 2>/dev/null || true
 
     if [ -x "$bin_dir/shipglows" ] && [ -x "$bin_dir/sg" ]; then
         echo -e "  ${GREEN}✅ Commandes système disponibles :${NC} /usr/local/bin/shipglows et /usr/local/bin/sg"
@@ -2241,6 +2245,9 @@ configure_command_wrappers() {
     fi
     if [ -x "$bin_dir/shipglows-product-audit" ]; then
         echo -e "  ${GREEN}✅ Audit vie produit & parité apps (stdlib/local) disponible :${NC} /usr/local/bin/shipglows-product-audit"
+    fi
+    if [ -x "$bin_dir/shipglows-i18n-audit" ]; then
+        echo -e "  ${GREEN}✅ Audit i18n & parité des langues (stdlib/local) disponible :${NC} /usr/local/bin/shipglows-i18n-audit"
     fi
 }
 
