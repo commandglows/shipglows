@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.2"
+artifact_version: "1.0.3"
 project: ShipGlows
 created: "2026-05-09"
 created_at: "2026-05-09 21:04:33 UTC"
-updated: "2026-08-12"
-updated_at: "2026-08-12 20:11:48 UTC"
+updated: "2026-12-22"
+updated_at: "2026-12-22 17:14:00 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -69,7 +69,7 @@ evidence:
   - "User decision 2026-05-10: old root locations such as BUSINESS.md and CONTENT_MAP.md should not be kept as compatibility targets; force the new doctrine."
   - "User decision 2026-05-10: migration uses git mv by default when a file moves."
   - "User decision 2026-05-10: first pilot project is dotfiles because its git worktree is clean."
-next_step: "/sg-start ShipGlows Data Project Umbrella Documentation Architecture"
+next_step: "Plan project-specific adoption for the four independent repositories."
 ---
 
 # ShipGlows Data Project Umbrella Documentation Architecture
@@ -471,3 +471,7 @@ None.
 ## Current Chantier Flow
 
 sg-ready passed. The project-local `shipglows_data/` umbrella architecture is ready for implementation. The future project repo -> master synchronization mechanism is tracked as deferred work outside this spec. Next lifecycle step is `/sg-start ShipGlows Data Project Umbrella Documentation Architecture`.
+
+## Workspace qualification on 2026-12-22
+
+All four outstanding roots resolve to themselves via Git. None is a nested surface of another repository and no versioned link was found under their data trees. chrome-brat, shipglows-analytics-engine and shipglows-private have a data root but no workflow directory. shipglows-window-engine has no data root. No private contents were inspected. Missing directories do not by themselves prove missing tasks. Initialize the appropriate project artifacts with each repository owner. No automatic migration or synchronization was performed.

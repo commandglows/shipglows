@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: "ShipGlows"
 created: "2026-08-08"
 created_at: "2026-08-08 18:18:23 UTC"
-updated: "2026-08-08"
-updated_at: "2026-08-08 18:26:00 UTC"
+updated: "2026-12-22"
+updated_at: "2026-12-22 17:14:00 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -61,7 +61,7 @@ evidence:
   - "Public-site review 2026-08-08: the homepage, comparison page, docs, FAQ, skill modes, and public skill pages describe strong workflow mechanics but do not yet apply one benefit-first translation consistently."
   - "Public-site review 2026-08-08: why-not-just-prompts.astro still uses legacy sf-* examples while the current public catalog uses sg-* naming."
   - "Claim register 1.2.0 permits evidence-bounded wording for decision quality, ZOMBIES edge-case coverage, and OWASP/ASVS awareness while prohibiting guarantees, certification, complete coverage, and quantified gains without evidence."
-next_step: "/102-sg-start Public benefit-first language for ShipGlows skills"
+next_step: "Review rendered English and French pages and remaining claim boundaries in the site repository."
 ---
 
 # Spec: Public Benefit-First Language for ShipGlows Skills
@@ -373,8 +373,12 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 
 ## Current Chantier Flow
 
-- `100-sg-spec`: complete — durable contract created; no public copy has been edited under this chantier.
+- `100-sg-spec`: complete — durable contract created; initial framing preserved below.
 - `101-sg-ready`: ready — source paths, task boundaries, claim limits, proof plan, existing dirty-file ownership, security posture, and Execution Batch non-overlap passed strict review.
-- `102-sg-start`: next — establish the benefit-first guide, then dispatch only the ready read-only matrix and non-overlapping write batches.
+- `102-sg-start`: partial — editorial guide in place and site copy updated in 76defab8.
 
-Next step: `/102-sg-start Public benefit-first language for ShipGlows skills`
+## Editorial ledger on 2026-12-22
+
+- Updated locally in ShipGlows App 76defab8. Documentation explains how to follow a decision, the FAQ illustrates a shorter checkout form, the skills index identifies who chooses and the status page distinguishes available skills from hosted signup. About and shared homepage copy follow the same limits in both languages.
+- All 46 Markdown skill records contain a tagline, summary and outcome. Field presence is not a full claim review. Compare each high-risk promise with its source contract before publication.
+- The edited pages have not been previewed or deployed. Comparison pages, skill modes and long-form articles remain outside this copy pass. Preserve the existing two unrelated App edits.

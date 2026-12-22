@@ -1,10 +1,10 @@
 ---
 artifact: exploration_report
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-07-26"
-updated: "2026-07-26"
+updated: "2026-12-22"
 status: draft
 source_skill: 700-sg-explore
 scope: "Sauvegarde projet-locale des conversations Codex et Claude Code"
@@ -181,3 +181,13 @@ sont pas confirmés.
 | Date UTC | Prompt/Focus | Action | Result | Next step |
 |----------|--------------|--------|--------|-----------|
 | 2026-07-26 | Sauvegarde des conversations dans le projet | Lecture du cycle de vie CLI, des réglages et recherche des contrats provider | Point d'intégration identifié dans init/sync/remove; collecteur recommandé | Formaliser une spec puis implémenter avec dry-run et preuve de restauration |
+
+## Proposition de conservation du 22 décembre 2026
+
+La branche dédiée reste le choix de stockage. Les modalités ci-dessous restent à valider avant toute activation. Une branche partage les droits de lecture du dépôt. Un dépôt public ou accessible à des personnes non autorisées ne doit jamais recevoir de conversations.
+
+- Commencer par un export manuel de résumés relus, limité à un projet identifié et aux sessions terminées. Aucun export automatique au démarrage ni à chaque message.
+- Autoriser uniquement identifiant opaque, date, décisions validées, points ouverts et liens relatifs vérifiés. Exclure les profils natifs, messages bruts, pièces jointes, sorties d’outils, secrets, données client, chemins absolus, liens symboliques et fichiers en cours d’écriture. Une détection ambiguë bloque l’export.
+- Garder le prévisualiseur local en mémoire. Aucune copie durable sans accord. Proposer une revue après 30 jours. Une suppression Git ne retire pas les anciennes versions de l’historique. Si une expiration stricte est requise, ne pas utiliser cette branche pour les données concernées.
+- Tester sur données synthétiques uniquement, dans un répertoire vide, sans écraser un profil. Comparer le manifeste, les empreintes, les identifiants du projet et le nombre d’éléments. Refuser un autre projet, un manifeste altéré, un chemin sortant ou un doublon divergent.
+- Une restauration restitue des résumés consultables. La reprise native dans Codex ou Claude reste à démontrer séparément. Ne jamais purger les originaux après une simple écriture ou un push.

@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "2.0.2"
+artifact_version: "2.0.3"
 project: "ShipGlows"
 created: "2026-07-26"
 created_at: "2026-07-26 13:21:00 UTC"
-updated: "2026-08-09"
-updated_at: "2026-08-09 06:54:00 UTC"
+updated: "2026-12-22"
+updated_at: "2026-12-22 17:14:00 UTC"
 status: draft
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -53,7 +53,7 @@ evidence:
   - "Local BMAD review 2026-08-02: journey-derived capabilities remain implementation-agnostic, change proposals show artifact impact and before/after, and proof traceability is bidirectional."
   - "Prior-art review 2026-07-26: Vizzly, Chromatic, Playwright, Applitools, vregt, Lost Pixel, Atlassian and Productboard provide partial primitives but no combined multidimensional atlas."
   - "Local inspection review 2026-07-26: injectors/web-inspector.js selects div elements, copies generated XPath values, and captures element screenshots, but does not emit stable product target IDs or approval context."
-next_step: "/101-sg-ready Approved Surface Protection And Product Atlas"
+next_step: "Confirm Supabase development readiness for the pilot and verify the five surfaces in a browser."
 ---
 
 # Title
@@ -711,3 +711,7 @@ None. Decisions resolved for v2:
 - 103-sg-verify: deferred — browser/functional pilot proof waits for a usable future dev/preview server; it must resume from the recorded packet.
 - 104-sg-end: pending.
 - 005-sg-ship: pending.
+
+## Pilot evidence on 2026-12-22
+
+Best Fried Chicken commit f742f74 links five surfaces and seven functions to the documented guest ordering journey. Core 941cae4f discovers the dedicated product contract. The validator reports 25 nodes and 55 edges with no gaps, warnings, conflicts or orphans. All five stable target IDs occur exactly once in the Astro sources. Surface and function references are reciprocal. No approval or assessment changed. Browser proof remains pending because the registered Astro project lacks a backend declaration. A backend-free override would contradict its Supabase contract.

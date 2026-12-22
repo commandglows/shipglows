@@ -83,3 +83,21 @@ Base f80b7b4c. Les numéros ci-dessous restent ceux de l’inventaire d’origin
 - 49. Les tests Windows de délai d’arrêt et de flux détachés passent. Le parcours Windows → Web → Windows reste à observer sur une session gérée.
 - 51. L’acceptation humaine de la réactivité dans Rio ou Herdr reste requise.
 - 52. Neuf tests Readwise réussis. La connexion réelle reste différée à la demande de l’opératrice. Aucun nouvel essai de connexion lancé.
+
+## 2026-12-22 — Revue des 16 suivis restants
+
+Numéros du relevé initial de 52 documents. Une clôture pour parcours remplacé. Le contrôle documentaire retrouve 15 dossiers ouverts, dont 10 bugs.
+
+- 1. Core 941cae4f découvre la fiche produit. Les 17 tests Atlas passent. Best Fried Chicken f742f74 relie 25 éléments par 55 liens, avec 0 lacune contre 24 auparavant. Cinq sélecteurs vérifiés dans les sources. La session gérée refuse le démarrage sans déclaration backend. Le rendu et le parcours de commande restent à valider après confirmation de la cible de développement.
+- 8. ShipGlows App 76defab8 reformule les pages en français et anglais. Les 46 fiches ont les trois champs attendus. Reste à vérifier les promesses et le rendu.
+- 12. Les quatre dépôts sont indépendants. chrome-brat, shipglows-analytics-engine et shipglows-private manquent de workflow. shipglows-window-engine manque de dossier de données. Adoption à décider dans chaque dépôt.
+- 18, 40 et 41. Core 8f966118 corrige la sélection Windows et filtre les tâches avant la limite d’affichage. Lecture sur 84 spécifications, 54 tâches et 7 audits. Les 16 tests du tableau de bord passent sous Node avec adaptation de bun:test. Navigation et activité sur téléphone encore attendues.
+- 28. Proposition de synthèses manuelles par projet, exclusions et revue à 30 jours. Décision et essai de restauration sur données fictives encore requis. Aucun historique collecté.
+- 35. Exécution distante Blacksmith à confirmer.
+- 38. Redémarrage réel du tunnel SSH à observer sur une session dédiée.
+- 42. Le contrat partagé couvre la persistance. La classification des conversations ponctuelles dans Avante reste à reproduire.
+- 43 et 44. Sous Ubuntu WSL, 65 contrôles de sélection du mode et 8 contrôles Termux passent, ainsi que le lancement simulé du tunnel. Script publié identique au script local après normalisation des fins de ligne. Aucun téléphone connecté et aucun Termux sur l’émulateur disponible.
+- 45. Clôturé pour remplacement du parcours par 41ffd815. Clonage Git réel sur dépôt synthétique local sous WSL, synchronisation du registre et résolution du chemin exact confirmées. Le projet reste à initialiser comme prévu. Aucun lancement distant testé.
+- 49. Parcours Windows → Web → Windows encore à observer sans interrompre une session existante.
+- 51. Appréciation humaine de la réactivité dans Rio ou Herdr attendue.
+- 52. Connexion Readwise différée selon la décision existante. Aucun compte sollicité.
