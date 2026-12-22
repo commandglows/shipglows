@@ -33,38 +33,28 @@
 
 ---
 
-## Reprises décidées au ménage du 2026-11-28
+## Reprises du 28 novembre réévaluées le 22 décembre 2026
 
-Documents en sommeil que Diane a choisi de reprendre plutôt que de supprimer.
+### Validations par chantier
 
 | Pri | Task | Status |
 |-----|------|--------|
-| 🟡 | Reprendre « Verification Evidence: Sample Rubric Outputs » — `shipglows_data/workflow/evidence/grille-notation-editoriale-projet-skills-contenu-sample-rubric-2026-06-10.md` | 📋 todo |
-| 🟡 | Reprendre « Exploration : sauvegarder les conversations dans le projet » — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | 📋 todo |
-| 🟡 | Reprendre « Exploration Report: Project Runtime Policy File » — `shipglows_data/workflow/explorations/2026-08-02-project-runtime-policy-file.md` | 📋 todo |
-| 🟡 | Reprendre « Recherche : historique des conversations par projet » — `shipglows_data/workflow/research/versionner-historique-conversations-par-projet.md` | 📋 todo |
-| 🟡 | Reprendre « Veille stratégique du 2026-04-04 » — `shipglows_data/workflow/research/veille-2026-04-04.md` | 📋 todo |
-| 🟡 | Reprendre « Veille stratégique du 2026-05-24 » — `shipglows_data/workflow/research/veille-2026-05-24.md` | 📋 todo |
-| 🟡 | Reprendre « Veille stratégique du 2026-06-10 » — `shipglows_data/workflow/research/veille-2026-06-10.md` | 📋 todo |
-| 🟡 | Reprendre « Runtime PowerShell Windows canonique » — `shipglows_data/workflow/specs/canonical-windows-powershell-runtime.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: Existing Chantier Check Before New Specs » — `shipglows_data/workflow/specs/existing-chantier-check-before-new-specs.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: Flutter Dart Flox Provisioning for ShipGlows Projects » — `shipglows_data/workflow/specs/flutter-dart-flox-provisioning-for-shipglows-projects.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: Project Lifecycle Checklist Operating Model » — `shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: Public Benefit-First Language for ShipGlows Skills » — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
-| 🟡 | Reprendre « Public Git Persistence Positioning And Article » — `shipglows_data/workflow/specs/public-git-persistence-positioning-and-article.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: sg-browser General Browser Verification Skill » — `shipglows_data/workflow/specs/sg-browser-general-browser-verification-skill.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: sg-skill-build Master Skill » — `shipglows_data/workflow/specs/sg-skill-build-master-skill.md` | 📋 todo |
-| 🟡 | Reprendre « ShipGlows Data Project Umbrella Documentation Architecture » — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: ShipGlows Governance Corpus Bootstrap and sg-build Integration » — `shipglows_data/workflow/specs/shipglows-governance-corpus-bootstrap-and-sg-build-integration.md` | 📋 todo |
-| 🟡 | Reprendre « Title » — `shipglows_data/workflow/specs/shipglows-home-mobile-navigation-and-hero-hardening.md` | 📋 todo |
-| 🟡 | Reprendre « ShipGlows Public Installer Domain Migration » — `shipglows_data/workflow/specs/shipglows-public-installer-domain-migration.md` | 📋 todo |
-| 🟡 | Reprendre « shipglows-technical-documentation-layer-for-ai-agents.md » — `shipglows_data/workflow/specs/shipglows-technical-documentation-layer-for-ai-agents.md` | 📋 todo |
-| 🟡 | Reprendre « Title » — `shipglows_data/workflow/specs/shipglows-terminal-tui-v1.md` | 📋 todo |
-| 🟡 | Reprendre « Value-Led Trial Transition Experience Contract » — `shipglows_data/workflow/specs/trial-expiry-experience-contract.md` | 📋 todo |
-| 🟡 | Reprendre « Two-Tier Mutation Approval Fast Path » — `shipglows_data/workflow/specs/two-tier-mutation-approval-fast-path.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: Ubuntu 24.04 LTS As The Only Supported Linux Contract » — `shipglows_data/workflow/specs/ubuntu-24-04-only-support-contract.md` | 📋 todo |
-| 🟡 | Reprendre « Universal Implementation Excellence Preflight » — `shipglows_data/workflow/specs/universal-implementation-excellence-preflight.md` | 📋 todo |
-| 🟡 | Reprendre « Spec: Complete Vivaldi Bookmark Bridge » — `shipglows_data/workflow/specs/vivaldi-design-bookmark-bridge.md` | 📋 todo |
+| 🟡 | Vérifier qu’un audit mixte alimente les tâches techniques et la feuille de route éditoriale — `shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md` | 📋 todo |
+| 🟡 | Tester sur téléphone le filtre projet et le panneau d’activité de la TUI (BUG-2026-05-19-001 et BUG-2026-05-20-001) — `shipglows_data/workflow/specs/shipglows-terminal-tui-v1.md` | 📋 todo |
+| 🟡 | Vérifier le runtime PowerShell livré avec la distribution Windows actuelle — `shipglows_data/workflow/specs/canonical-windows-powershell-runtime.md` | 📋 todo |
+| 🟡 | Recontrôler les écarts de synchronisation des runtimes avant de clore la préparation technique — `shipglows_data/workflow/specs/universal-implementation-excellence-preflight.md` | 📋 todo |
+
+### Arbitrages par chantier
+
+| Pri | Task | Status |
+|-----|------|--------|
+| 🟡 | Historique des conversations • choisir une politique de conservation et d’export privé par projet — `shipglows_data/workflow/research/versionner-historique-conversations-par-projet.md` | 📋 todo |
+| 🟡 | Historique des conversations • préciser les limites de sauvegarde et de restauration selon cette politique — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | 📋 todo |
+| 🟡 | Comparer les sept critères de réutilisation des chantiers aux règles actuelles — `shipglows_data/workflow/specs/existing-chantier-check-before-new-specs.md` | 📋 todo |
+| 🟡 | Distinguer les migrations restantes vers shipglows_data de la synchronisation différée — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
+| 🟡 | Réévaluer la portée du support Ubuntu avec Flox et Termux — `shipglows_data/workflow/specs/ubuntu-24-04-only-support-contract.md` | 📋 todo |
+| 🟡 | Site • vérifier que les pages publiques présentent les bénéfices attendus — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
+| 🟡 | Site • vérifier si le guide Git est déjà publié avant toute réécriture — `shipglows_data/workflow/specs/public-git-persistence-positioning-and-article.md` | 📋 todo |
 
 ---
 
@@ -125,9 +115,8 @@ Documents en sommeil que Diane a choisi de reprendre plutôt que de supprimer.
 
 | Pri | Task | Status |
 |-----|------|--------|
-| 🟠 | Rendre les alertes de cleanup disque explicites quand `/` est en pression critique (`BUG-2026-05-04-001`) | 🔄 in progress |
-| 🟡 | Corriger la détection de commande dev quand un projet Flutter contient un `package.json` uniquement Convex (`BUG-2026-05-04-004`) | 🔄 in progress |
-| 🟡 | Empêcher ShipGlows de créer des symlinks `TASKS.md` dans les projets et garder le tracking dans `shipglows_data` (`BUG-2026-05-05-001`) | 🔄 in progress |
+| 🟡 | Confirmer le redémarrage déjà observé sur nococaine et vérifier la détection de commande dev quand un projet Flutter contient un `package.json` uniquement Convex (`BUG-2026-05-04-004`) | 🔄 in progress |
+| 🟡 | Vérifier sur projet neuf et ancien que le suivi reste dans `shipglows_data` sans créer de lien `TASKS.md` ni écraser un fichier utilisateur (`BUG-2026-05-05-001`) | 🔄 in progress |
 
 ### Audit: Perf (2026-04-29) — Score: B
 
