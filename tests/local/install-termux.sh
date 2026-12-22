@@ -11,7 +11,7 @@ BIN_DIR="$TEST_ROOT/bin"
 HOME_DIR="$TEST_ROOT/home"
 mkdir -p "$BIN_DIR" "$HOME_DIR"
 
-for command_name in dirname grep mkdir chmod cat; do
+for command_name in dirname grep mkdir chmod cat ln; do
     command_path="$(command -v "$command_name")"
     ln -s "$command_path" "$BIN_DIR/$command_name"
 done
