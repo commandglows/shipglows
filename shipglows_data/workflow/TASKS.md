@@ -38,19 +38,15 @@
 
 | Pri | Task | Status |
 |-----|------|--------|
-| 🟡 | Routage mixte validé le 22 décembre. Vérifier le branchement des consommateurs de la projection du cycle de vie — `shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md` | 📋 todo |
 | 🟡 | Tester sur téléphone le filtre projet et le panneau d’activité de la TUI (BUG-2026-05-19-001 et BUG-2026-05-20-001) — `shipglows_data/workflow/specs/shipglows-terminal-tui-v1.md` | 📋 todo |
 
 ### Arbitrages par chantier
 
 | Pri | Task | Status |
 |-----|------|--------|
-| 🟡 | Historique des conversations • choisir une politique de conservation et d’export privé par projet — `shipglows_data/workflow/research/versionner-historique-conversations-par-projet.md` | 📋 todo |
-| 🟡 | Historique des conversations • préciser les limites de sauvegarde et de restauration selon cette politique — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | 📋 todo |
-| 🟡 | Formaliser les contrôles de doublon aux étapes de préparation et de démarrage et le choix en cas de plusieurs correspondances — `shipglows_data/workflow/specs/existing-chantier-check-before-new-specs.md` | 📋 todo |
-| 🟡 | Qualifier les quatre racines sans workflow local (chrome-brat, moteurs analytics et window, shipglows-private) avant toute migration. Synchronisation séparée — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
-| 🟡 | Limiter la décision Ubuntu 24.04 au serveur Linux et confirmer les exceptions Windows et Termux avant toute restriction — `shipglows_data/workflow/specs/ubuntu-24-04-only-support-contract.md` | 📋 todo |
-| 🟡 | Site • vérifier que les pages publiques présentent les bénéfices attendus — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
+| 🟡 | Historique des conversations • branche dédiée déjà choisie. Définir les exclusions, la rétention, la fréquence et une preuve de restauration avant toute collecte — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | 📋 todo |
+| 🟡 | Déterminer les exceptions de gouvernance avant migration. chrome-brat, analytics et shipglows-private ont un dossier de données sans workflow. Le moteur window n’a pas ce dossier — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
+| 🟡 | Site • harmoniser les bénéfices FR/EN sur la documentation et les tarifs. La formulation française « vérité business » reste à clarifier — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
 
 ---
 
@@ -102,7 +98,6 @@
 🟢 [ShipGlows] task: Évaluer Alpic comme référence d'infrastructure MCP/ChatGPT Apps pour packaging, déploiement, monitoring, sécurité et distribution de skills ou serveurs MCP ShipGlows | status: deferred | area: mcp-app-distribution | source: veille utilisateur https://alpic.ai/ et https://alpic.ai/blog/deploy-chatgpt-apps-on-alpic 2026-06-10
 🟢 [ShipGlows] task: Réévaluer plus tard les redondances entre profils nommés et focus tags puis supprimer les doublons de gouvernance si le runtime profils les remplace proprement | status: deferred | area: operator-profiles-governance | source: décision utilisateur 2026-06-28 | next: après implémentation runtime des profils
 🟠 [ShipGlows] task: Formaliser la sémantique stable de la convention `%Profile`, ses règles d'interaction avec les focus tags et sa visibilité de handoff/reporting, sans prétendre à une primitive runtime native Codex ni créer de pseudo-runtime maison opaque | status: todo | area: operator-profiles-governance | source: décision utilisateur 2026-06-28 | next: /100-sg-spec named profile convention semantics
-🟠 [ShipGlows] task: Créer un client OAuth Desktop Google, télécharger son fichier JSON et autoriser le profil GSC local en lecture seule | status: todo | area: seo-gsc-auth | source: décision utilisateur 2026-08-10 | spec: shipglows_data/workflow/specs/google-search-console-api-cli.md | next: créer les identifiants OAuth Desktop dans Google Cloud Console puis lancer le consentement GSC
 
 ---
 
@@ -110,7 +105,6 @@
 
 ## Audit Findings
 <!-- Populated by /sg-audit — dated sections with Fixed: / Remaining: -->
-🟡 [ShipGlows → shipglows_app] task: Vérifier le rendu et la persistance des modes clair et sombre déjà présents sur le site, notamment à 360 px | status: todo | area: site-theme-architecture | spec: shipglows_data/workflow/specs/shipglows-site-token-hardening-and-visual-standardization.md | next: vérifier le changement de mode puis le rechargement sur accueil, docs, FAQ et tarifs
 
 ### Audit: Deps
 

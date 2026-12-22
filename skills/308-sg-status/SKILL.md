@@ -72,6 +72,8 @@ Derive project paths by scanning workspace roots and project-local markers (`shi
 
 `308-sg-status` must not read the external registry as project governance truth. It is a dashboard input only; per-project governance remains under each project's local `shipglows_data/{business,technical,editorial,workflow}` corpus and is not mutated here.
 
+For a project with `shipglows_data/workflow/project_lifecycle.md` (fallback `shipglows_data/project_lifecycle.md`), use the same read-only projection as the TUI. Run `python "$SHIPGLOWS_ROOT/tools/shipglows_project_lifecycle_status.py" "<file>" --timezone "<operator IANA zone>"` with the declared zone, or UTC when unspecified. Preserve instance IDs, states, evidence and next occurrences. Show overdue or blocked items and the next review in the project row. Flag diagnostics for review without inferring completion. Missing files leave the Git dashboard unchanged. Never create instances or edit tasks here.
+
 ### Step 2: Gather git status for each project
 
 Before running git commands, normalize registry paths:

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.10.0"
+artifact_version: "0.10.1"
 project: ShipGlows
 created: "2026-04-27"
-updated: "2026-08-27"
+updated: "2026-12-22"
 status: draft
 source_skill: 102-sg-start
 scope: chantier-tracking
@@ -121,6 +121,15 @@ The report still opens with the shared chantier header. If the source skill is a
 | `300-sg-docs`, `201-sg-enrich`, `200-sg-redact`, `306-sg-scaffold`, `304-sg-changelog`, `305-sg-init` | `conditionnel` | `support-de-chantier` | Route to a source or `/100-sg-spec` only when the user explicitly asks to formalize follow-up work. |
 | `011-sg-pilotage`, `706-continue` | `conditionnel` | `pilotage` | Do not create a chantier from every note; route only when the user or evidence requires a durable spec. |
 | `000-shipglows`, `301-sg-context`, `704-sg-model`, `302-sg-help`, `308-sg-status`, `303-sg-resume`, `700-sg-explore`, `707-name` | `non-applicable` | `helper` | Not a source; can recommend or directly hand off to the lifecycle next step when useful. `000-shipglows` routes only; selected owner skills own durable state and chantier tracing. `700-sg-explore` may write `exploration_report` artifacts but still must not write chantier spec history. |
+
+## Existing Chantier Check
+
+Before a new spec, compare the request with active project specs. Include direct requests and routed `Chantier potentiel` intakes. Match the user story and observable outcome. Use linked systems, affected surfaces and files to narrow candidates. Shared files or similar titles alone do not establish a match. Check status, `next_step`, Current Chantier Flow and recent Skill Run History for stale or conflicting ownership.
+
+- One active match → continue the existing spec. Record `update existing` and the reason in its history.
+- Several plausible matches → ask which outcome to continue before writing. Do not merge specs or guess where to log a trace.
+- No active match → record `create new` with the distinct outcome in the new spec. For a closed predecessor, link it and justify the independent result. Revisit the old record for a correction to its evidence.
+- At readiness, block a duplicate and identify the owning spec. At start, check again before implementation. Stop on competing ownership and return to spec selection, even for a ready file.
 
 ## Spec Write Rules
 

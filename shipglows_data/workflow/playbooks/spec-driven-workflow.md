@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.33.0"
+artifact_version: "0.33.1"
 project: ShipGlows
 created: "2026-04-22"
-updated: "2026-12-09"
+updated: "2026-12-22"
 status: draft
 source_skill: 300-sg-docs
 scope: spec-driven-workflow
@@ -399,6 +399,8 @@ Detailed reports are explicit. Use `report=agent`, `handoff`, `verbose`, or `ful
 Audit skills keep findings first. In user mode, they summarize top findings, proof gaps, chantier potential, and the next real action. Full audit matrices and domain checklist outputs belong in agent/handoff mode unless the user explicitly asks for the long report.
 
 ## Specs As Chantier Registry
+
+Apply the Existing Chantier Check in `skills/references/chantier-tracking.md`. Continue the active spec for the same outcome, clarify competing matches, and justify a new spec only for a distinct outcome. Recheck ownership at readiness and before implementation.
 
 `shipglows_data/workflow/specs/` is the global registry for spec-first chantiers. A chantier spec is not only an implementation contract; it also keeps the durable run history for the skills that acted on that chantier.
 

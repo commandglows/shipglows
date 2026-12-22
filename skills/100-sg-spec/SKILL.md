@@ -23,6 +23,8 @@ For a spec-first chantier, load `$SHIPGLOWS_ROOT/skills/references/chantier-trac
 
 ## Scope Gate
 
+Run the Existing Chantier Check in `chantier-tracking.md` before creation, including routed proposals. Continue one match, ask on ambiguity, justify a new outcome.
+
 - New non-trivial work or a `Chantier potentiel` creates/updates a durable spec.
 - Blueprint intake uses its explicit blueprint before project-specific authoring.
 - Small deterministic work with no durable coordination value uses `(local)` and routes directly.

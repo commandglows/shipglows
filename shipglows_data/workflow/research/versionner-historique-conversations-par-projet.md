@@ -1,10 +1,10 @@
 ---
 artifact: research
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-07-26"
-updated: "2026-07-26"
+updated: "2026-12-22"
 status: reviewed
 source_skill: 203-sg-research
 scope: "Versionner et conserver les historiques Codex, Claude Code et agents similaires par projet"
@@ -20,7 +20,7 @@ evidence:
   - "Claude Code Sessions documentation"
   - "OpenAI Codex discussions and issues on CODEX_HOME and local sessions"
   - "Open-source Claude Code history browsers"
-next_step: "Prototyper un wrapper ShipGlows avec identifiant de projet stable et export hors secrets"
+next_step: "Voir la décision de stockage dans 2026-07-26-agent-history-project-local-backup.md."
 ---
 
 # Recherche : historique des conversations par projet
@@ -91,3 +91,7 @@ Le stockage partagé entre plusieurs processus doit aussi éviter les écritures
 ## Conclusion
 
 Le besoin est réel et déjà traité partiellement par la communauté. Le meilleur compromis pour ShipGlows est : identifiant de projet stable + stockage d'archive privé + index/export normalisé + Git/chiffrement en option. Les symlinks peuvent être utilisés dans un prototype de transition, mais l'archive doit rester indépendante des chemins absolus et des formats internes de Codex/Claude.
+
+## Suite donnée le 22 décembre 2026
+
+L’[exploration de sauvegarde](../explorations/2026-07-26-agent-history-project-local-backup.md) consigne le choix d’une branche dédiée par projet. Elle porte le suivi de la rétention, des exclusions, de la restauration et de la fréquence des sauvegardes. Cette étude ne donne aucune autorisation de collecte, de publication ou de suppression.

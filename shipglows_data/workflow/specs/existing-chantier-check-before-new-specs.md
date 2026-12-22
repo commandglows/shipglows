@@ -1,13 +1,14 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "0.1.1"
+artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-04-30"
 created_at: "2026-04-30 22:20:07 UTC"
-updated: "2026-08-12"
-updated_at: "2026-08-12 20:11:48 UTC"
-status: draft
+updated: "2026-12-22"
+updated_at: "2026-12-22 16:53:00 UTC"
+status: ready
+delivery: closed
 source_skill: sg-spec
 source_model: "GPT-5 Codex"
 scope: feature
@@ -38,7 +39,7 @@ evidence:
   - "User decision 2026-04-30: default should be to continue an existing chantier when it covers the same promise; create a new spec only for a genuinely new user story or outcome."
   - "Repo investigation 2026-04-30: chantier-tracking.md already says to identify one spec before writing and stop when ambiguous."
   - "Repo investigation 2026-04-30: sg-spec can create or update specs but does not yet require an explicit Existing Chantier Check before creating a new file."
-next_step: "/sg-ready Existing Chantier Check Before New Specs"
+next_step: "none"
 ---
 
 # Spec: Existing Chantier Check Before New Specs
@@ -49,7 +50,7 @@ Existing Chantier Check Before New Specs
 
 ## Status
 
-draft
+Closed locally on 2026-12-22.
 
 ## User Story
 
@@ -160,7 +161,7 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
 
 ## Implementation Tasks
 
-- [ ] Task 1: Add Existing Chantier Check to `sg-spec`
+- [x] Task 1: Add Existing Chantier Check to `sg-spec`
   - File: `skills/sg-spec/SKILL.md`
   - Action: Before creating a new spec path, require scanning active specs and comparing user story, outcome, linked systems, files/surfaces, status, `next_step`, and `Current Chantier Flow`.
   - User story link: Prevents duplicate specs at the point of creation.
@@ -168,7 +169,7 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
   - Validate with: `rg -n "Existing Chantier Check|continue existing|new spec|Current Chantier Flow|linked systems" skills/sg-spec/SKILL.md`
   - Notes: If exactly one existing spec matches, update it; if several match, ask.
 
-- [ ] Task 2: Add duplicate/continuation gate to `sg-ready`
+- [x] Task 2: Add duplicate/continuation gate to `sg-ready`
   - File: `skills/sg-ready/SKILL.md`
   - Action: Reject or block readiness when the spec appears to duplicate or fragment an active chantier without explicit justification.
   - User story link: Stops duplicate specs before implementation.
@@ -176,7 +177,7 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
   - Validate with: `rg -n "duplicate|Existing Chantier|continuation|same user story|same linked systems" skills/sg-ready/SKILL.md`
   - Notes: Should be strict only when the overlap is material.
 
-- [ ] Task 3: Add final owner check to `sg-start`
+- [x] Task 3: Add final owner check to `sg-start`
   - File: `skills/sg-start/SKILL.md`
   - Action: Before implementation, verify the selected ready spec is the clear owner of the current request; route back if another active spec appears to own it.
   - User story link: Prevents coding against the wrong chantier.
@@ -184,7 +185,7 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
   - Validate with: `rg -n "Existing Chantier|selected spec|owner|route back|duplicate" skills/sg-start/SKILL.md`
   - Notes: This is a guardrail, not a second spec-writing path.
 
-- [ ] Task 4: Update chantier doctrine
+- [x] Task 4: Update chantier doctrine
   - File: `skills/references/chantier-tracking.md`
   - Action: Add the canonical rule: default to continuing an existing chantier; create new only when a new user story/outcome is proven; ask if ambiguous.
   - User story link: Makes the rule shared across lifecycle and source skills.
@@ -192,7 +193,7 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
   - Validate with: `rg -n "continue existing|new chantier|ambiguous|duplicate|Existing Chantier" skills/references/chantier-tracking.md`
   - Notes: Preserve existing trace categories and role matrix.
 
-- [ ] Task 5: Update workflow docs
+- [x] Task 5: Update workflow docs
   - File: `shipglows_data/workflow/playbooks/spec-driven-workflow.md`
   - Action: Document the decision tree for update existing vs create new spec.
   - User story link: Makes the behavior understandable to future agents and operators.
@@ -200,7 +201,7 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
   - Validate with: `rg -n "Existing Chantier|continue existing|new spec|same user story|same outcome" shipglows_data/workflow/playbooks/spec-driven-workflow.md`
   - Notes: Keep this concise and operational.
 
-- [ ] Task 6: Validate no duplicate creation path remains undocumented
+- [x] Task 6: Validate no duplicate creation path remains undocumented
   - File: `skills/sg-spec/SKILL.md`, `skills/sg-ready/SKILL.md`, `skills/sg-start/SKILL.md`, `skills/references/chantier-tracking.md`, `shipglows_data/workflow/playbooks/spec-driven-workflow.md`
   - Action: Relire comme un agent frais et verify that creation, readiness, and start all preserve the same doctrine.
   - User story link: Ensures the rule is not only documented in one place.
@@ -210,13 +211,13 @@ Ajouter un `Existing Chantier Check` canonique aux skills qui creent, mettent a 
 
 ## Acceptance Criteria
 
-- [ ] AC 1: Given a request matches exactly one active spec by user story/outcome/linked systems, when `sg-spec` runs, then it updates or continues that spec instead of creating a new file.
-- [ ] AC 2: Given multiple active specs plausibly match, when `sg-spec` runs, then it asks the user to select or clarify instead of guessing.
-- [ ] AC 3: Given no active spec covers the user story or outcome, when `sg-spec` runs, then it creates a new spec with evidence explaining why it is new.
-- [ ] AC 4: Given a spec appears duplicate during readiness, when `sg-ready` evaluates it, then readiness fails or blocks with a concrete continuation recommendation.
-- [ ] AC 5: Given `sg-start` receives a ready spec but another active spec appears to own the current request, when execution would begin, then `sg-start` routes back instead of coding.
-- [ ] AC 6: Given a source skill reports a chantier potential that matches an existing spec, when routed to `sg-spec`, then the existing spec is updated rather than duplicating the chantier.
-- [ ] AC 7: Given a closed spec covers the same feature, when the request asks for a new autonomous outcome, then a new spec can be created with explicit justification.
+- [x] AC 1: Given a request matches exactly one active spec by user story/outcome/linked systems, when `sg-spec` runs, then it updates or continues that spec instead of creating a new file.
+- [x] AC 2: Given multiple active specs plausibly match, when `sg-spec` runs, then it asks the user to select or clarify instead of guessing.
+- [x] AC 3: Given no active spec covers the user story or outcome, when `sg-spec` runs, then it creates a new spec with evidence explaining why it is new.
+- [x] AC 4: Given a spec appears duplicate during readiness, when `sg-ready` evaluates it, then readiness fails or blocks with a concrete continuation recommendation.
+- [x] AC 5: Given `sg-start` receives a ready spec but another active spec appears to own the current request, when execution would begin, then `sg-start` routes back instead of coding.
+- [x] AC 6: Given a source skill reports a chantier potential that matches an existing spec, when routed to `sg-spec`, then the existing spec is updated rather than duplicating the chantier.
+- [x] AC 7: Given a closed spec covers the same feature, when the request asks for a new autonomous outcome, then a new spec can be created with explicit justification.
 
 ## Test Strategy
 
@@ -253,14 +254,13 @@ None
 | Date UTC | Skill | Model | Action | Result | Next step |
 |----------|-------|-------|--------|--------|-----------|
 | 2026-04-30 22:20:07 UTC | sg-spec | GPT-5 Codex | Created spec for Existing Chantier Check before new specs | draft | /sg-ready Existing Chantier Check Before New Specs |
+| 2026-12-22 | 103-sg-verify | Codex | Compared the three lifecycle entrypoints with the shared doctrine and workflow playbook. | Seven routing cases reviewed and 17 activation tests passed. | Closed locally |
 
 ## Current Chantier Flow
 
-- `sg-spec`: done, draft spec created.
-- `sg-ready`: not launched.
-- `sg-start`: not launched.
-- `sg-verify`: not launched.
-- `sg-end`: not launched.
-- `sg-ship`: not launched.
+Implemented and verified locally. The seven cases are instruction walkthroughs. The automated tests cover activation contracts and budgets, not live model decisions.
 
-Next step: `/sg-ready Existing Chantier Check Before New Specs`
+- An existing build clarification continues its owner, including a routed proposal (AC 1, 6).
+- Two plausible matches require a selection before any write (AC 2).
+- A distinct outcome records the reason for creating a spec, including when a closed predecessor exists (AC 3, 7).
+- A duplicate fails readiness. A competing owner discovered later stops implementation even after readiness (AC 4, 5).

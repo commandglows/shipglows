@@ -12,6 +12,8 @@ Load `$SHIPGLOWS_ROOT/skills/references/canonical-paths.md` before ShipGlows-own
 
 ## Chantier Tracking
 
+Existing Chantier Check before coding. Stop on conflict.
+
 Trace category: `obligatoire`.
 Process role: `lifecycle`.
 

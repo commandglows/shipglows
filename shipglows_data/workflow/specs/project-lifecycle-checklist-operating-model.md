@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.2"
+artifact_version: "1.0.3"
 project: "ShipGlows"
 created: "2026-07-27"
 created_at: "2026-07-27 00:00:00 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 16:03:00 UTC"
+updated_at: "2026-12-22 16:53:00 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -40,7 +40,7 @@ evidence:
   - "Inspection du 2026-07-27: TASKS.md est le tracker local actif; les specs portent l'historique de chantier; PROJECTS.md est legacy/degraded-discovery; le TUI lit deja projets, specs, taches et audits."
   - "Inspection du 2026-07-27: les contrats distinguent deja playbooks reutilisables, checklists reutilisables et test-checklists executees."
   - "Demande operateur: suivre les domaines techniques par projet, avec des checklists maîtres ordonnées, des instances par cycle, une progression et un historique; la stratégie de contenu SEO et les mots-clés relèvent d'un autre projet."
-next_step: "Verify remaining consumer wiring against the lifecycle projection."
+next_step: "Keep the shared projection contract for future adapters. Review remaining domain masters independently."
 ---
 
 # Spec: Project Lifecycle Checklist Operating Model
@@ -304,8 +304,12 @@ None for the first contract pass. The exact application persistence/sync strateg
 - `100-sg-spec`: done, ready contract created.
 - `101-sg-ready`: done, ready.
 - `102-sg-start`: partial, technical SEO master, checklist-instance template/parser, and concrete cycle pilot added alongside the cybersecurity pilot, TUI projection, and app read-model draft; consumer wiring remains.
-- `103-sg-verify`: mixed routing passed on 2026-12-22. All seven checklist scenarios have recorded proof. Six Python tests passed, one parity check skipped without Bun. Consumer wiring remains separate.
+- `103-sg-verify`: mixed routing passed on 2026-12-22. All seven checklist scenarios have recorded proof. All seven Python tests passed on Ubuntu, including the timezone scenario skipped on Windows. The Python and TypeScript readers agreed on the baseline, missing evidence and paused fixtures. The 308-sg-status dashboard now uses the Python reader. The future Flutter interface is outside this phase.
 - `104-sg-end`: not launched.
 - `005-sg-ship`: not launched.
 
 Next step: execute the configured launch-cycle controls on jarretelacoke.fr; each future occurrence must receive a new cycle ID, with content SEO and keyword work outside the technical SEO instance.
+
+## Consumer checks on 2026-12-22
+
+The status skill uses the canonical CLI. The terminal reader in `tui/src/sources/readers.ts` loads the same project-local declaration and projects it through `lifecycle.ts`. On the four fixture items at 2026-07-28T08:00:00Z, both readers agreed on identifiers, state, evidence, suspension, history, due dates and next instance IDs in three scenarios. The App handoff is documented in `shipglows_data/technical/project-lifecycle-read-model.md`. Its unrelated product updates provider is not evidence of a project checklist UI. This verifies the consumer task only. It does not certify every domain playbook.

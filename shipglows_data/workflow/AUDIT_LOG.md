@@ -53,3 +53,33 @@ Point de départ 4e0c005a. Les numéros reprennent l’inventaire initial des 52
 - 49. Observer l’arrêt Flutter et les journaux détachés lors de transitions réelles en session gérée.
 - 51. Faire confirmer la réactivité perçue dans Rio ou Herdr.
 - 52. Neuf tests du callback Readwise passent. L’échange OAuth et la session réelle restent à vérifier.
+
+## 2026-12-22 — Seconde passe sur les 24 documents actifs
+
+Base f80b7b4c. Les numéros ci-dessous restent ceux de l’inventaire d’origine. Huit suivis sortent du registre actif sans suppression de documents.
+
+### Vérifications et décisions documentées
+
+- 3. Contrôle commun avant création, préparation et démarrage. Sept cas relus dans la doctrine, 17 tests des trois points d’entrée réussis. Une ambiguïté interdit d’écrire dans un chantier supposé.
+- 5. Le profil Google existant est autorisé en lecture seule. Les propriétés, sitemaps et performances du 1er au 7 décembre répondent pour ShipGlows. Douze tests hors ligne passent. Les nouveaux profils de test ont une autorisation réservée au propriétaire. Le fichier existant hérite aussi des droits du système et des administrateurs Windows. Aucun changement de permissions appliqué.
+- 7. Le tableau de bord de statut utilise la projection commune. Correction de la note précédente, le test Python ignoré dépendait des données IANA. Sept tests sur sept passent sous Ubuntu. Les lecteurs Python et TypeScript concordent sur 12 lignes comparées sous Node 24, y compris preuve absente et projet suspendu. L’interface Flutter est hors périmètre de cette validation.
+- 16. Huit pages publiques vérifiées dans Chromium à 360 px. Changement de couleur du titre, persistance du mode clair et retour au sombre confirmés en français et anglais. Aucun débordement horizontal constaté.
+- 21. Le projet de restriction à Ubuntu 24.04 est remplacé par le contrat effectif d’août. La régression full-installer-paths passe sur Ubuntu WSL.
+- 27. Étude rattachée à l’exploration 28. La branche dédiée est déjà choisie, les règles de rétention et de restauration ne le sont pas.
+- 39. La liste courte consommait seulement la première touche. Le correctif 3126e5ff attend Entrée pour les dossiers. Cinq scénarios pseudo-terminal réussis. Deux noms confirmés dans la liste longue avec fzf.
+- 47. Sur https://shipglows.com/shipglows, sélection Windows, mode local, mode complet et retour Unix vérifiés sans exécuter les commandes. Le choix du mode Windows se fait maintenant dans l’installateur.
+
+### Ce qui reste ouvert
+
+- 1. Les deux entrées du pilote Best Fried Chicken sont arrêtées au registre. Le chaînage des 12 éléments et la preuve fonctionnelle demandent une intervention sur ce projet distinct.
+- 8. Les titres de la documentation et des tarifs ont été comparés sur les huit pages. Revoir la formulation « vérité business » et les promesses des fiches de compétences dans le dépôt du site.
+- 12. Trois racines ont un dossier de données sans workflow et le moteur window n’a pas ce dossier. Le statut d’exception des quatre racines reste à établir avant migration. Aucun contenu privé consulté.
+- 18, 40 et 41. Le lecteur de cycle de vie est vérifié séparément. La navigation sur téléphone et l’activité réelle nécessitent encore un terminal cible.
+- 28. Définir les exclusions, la rétention et la preuve de restauration. Aucune conversation exportée.
+- 35 et 38. Test réel attendu sur Blacksmith distant et sur le redémarrage d’un tunnel SSH actif.
+- 42. Le module Avante concerné relève du profil Neovim externe. La classification reste à reproduire avec le fournisseur.
+- 43 et 44. Les deux installations Termux attendent une preuve sur appareil Android.
+- 45. La commande de clonage puis de démarrage réel reste distincte des trois scénarios simulés validés au passage précédent.
+- 49. Les tests Windows de délai d’arrêt et de flux détachés passent. Le parcours Windows → Web → Windows reste à observer sur une session gérée.
+- 51. L’acceptation humaine de la réactivité dans Rio ou Herdr reste requise.
+- 52. Neuf tests Readwise réussis. La connexion réelle reste différée à la demande de l’opératrice. Aucun nouvel essai de connexion lancé.

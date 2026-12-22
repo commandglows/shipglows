@@ -1,13 +1,14 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.3"
+artifact_version: "1.0.4"
 project: ShipGlows
 created: "2026-07-14"
 created_at: "2026-07-14 18:55:00 UTC"
-updated: "2026-09-30"
-updated_at: "2026-09-30 14:24:09 UTC"
+updated: "2026-12-22"
+updated_at: "2026-12-22 16:53:00 UTC"
 status: reviewed
+delivery: closed
 source_skill: 100-sg-spec
 source_model: GPT-5 Codex
 scope: "official Google Search Console API command-line client"
@@ -38,7 +39,7 @@ evidence:
   - "The ChatGPT plugin directory listed GSC Wizard by third-party developer 11 Internet on 2026-09-30; this is separate from the ShipGlows CLI and is not an authorized integration."
   - "Google official docs expose OAuth-protected Search Analytics, Sites, Sitemaps, and URL Inspection endpoints."
   - "Research report: git:9e2e3ee8:shipglows_data/workflow/research/google-search-console-mcp-api-cli-audit.md"
-next_step: "/103-sg-verify google-search-console-api-cli"
+next_step: "none"
 ---
 
 # Google Search Console API CLI
@@ -228,4 +229,8 @@ None for v1: an operator-provided desktop OAuth client is an explicit prerequisi
 
 ## Current Chantier Flow
 
-`100-sg-spec` complete -> `101-sg-ready` complete -> `102-sg-start` complete -> `103-sg-verify` pending -> `104-sg-end` pending -> `005-sg-ship` pending
+`100-sg-spec` complete -> `101-sg-ready` complete -> `102-sg-start` complete -> `103-sg-verify` verified for read access -> closed locally. No publication requested.
+
+## Read access verified on 2026-12-22
+
+The existing default profile reported only webmasters.readonly. The sites list, sitemaps and page performance query for the exact ShipGlows property succeeded. Twelve offline tests passed. A synthetic new Windows profile had inheritance disabled and one owner permission. The existing profile inherited owner, SYSTEM and local administrator rights. No rights or credentials were changed by hand. Fresh consent and revocation were not replayed.

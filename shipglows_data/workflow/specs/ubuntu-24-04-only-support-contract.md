@@ -1,13 +1,14 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "0.1.3"
+artifact_version: "0.1.4"
 project: ShipGlows
 created: "2026-04-28"
 created_at: "2026-04-28 16:44:09 UTC"
-updated: "2026-08-13"
-updated_at: "2026-08-13 00:00:00 UTC"
-status: draft
+updated: "2026-12-22"
+updated_at: "2026-12-22 16:53:00 UTC"
+status: superseded
+superseded_by: "README.md"
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
 scope: migration
@@ -37,7 +38,7 @@ evidence:
   - "ShipGlows README and local tunnel docs still expose generic Linux, macOS, Windows, WSL, and ARM-related guidance."
   - "ShipGlows TASKS.md still contains a universal multi-OS bootstrap roadmap that conflicts with the new narrower support promise."
   - "dotfiles/README.md points to docs/installation/*.md files that are absent from the inspected checkout, creating an additional documentation truth gap."
-next_step: "/sg-spec ubuntu-24-04-only-support-contract"
+next_step: "none"
 ---
 
 # Spec: Ubuntu 24.04 LTS As The Only Supported Linux Contract
@@ -48,7 +49,7 @@ Ubuntu 24.04 LTS as the only supported Linux contract
 
 ## Status
 
-draft
+Superseded by the supported distribution check in `cli/install.sh` (100128b5) and the Linux full contract in `README.md`. This draft is historical.
 
 ## User Story
 
@@ -342,9 +343,4 @@ Le principe directeur est simple: tout ce qui reste dans le repo n'est pas force
 
 ## Current Chantier Flow
 
-- sg-spec: completed - spec created in draft with code and documentation evidence from `dotfiles` and `ShipGlows`
-- sg-ready: not ready - blocking product decisions remain around ARM, Codespaces, legacy local docs, and unsupported-environment overrides
-- sg-start: pending
-- sg-verify: pending
-- sg-end: pending
-- sg-ship: pending
+Retired on 2026-12-22 without changing platform support. The later installer accepts Ubuntu, Debian and derivatives declaring compatibility. The Ubuntu WSL run of `tests/install/full-installer-paths.sh` accepted Ubuntu and Linux Mint and rejected the Fedora fixture. The exclusive migration was never implemented.

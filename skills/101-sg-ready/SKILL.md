@@ -23,6 +23,8 @@ For one unique spec, load `$SHIPGLOWS_ROOT/skills/references/chantier-tracking.m
 
 ## Scope Gate
 
+Run the Existing Chantier Check in `chantier-tracking.md`. A duplicate is not ready. Name the active spec to continue or ask if ambiguous.
+
 Resolve exactly one spec from a path or task/title. If none or several remain plausible, report `not ready` and route to explicit selection or `100-sg-spec`; do not infer from conversation history. Bounded metadata/status/trace mutation is allowed. Generic planning and product discovery are rejected.
 
 ## Progressive Readiness Packs

@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.0.2"
 project: "ShipGlows"
 created: "2026-06-11"
 created_at: "2026-06-11 16:05:00 UTC"
-updated: "2026-08-13"
-updated_at: "2026-08-13 00:00:00 UTC"
+updated: "2026-12-22"
+updated_at: "2026-12-22 16:53:00 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -275,3 +275,7 @@ None.
 - 103-sg-verify: not launched
 - 104-sg-end: not launched
 - 005-sg-ship: not launched
+
+## Vérification ciblée du 22 décembre 2026
+
+Sur shipglows.com, Chromium à 360 × 800, les pages accueil, documentation, FAQ et tarifs en français et anglais permettent de passer du sombre au clair dans le menu mobile. Sur les huit pages, la couleur calculée du titre change de rgb(240,245,238) à rgb(38,52,1), reste claire après rechargement puis revient à la valeur initiale. La largeur du document reste de 360 px. Cette vérification clôt la question du mode unique. Elle ne couvre pas l’ensemble des jetons, des contrastes ou des cibles tactiles.
