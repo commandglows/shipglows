@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-18"
-updated: "2026-07-18"
+updated: "2026-12-22"
 status: active
 source_skill: 102-sg-start
 scope: shared-async-feedback-visibility
@@ -23,6 +23,7 @@ supersedes: []
 evidence:
   - "User direction 2026-07-18: users must see when delayed behavior is active instead of guessing whether it is broken."
   - "Shared spec shared-async-feedback-visibility-contract.md defines cross-project pressure scenarios and proof obligations."
+  - "Operator approval 2026-12-22: clarify perceived-latency indicator delay threshold (~150-300 ms) and explicit progress liveness."
 next_review: "2026-10-18"
 next_step: "Adopt per bounded flow using shipglows_data/technical/async-feedback-visibility-adoption-checklist.md"
 ---
@@ -33,10 +34,10 @@ Any user-visible operation that may take longer than an immediate response must 
 
 ## Minimum contract
 
-- Start with an animation or measurable progress indicator immediately.
+- Acknowledge user action immediately (pressed/pending control state or safe optimistic feedback) and show a spinner or measurable progress indicator once work exceeds a brief threshold (~150–300 ms) so instant operations do not flicker while slower operations stay legible.
 - Name the current stage in plain language: what is being checked, loaded, saved, or processed.
 - Prevent duplicate actions while work is active, or safely coalesce them.
-- End in success, error, timeout, retry, or cancellation; never leave an indefinite busy state.
+- End in success, error, timeout, retry, or cancellation; never leave an indefinite busy state (progress **liveness**).
 - Preserve accessible status semantics with reduced motion and assistive technology.
 - Keep status text and diagnostics free of tokens, cookies, credentials, and private payloads.
 

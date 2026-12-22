@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.1"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-10-20"
+updated: "2026-12-22"
 status: active
 source_skill: 006-sg-design
 scope: animation-playbook
@@ -29,6 +29,7 @@ depends_on:
 supersedes: []
 evidence:
   - "Provider-neutral animation workflow approved by the operator on 2026-08-04."
+  - "Operator approval 2026-12-22: add micro-interaction cadence guidance covering coyote time and restrained hitstop/impact-frame usage."
 next_review: "2026-09-04"
 next_step: "/103-sg-verify sg-design-animation-mode"
 ---
@@ -77,6 +78,15 @@ be implemented only when the normal design scope gate permits it.
 An animation budget limits concurrent effects, scroll-driven triggers, and
 exception count. Prefer one coherent pattern family over a collection of
 unrelated reveals.
+
+Micro-interaction cadence (tactile polish with restraint): favor short temporal
+forgiveness (**coyote time**, such as hover/submenu grace delays and gesture
+release tolerance) whenever strict cutoffs feel twitchy. Borrow **hitstop**
+(a 1–3 frame micro-beat on snap/confirm) or an **impact frame** (brief
+high-contrast accent on a decisive milestone) only for deliberate emphasis on
+expressive or milestone moments—never on frequent utility actions where pauses
+feel sluggish, and always paired with a clear `prefers-reduced-motion`
+equivalent.
 
 ## Adapter Selection
 

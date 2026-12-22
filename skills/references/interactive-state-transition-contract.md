@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-09-03"
-updated: "2026-10-19"
+updated: "2026-12-22"
 status: active
 source_skill: 006-sg-design
 scope: interactive-state-transition-contract
@@ -23,6 +23,7 @@ supersedes: []
 evidence:
   - "Operator decision 2026-09-03: highly interactive interfaces must model states, transitions, temporal behavior, and transition proof before completion."
   - "Waveform pressure scenario showed that static-state design and screen-only tests can miss pause, resume, terminal, and replay invariants."
+  - "Operator approval 2026-12-22: add Optimistic UI boundaries and bounded grace-window (coyote time) contract."
 next_review: "2026-12-03"
 next_step: "Apply this contract to the next stateful or temporal interface component."
 ---
@@ -84,6 +85,11 @@ Do not let a flag such as `isPlaying`, `isAnimating`, `isLoading`, or
 type when combinations of booleans could create contradictory or unreachable
 states. Keep provider-specific details behind adapters when the product state
 model has independent meaning.
+
+## Optimistic UI And Grace Windows
+
+- **Optimistic UI boundary:** apply optimistic updates only to reversible, low-risk actions (toggles, pins, reorder, archive, local drafts) where immediate feedback reduces perceived latency and clean rollback is safe. Never use optimistic UI to fabricate success for payments, permissions/entitlements, security changes, or irreversible destructive actions. Every optimistic state must distinguish pending local intent from confirmed persistence, block stale out-of-order responses from overwriting newer input, and roll back cleanly on failure without discarding user-typed data or silently reverting without explanation.
+- **Grace windows (coyote time):** when transient boundaries affect UX (hover-to-submenu exit, brief undo before commit, short transport reconnect hiccups), declare an explicit bounded grace window with deterministic clock proof so micro-glitches do not cause jarring UI churn while persistent failures surface clearly once the window expires.
 
 ## Transition And Temporal Proof
 

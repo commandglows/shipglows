@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-09"
-updated: "2026-12-09"
+updated: "2026-12-22"
 status: active
 source_skill: 008-sg-customer
 scope: ux-critique-playbook
@@ -20,6 +20,7 @@ depends_on: []
 supersedes: []
 evidence:
   - "Operator choice O1 2026-12-09: separate stable practicality/friction experience audits from on-demand UX/composition critique comparing 2-3 concrete layout or flow alternatives."
+  - "Operator approval 2026-12-22: add information scent to Practicality And Composition Lenses."
 next_step: "/103-sg-verify 008-sg-customer"
 ---
 
@@ -45,7 +46,7 @@ Before proposing alternatives, establish from observed evidence:
 
 Apply only the lenses relevant to the target task. Pair cognitive/heuristic framing with `$SHIPGLOWS_ROOT/skills/references/human-centered-interaction-heuristics.md` and compare familiar cross-source conventions through `$SHIPGLOWS_ROOT/skills/references/ux-reference-intelligence.md` (user evidence, accessibility, and product authority always outrank reference prevalence):
 
-- **Immediate comprehension & information architecture:** 5-second clarity ("what is this, what can I do first, what happens next?"), grouping by user decision rather than internal schema, signal-to-noise ratio.
+- **Immediate comprehension & information architecture:** 5-second clarity ("what is this, what can I do first, what happens next?"), grouping by user decision rather than internal schema, signal-to-noise ratio, and **information scent** (labels, icons, counts, and previews let users accurately predict what lies behind a tab, button, or card before clicking instead of guessing or pogo-sticking).
 - **Cognitive load & progressive disclosure:** what belongs upfront versus safely deferred, separating the primary CTA from secondary or expert controls, avoiding flat walls of choices.
 - **Display & composition fit:** whether the chosen layout grammar (table, cards, list, master-detail, split view, stepper, timeline, inline edit, drawer/modal) matches how the user scans, compares, decides, or acts.
 - **Flow & sequencing efficiency:** removable steps, unnecessary context switches, recall burden across screens, premature setup before first value, and dead ends.

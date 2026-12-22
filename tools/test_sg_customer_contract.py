@@ -82,6 +82,7 @@ def main() -> None:
         "Never label heuristic or reference-derived alternatives as `user-tested`",
         "strictly read-only",
         "006-sg-design interface",
+        "information scent",
     )
     assert "customer-audit-playbook.md" not in critique_pb, "critique playbook must not chain to sibling audit playbook"
     requires(design_audit_pb, "sg-experience critique", "008-sg-customer critique")

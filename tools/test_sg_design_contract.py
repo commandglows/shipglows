@@ -59,6 +59,9 @@ class DesignContractTests(unittest.TestCase):
             "| Freeze | Values and visuals that must stop changing |",
             "instantaneous activity from the existence of a session",
             "Do not let a flag such as `isPlaying`",
+            "## Optimistic UI And Grace Windows",
+            "Optimistic UI boundary:",
+            "Grace windows (coyote time):",
             "## Transition And Temporal Proof",
             "Use a controllable clock",
             "## Rich Runtime Adapters",
@@ -66,6 +69,9 @@ class DesignContractTests(unittest.TestCase):
             "Waveform collection advances only during active recording",
         ):
             self.assertIn(phrase, contract)
+        async_contract = normalized_text(ROOT / "skills" / "references" / "async-feedback-visibility-contract.md")
+        self.assertIn("~150–300 ms", async_contract)
+        self.assertIn("liveness", async_contract)
         self.assertIn("IEP-FRONTEND-STATE-TRANSITIONS", implementation)
 
     def test_interface_is_a_first_class_bounded_visual_design_mode(self) -> None:
@@ -303,6 +309,9 @@ class DesignContractTests(unittest.TestCase):
         self.assertIn("bounded section overrides", playbook)
         self.assertIn("animation budget", playbook)
         self.assertIn("Do not assign an arbitrary effect to every section", playbook)
+        self.assertIn("coyote time", playbook)
+        self.assertIn("hitstop", playbook)
+        self.assertIn("impact frame", playbook)
 
     def test_gsap_selection_requires_fit_freshness_and_lifecycle_checks(self) -> None:
         playbook = normalized_text(ANIMATION_PLAYBOOK)

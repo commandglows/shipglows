@@ -23,6 +23,8 @@ INVARIANTS_SCENARIOS = (
     "PROOF-BOUNDARY-OVERCLAIM",
     "PBT-UNAPPROVED-INSTALL",
     "PBT-PROPORTIONAL-SKIP",
+    "PBT-VACUOUSLY-TRUE",
+    "CONCURRENCY-LIVENESS-AND-LINEARIZABILITY",
 )
 
 SLA_SCENARIOS = (
@@ -61,6 +63,10 @@ class InvariantsPbtAndSlaContractTests(unittest.TestCase):
             "Stateful / Model-Based Commands",
             "Checked boundary:",
             "Unchecked boundary:",
+            "Safety vs Liveness & Deadlock Freedom",
+            "Linearizability",
+            "Non-Vacuity Guard",
+            "vacuously true",
             *INVARIANTS_SCENARIOS,
         ):
             self.assertIn(marker, self.invariants, marker)

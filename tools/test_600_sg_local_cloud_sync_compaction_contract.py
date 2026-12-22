@@ -43,6 +43,11 @@ class LocalCloudSyncCompactionContractTests(unittest.TestCase):
         self.assertIn("Documentation Update Plan", LEAF)
         self.assertIsNone(re.search(r"skills/600-sg-local-cloud-sync/references/[^`\s]+\.md", LEAF))
 
+    def test_doctrine_declares_consistency_liveness_and_deadlock_freedom(self) -> None:
+        doctrine = (DIR / "references" / "local-cloud-sync-doctrine.md").read_text(encoding="utf-8")
+        for marker in ("linearizability", "Queue liveness & deadlock freedom", "never claims durable sync"):
+            self.assertIn(marker, doctrine, marker)
+
 
 if __name__ == "__main__":
     unittest.main()

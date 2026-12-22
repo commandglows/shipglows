@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-06"
-updated: "2026-12-06"
+updated: "2026-12-22"
 status: active
 source_skill: 002-sg-maintain
 scope: code-and-test-tidy-playbook
@@ -47,6 +47,7 @@ depends_on:
 supersedes: []
 evidence:
   - "Operator request 2026-12-06: add Code & Test Suite Tidy (dead/obsolete code cleanup and low-signal/slow/flaky/type-redundant test-suite pruning) to shipglows tidy (002-sg-maintain tidy), backed by deterministic probe signals and preventive development/review guardrails."
+  - "Operator approval 2026-12-22: classify vacuously true checks under cosmetic_tests in Track B test taxonomy."
 next_review: "2027-06-06"
 next_step: none
 ---
@@ -80,7 +81,7 @@ Apply `skills/references/dead-code-obsolescence-audit.md` together with `tools/c
 
 Classify test files and cases against seven concrete anti-signal categories before proposing changes:
 
-1. `cosmetic_tests`: assertionless tests, tautological assertions (`assert True`, `expect(true).toBe(true)`), or over-mocked tests checking only mock invocations with zero observable behavior or state assertions.
+1. `cosmetic_tests`: assertionless tests, tautological assertions (`assert True`, `expect(true).toBe(true)`), or over-mocked tests checking only mock invocations with zero observable behavior or state assertions, or **vacuously true** checks (loops, filters, or guarded assertions that pass over zero items or unreachable branches).
 2. `type_redundant_tests`: runtime `typeof`, `toBeTypeOf`, `toBeDefined`, `isinstance`, `assertIsInstance`, or `isA<T>` checks on values already enforced by the static type checker with no behavioral or value assertion—explicitly excluding untrusted input boundary parsers and validators.
 3. `framework_or_runtime_trivia`: tests exercising language/runtime primitives, standard-library built-ins, or default CSS/DOM rendering behavior rather than authored product logic.
 4. `timer_sleep_flaky_tests`: tests relying on real wall-clock waits, sleeps, or unmocked timers (`time.sleep`, `asyncio.sleep(>0)`, `setTimeout(>0)`, `Future.delayed`, `std::thread::sleep`, `Start-Sleep`) that bloat runtime and fail intermittently instead of using fake clocks or injected time/scheduler seams.

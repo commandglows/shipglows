@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-06"
+updated: "2026-12-22"
 status: active
 source_skill: 010-sg-technical
 scope: adversarial-code-review-playbook
@@ -49,6 +49,7 @@ evidence:
   - "Operator selection 2026-12-02 (Option 1): add a dedicated read-only adversarial commit/batch review entrypoint (shipglows review / revue and sg-engineering review), natural-language routing, and end-of-batch dev gate integrating tools/code_antipattern_probe.py and low-evidence anti-pattern checks without creating a redundant top-level skill or adding baseline token cost."
   - "Operator request 2026-12-06: flag newly introduced flaky_timer_tests and type_redundant_tests in Phase 1-3 adversarial reviews (skills/references/code-and-test-tidy-playbook.md)."
   - "Hardening 2026-12-06: require fail-closed security probe completeness (--fail-on-incomplete), stale-fingerprint re-triage, and fingerprint-bound [fp:<hash>] / --baseline suppressions."
+  - "Operator approval 2026-12-22: add liveness, deadlock-freedom, linearizability, and vacuously-true false-confidence checks to Phase 2 surfaces 1 and 4."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -94,10 +95,10 @@ Apply zero-tolerance scrutiny to newly introduced items surfaced on production o
 
 Actively try to break the diff across six concrete surfaces on the touched change and its direct or transitive dependents, affected routes, and affected tables surfaced by `zone_memory check`:
 
-1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`).
+1. **Logic, state & edge cases (ZOMBIES):** try empty/null/zero/extreme values, off-by-one bounds, partial failure midway through multi-step mutations, stale state, ordering/race conditions, duplicate delivery, retry/idempotence, and rollback safety; verify critical parsers, ledgers, state machines, and concurrency retain unweakened protected executable laws (`skills/references/executable-invariants-and-property-testing.md`). Check concurrency and progress invariants explicitly: **liveness** (pending queues, retries, sessions, and busy states must eventually terminate rather than starve), **deadlock freedom** (no circular waits across locks, auth refreshes, queues, or modals), and **linearizability** (or the declared weaker sync model—no stale out-of-order response overwriting a newer confirmed write or breaking read-your-own-writes).
 2. **Security, trust & data boundaries:** load `skills/references/owasp-application-security-awareness.md` (which conditionally loads the stack vulnerability-class checklist) on security-relevant diffs; try bypassing UI-only checks, unauthenticated/wrong-tenant/cross-role callers, email-keyed entitlement claims, missing server-side AI/API quotas or paywalls, unrevoked long-lived API/agent tokens after cancellation or account deletion, Git/CLI/OAuth option (`--`) and path-traversal/symlink injection, SSRF & server-token confused deputy, stored XSS in admin/CMS fields and auto-loaded remote images, unsigned webhooks or unverified Mollie payment callbacks, fail-open Android Keystore/secure-storage catches or blanket `deleteAll()`/`resetOnError`, incomplete JSON diagnostic redaction, third-party trackers or missing `Referrer-Policy: no-referrer` on sensitive routes, workflow-global CI secrets/SSH keys, and unpinned MCP runners.
 3. **Silent failures & type/contract lies:** try triggering swallowed exceptions, `catch { console.log }` `log_and_swallow`, empty/default returns masking errors, `5xx` server errors masked as friendly `200`, missing correlation context (`requestId`, `userId`, `entityId`), chained or unparsed type casts, hand-duplicated types drifting from schemas, edited already-applied DB migrations, and broken schemas, APIs, or immutable domain codes across linked consumers.
-4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, wall-clock sleep/timer flakiness (`flaky_timer_tests`), framework/runtime trivia, `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`), committed `.only`/unjustified `.skip` unit tests (`disabled_or_focused_tests`), unexplained assertion rewrites, and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims.
+4. **False-confidence tests:** verify tests fail when behavior breaks—reject assertionless/tautological checks, mock-only assertions, whole-module mocking where a dependency seam works, wall-clock sleep/timer flakiness (`flaky_timer_tests`), framework/runtime trivia, `type_redundant_tests` on statically typed internals (`skills/references/code-and-test-tidy-playbook.md`), committed `.only`/unjustified `.skip` unit tests (`disabled_or_focused_tests`), unexplained assertion rewrites, and fixes lacking regression proof. Also reject example-only coverage hiding edge cases on critical logic, unpinned/unshrunk property-test seeds, and proof-boundary overclaims. Flag **vacuously true** assertions, gates, or loops that pass green only because the input collection is empty, a filter matched 0 tests/files, or property preconditions discarded all cases.
 5. **Performance & scaling traps:** try large N inputs against loops/reducers (`quadratic_accumulators`), in-memory filtering/sorting of DB rows, `SELECT *`, missing pagination defaults/hard caps, missing same-migration indexes or `EXPLAIN ANALYZE` on >10k-row data reads, N+1 data fetches, unbounded queries/lists, main/UI-thread blocking, and repeated allocations on hot paths. Flag unverified tail-latency (`p95`/`p99`), error-rate, or saturation regressions lacking pinned multi-run median evidence (`skills/references/sla-slo-sli-quality-gates.md`).
 6. **Scope, cohesion & docs/governance drift:** check for absorbed unrelated dirty files, leftover debug/placeholder code, premature single-use abstractions, stale mapped docs (`code-docs-map.md`), or completion claims exceeding actual proof.
 

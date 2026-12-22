@@ -74,6 +74,13 @@ class HumanCenteredInteractionHeuristicsTests(unittest.TestCase):
         self.assertIn("<audit|critique|flow|onboarding|recovery> <scope>", customer)
         self.assertNotIn("heuristics [scope]", customer)
 
+    def test_contract_covers_information_scent_and_temporal_input_forgiveness(self) -> None:
+        for expected in (
+            "Information scent:",
+            "Temporal input forgiveness (coyote time):",
+        ):
+            self.assertIn(expected, self.contract)
+
 
 if __name__ == "__main__":
     unittest.main()

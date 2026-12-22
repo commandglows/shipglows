@@ -375,6 +375,10 @@ class TechnicalContractTests(unittest.TestCase):
             "impact=",
             "skills/references/zone-memory-and-impact-gate.md",
             "tools.zone_memory",
+            "liveness",
+            "deadlock freedom",
+            "linearizability",
+            "vacuously true",
         ):
             self.assertIn(marker, playbook, marker)
 

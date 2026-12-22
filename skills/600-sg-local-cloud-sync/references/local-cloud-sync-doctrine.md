@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-06-01"
-updated: "2026-11-07"
+updated: "2026-12-22"
 status: active
 source_skill: 600-sg-local-cloud-sync
 scope: local-cloud-sync-doctrine
@@ -24,6 +24,7 @@ evidence:
   - "Extracted from WinFlowz local-to-cloud promotion and merge chantier."
   - "Wave 8 preserved the account, merge, conflict, tombstone, and queue doctrine behind a conditional loader."
   - "2026-11-07: last synced base added after CommandGlows brought deleted snippets back; rule and shared cases in shipglows-app-engine, audit in its shipglows_data/technical/sync-deletions-audit.md."
+  - "Operator approval 2026-12-22: document consistency boundary (linearizability vs eventual reconciliation), queue liveness, and deadlock freedom in sync doctrine."
 next_step: none
 ---
 
@@ -129,3 +130,6 @@ Queued changes should include:
 - idempotency key when a remote write may be retried
 
 Queue replay must re-check auth, entitlement, account association, and domain policy before writing remote data.
+
+- **Consistency boundary (linearizability vs eventual reconciliation):** declare explicitly which domains require **linearizability** (e.g., read-your-own-writes with monotonic version/revision guards so a delayed out-of-order response never overwrites a newer local or remote edit) versus reconciled eventual consistency. Optimistic UI reflects pending local intent and never claims durable sync before server acknowledgement.
+- **Queue liveness & deadlock freedom:** every queued operation must eventually converge to `synced`, `conflict`, or an actionable terminal error (bounded backoff, visible retry/recovery)—never starve silently or enter a circular wait between auth refresh, lock acquisition, and queue replay.

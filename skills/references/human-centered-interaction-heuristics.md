@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-15"
-updated: "2026-08-18"
+updated: "2026-12-22"
 status: active
 source_skill: 900-shipglows-core
 scope: human-centered-interaction-heuristics
@@ -28,6 +28,7 @@ supersedes: []
 evidence:
   - "Operator-approved sourced interaction-heuristics theme from the Awwwards tools watch on 2026-08-15."
   - "Design and customer playbooks require a common boundary between observed evidence, usability heuristics, checklists, and pattern inspiration."
+  - "Operator approval 2026-12-22: add information scent and temporal input forgiveness (coyote time) lenses."
 next_review: "2026-11-13"
 next_step: "/103-sg-verify human-centered interaction heuristics"
 ---
@@ -59,6 +60,8 @@ Apply only lenses relevant to the user goal and observed condition:
 - **Cognitive load and chunking:** keep the current decision understandable; use grouping and progressive disclosure without hiding required consequences.
 - **Choice complexity:** reduce irrelevant or undifferentiated options, but preserve necessary comparison, expert control, and safe escape routes. Hick-style reasoning is contextual, not an instruction to minimize every choice.
 - **Target acquisition:** make important controls reachable and large enough for the target device and input. Fitts-style reasoning does not replace target-size, spacing, zoom, or assistive-technology proof.
+- **Temporal input forgiveness (coyote time):** add short, deliberate grace windows where strict instant cutoffs punish normal human motion or micro-glitches (e.g., hover/submenu cursor corridors, brief undo windows on dismiss/archive, gesture release tolerance, and debounced reconnect banners before flashing transient offline alarms) without delaying confirmed actions or hiding persistent failures.
+- **Information scent:** ensure labels, icons, counts, and previews accurately signal what lies behind a link, tab, or action before clicking so users orient without trial-and-error navigation or overpromised expectations.
 - **Familiarity and mental models:** prefer recognizable language and behavior when it helps transfer learning. Familiarity does not justify retaining a deceptive, inaccessible, or harmful convention.
 - **Visibility and feedback:** make status, cause, progress, success, failure, and next action perceptible at the right time.
 - **Recognition and continuity:** keep context visible and reduce unnecessary recall across screens, interruptions, and recovery.

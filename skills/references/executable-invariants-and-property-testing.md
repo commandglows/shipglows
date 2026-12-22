@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-05"
+updated: "2026-12-22"
 status: active
 source_skill: 103-sg-verify
 scope: executable-invariants-and-property-testing
@@ -37,6 +37,7 @@ supersedes: []
 evidence:
   - "Operator request 2026-12-05: adapt Bend 2 executable laws/proof-boundary discipline and fast-check generative property-based testing into ShipGlows Core skills and playbooks."
   - "Inspired by Bend 2 (https://github.com/bendlang/bend) for mechanically enforced invariants separated from implementation and explicit soundness boundaries, and fast-check (https://fast-check.dev/) for property-based shrinking, deterministic seed replay, stateful model testing, and async/race fuzzing."
+  - "Operator approval 2026-12-22: add explicit safety-vs-liveness, deadlock-freedom, linearizability/consistency-model, and non-vacuity (vacuously true) guards to on-demand invariants doctrine."
 next_review: "2027-06-05"
 next_step: none
 ---
@@ -74,6 +75,12 @@ Select the smallest covering subset from six canonical property archetypes:
 4. **Differential Oracle / Reference Model:** compare an optimized, parallel, cached, or refactored implementation against a simple trusted specification model across identical generated inputs.
 5. **Stateful / Model-Based Commands:** drive sequences of valid and invalid commands against both the system under test and an explicit state-machine model, verifying preconditions, transitions, and post-command invariants at every step.
 6. **No-Crash / Adversarial Fuzz Boundary:** feed malformed, extreme, Unicode, empty, nested, or concurrently interleaved inputs to confirm typed rejection, bounded resource use, and zero unhandled panics or silent corruption.
+
+### Concurrency, Progress & Non-Vacuity Guards
+
+- **Safety vs Liveness & Deadlock Freedom:** separate *safety* ("nothing invalid happens") from *liveness* ("valid pending work—sync queues, retries, auth refresh, agent runs, busy indicators—eventually reaches a terminal outcome without starvation"). For locks, queues, multi-step state machines, and async workflows, assert **deadlock freedom** (no circular wait across locks, modals, auth refresh, or dependent queues).
+- **Linearizability (or declared weaker model):** for concurrent mutations, optimistic updates, retries, and multi-surface reads/writes, either assert **linearizability** (operations take effect atomically in one consistent global order, preserving read-your-own-writes and blocking stale out-of-order overwrites) or declare the exact weaker consistency model (e.g., eventual/reconciled with explicit conflict rules) and test its boundaries.
+- **Non-Vacuity Guard (reject vacuously true checks):** an invariant, loop assertion, or property test is **vacuously true**—and invalid as proof—when it passes only because the tested set is empty, a guard short-circuits, or generative preconditions filter out all cases. Require non-empty witness or executed-case count evidence (`tested_cases > 0` or explicit precondition-satisfaction check) whenever asserting "for all items, states, or transitions".
 
 ## Shrinking, Deterministic Seed Replay & Regression Locking
 
@@ -127,3 +134,5 @@ Pressure scenarios:
 - `PROOF-BOUNDARY-OVERCLAIM`: a domain law passes in memory and the report claims full end-to-end production safety; downgrade claim and name the unchecked runtime/auth/UI boundary.
 - `PBT-UNAPPROVED-INSTALL`: an agent runs `npm install fast-check` or `pip install hypothesis` unasked in a repo that lacks it; block unapproved package install and use a deterministic seeded stdlib/native loop or request approval.
 - `PBT-PROPORTIONAL-SKIP`: a copy-only typo fix is forced through generative fuzzing ceremony; allow justified `not applicable` without friction.
+- `PBT-VACUOUSLY-TRUE`: a `for item in results: assert valid(item)` loop or over-filtered property test passes green because `results` is empty or preconditions discard every generated input; reject vacuous passes and require non-empty witness/case-count evidence.
+- `CONCURRENCY-LIVENESS-AND-LINEARIZABILITY`: an async queue, auth refresh, or optimistic mutation passes single-threaded safety tests while deadlocking under circular wait, starving in an indefinite pending state, or letting a delayed response overwrite a newer write; require explicit liveness, deadlock-freedom, and linearizability (or declared consistency-model) proof.

@@ -61,6 +61,7 @@ class CodeAndTestTidyContractTests(unittest.TestCase):
             "TIDY-SCOUTS-READ-ONLY",
             "TIDY-MEASURED-BEFORE-AFTER",
             "TIDY-TYPE-BOUNDARY-EXCEPTION",
+            "vacuously true",
         ):
             self.assertIn(marker, self.playbook, marker)
 
