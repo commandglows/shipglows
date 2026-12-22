@@ -101,3 +101,15 @@ Numéros du relevé initial de 52 documents. Une clôture pour parcours remplac�
 - 49. Parcours Windows → Web → Windows encore à observer sans interrompre une session existante.
 - 51. Appréciation humaine de la réactivité dans Rio ou Herdr attendue.
 - 52. Connexion Readwise différée selon la décision existante. Aucun compte sollicité.
+
+## 2026-12-22 — Revue des 15 suivis avec Luna
+
+- 1. Best Fried Chicken, 46 tests locaux réussis. Parcours rendu et superposition Atlas en attente de cible de développement vérifiée.
+- 8. Les 46 fiches ont une correspondance nominale. Trois fiches corrigées dans f24888d2. Relecture restante et rendu à vérifier.
+- 12. Ordre de migration documenté après contrôle des fichiers racine des quatre dépôts hors périmètre. Aucun changement dans ces dépôts.
+- 28. Restauration expérimentale de deux résumés fictifs après clonage et cinq refus attendus. Aucune conversation lue. Conservation à décider.
+- 18, 40, 41, 43 et 44. Preuves sur téléphone encore nécessaires pour le terminal et les installations.
+- 35, 38, 42 et 49. Aucune nouvelle preuve pour Blacksmith distant, redémarrage SSH, fournisseur Avante ou changement de cible Flutter. Sessions existantes préservées.
+- 51 et 52. Retour humain Rio ou Herdr en attente et connexion Readwise différée.
+
+Aucun critère de clôture supplémentaire satisfait. Les 15 suivis restent ouverts.

@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.3"
+artifact_version: "1.0.4"
 project: ShipGlows
 created: "2026-05-09"
 created_at: "2026-05-09 21:04:33 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 17:14:00 UTC"
+updated_at: "2026-12-22 18:19:54 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -475,3 +475,12 @@ sg-ready passed. The project-local `shipglows_data/` umbrella architecture is re
 ## Workspace qualification on 2026-12-22
 
 All four outstanding roots resolve to themselves via Git. None is a nested surface of another repository and no versioned link was found under their data trees. chrome-brat, shipglows-analytics-engine and shipglows-private have a data root but no workflow directory. shipglows-window-engine has no data root. No private contents were inspected. Missing directories do not by themselves prove missing tasks. Initialize the appropriate project artifacts with each repository owner. No automatic migration or synchronization was performed.
+
+### Adoption order for the four remaining repositories
+
+1. Start with shipglows-analytics-engine. Git tracks AGENT.md, AGENTS.md and README.md. Verify the alias and establish the workflow indexes alongside the existing data.
+2. Inventory chrome-brat ownership before adding its missing entry points and workflow. Only README.md is tracked among the four required root files.
+3. Initialize shipglows-window-engine with project data and root guidance together. Only README.md is tracked among the four root files.
+4. Keep shipglows-private separate. The same root file check found only README.md. Require an owner review of access and disclosure before recording any work items.
+
+No tracked TASKS.md or BUGS.md was found at root or directly under docs in these four repositories. Check custom tracker locations before creating files. Verify root discovery, tracked aliases and absence of duplicate decisions after each adoption.

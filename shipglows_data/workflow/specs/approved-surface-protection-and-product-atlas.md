@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "2.0.3"
+artifact_version: "2.0.4"
 project: "ShipGlows"
 created: "2026-07-26"
 created_at: "2026-07-26 13:21:00 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 17:14:00 UTC"
+updated_at: "2026-12-22 18:19:54 UTC"
 status: draft
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -715,3 +715,5 @@ None. Decisions resolved for v2:
 ## Pilot evidence on 2026-12-22
 
 Best Fried Chicken commit f742f74 links five surfaces and seven functions to the documented guest ordering journey. Core 941cae4f discovers the dedicated product contract. The validator reports 25 nodes and 55 edges with no gaps, warnings, conflicts or orphans. All five stable target IDs occur exactly once in the Astro sources. Surface and function references are reciprocal. No approval or assessment changed. Browser proof remains pending because the registered Astro project lacks a backend declaration. A backend-free override would contradict its Supabase contract.
+
+At f742f74, Node 24.22.3 passed 46 of 46 local tests across menu-cart, fulfilment, ordering-status, checkout/*.test.ts and payments/guest-{attempt,recovery}. These exercise guest ordering logic in isolation. Rendered controls, live payment and the Atlas overlay remain unverified.

@@ -1,7 +1,7 @@
 ---
 artifact: exploration_report
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.0.2"
 project: ShipGlows
 created: "2026-07-26"
 updated: "2026-12-22"
@@ -23,13 +23,13 @@ linked_systems:
   - Codex CLI
 evidence:
   - "cli/lib.sh: shipglows_init_project prépare déjà des fichiers projet-locaux après clone"
-  - "cli/lib.sh: deploy_github_project clone puis initialise et démarre le projet"
+  - "cli/lib.sh: deploy_github_project clone puis enregistre le projet sans démarrage automatique"
   - "cli/lib.sh: env_remove est le point de suppression du répertoire projet"
   - "Documentation officielle Claude Code sur les transcripts JSONL et CLAUDE_CONFIG_DIR"
   - "Discussions et issues OpenAI sur CODEX_HOME et les sessions Codex"
 depends_on: []
 supersedes: []
-next_step: "/100-sg-spec agent-history project-local backup"
+next_step: "Valider les destinataires, la conservation et le périmètre des résumés avant toute collecte."
 ---
 
 # Exploration : sauvegarder les conversations dans le projet
@@ -191,3 +191,7 @@ La branche dédiée reste le choix de stockage. Les modalités ci-dessous resten
 - Garder le prévisualiseur local en mémoire. Aucune copie durable sans accord. Proposer une revue après 30 jours. Une suppression Git ne retire pas les anciennes versions de l’historique. Si une expiration stricte est requise, ne pas utiliser cette branche pour les données concernées.
 - Tester sur données synthétiques uniquement, dans un répertoire vide, sans écraser un profil. Comparer le manifeste, les empreintes, les identifiants du projet et le nombre d’éléments. Refuser un autre projet, un manifeste altéré, un chemin sortant ou un doublon divergent.
 - Une restauration restitue des résumés consultables. La reprise native dans Codex ou Claude reste à démontrer séparément. Ne jamais purger les originaux après une simple écriture ou un push.
+
+### Essai isolé du 22 décembre 2026
+
+Deux résumés fictifs ont été enregistrés dans un dépôt Git temporaire puis relus en mémoire depuis un clone indépendant. La comparaison au manifeste de référence conservé hors du clone a retrouvé les deux identifiants. Le prototype a refusé un autre projet, une empreinte de manifeste incorrecte, un chemin sortant, un identifiant répété et un contenu modifié. Répertoire temporaire supprimé. Cet essai ne valide ni une intégration CLI ni la reprise native. Avant toute collecte, décider si des résumés suffisent et qui peut lire le dépôt.

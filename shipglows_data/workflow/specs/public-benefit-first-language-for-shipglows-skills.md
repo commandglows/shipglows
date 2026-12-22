@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.0.2"
 project: "ShipGlows"
 created: "2026-08-08"
 created_at: "2026-08-08 18:18:23 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 17:14:00 UTC"
+updated_at: "2026-12-22 18:19:54 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -382,3 +382,6 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 - Updated locally in ShipGlows App 76defab8. Documentation explains how to follow a decision, the FAQ illustrates a shorter checkout form, the skills index identifies who chooses and the status page distinguishes available skills from hosted signup. About and shared homepage copy follow the same limits in both languages.
 - All 46 Markdown skill records contain a tagline, summary and outcome. Field presence is not a full claim review. Compare each high-risk promise with its source contract before publication.
 - The edited pages have not been previewed or deployed. Comparison pages, skill modes and long-form articles remain outside this copy pass. Preserve the existing two unrelated App edits.
+
+- Matched 40 page names to numbered Core skills and six to public routers (development, engineering, experience, maintenance, planning, release). Name matching alone does not establish claim accuracy.
+- Site f24888d2 narrows three claims. Authentication reports observed steps, production reports the checks actually run and shipping distinguishes a checkpoint from closure and keeps mandatory safeguards visible. Remaining copy and rendered pages still need review.
