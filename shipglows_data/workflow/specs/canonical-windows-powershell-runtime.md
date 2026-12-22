@@ -1,11 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-08-24"
-updated: "2026-08-24"
+updated: "2026-12-22"
 status: ready
+delivery: closed
 source_skill: sg-development
 scope: feature
 owner: Diane
@@ -23,7 +24,7 @@ depends_on: []
 supersedes: []
 evidence:
   - "Decision operatrice du 2026-08-24: Windows PowerShell 5.1 sert uniquement au bootstrap et ShipGlows possede son runtime PowerShell 7 portable."
-next_step: "/sg-verify canonical Windows PowerShell runtime"
+next_step: "none"
 ---
 
 # Runtime PowerShell Windows canonique
@@ -74,7 +75,7 @@ In: module de resolution/acquisition, bootstrap, wrappers, installateurs, execut
 - [x] Les archives hostiles representatives sont refusees avant ecriture hors staging.
 - [x] Un faux `pwsh` dans le PATH n'est jamais execute.
 - [x] Le frontend refuse Desktop direct et Core non gere; le bootstrap prouve la liaison vers le Core gere.
-- [ ] Les contrats Windows, parseurs, metadonnees et `git diff --check` passent.
+- [x] Les contrats Windows, parseurs, metadonnees et `git diff --check` passent.
 
 ## Test Strategy
 
@@ -92,6 +93,6 @@ Utiliser des runners, ZIP fixtures et un writer de pointeur injectables uniqueme
 - `sg-spec`: done
 - `sg-ready`: passed by explicit operator approval
 - `sg-start`: done
-- `sg-verify`: pending
-- `sg-end`: pending
+- `sg-verify`: passed on 2026-12-22 with 47 assertions under managed PowerShell 7.6.5, 27 Windows scripts and modules parsed without errors, metadata and diff checks passed.
+- `sg-end`: closed locally.
 - `sg-ship`: excluded (no commit/push authority)

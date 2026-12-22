@@ -3,7 +3,7 @@
 > **Priority:** 🔴 P0 blocker · 🟠 P1 high · 🟡 P2 normal · 🟢 P3 low · ⚪ deferred
 > **Status:** 📋 todo · 🔄 in progress · ✅ done · ⛔ blocked · 💤 deferred
 > **Priority last updated:** 2026-12-17 UTC · criteria: balanced (`impact`, `blockers`, `risk`, `high-roi`)
-> **Recommended next execution target:** exécuter le validateur de chaînage décisionnel Atlas sur le projet pilote (`atlas-decision-trace-validator`)
+> **Recommended next execution target:** relier les surfaces Atlas du pilote aux décisions et aux preuves (`atlas-decision-trace-validator`)
 > **Site public :** le site vit dans le dépôt `shipglows_app` (`site/`) depuis le 2026-08-02 ; les tâches marquées `→ shipglows_app` ci-dessous restent ici tant qu'elles n'ont pas été reportées dans son tracker
 
 ---
@@ -13,10 +13,9 @@
 🟠 [ShipGlows] task: Spécifier et piloter l’ingestion de sources agnostique avec Readwise Reader comme premier adaptateur, une sélection explicite `shipglows-ready`, un accès agent read-only par défaut et une preuve d’export/récupération | status: todo | area: source-intelligence | id: provider-agnostic-source-ingestion-readwise-pilot | decision: shipglows_data/technical/decisions/provider-agnostic-source-ingestion-with-readwise-reader-pilot.md | source: décision opératrice 2026-08-26 | next: réviser la spec d’analyse de sources autour du contrat d’adaptateur et du pilote Reader
 🟠 [ShipGlows] task: Finaliser l’Atlas de protection des surfaces approuvées et sa roadmap produit | status: in_progress | area: product-atlas | id: approved-surface-protection-and-product-atlas | spec: shipglows_data/workflow/specs/approved-surface-protection-and-product-atlas.md | evidence: registre v2, overlay local, contexte redacted, import atomique, baseline Git propre et préflight intégré aux phases agents testés; validation navigateur reste à réaliser | evidence complémentaire: raccourcis opérateur Copy, Design, Fonction et Focus exécutables depuis le 2026-12-18 (pas de raccourci Surface, décision opératrice) | next: reprendre la preuve navigateur sur le projet pilote
 🟠 [ShipGlows] task: Reprendre la preuve navigateur et fonctionnelle du pilote Atlas Best Fried Chicken sur un environnement dev/preview disponible | status: todo | area: product-atlas-verification | id: best-fried-chicken-atlas-browser-proof | spec: shipglows_data/workflow/specs/approved-surface-protection-and-product-atlas.md | evidence: les preuves locales existent, mais le dépôt et le serveur pilote ne sont pas disponibles dans cet environnement | next: retrouver le dépôt pilote, régénérer le contexte Atlas et exécuter le paquet de vérification différé
-🟠 [ShipGlows] task: Matérialiser le validateur en lecture seule du chaînage décisionnel Atlas dans les contrats business, produit, specs et preuves | status: in_progress | area: product-atlas-decision-trace | id: atlas-decision-trace-validator | spec: shipglows_data/workflow/specs/approved-surface-protection-and-product-atlas.md | evidence: validateur en lecture seule et index dérivé livrés le 2026-12-17 (tools/shipglows_atlas_decision_trace.py, 15 tests) ; sur ce dépôt : aucune trace matérialisée, 78 avertissements d’héritage, aucun conflit | next: confirmer les hypothèses de format (grammaire des ID, colonnes Amont/Aval/covers_ids, emplacement des preuves) puis l’exécuter sur le projet pilote
+🟠 [ShipGlows] task: Relier les surfaces du pilote Best Fried Chicken aux décisions et preuves | status: in_progress | area: product-atlas-decision-trace | id: atlas-decision-trace-validator | spec: shipglows_data/workflow/specs/approved-surface-protection-and-product-atlas.md | evidence: contrôle du 22 décembre, 12 éléments, 0 liaison, 24 lacunes, 2 avertissements, aucun conflit | next: confirmer les identifiants amont et les liens de preuve avec le projet pilote puis rejouer le contrôle
 🟠 [ShipGlows → shipglows_app] task: Auditer et améliorer le score de préparation IA du site ShipGlows (schémas, structure, indexabilité, vitesse, llms.txt et sitemap) | status: todo | area: site-ai-readiness | source: décision utilisateur 2026-08-08 | next: /406-sg-seo audit AI readiness
-🟡 [ShipGlows] task: Écrire l’article « Comment ShipGlows transforme une conversation ratée en règle durable » (capture → audit → routage → correction à la source), avec deux cas réels en avant/après : correction tardive d’une erreur détectée et rapports trop détaillés pour une opératrice non développeuse | status: todo | area: site-content | id: article-conversation-audit-to-durable-rule | source: shipglows_data/workflow/conversation-audits/2026-05-30-batch-agent-excellence-audit.md, shipglows_data/workflow/conversations/conversation-shipglows-questions-contextuelles-des-skills.md, ../commandglows/shipglows_data/workflow/conversations/conversation-sf-prod-dernier-run-blacksmith-ci-20260528-200007.md | evidence: règles issues du cas dans skills/references/intent-to-outcome-execution.md (réparer avant de signaler) et skills/references/reporting-contract.md (report=user court) | decision: garder l’audit source jusqu’à publication, puis le supprimer | next: /sg-content repurpose de l’audit et des deux conversations, idéalement après la tâche user-owned-conversation-audit-corrections
-🟡 [ShipGlows] task: Permettre à un utilisateur du framework de corriger un défaut d’agent sans modifier ShipGlows : l’audit de conversation propose une correction « chez moi » (règle dans son CLAUDE.md/AGENT.md ou skill réservée à l’utilisateur) en plus du routage vers les skills du framework | status: todo | area: conversation-audit | id: user-owned-conversation-audit-corrections | source: décision opératrice 2026-10-24 | evidence: skills/705-sg-conversation-audit route uniquement vers les skills ShipGlows; aucun espace de skills utilisateur n’existe | next: /sg-planning spec du point d’extension utilisateur et de sa priorité face aux règles du framework
+🟡 [ShipGlows] task: Permettre à un utilisateur du framework de corriger un défaut d’agent sans modifier ShipGlows : l’audit de conversation propose une correction « chez moi » (règle dans son CLAUDE.md/AGENT.md ou skill réservée à l’utilisateur) en plus du routage vers les skills du framework | status: todo | area: conversation-audit | id: user-owned-conversation-audit-corrections | related: article-conversation-audit-to-durable-rule dans shipglows_data/editorial/ROADMAP.md | source: décision opératrice 2026-10-24 | evidence: skills/705-sg-conversation-audit route uniquement vers les skills ShipGlows; aucun espace de skills utilisateur n’existe | next: /sg-planning spec du point d’extension utilisateur et de sa priorité face aux règles du framework
 
 ---
 
@@ -39,10 +38,8 @@
 
 | Pri | Task | Status |
 |-----|------|--------|
-| 🟡 | Vérifier qu’un audit mixte alimente les tâches techniques et la feuille de route éditoriale — `shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md` | 📋 todo |
+| 🟡 | Routage mixte validé le 22 décembre. Vérifier le branchement des consommateurs de la projection du cycle de vie — `shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md` | 📋 todo |
 | 🟡 | Tester sur téléphone le filtre projet et le panneau d’activité de la TUI (BUG-2026-05-19-001 et BUG-2026-05-20-001) — `shipglows_data/workflow/specs/shipglows-terminal-tui-v1.md` | 📋 todo |
-| 🟡 | Vérifier le runtime PowerShell livré avec la distribution Windows actuelle — `shipglows_data/workflow/specs/canonical-windows-powershell-runtime.md` | 📋 todo |
-| 🟡 | Recontrôler les écarts de synchronisation des runtimes avant de clore la préparation technique — `shipglows_data/workflow/specs/universal-implementation-excellence-preflight.md` | 📋 todo |
 
 ### Arbitrages par chantier
 
@@ -50,11 +47,10 @@
 |-----|------|--------|
 | 🟡 | Historique des conversations • choisir une politique de conservation et d’export privé par projet — `shipglows_data/workflow/research/versionner-historique-conversations-par-projet.md` | 📋 todo |
 | 🟡 | Historique des conversations • préciser les limites de sauvegarde et de restauration selon cette politique — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | 📋 todo |
-| 🟡 | Comparer les sept critères de réutilisation des chantiers aux règles actuelles — `shipglows_data/workflow/specs/existing-chantier-check-before-new-specs.md` | 📋 todo |
-| 🟡 | Distinguer les migrations restantes vers shipglows_data de la synchronisation différée — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
-| 🟡 | Réévaluer la portée du support Ubuntu avec Flox et Termux — `shipglows_data/workflow/specs/ubuntu-24-04-only-support-contract.md` | 📋 todo |
+| 🟡 | Formaliser les contrôles de doublon aux étapes de préparation et de démarrage et le choix en cas de plusieurs correspondances — `shipglows_data/workflow/specs/existing-chantier-check-before-new-specs.md` | 📋 todo |
+| 🟡 | Qualifier les quatre racines sans workflow local (chrome-brat, moteurs analytics et window, shipglows-private) avant toute migration. Synchronisation séparée — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | 📋 todo |
+| 🟡 | Limiter la décision Ubuntu 24.04 au serveur Linux et confirmer les exceptions Windows et Termux avant toute restriction — `shipglows_data/workflow/specs/ubuntu-24-04-only-support-contract.md` | 📋 todo |
 | 🟡 | Site • vérifier que les pages publiques présentent les bénéfices attendus — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
-| 🟡 | Site • vérifier si le guide Git est déjà publié avant toute réécriture — `shipglows_data/workflow/specs/public-git-persistence-positioning-and-article.md` | 📋 todo |
 
 ---
 
@@ -100,7 +96,6 @@
 | 🟡 | DevServer Windows : pendant `s update` du 2026-12-18, les étapes « Installing the ShipGlows machine CLI toolbox » (157 s) et « Installing the exact supabase machine CLI » ont échoué sans faire échouer la mise à jour. Cause : `aqua:supabase/cli@3.6.0` ne s'installe pas (« no checksum entry found for supabase_windows_amd64.tar.gz », défaut amont) ; la boîte à outils garde désormais la version installée la plus récente | ✅ done |
 | 🟡 | DevServer Windows : `tests/windows/update-command.ps1` échoue déjà sur « allowlist must contain exact WinGet package ID jdx.mise » (le test cherchait l'ancien format de la liste ; aligné le 2026-12-18, ainsi que son contrôle de la résolution npm) | ✅ done |
 | 🟡 | DevServer Windows : `tests/windows/static-development-environment.ps1` échoue déjà (« Windows installed agent instructions are missing: clear bounded request ») : il exige dans le bloc d'instructions installé le texte complet du plan de mutation, retiré lors de sa compaction sous le plafond de 2500 caractères ; décider quelles phrases restent normatives puis aligner le test | 📋 todo |
-| 🟡 | CLI Linux : `tests/cli/github-deploy-path-resolution.sh` échoue sur l'hôte Linux (« No runnable surface detected after clone: gocharbon_quiz »), à l'identique avant et après le découpage de `lib.sh` (7d450d96 et 0456ac2d, constaté le 2026-12-18) ; cause non cherchée | 📋 todo |
 
 🟢 [ShipGlows] task: Évaluer models.dev comme registre externe optionnel pour `sg-model` | status: deferred | area: model-routing | source: veille utilisateur https://models.dev/ 2026-06-10
 🟢 [ShipGlows] task: Évaluer OpenPostern comme pattern pour enrichir `sg-veille`, `010-sg-technical deps`, `010-sg-technical audit` et les skills de codage avec scoring vendor-risk et signaux sécurité actionnables | status: deferred | area: tech-watch-security-skills | source: veille utilisateur https://betalist.com/startups/openpostern et https://openpostern.com/ 2026-06-10
@@ -111,18 +106,11 @@
 
 ---
 
-### Audit: Code
-
-| Pri | Task | Status |
-|-----|------|--------|
-| 🟡 | Confirmer le redémarrage déjà observé sur nococaine et vérifier la détection de commande dev quand un projet Flutter contient un `package.json` uniquement Convex (`BUG-2026-05-04-004`) | 🔄 in progress |
-| 🟡 | Vérifier sur projet neuf et ancien que le suivi reste dans `shipglows_data` sans créer de lien `TASKS.md` ni écraser un fichier utilisateur (`BUG-2026-05-05-001`) | 🔄 in progress |
-
 ### Audit: Perf (2026-04-29) — Score: B
 
 ## Audit Findings
 <!-- Populated by /sg-audit — dated sections with Fixed: / Remaining: -->
-🟡 [ShipGlows → shipglows_app] task: Justifier explicitement le mode unique du theme site dans la gouvernance ou ajouter une couverture multi-mode et une architecture de preference coherente | status: todo | area: site-theme-architecture | spec: shipglows_data/workflow/specs/shipglows-site-token-hardening-and-visual-standardization.md | next: /102-sg-start ShipGlows site token hardening and visual standardization
+🟡 [ShipGlows → shipglows_app] task: Vérifier le rendu et la persistance des modes clair et sombre déjà présents sur le site, notamment à 360 px | status: todo | area: site-theme-architecture | spec: shipglows_data/workflow/specs/shipglows-site-token-hardening-and-visual-standardization.md | next: vérifier le changement de mode puis le rechargement sur accueil, docs, FAQ et tarifs
 
 ### Audit: Deps
 

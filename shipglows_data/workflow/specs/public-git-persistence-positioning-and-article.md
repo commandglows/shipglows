@@ -1,10 +1,10 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.3.1"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-08-21"
+updated: "2026-12-22"
 status: reviewed
 source_skill: sg-content
 scope: public-git-persistence-positioning-and-article
@@ -34,7 +34,7 @@ supersedes: []
 evidence:
   - "Operator decision 2026-08-21: Git and GitHub integration is a high-impact public trust and positioning pillar."
   - "Operator correction 2026-08-21: public copy must describe saved work in plain language and avoid milestone jargon."
-next_step: Review and merge ShipGlows PR 24 before the dependent site PR 13; production publication remains a separate approval.
+next_step: "No rewrite. Publication confirmed in both locales."
 ---
 
 # Public Git Persistence Positioning And Article
@@ -113,9 +113,11 @@ French: **Votre travail est sauvegardé. Vous retrouvez facilement chaque modifi
 
 ## Current Chantier Flow
 
-`sg-content ✅ -> spec/reviewed ✅ -> canonical truth ✅ -> site content ✅ -> static content proof ✅ -> draft PRs ✅ -> source merge pending -> visual preview review pending -> publication pending`
+`sg-content ✅ -> spec/reviewed ✅ -> canonical truth ✅ -> site content ✅ -> static content proof ✅ -> draft PRs ✅ -> production publication verified 2026-12-22 in EN and FR, visual preview not assessed`
 
 ## Delivery Evidence
+
+- 2026-12-22. Both entries appeared in the production sitemap and returned HTTP 200 with matching localized titles. [English guide](https://shipglows.com/product/is-your-agent-work-actually-backed-up/) and [guide français](https://shipglows.com/fr/produit/votre-travail-agent-est-il-vraiment-sauvegarde/). The earlier preview limitation is historical.
 
 - Canonical milestone: commit `d83d4f2` pushed to `codex/public-install-guidance`; draft ShipGlows PR [#24](https://github.com/commandglows/shipglows/pull/24).
 - Public-site milestones: initial commit `3b0978b`, plain-language refinement `bc498b3`, and beginner guide expansion `ff9ee3c` pushed to `codex/git-persistence-positioning`; draft site PR [#13](https://github.com/commandglows/shipglows_app/pull/13).

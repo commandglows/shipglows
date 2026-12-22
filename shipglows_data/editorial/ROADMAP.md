@@ -1,10 +1,10 @@
 ---
 artifact: editorial_roadmap
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.1.1"
 project: ShipGlows
 created: "2026-07-11"
-updated: "2026-08-16"
+updated: "2026-12-22"
 status: draft
 source_skill: sg-content
 scope: public-editorial-backlog
@@ -72,6 +72,8 @@ Use interrogative titles when the answer depends on trade-offs. Separate current
 🟡 [ShipGlows] task: Peut-on fournir une attestation d'environnement utile aux agents ? | status: todo | area: environment-attestation | id: SG-ED-ENV-12 | audience: équipes qui délèguent à des agents IA | question: quelles preuves minimales permettent à un agent de savoir ce qui est réellement disponible avant d'agir ? | angle: combiner inventaire borné, versions, chemins, capacités, diagnostics et horodatage sans exposer de secrets | surface: indexed blog FR/EN | funnel: environment.md et diagnostics ShipGlows | proof: ne pas confondre inventaire local et garantie de fonctionnement | next: définir un exemple d'attestation lisible par humain et machine
 
 ## Existing backlog
+
+🟡 [ShipGlows] task: Écrire l’article « Comment ShipGlows transforme une conversation ratée en règle durable » (capture → audit → routage → correction à la source), avec deux cas réels en avant/après : correction tardive d’une erreur détectée et rapports trop détaillés pour une opératrice non développeuse | status: todo | area: site-content | id: article-conversation-audit-to-durable-rule | source: shipglows_data/workflow/conversation-audits/2026-05-30-batch-agent-excellence-audit.md, shipglows_data/workflow/conversations/conversation-shipglows-questions-contextuelles-des-skills.md, ../commandglows/shipglows_data/workflow/conversations/conversation-sf-prod-dernier-run-blacksmith-ci-20260528-200007.md | evidence: règles issues du cas dans skills/references/intent-to-outcome-execution.md (réparer avant de signaler) et skills/references/reporting-contract.md (report=user court) | decision: garder l’audit source jusqu’à publication, puis le supprimer | next: anonymiser les cas et vérifier les citations avant /sg-content repurpose de l’audit et des deux conversations, idéalement après la tâche user-owned-conversation-audit-corrections
 
 🟠 [ShipGlows] task: Préparer puis rédiger la première séquence email durable à partir d'un brief d'audience, d'objectif, de promesse et de CTA | status: todo | area: email-sequence | id: SG-ED-EMAIL-01 | source: décision utilisateur 2026-07-11 | reference: skills/references/email-sequence-storage.md | next: /202-sg-emailing définir le brief de la séquence 1
 

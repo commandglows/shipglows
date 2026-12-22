@@ -1,11 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-08-21"
+updated: "2026-12-22"
 status: ready
+delivery: closed
 source_skill: 900-shipglows-core
 scope: universal-implementation-excellence-preflight
 owner: Diane
@@ -32,14 +33,14 @@ supersedes: []
 evidence:
   - "Operator decision 2026-08-21: every frontend or backend chantier must expose and enforce mandatory quality rules at the beginning and the end."
   - "The Bento implementation review showed that conditional token and shared-component rules can be bypassed when scope recognition is implicit."
-next_step: /103-sg-verify universal-implementation-excellence-preflight
+next_step: "none"
 ---
 
 # Universal Implementation Excellence Preflight
 
 ## Status
 
-ready
+Verified and closed locally on 2026-12-22.
 
 ## Scope In
 
@@ -97,7 +98,7 @@ ready
 
 ## Current Chantier Flow
 
-`900-shipglows-core ✅ -> 100-sg-spec ✅ -> 101-sg-ready ✅ -> 102-sg-start ✅ -> 103-sg-verify ⚠️ source verified; runtime sync pre-existing drift`
+`900-shipglows-core ✅ -> 100-sg-spec ✅ -> 101-sg-ready ✅ -> 102-sg-start ✅ -> 103-sg-verify ✅ -> 104-sg-end ✅`
 
 ## Skill Run History
 
@@ -108,3 +109,4 @@ ready
 | 2026-08-21 | 101-sg-ready | ready | Bounded write sets and existing canonical authorities are identified. | 102-sg-start |
 | 2026-08-21 | 102-sg-start | implemented | Added the shared three-phase gate, visible receipt, lifecycle wiring, registry entry, and focused scenario proof without builds or generated artifacts. | 103-sg-verify |
 | 2026-08-21 | 103-sg-verify | partial | Source scenarios, metadata, budgets, registry graph, and diff checks pass; the all-runtime sync check is blocked by 28 pre-existing stale/broken public-skill symlinks outside this code-only scope. | Repair/install runtime links separately, then rerun sync check |
+| 2026-12-22 | 103-sg-verify | verified | Public catalog check across Claude, Codex and Gemini passed 46/46 without repairs. Focused preflight tests passed. | Closed locally |
