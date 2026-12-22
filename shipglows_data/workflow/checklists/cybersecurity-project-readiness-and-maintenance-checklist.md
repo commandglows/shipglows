@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-28"
-updated: "2026-12-06"
+updated: "2026-12-23"
 status: draft
 source_skill: 001-sg-build
 scope: "cybersecurity project readiness and maintenance"
@@ -60,6 +60,7 @@ Contrôler les éléments de sécurité indispensables avant publication et lors
 - [ ] `security-supply-chain-cooldown-and-gitleaks` — Un délai minimal de publication des dépendances (`minimumReleaseAge` / `exclude-newer` / cooldown) et un garde-fou de scan de secrets (GitLeaks ou équivalent) sont actifs, sinon notés comme écart d’hygiène.
 - [ ] `security-fail-closed-and-entitlements` — Les verrous/stockages sécurisés échouent fermé sans `deleteAll()`/`resetOnError` sur coffre partagé, les quotas IA/paywalls/paiements (Mollie/Stripe) sont vérifiés côté serveur sans liaison par email non vérifié, et les jetons d’agent sont révoqués à la résiliation/suppression.
 - [ ] `security-sensitive-routes-and-redaction` — Les pages sensibles ou membres n’embarquent aucun pisteur tiers et appliquent `Referrer-Policy: no-referrer`, les lecteurs support bloquent/proxient les images distantes, et la rédaction diagnostique masque les clés JSON imbriquées.
+- [ ] `security-sybil-and-abuse-protection` — Les créations de comptes publiques non nécessaires sont désactivées, les instances ouvertes bloquent les e-mails jetables/sous-adresses avec protection anti-bot et confirmation d’e-mail, et les endpoints coûteux ou partenaires appliquent des plafonds serveur par compte vérifié, par IP et globaux.
 
 ## Completion Rule
 

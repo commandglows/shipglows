@@ -865,6 +865,38 @@ class SecurityPatternProbeTests(unittest.TestCase):
         ]
         self.assertEqual(unexpected_highs, [])
 
+    def test_supabase_config_unprotected_public_signup_tp_and_sn(self) -> None:
+        bad = "[auth]\nenabled = true\n"
+        findings, _ = self._scan_one("supabase/config.toml", bad)
+        self.assertTrue(
+            any(
+                f["signal"] == "supabase_unprotected_public_signup"
+                and f["severity"] == "high"
+                and f["owasp_class"] == 17
+                and f["top10"] == "A06"
+                for f in findings
+            ),
+            findings,
+        )
+
+        findings_backend, _ = self._scan_one("backend/config.toml", bad)
+        self.assertTrue(
+            any(f["signal"] == "supabase_unprotected_public_signup" for f in findings_backend),
+            findings_backend,
+        )
+
+        for rel, good in (
+            ("supabase/config.toml", "[auth]\nenabled = true\nenable_signup = false\n"),
+            ("backend/config.toml", "[auth]\nenabled = true\n[auth.captcha]\nenabled = true\n"),
+            ("supabase/config.toml", "[auth]\nenabled = false\n"),
+        ):
+            good_findings, _ = self._scan_one(rel, good)
+            self.assertEqual(
+                [f for f in good_findings if f["signal"] == "supabase_unprotected_public_signup"],
+                [],
+                rel,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

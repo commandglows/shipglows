@@ -643,6 +643,18 @@ def _is_dep_config_candidate(rel: str) -> bool:
     return lower in {".cargo/config", ".cargo/config.toml"} or lower.endswith(("/.cargo/config", "/.cargo/config.toml"))
 
 
+def _is_supabase_config_candidate(rel: str) -> bool:
+    if rel in SELF_REL_PATHS:
+        return False
+    p = Path(rel)
+    if _has_ignored_part(p.parts) or _is_test_path(rel):
+        return False
+    if p.name.lower() != "config.toml":
+        return False
+    lower_parts = {part.lower() for part in p.parts[:-1]}
+    return "supabase" in lower_parts or "backend" in lower_parts
+
+
 def _is_any_candidate(rel: str) -> bool:
     return (
         _is_code_sink_candidate(rel)
@@ -650,6 +662,7 @@ def _is_any_candidate(rel: str) -> bool:
         or _is_workflow_candidate(rel)
         or _is_mcp_candidate(rel)
         or _is_dep_config_candidate(rel)
+        or _is_supabase_config_candidate(rel)
     )
 
 
@@ -3856,6 +3869,68 @@ def _scan_sql_file(
                 )
 
 
+def _scan_supabase_config(
+    rel: str,
+    lines: list[str],
+    findings: list[SecurityFinding],
+    suppressed: list[SuppressedFinding],
+    *,
+    baseline_entries: set[tuple[str, str, str | None, str]] | None = None,
+) -> None:
+    """Flag Supabase config.toml files with [auth] open without enable_signup = false or [auth.captcha]."""
+    section = ""
+    auth_line: int | None = None
+    auth_enabled: bool | None = None
+    enable_signup: bool | None = None
+    captcha_enabled: bool | None = None
+
+    header_re = re.compile(r"^\s*\[([^\]]+)\]\s*(?:#.*)?$")
+    bool_kv_re = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*=\s*(true|false)\b", re.IGNORECASE)
+
+    for idx, raw_line in enumerate(lines, start=1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        header_match = header_re.match(raw_line)
+        if header_match:
+            section = header_match.group(1).strip().lower()
+            if section == "auth" and auth_line is None:
+                auth_line = idx
+            continue
+        kv_match = bool_kv_re.match(raw_line)
+        if not kv_match:
+            continue
+        key = kv_match.group(1).lower()
+        value = kv_match.group(2).lower() == "true"
+        if section == "auth":
+            if key == "enabled":
+                auth_enabled = value
+            elif key == "enable_signup":
+                enable_signup = value
+        elif section == "auth.captcha" and key == "enabled":
+            captcha_enabled = value
+
+    if auth_line is None or auth_enabled is False:
+        return
+    if enable_signup is False or captcha_enabled is True:
+        return
+    _record_finding(
+        findings,
+        suppressed,
+        lines,
+        path=rel,
+        start_line=auth_line,
+        end_line=auth_line,
+        signal="supabase_unprotected_public_signup",
+        severity="high",
+        owasp_class=17,
+        top10="A06",
+        action="disable-public-signup-or-enable-captcha",
+        sub_signal="missing_signup_disable_and_captcha",
+        baseline_entries=baseline_entries,
+    )
+
+
 def scan_file_text(
     rel: str,
     text: str,
@@ -3875,6 +3950,10 @@ def scan_file_text(
 
     if _is_sql_candidate(rel):
         _scan_sql_file(rel, text, lines, findings, suppressed, baseline_entries=baseline_entries)
+        return findings, suppressed
+
+    if _is_supabase_config_candidate(rel):
+        _scan_supabase_config(rel, lines, findings, suppressed, baseline_entries=baseline_entries)
         return findings, suppressed
 
     if _is_dep_config_candidate(rel):
