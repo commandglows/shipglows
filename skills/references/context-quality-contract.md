@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.6.1"
 project: ShipGlows
 created: "2026-08-13"
-updated: "2026-11-21"
+updated: "2026-12-22"
 status: active
 source_skill: 900-shipglows-core
 scope: context-quality-contract
@@ -38,7 +38,7 @@ evidence:
   - "Operator approval 2026-08-21: material context drift routes through the conversation-continuity and restart-handoff contract."
   - "Operator approval 2026-08-25: a bounded worktree-local Context Head may accelerate resume when derived from immutable events and revalidated against canonical truth."
   - "Operator correction 2026-09-01: closure refreshes invalidated context and maps task-owned code changes before documentation impact."
-next_review: "2026-09-13"
+next_review: "2027-01-22"
 next_step: "/103-sg-verify context quality contract"
 ---
 
@@ -113,6 +113,8 @@ Re-evaluate the capsule when Git `HEAD`/branch or dirty state, spec/version/stat
 When the selected project adopts `skills/references/context-history-and-head.md`, check its worktree-local `CONTEXT_HEAD` before broader reconstruction. A fresh head is a bounded discovery projection, never canonical truth. A stale or missing head is regenerated only with mutation authority, otherwise rendered without persistence or replaced by the native targeted fallback. Branch, `HEAD`, worktree, and fingerprint changes invalidate it mechanically.
 
 ## Lifecycle Application
+
+- At every milestone apply the project memory check in [the milestone contract](git-milestone-delivery-contract.md#project-memory-at-each-milestone), including local-only work. The project corpus must support resumption without the chat.
 
 - Routing resolves target and outcome, loading this contract only when sufficiency, authority, freshness, or conflict can change the route.
 - Readiness blocks material `unknown`, `stale`, or `conflict` states and requires a capsule sufficient for a fresh agent.

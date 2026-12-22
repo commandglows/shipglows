@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.2"
+artifact_version: "1.0.3"
 project: "ShipGlows"
 created: "2026-08-08"
 created_at: "2026-08-08 18:18:23 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 18:19:54 UTC"
+updated_at: "2026-12-22 20:41:40 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -61,7 +61,7 @@ evidence:
   - "Public-site review 2026-08-08: the homepage, comparison page, docs, FAQ, skill modes, and public skill pages describe strong workflow mechanics but do not yet apply one benefit-first translation consistently."
   - "Public-site review 2026-08-08: why-not-just-prompts.astro still uses legacy sf-* examples while the current public catalog uses sg-* naming."
   - "Claim register 1.2.0 permits evidence-bounded wording for decision quality, ZOMBIES edge-case coverage, and OWASP/ASVS awareness while prohibiting guarantees, certification, complete coverage, and quantified gains without evidence."
-next_step: "Review rendered English and French pages and remaining claim boundaries in the site repository."
+next_step: "Review remaining claims, comparison pages and mobile presentation before closing."
 ---
 
 # Spec: Public Benefit-First Language for ShipGlows Skills
@@ -385,3 +385,5 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 
 - Matched 40 page names to numbered Core skills and six to public routers (development, engineering, experience, maintenance, planning, release). Name matching alone does not establish claim accuracy.
 - Site f24888d2 narrows three claims. Authentication reports observed steps, production reports the checks actually run and shipping distinguishes a checkpoint from closure and keeps mandatory safeguards visible. Remaining copy and rendered pages still need review.
+
+Managed local Astro preview, 2026-12-22. All 46 skill pages and the 12 English and French home, docs, skills, about, FAQ and status routes returned HTTP 200 with a heading. The French status route is /fr/statut. No obsolete sf- command was detected in their visible text. This checks rendered HTML only. Mobile layout, complete semantic claim review and production build acceptance remain unverified.

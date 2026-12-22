@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.5.1"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-06"
+updated: "2026-12-22"
 status: active
 source_skill: 900-shipglows-core
 scope: git-milestone-delivery-contract
@@ -31,11 +31,17 @@ evidence:
   - "Operator decision 2026-08-21: every validated milestone is committed and every completed chantier is committed and pushed to prevent local work loss."
   - "Operator clarification 2026-08-21: every validated milestone is also pushed so development work is never protected only by the local machine."
   - "Operator defect correction 2026-08-21: documentation changes reported as locally ready without commit or push cannot be closed."
-next_review: "2026-11-21"
+next_review: "2027-01-22"
 next_step: /103-sg-verify git-milestone-delivery-contract
 ---
 
 # Git Milestone Delivery Contract
+
+## Project memory at each milestone
+
+Before recording a milestone, check whether a fresh agent could continue using the project's canonical `shipglows_data/` without chat history. Locate the decision and its rationale, the evidence and its limits, and the next action or explicit closure. Repair missing facts in the owning document and link it from the tracker when needed. If a gap recurs, correct the owning template or workflow. Reuse an accurate record unchanged.
+
+Do not back up conversations or chat summaries for continuity. Keep credentials, private messages and raw tool output out of the corpus. Preserve existing conversations. A shared decision has one owner, with links from consumers. Respect write permissions and record inaccessible evidence as pending.
 
 ## Core Invariant
 

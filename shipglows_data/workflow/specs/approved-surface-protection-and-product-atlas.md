@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "2.0.4"
+artifact_version: "2.0.5"
 project: "ShipGlows"
 created: "2026-07-26"
 created_at: "2026-07-26 13:21:00 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 18:19:54 UTC"
+updated_at: "2026-12-22 20:41:40 UTC"
 status: draft
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -53,7 +53,7 @@ evidence:
   - "Local BMAD review 2026-08-02: journey-derived capabilities remain implementation-agnostic, change proposals show artifact impact and before/after, and proof traceability is bidirectional."
   - "Prior-art review 2026-07-26: Vizzly, Chromatic, Playwright, Applitools, vregt, Lost Pixel, Atlassian and Productboard provide partial primitives but no combined multidimensional atlas."
   - "Local inspection review 2026-07-26: injectors/web-inspector.js selects div elements, copies generated XPath values, and captures element screenshots, but does not emit stable product target IDs or approval context."
-next_step: "Confirm Supabase development readiness for the pilot and verify the five surfaces in a browser."
+next_step: "Pilot tests deferred by Diane on 2026-12-22. Wait for explicit resumption."
 ---
 
 # Title

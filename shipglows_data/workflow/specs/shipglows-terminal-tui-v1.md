@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.1"
+artifact_version: "1.0.2"
 project: "ShipGlows"
 created: "2026-05-17"
 created_at: "2026-05-17 21:45:03 UTC"
-updated: "2026-08-13"
-updated_at: "2026-08-13 00:00:00 UTC"
+updated: "2026-12-22"
+updated_at: "2026-12-22 20:41:40 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -44,7 +44,7 @@ evidence:
   - "CLAUDE.md requires active ShipGlows work to preserve Markdown/repository files as source of truth and avoid client-side privileged secrets."
   - "OpenTUI official docs accessed 2026-05-17: native terminal UI core with TypeScript bindings; currently Bun-exclusive while Node/Deno support is in progress."
   - "Gum GitHub README accessed 2026-05-17: command-line utilities for shell scripts including choose, confirm, filter, input, pager, spin, style, table, and write."
-next_step: "/sg-start ShipGlows Terminal TUI V1"
+next_step: "Run the phone acceptance sequence below on physical Android."
 ---
 
 # Title
@@ -378,3 +378,14 @@ None.
 | sg-content | implemented | Internal and public documentation now cover TUI purpose, install, aliases, read-only boundary, source-policy positioning, and Gum/Flutter relationship. | /sg-verify ShipGlows TUI documentation surfaces. |
 | sg-end | pending | Not started. | Run closure. |
 | sg-ship | pending | Not started. | Run after closure. |
+
+## Physical Android acceptance sequence — 2026-12-22
+
+Use an isolated Termux test environment on a physical phone. Preserve the existing profile and sessions. Record device and Termux versions, revision, result per step and any redacted error. An emulator or a shell fixture alone cannot close these checks.
+
+1. With autossh absent, check the local installer identifies Termux and recommends `pkg install openssh autossh` without sudo or apt (BUG-2026-07-13-002).
+2. Check the reviewed public bootstrap from shipglows.com as a regular user. Verify it selects local installation without root, reaches the Termux path and exposes the tunnel alias (BUG-2026-07-17-001).
+3. Open `tui` with two projects containing different specs. Select each by full name and then clear the filter. Verify only the selected specs appear and clearing restores both (BUG-2026-05-19-001).
+4. Press Tab to view Activity. Compare the first tasks and recent audit entries to the selected project's trackers. Exclude headings, intros and obsolete sections (BUG-2026-05-20-001).
+5. Confirm the selected project, headings and rows remain legible on the phone and keyboard navigation returns to the project list. Record the TUI result separately from installation.
+6. If a disposable tunnel is available, run `urls` and restart only that tunnel with the SSH target after -L. Verify the old process exits, its replacement forwards traffic and no unrelated process changes (BUG-2026-05-05-002).

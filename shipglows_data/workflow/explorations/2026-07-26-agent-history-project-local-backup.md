@@ -1,11 +1,11 @@
 ---
 artifact: exploration_report
 metadata_schema_version: "1.0"
-artifact_version: "1.0.2"
+artifact_version: "1.0.3"
 project: ShipGlows
 created: "2026-07-26"
 updated: "2026-12-22"
-status: draft
+status: reviewed
 source_skill: 700-sg-explore
 scope: "Sauvegarde projet-locale des conversations Codex et Claude Code"
 owner: unknown
@@ -29,10 +29,14 @@ evidence:
   - "Discussions et issues OpenAI sur CODEX_HOME et les sessions Codex"
 depends_on: []
 supersedes: []
-next_step: "Valider les destinataires, la conservation et le périmètre des résumés avant toute collecte."
+next_step: "none"
 ---
 
 # Exploration : sauvegarder les conversations dans le projet
+
+## Décision finale du 22 décembre 2026
+
+Diane abandonne la sauvegarde des conversations, y compris les résumés et la branche dédiée. Les décisions, leurs raisons, les preuves et les suites vivent dans le corpus du projet. Contrôle à chaque jalon selon [la règle commune](../../../skills/references/git-milestone-delivery-contract.md#project-memory-at-each-milestone). Aucune collecte ni suppression. Les pistes et essais ci-dessous sont historiques.
 
 ## Starting Question
 
@@ -171,7 +175,7 @@ sont pas confirmés.
 - Invariants/constraints seed: ne jamais committer auth/cookies; sync finale avant suppression; pas de build ou changement runtime nécessaire; comportement idempotent; sauvegarde sur une branche dédiée restaurée par la CLI.
 - Validation seed: tests shell sur manifest, collecte, exclusion secrets, dry-run, échec de push, suppression protégée; test réel clone -> session -> push -> suppression -> reclone.
 
-## Handoff
+## Handoff historique annulé
 
 - Recommended next command: `/100-sg-spec agent-history project-local backup`
 - Why this next step: la direction est suffisamment claire pour formaliser le contrat, les choix de synchronisation et les garde-fous avant modification de `cli/lib.sh`.
@@ -182,7 +186,7 @@ sont pas confirmés.
 |----------|--------------|--------|--------|-----------|
 | 2026-07-26 | Sauvegarde des conversations dans le projet | Lecture du cycle de vie CLI, des réglages et recherche des contrats provider | Point d'intégration identifié dans init/sync/remove; collecteur recommandé | Formaliser une spec puis implémenter avec dry-run et preuve de restauration |
 
-## Proposition de conservation du 22 décembre 2026
+## Proposition de conservation écartée
 
 La branche dédiée reste le choix de stockage. Les modalités ci-dessous restent à valider avant toute activation. Une branche partage les droits de lecture du dépôt. Un dépôt public ou accessible à des personnes non autorisées ne doit jamais recevoir de conversations.
 

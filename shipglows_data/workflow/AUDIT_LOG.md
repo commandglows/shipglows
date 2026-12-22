@@ -113,3 +113,15 @@ Numéros du relevé initial de 52 documents. Une clôture pour parcours remplac�
 - 51 et 52. Retour humain Rio ou Herdr en attente et connexion Readwise différée.
 
 Aucun critère de clôture supplémentaire satisfait. Les 15 suivis restent ouverts.
+
+## 2026-12-22 — Décisions appliquées aux 15 suivis
+
+- 42 et 51. Classement Avante abandonné et ouverture du menu acceptée par Diane. Voir 5f7e5d3e et 92a0f22e.
+- 28. Sauvegarde abandonnée, sans export ni suppression. Vérifier à chaque jalon la décision, ses raisons, les preuves et la suite dans le corpus du projet.
+- 12. Périmètre terminé pour Analytics seul, 82a55d6. Gouvernance du registre dans Core, Chrome BRAT hors périmètre et Window archivé.
+- 1 et 52. Tous les essais Best Fried Chicken et la connexion Readwise sont reportés. Aucun lancement.
+- 8. Sur le serveur Astro géré, 58 réponses HTTP 200 avec titre, dont 46 fiches. Session créée puis arrêtée. Revue sémantique et présentation mobile encore partielles.
+- 18, 40, 41, 43 et 44. Séquence de recette sur smartphone dans la spécification TUI. Sous Ubuntu WSL, extraction Git isolée, 8 contrôles Termux et 65 contrôles de sélection du mode réussis. Téléphone physique requis.
+- 38. Les 28 scénarios isolés de tunnel-lib passent, dont la cible après -L. Reste le redémarrage réel sur tunnel jetable.
+- 35. Blacksmith nécessite une connexion distante autorisée. Aucun compte sollicité.
+- 49. Les contrôles Windows devserver-flutter-stop-budget et devserver-detached-streams passent. La transition Windows → Web → Windows reste à observer sur une cible gérée isolée.

@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.4"
+artifact_version: "1.0.5"
 project: ShipGlows
 created: "2026-05-09"
 created_at: "2026-05-09 21:04:33 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 18:19:54 UTC"
+updated_at: "2026-12-22 20:41:40 UTC"
 status: ready
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
@@ -69,7 +69,7 @@ evidence:
   - "User decision 2026-05-10: old root locations such as BUSINESS.md and CONTENT_MAP.md should not be kept as compatibility targets; force the new doctrine."
   - "User decision 2026-05-10: migration uses git mv by default when a file moves."
   - "User decision 2026-05-10: first pilot project is dotfiles because its git worktree is clean."
-next_step: "Plan project-specific adoption for the four independent repositories."
+next_step: "No further adoption in the approved four-repository review."
 ---
 
 # ShipGlows Data Project Umbrella Documentation Architecture
@@ -470,17 +470,9 @@ None.
 
 ## Current Chantier Flow
 
-sg-ready passed. The project-local `shipglows_data/` umbrella architecture is ready for implementation. The future project repo -> master synchronization mechanism is tracked as deferred work outside this spec. Next lifecycle step is `/sg-start ShipGlows Data Project Umbrella Documentation Architecture`.
+The December 22 adoption review is complete for the scope selected by Diane. Earlier implementation checklists describe the original migration plan. This decision does not certify every historical acceptance criterion across all projects.
 
-## Workspace qualification on 2026-12-22
-
-All four outstanding roots resolve to themselves via Git. None is a nested surface of another repository and no versioned link was found under their data trees. chrome-brat, shipglows-analytics-engine and shipglows-private have a data root but no workflow directory. shipglows-window-engine has no data root. No private contents were inspected. Missing directories do not by themselves prove missing tasks. Initialize the appropriate project artifacts with each repository owner. No automatic migration or synchronization was performed.
-
-### Adoption order for the four remaining repositories
-
-1. Start with shipglows-analytics-engine. Git tracks AGENT.md, AGENTS.md and README.md. Verify the alias and establish the workflow indexes alongside the existing data.
-2. Inventory chrome-brat ownership before adding its missing entry points and workflow. Only README.md is tracked among the four required root files.
-3. Initialize shipglows-window-engine with project data and root guidance together. Only README.md is tracked among the four root files.
-4. Keep shipglows-private separate. The same root file check found only README.md. Require an owner review of access and disclosure before recording any work items.
-
-No tracked TASKS.md or BUGS.md was found at root or directly under docs in these four repositories. Check custom tracker locations before creating files. Verify root discovery, tracked aliases and absence of duplicate decisions after each adoption.
+- Analytics engine 82a55d6 adds local milestone and defect indexes. The existing relative AGENTS.md link resolves to AGENT.md in Git. ContentGlows retains the activation contract. Both host manifests reference Analytics.
+- Chrome BRAT stays outside this rollout by operator choice.
+- ShipGlows Private stores the generated registry. Its governance decisions remain in Core. No private data was read or moved.
+- Window Engine was archived and transferred to ui-engine/flutter/shipglows_window with its history. Do not initialize a second corpus in the archive.
