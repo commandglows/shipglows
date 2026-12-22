@@ -1,13 +1,13 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.3"
+artifact_version: "1.0.4"
 project: "ShipGlows"
 created: "2026-08-08"
 created_at: "2026-08-08 18:18:23 UTC"
 updated: "2026-12-22"
-updated_at: "2026-12-22 20:41:40 UTC"
-status: ready
+updated_at: "2026-12-22 21:09:04 UTC"
+status: active
 source_skill: 100-sg-spec
 source_model: "GPT-5 Codex"
 scope: "Benefit-first public language across the ShipGlows website and public skill catalog"
@@ -61,7 +61,7 @@ evidence:
   - "Public-site review 2026-08-08: the homepage, comparison page, docs, FAQ, skill modes, and public skill pages describe strong workflow mechanics but do not yet apply one benefit-first translation consistently."
   - "Public-site review 2026-08-08: why-not-just-prompts.astro still uses legacy sf-* examples while the current public catalog uses sg-* naming."
   - "Claim register 1.2.0 permits evidence-bounded wording for decision quality, ZOMBIES edge-case coverage, and OWASP/ASVS awareness while prohibiting guarantees, certification, complete coverage, and quantified gains without evidence."
-next_step: "Review remaining claims, comparison pages and mobile presentation before closing."
+next_step: "none"
 ---
 
 # Spec: Public Benefit-First Language for ShipGlows Skills
@@ -72,7 +72,7 @@ Public Benefit-First Language for ShipGlows Skills
 
 ## Status
 
-ready
+Local implementation verified on 2026-12-22. Publication outside scope.
 
 ## User Story
 
@@ -227,7 +227,7 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
 
 ## Implementation Tasks
 
-- [ ] Task 1: Establish the canonical public-language guide and the update ledger.
+- [x] Task 1: Establish the canonical public-language guide and the update ledger.
   - File: `shipglows_data/editorial/public-benefit-language.md`, `shipglows_data/editorial/content-map.md`, and this spec’s Editorial/Claim plans.
   - Action: Define the approved benefit-first vocabulary for the named mechanisms, with reader outcome, supporting technical term, safe proof wording, prohibited overclaim, and examples in English and French where a shared surface needs both. Record the per-surface update and claim-impact plans.
   - User story link: Gives future copy work one durable source rather than repeated interpretation.
@@ -235,7 +235,7 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
   - Validate with: metadata lint, duplicate/claim-boundary scan, and editorial review against business/product/GTM/branding/claim-register contracts.
   - Notes: This is a shared governance write and must complete before page-copy batches begin.
 
-- [ ] Task 2: Rewrite homepage and shared navigation-level promise framing.
+- [x] Task 2: Rewrite homepage and shared navigation-level promise framing.
   - File: `/home/claude/shipglows_app/site/src/i18n/ui.ts` and only directly consumed homepage copy structures.
   - Action: Lead hero, feature, agent-loop, and related CTA explanations with founder-visible outcomes; retain mechanisms as second-level substantiation; preserve English/French parity and existing routes.
   - User story link: Lets a first-time visitor understand the product before learning the framework vocabulary.
@@ -243,7 +243,7 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
   - Validate with: focused locale-key/type scan, static build, `/` and `/fr/` rendered review, claim scan.
   - Notes: One exclusive shared-file owner; do not concurrently edit `ui.ts`.
 
-- [ ] Task 3: Rewrite the public comparison and documentation explanations.
+- [x] Task 3: Rewrite the public comparison and documentation explanations.
   - File: `/home/claude/shipglows_app/site/src/pages/why-not-just-prompts.astro`, `/home/claude/shipglows_app/site/src/pages/fr/pourquoi-pas-de-simples-prompts.astro`, `/home/claude/shipglows_app/site/src/pages/docs.astro`, `/home/claude/shipglows_app/site/src/pages/fr/docs.astro`, `/home/claude/shipglows_app/site/src/pages/skill-modes.astro`, and `/home/claude/shipglows_app/site/src/pages/fr/skill-modes.astro` if current content needs matching copy.
   - Action: Explain prompt limits, workflow value, and skill selection in reader language first; retain exact mechanisms or commands as secondary evidence; replace stale `sf-*` examples with current source-of-truth public wording.
   - User story link: Helps an evaluator understand why the framework exists and how it applies before entering detailed docs.
@@ -251,7 +251,7 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
   - Validate with: source-of-truth command scan, static build, route inspection, claim scan, and reader-first semantic review.
   - Notes: Keep route roles unchanged; stop if a stale command has no unambiguous source-of-truth replacement.
 
-- [ ] Task 4: Rewrite FAQ objections and limits.
+- [x] Task 4: Rewrite FAQ objections and limits.
   - File: `/home/claude/shipglows_app/site/src/pages/faq.astro` and `/home/claude/shipglows_app/site/src/pages/fr/faq.astro`.
   - Action: Make recurring objections legible to a non-specialist while retaining honest limits on security, bugs, automation, speed, and proof.
   - User story link: Lets a skeptical reader evaluate the product without decoding jargon or receiving inflated reassurance.
@@ -259,7 +259,7 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
   - Validate with: English/French parity review, claim-register scan, static build, and FAQ route inspection.
   - Notes: No pricing or commercial claim expansion.
 
-- [ ] Task 5: Apply the benefit-first pattern to public skill pages.
+- [x] Task 5: Apply the benefit-first pattern to public skill pages.
   - File: `/home/claude/shipglows_app/site/src/content/skills/*.md`, grouped only by exclusive file ownership in the ready execution batches.
   - Action: For each in-scope public skill, align `tagline`, `summary`, `problem`, `outcome`, `founder_angle`, and limits to a reader outcome first, then factual technical detail. Compare every page with its owner skill before editing; remove stale model/command claims only when source truth identifies the replacement.
   - User story link: Lets visitors select a skill from a concrete job and expected result rather than from internal taxonomy.
@@ -267,7 +267,7 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
   - Validate with: content-schema build, source-of-truth diff review, claim scan, one representative render per category, and complete catalog inventory.
   - Notes: Public skill bodies remain English under the current locale policy. Do not alter shared content schema, hub taxonomy, or unrelated skill behavior.
 
-- [ ] Task 6: Integrate, validate, and record the final editorial result.
+- [x] Task 6: Integrate, validate, and record the final editorial result.
   - File: `shipglows_data/workflow/test-checklists/public-benefit-first-language.md` plus changed governance and site surfaces only.
   - Action: Create the execution checklist for the six named proof scenarios; reconcile all batches against the language guide and claim register; run full validation; record residual limits, any deferred stale-contract findings, and final Editorial/Claim plan statuses.
   - User story link: Ensures the new public language is coherent rather than a set of isolated copy edits.
@@ -277,16 +277,16 @@ Create one evidence-safe public-language guide that maps each important ShipGlow
 
 ## Acceptance Criteria
 
-- [ ] AC 1: Given a visitor opens the English or French homepage, when they scan the hero and first feature/loop sections, then they encounter the founder-visible outcome before unexplained internal terms.
-- [ ] AC 2: Given a reader wants evidence, when a page mentions context, contracts, verification, edge cases, quality, security, or delegation, then it supplies accurate supporting mechanism language or a path to it without overclaiming.
-- [ ] AC 3: Given security, OWASP, ASVS, ZOMBIES, or Clean Code wording appears, when it is reviewed against the claim register, then it describes proportional awareness/checks and never guarantees security, compliance, all-case coverage, bug-free code, or maintainability.
-- [ ] AC 4: Given the English and French shared surfaces discuss the same promise, when compared, then neither locale materially strengthens, weakens, or invents a claim relative to the other.
-- [ ] AC 5: Given a public skill page is updated, when a visitor reads its card fields and limits, then they can identify the job, visible outcome, evidence/limit, and relevant technical detail without a source-contract mismatch.
-- [ ] AC 6: Given the comparison pages and declared shared homepage/docs framing are rendered, when they illustrate a ShipGlows workflow, then they use current public `sg-*` terminology or reader-language equivalents and contain no stale `sf-*` workflow examples on those active visitor paths.
-- [ ] AC 7: Given a short or mobile-constrained surface, when copy is shortened, then the primary reader outcome remains and no compressed phrase becomes a stronger unsupported promise.
-- [ ] AC 8: Given the content collection and localized pages are built, when the production static build runs, then it succeeds without schema, rendering, or route failures.
-- [ ] AC 9: Given the final diff is reviewed, when unrelated dirty work is present, then only the declared governance and public-copy surfaces are included in this chantier.
-- [ ] AC 10: Given the implementation is complete, when the editorial ledger is reviewed, then every declared surface is marked complete, deferred with a truthful reason, or blocked with an owner and no hidden public-claim gap.
+- [x] AC 1: Given a visitor opens the English or French homepage, when they scan the hero and first feature/loop sections, then they encounter the founder-visible outcome before unexplained internal terms.
+- [x] AC 2: Given a reader wants evidence, when a page mentions context, contracts, verification, edge cases, quality, security, or delegation, then it supplies accurate supporting mechanism language or a path to it without overclaiming.
+- [x] AC 3: Given security, OWASP, ASVS, ZOMBIES, or Clean Code wording appears, when it is reviewed against the claim register, then it describes proportional awareness/checks and never guarantees security, compliance, all-case coverage, bug-free code, or maintainability.
+- [x] AC 4: Given the English and French shared surfaces discuss the same promise, when compared, then neither locale materially strengthens, weakens, or invents a claim relative to the other.
+- [x] AC 5: Given a public skill page is updated, when a visitor reads its card fields and limits, then they can identify the job, visible outcome, evidence/limit, and relevant technical detail without a source-contract mismatch.
+- [x] AC 6: Given the comparison pages and declared shared homepage/docs framing are rendered, when they illustrate a ShipGlows workflow, then they use current public `sg-*` terminology or reader-language equivalents and contain no stale `sf-*` workflow examples on those active visitor paths.
+- [x] AC 7: Given a short or mobile-constrained surface, when copy is shortened, then the primary reader outcome remains and no compressed phrase becomes a stronger unsupported promise.
+- [x] AC 8: Given the content collection and localized pages are built, when the production static build runs, then it succeeds without schema, rendering, or route failures.
+- [x] AC 9: Given the final diff is reviewed, when unrelated dirty work is present, then only the declared governance and public-copy surfaces are included in this chantier.
+- [x] AC 10: Given the implementation is complete, when the editorial ledger is reviewed, then every declared surface is marked complete, deferred with a truthful reason, or blocked with an owner and no hidden public-claim gap.
 
 ## Test Strategy
 
@@ -351,7 +351,7 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 - Owner role: executor plus integration owner under `sg-content`.
 - Parallel-safe: yes for read-only audit; write only through the Execution Batches above.
 - Validation: claim review, public-skill source comparison, metadata lint, Astro build, focused scans, route inspection.
-- Closure status: implementation in progress — Batch 0 governance guide and content-map routing are complete; public-copy batches remain pending.
+- Closure status: completed locally. See the six scenarios in the execution checklist.
 
 ## Claim Impact Plan
 
@@ -359,7 +359,7 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 - Claim family: AI reliability, decision quality, security, automation, speed.
 - Affected surfaces: homepage, comparison, docs, FAQ, skill modes, public skill pages.
 - Evidence: reviewed business/product/GTM/branding contracts; claim register 1.2.0; active ZOMBIES/Clean Code/OWASP awareness contracts; current public owner-skill behavior.
-- Status: allowed with caveat — active and bounded for the pending public-copy batches.
+- Status: allowed with caveat — checked locally. The planned Cockpit remains explicitly in development.
 - Allowed wording: “helps”, “gives”, “keeps”, “checks”, “makes visible”, and “proportional to the work” for supported mechanisms; retain explicit limits for security, bugs, automation, and measured outcomes.
 - Required action: publish only after every changed statement passes the guide and source comparison; downgrade or remove unsupported assertions.
 - Stop condition: any wording implying security/compliance/correctness/ROI/autonomy guarantee, complete OWASP coverage, or an unverified quantified result.
@@ -375,9 +375,9 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 
 - `100-sg-spec`: complete — durable contract created; initial framing preserved below.
 - `101-sg-ready`: ready — source paths, task boundaries, claim limits, proof plan, existing dirty-file ownership, security posture, and Execution Batch non-overlap passed strict review.
-- `102-sg-start`: partial — editorial guide in place and site copy updated in 76defab8.
+- `102-sg-start`: complete locally in 76defab8, f24888d2 and 92cc4b9b.
 
-## Editorial ledger on 2026-12-22
+## Earlier evidence before the final pass on 2026-12-22
 
 - Updated locally in ShipGlows App 76defab8. Documentation explains how to follow a decision, the FAQ illustrates a shorter checkout form, the skills index identifies who chooses and the status page distinguishes available skills from hosted signup. About and shared homepage copy follow the same limits in both languages.
 - All 46 Markdown skill records contain a tagline, summary and outcome. Field presence is not a full claim review. Compare each high-risk promise with its source contract before publication.
@@ -387,3 +387,9 @@ No batch may edit a file owned by another batch. If a discovery finding requires
 - Site f24888d2 narrows three claims. Authentication reports observed steps, production reports the checks actually run and shipping distinguishes a checkpoint from closure and keeps mandatory safeguards visible. Remaining copy and rendered pages still need review.
 
 Managed local Astro preview, 2026-12-22. All 46 skill pages and the 12 English and French home, docs, skills, about, FAQ and status routes returned HTTP 200 with a heading. The French status route is /fr/statut. No obsolete sf- command was detected in their visible text. This checks rendered HTML only. Mobile layout, complete semantic claim review and production build acceptance remain unverified.
+
+## Final editorial ledger on 2026-12-22
+
+Local scope completed in ShipGlows App 92cc4b9b. English and French home, comparison and mode pages now lead with the decision or task a visitor can carry out. The earlier documentation and FAQ changes remain in place. The catalog review covered 46 English skill records. The latest commit changes 45 entries, retaining the already revised production card. Publication and unrelated long-form articles are outside this scope.
+
+See the [six local acceptance scenarios](../test-checklists/public-benefit-first-language.md). These are editorial checks and browser observations, not a usability study or a guarantee of business results.

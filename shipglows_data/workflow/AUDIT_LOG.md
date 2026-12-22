@@ -125,3 +125,11 @@ Aucun critère de clôture supplémentaire satisfait. Les 15 suivis restent ouve
 - 38. Les 28 scénarios isolés de tunnel-lib passent, dont la cible après -L. Reste le redémarrage réel sur tunnel jetable.
 - 35. Blacksmith nécessite une connexion distante autorisée. Aucun compte sollicité.
 - 49. Les contrôles Windows devserver-flutter-stop-budget et devserver-detached-streams passent. La transition Windows → Web → Windows reste à observer sur une cible gérée isolée.
+
+## 2026-12-22 — Vérification finale du site et des essais isolés
+
+- 8. Site clôturé localement dans 92cc4b9b. Six scénarios consignés, 62 routes à deux largeurs, génération et exclusion du studio réussies. Serveur de test arrêté et sorties supprimées.
+- 35. Simulation du parcours Blacksmith et 31 contrôles OAuth réussis. Une connexion réelle reste nécessaire.
+- 49. Intégration Windows du gestionnaire vérifiée sur projet jetable, démarrage puis extinction confirmés. La démo Analytics ne cible que le Web. Les projets Windows et Web arrêtés identifiés utilisent un backend distant. Aucun basculement de session existante.
+- 18, 38, 40, 41, 43 et 44. Seul l’émulateur API 36 est disponible localement. Pas de téléphone physique ni de tunnel jetable avec autossh et serveur SSH. Les essais simulés restent distincts des critères réels.
+- 1 et 52. Reports maintenus.

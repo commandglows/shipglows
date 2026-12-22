@@ -3,7 +3,7 @@
 > **Priority:** 🔴 P0 blocker · 🟠 P1 high · 🟡 P2 normal · 🟢 P3 low · ⚪ deferred
 > **Status:** 📋 todo · 🔄 in progress · ✅ done · ⛔ blocked · 💤 deferred
 > **Priority last updated:** 2026-12-17 UTC · criteria: balanced (`impact`, `blockers`, `risk`, `high-roi`)
-> **Recommended next execution target:** terminer la revue des promesses du site. Pilote Best Fried Chicken suspendu à la demande de Diane.
+> **Recommended next execution target:** recette Android sur téléphone réel dès disponibilité. Pilote Best Fried Chicken et connexion Readwise reportés.
 > **Site public :** le site vit dans le dépôt `shipglows_app` (`site/`) depuis le 2026-08-02 ; les tâches marquées `→ shipglows_app` ci-dessous restent ici tant qu'elles n'ont pas été reportées dans son tracker
 
 ---
@@ -45,7 +45,7 @@
 |-----|------|--------|
 | 🟢 | Sauvegarde des conversations abandonnée. Contrôle du corpus à chaque jalon — `shipglows_data/workflow/explorations/2026-07-26-agent-history-project-local-backup.md` | ✅ done |
 | 🟢 | Suivi Analytics intégré dans 82a55d6. Décisions du registre dans Core, Chrome BRAT exclu, Window archivé — `shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md` | ✅ done |
-| 🟡 | Site • textes FR/EN corrigés localement dans 76defab8. Trois fiches corrigées dans f24888d2. 58 pages servies avec titre. Vérifier les promesses restantes, les comparatifs et la présentation mobile — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | 📋 todo |
+| 🟢 | Site • revue FR/EN et catalogue terminés localement dans 92cc4b9b. 62 pages vérifiées à deux largeurs, génération réussie — `shipglows_data/workflow/specs/public-benefit-first-language-for-shipglows-skills.md` | ✅ done |
 
 ---
 
