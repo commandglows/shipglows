@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-19"
+updated: "2026-12-22"
 status: active
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-release-confidence-workflow
@@ -120,7 +120,7 @@ Run or route through:
 
 For Vercel projects, `405-sg-prod` should use Vercel MCP as the primary deployment truth source when available. Do not continue to browser or manual proof until the matching deployment URL is known and ready, unless the report explicitly marks deployment proof as partial.
 
-When Sentry is configured, deployment truth should include only Sentry evidence that `405-sg-prod` can see from a supplied or visible issue/event pointer, plus PM2/Doppler fallback evidence when no pointer exists. Skills must not assume direct Sentry dashboard access. Do not treat missing Sentry evidence as full product proof.
+When Sentry is configured, deployment truth should include read-only Sentry MCP checks when callable in the current turn (per `skills/references/sentry-observability.md`), or otherwise supplied/visible issue/event pointers plus PM2/Doppler fallback evidence when Sentry MCP and pointers are unavailable. Mutating Sentry MCP tools stay operator-gated. Do not treat missing Sentry evidence as full product proof.
 
 For projects whose deploy, APK, or release artifact is built through GitHub Actions on Blacksmith runners, `004-sg-deploy` must route Blacksmith log and SSH debugging to `405-sg-prod`; it should not duplicate Blacksmith internals. If `405-sg-prod` reports that Blacksmith SSH inspection is required but unavailable because the job already ended, keep the release verdict partial or blocked and recommend a failure-only keepalive step or Blacksmith Monitor VM retention.
 

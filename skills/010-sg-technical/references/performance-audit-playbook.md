@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "2.6.0"
+artifact_version: "2.7.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-18"
+updated: "2026-12-22"
 status: active
 source_skill: 010-sg-technical
 scope: performance-audit-playbook
@@ -107,6 +107,7 @@ Label every claim as `static` (code reading), `dev-session` (diagnostic only), `
 - **Astro dev server** serves unbundled Vite modules: never use it for CWV, weight or TTFB figures. Use `shipglows-seo-audit perf <url> --runs 3` (or `portfolio <urls...>`) against the built local preview (`--allow-local`) or hosted URL for free local Chromium mobile-throttled CWV and transfer byte medians.
 - **Tauri dev session** runs a debug Rust host and the Vite dev server: valid for IPC call counts and interaction diagnostics, never for startup time, CPU cost of Rust code or binary size.
 - **Static O(n²) accumulator copies**: `tools/code_antipattern_probe.py` (`skills/references/code-antipattern-audit-playbook.md`) provides read-only `static` detection of `quadratic_accumulators` inside hot reducers and loops (TS/JS `.reduce`/`.reduceRight`, Dart `.fold`, Python loops) without installing scanners; treat hits as `static` until measured in a workload or profile session.
+- **Sentry MCP trace evidence** (read-only when callable in the current turn; org `diane-defores`, region `https://de.sentry.io`, per `skills/references/sentry-observability.md`): rank hot spans/transactions by **frequency × duration**, inspect code and Git history before proposing edits, verify DB query changes on a read-only copy/mirror (`EXPLAIN QUERY PLAN` for SQLite, `EXPLAIN ANALYZE` for Postgres), compare before/after work-per-request instead of raw traffic volume, and keep app performance signals **non-production only** while apps mature.
 - **Service-level quality gates & pinned multi-run medians**: load `$SHIPGLOWS_ROOT/skills/references/sla-slo-sli-quality-gates.md` whenever defining or gating latency, load, error-rate, or reliability thresholds. Pin baselines with explicit surface, device/hardware, network, and build mode, prove regressions/improvements using the **median of >=3 comparable runs** (reject single noisy runs), gate on `p95`/`p99` tail latency + error rate + saturation ceiling (never mean alone), distinguish internal SLO warnings (technical task) from declared SLA breaches (release block or approved remediation), and never invent undeclared contractual SLAs.
 
 ---
@@ -382,7 +383,7 @@ Run `shipglows stack scan -ProjectPath <p> -Checks` first to surface shared base
 - [ ] Every list endpoint enforces a pagination default plus a hard max limit cap (e.g. default 25, hard max 100); no unbounded `SELECT`
 - [ ] Select only needed columns (no `SELECT *` in repo queries) and prevent N+1 via join or batch
 - [ ] Keep migrations append-only and ship supporting indexes for new query patterns in the same migration
-- [ ] Run `EXPLAIN ANALYZE` and include the query plan in the summary when queries touch or can exceed ~10k rows
+- [ ] Run `EXPLAIN QUERY PLAN` (SQLite, on a read-only snapshot copy) or `EXPLAIN ANALYZE` (Postgres, on a read-only mirror) and include the before/after query plan in the summary when queries touch or can exceed ~10k rows or appear on hot paths
 - [ ] Complete an explicit end-of-feature **data-read performance pass** against declared or proposed internal latency budgets (`p95 <= 200ms` hypothesis per `sla-slo-sli-quality-gates.md`) and report what was checked
 
 #### 4.1 Query shape

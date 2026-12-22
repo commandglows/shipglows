@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-05-11"
-updated: "2026-06-11"
+updated: "2026-12-22"
 status: active
 source_skill: 009-sg-skill-build
 scope: sentry-observability
@@ -34,7 +34,8 @@ evidence:
   - "User doctrine update 2026-05-11: ShipGlows projects now use Sentry everywhere."
   - "User doctrine clarification 2026-05-11: Sentry is not necessary on static sites; it becomes necessary when authentication is introduced."
   - "User operational note 2026-05-11: skills never see Sentry dashboard directly; local PM2 logs and Doppler env presence are available evidence sources."
-  - "User clarification 2026-05-11: skills will never have direct Sentry dashboard access."
+  - "User clarification 2026-05-11: historical assumption that skills lacked direct Sentry dashboard access (superseded on 2026-12-22 when Sentry MCP is callable in the turn)."
+  - "Operator authorization 2026-12-22: Sentry MCP read-only access validated and authorized for agents when callable in the current turn (org diane-defores, region https://de.sentry.io); mutating Sentry tools remain operator-gated; Sentry performance signals remain non-production only while apps mature."
   - "Sentry Flutter docs 2026-05-11: current setup guidance includes early init, optional tracing/profiling/logs/session replay, verification event snippets, navigation observers, and debug symbol/source map guidance."
   - "Blacksmith docs 2026-05-11: Blacksmith runners transparently accelerate official cache actions and provide searchable CI logs for workflow/run/branch/job/step filters."
   - "User Sentry product update 2026-05-12: Sentry Alerts split into Monitors for detection/issue creation and Alerts for notification routing; Metric Alerts migrated to Metric Monitors."
@@ -57,9 +58,18 @@ Sentry is not expected by default on static marketing, documentation, blog, or c
 
 Sentry becomes expected as soon as a site introduces authentication or user-specific runtime behavior. Auth, account, payment, protected content, server-side form handling, webhooks, jobs, or tenant-specific flows should not use the static-site exception.
 
-Skills never have direct Sentry dashboard access. Do not attempt to open or query the dashboard as part of the skill contract.
+When Sentry MCP tools are exposed and callable in the current turn, agents are authorized to run **strictly read-only** queries against the verified organization (`diane-defores`, region `https://de.sentry.io`) — such as `whoami`, `find_organizations`, `find_projects`, `search_issues`, `get_issue_details`, `search_issue_events`, `get_event_stacktrace`, `search_traces`, `get_trace_details`, `get_span_details`, `find_monitors`, and `find_alert_rules`. Mutating Sentry MCP tools (`create_*`, `update_*`, `delete_*`, `approve_*`, `link_*`, `unlink_*`, `add_issue_note`, etc.) remain strictly operator-gated.
 
-Use Sentry only through evidence that is visible in the app, logs, error boundaries, support screens, pasted by the operator, or otherwise already present in the working context. If no Sentry issue/event pointer is available, use local PM2 logs and redacted Doppler environment checks as supporting runtime evidence instead of pretending Sentry was checked.
+When Sentry MCP is NOT callable in the current turn, fall back to evidence that is visible in the app, logs, error boundaries, support screens, pasted by the operator, or otherwise already present in the working context. If no Sentry issue/event pointer is available either, use local PM2/runner logs and redacted Doppler environment checks as supporting runtime evidence instead of pretending Sentry was checked.
+
+## Read-Only Trace & Performance Quick-Win Loop (Sentry MCP)
+
+When Sentry MCP is callable and performance work is in scope (remember: app performance signals are **non-production only** while apps mature):
+
+- Rank hot spans and transactions by **frequency × duration**, grouped by route, operation, or sanitized query fingerprint.
+- Cross-check each candidate hot path against the codebase and Git history (risk, recent changes, active work) before proposing any edit.
+- Validate SQL/database optimizations before and after on a **read-only copy or mirror** (`EXPLAIN QUERY PLAN` via `npm --prefix runner run explain:sqlite` for SQLite, `EXPLAIN ANALYZE` for Postgres, index checks for Convex), comparing work-per-request rather than raw traffic volume.
+- Reference only redacted example trace/span IDs and sanitized fingerprints; preserve all PII and secret redaction rules below.
 
 ## Runtime Diagnostic Surface
 
@@ -209,7 +219,7 @@ When any of those conditions stops being true, treat Sentry as required and foll
 - For mobile builds produced by GitHub Actions/Blacksmith, match the Sentry release/dist to the workflow `GITHUB_SHA`, `GITHUB_REF_NAME`, and `GITHUB_RUN_ID` when the app uses those values as Dart defines.
 - For preview-push projects, do not use old production issues as proof about the current preview unless the release/environment link is explicit.
 - For auth, payment, data, webhook, job, or tenant failures, prefer server-side Sentry events over browser-only symptoms when both exist.
-- Do not report "no matching Sentry event" unless an operator-provided or visible Sentry pointer/window was actually checked from available context. Otherwise report `Sentry: no direct dashboard access; PM2/Doppler checked`.
+- Do not report "no matching Sentry event" unless Sentry MCP was queried read-only in this turn or an operator-provided/visible Sentry pointer/window was actually checked. Otherwise report `Sentry: MCP unavailable in this turn; PM2/Doppler checked`.
 
 ## Privacy And Redaction
 
@@ -223,14 +233,15 @@ When any of those conditions stops being true, treat Sentry as required and foll
 
 - Include Sentry evidence under `Evidence`, `Logs`, `Observability`, or `Limits` depending on the skill report shape.
 - When copied diagnostics/logs are used, report whether the first lines exposed commit/build and Paris/UTC build time.
-- If Sentry was expected but no issue/event pointer was available, say `Sentry: no direct dashboard access; no event pointer supplied`.
-- If monitoring or alerting proof matters and no monitor/alert evidence is supplied, say `Sentry Monitors/Alerts: no direct dashboard access; no operator evidence supplied`.
+- When Sentry MCP was queried read-only in this turn, say `Sentry: MCP read-only checked` and summarize only redacted issue/trace/span IDs, environment, release/commit if known, and one-line impact.
+- If Sentry was expected and Sentry MCP was unavailable with no issue/event pointer, say `Sentry: MCP unavailable in this turn; no event pointer supplied`.
+- If monitoring or alerting proof matters and neither read-only Sentry MCP nor operator evidence is available, say `Sentry Monitors/Alerts: MCP unavailable in this turn; no operator evidence supplied`.
 - If a supplied/visible pointer was checked and no match was possible, say `Sentry: pointer not correlated to [environment/release/window]`.
 - If a supplied/visible pointer is relevant, say `Sentry: [issue/event id]`, environment, release/commit if known, and one-line impact.
 - If Monitor evidence is relevant, say `Sentry: monitor issue correlated`, then include monitor type, redacted monitor identifier, issue/event pointer, environment, release/window if known, and one-line impact.
 - If Alert routing evidence is relevant, say `Sentry: alert routing correlated`, then include redacted alert/workflow identifier, source monitor, channel/action, and notification result.
 - If only one side is proven, say `Sentry: monitor proven but routing gap` or `Sentry: routing proven but monitor gap`.
-- If PM2/Doppler evidence was used instead, say `Sentry: no direct dashboard access; PM2/Doppler checked` and name the bounded evidence.
+- If PM2/Doppler evidence was used instead, say `Sentry: MCP unavailable in this turn; PM2/Doppler checked` and name the bounded evidence.
 - If Sentry is not expected because the target is a static site, say `Sentry: not expected for static site; no auth or user-specific runtime workflow`.
 - For Flutter apps, report Sentry state from app-visible diagnostics or build config when available: configured/initialized, environment, release, dist, Paris/UTC build timestamps, and whether CI injected a masked `SENTRY_DSN`.
 - For Blacksmith-hosted CI, include the GitHub Actions run ID and a precise log query hint when it helps the operator investigate, for example `branch:main level:error,warn workflow:"Flutter Android CI"`.

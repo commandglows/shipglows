@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.3.0"
+artifact_version: "0.4.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-11-08"
+updated: "2026-12-22"
 status: draft
 source_skill: sg-docs
 scope: external-platform-sentry
@@ -76,6 +76,8 @@ Use `fresh-docs conflict` when current Sentry docs contradict local docs, alert 
 ## ShipGlows Decision Rules
 
 - Sentry evidence is a pointer, not raw payload material. Reports should reference redacted issue/event/release/environment facts, not paste sensitive telemetry.
+- **Read-only Sentry MCP access (authorized 2026-12-22):** when Sentry MCP tools are callable in the current turn, agents may query `diane-defores` (`https://de.sentry.io`) strictly read-only (`whoami`, `find_*`, `search_*`, `get_*`); mutating Sentry MCP tools remain operator-gated. Fall back to PM2/runner logs and redacted Doppler checks when Sentry MCP is unavailable in a turn.
+- **Performance signals (2026-12-22):** Sentry performance issues are accepted by ShipGlows Signals **only outside production** (fail-closed if environment is production or unverified) while apps mature. Production error-only defaults stay unchanged unless explicitly opted in.
 - Configure environment and release/dist/build identity consistently so preview/prod incidents can be correlated.
 - For JavaScript, prefer modern source map/Debug ID upload through official Sentry tooling or bundler integration when available.
 - Keep Sentry auth tokens in CI/secret managers only. Do not commit `.env.sentry-build-plugin` or equivalent.

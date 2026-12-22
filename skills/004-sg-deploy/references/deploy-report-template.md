@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-07-18"
+updated: "2026-12-22"
 status: draft
 source_skill: 004-sg-deploy
 scope: 004-sg-deploy-report-template
@@ -61,7 +61,7 @@ Evidence:
 - Deployment URL: [url or none]
 - Browser/manual proof: [summary or missing]
 - Logs: [summary or not collected]
-- Sentry: [issue/event summary | no direct dashboard access; PM2/Doppler checked | no pointer supplied | not applicable]
+- Sentry: [MCP read-only checked: summary | issue/event summary | MCP unavailable in this turn; PM2/Doppler checked | no pointer supplied | not applicable]
 
 Risks or gaps:
 - [item or none]

@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.58.0"
+artifact_version: "2.59.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-09"
+updated: "2026-12-22"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -713,7 +713,7 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
   then use a safe read-only probe before reporting `callable` or `not exposed`.
   The optional upstream `playwright-interactive` skill is reserved for Electron
   or complex persistent programs and cannot shadow or block a working MCP lane.
-- Skills that use runtime failure evidence, deploy confidence, bug evidence, auth/payment/data failure diagnosis, jobs, webhooks, verification, or performance telemetry must load `skills/references/sentry-observability.md` when Sentry is configured, visible, or materially relevant. Skills never have direct Sentry dashboard access; Sentry evidence means a redacted issue/event pointer supplied by the operator, visible in the app, visible in logs, or already present in context. When no Sentry pointer is available, bounded PM2 logs and Doppler key presence/scope checks may be used as supporting evidence without printing secrets.
+- Skills that use runtime failure evidence, deploy confidence, bug evidence, auth/payment/data failure diagnosis, jobs, webhooks, verification, or performance telemetry must load `skills/references/sentry-observability.md` when Sentry is configured, visible, or materially relevant. When Sentry MCP is callable in the current turn, strictly read-only Sentry MCP queries are authorized against `diane-defores` (`https://de.sentry.io`); mutating Sentry MCP tools stay operator-gated. When Sentry MCP is unavailable in the turn, use redacted issue/event pointers supplied by the operator or visible in the app/logs, plus bounded PM2 logs and Doppler key presence/scope checks as supporting evidence without printing secrets.
 - `108-sg-browser` owns generic non-auth browser proof. `109-sg-auth-debug` owns auth, session, callback, provider, tenant, and protected-route browser proof.
 - `004-sg-deploy` owns release orchestration only; `005-sg-ship` owns checkpoint commits and final commit/push, `405-sg-prod` owns deployed truth, and proof skills own observed behavior.
 - `003-sg-bug` owns bug lifecycle execution through owner skills and bounded subagents; phase skills still own bug record mutation, diagnosis, retest evidence, verification, and shipping internals.
