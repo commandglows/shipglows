@@ -63,3 +63,42 @@ ui_should_skip_next_pause
 )
 
 echo "Grouped-menu return to root passed"
+
+# BUG-2026-05-10-005. A pipe hides the one-key TTY behavior.
+python3 - "$REPO_ROOT" <<'PY'
+import os, pty, select, sys, time
+
+for value, expected in [('beta-project', '/tmp/beta-project'), ('My Site', '/tmp/My Site'),
+                        ('b', '/tmp/My Site'), ('x', ''), ('unknown', '')]:
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(sys.argv[1])
+        os.execlp('bash', 'bash', '-c', """
+            source cli/lib.sh
+            selected=$(ui_choose --folders Navigate /tmp/alpha '/tmp/My Site' /tmp/beta-project) || selected=
+            printf 'RESULT=<%s>\\n' "$selected"
+        """)
+    output = b''
+    sent = False
+    try:
+        until = time.monotonic() + 8
+        while time.monotonic() < until:
+            if not select.select([fd], [], [], .1)[0]:
+                continue
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output += chunk
+            if not sent and b'Choose:' in output:
+                os.write(fd, (value + '\r').encode())
+                sent = True
+        if not sent or ('RESULT=<' + expected + '>').encode() not in output:
+            raise SystemExit(f'Folder selection failed for {value!r}: {output[-180:]!r}')
+    finally:
+        os.close(fd)
+        os.waitpid(pid, 0)
+print('Folder selection through a TTY passed')
+PY

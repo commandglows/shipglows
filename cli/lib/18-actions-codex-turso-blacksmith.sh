@@ -19,7 +19,7 @@ action_navigate() {
         echo -e "${RED}❌ No folders found in $HOME_DIR${NC}"
     else
         local SELECTED
-        SELECTED=$(ui_choose "Select folder to open:" "${folders[@]}")
+        SELECTED=$(ui_choose --folders "Select folder to open:" "${folders[@]}") || return 0
         if [ -n "$SELECTED" ]; then
             echo -e "${GREEN}📁 Opening: $SELECTED${NC}"
             cd "$SELECTED" && exec $SHELL
@@ -38,7 +38,7 @@ action_open_code() {
         echo -e "${RED}❌ No folders found in $HOME_DIR${NC}"
     else
         local SELECTED
-        SELECTED=$(ui_choose "Select folder to open:" "${folders[@]}")
+        SELECTED=$(ui_choose --folders "Select folder to open:" "${folders[@]}") || return 0
         if [ -n "$SELECTED" ]; then
             echo -e "${GREEN}📂 Opening: $SELECTED${NC}"
             cd "$SELECTED" && exec $SHELL

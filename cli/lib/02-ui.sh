@@ -513,6 +513,8 @@ ui_filter_choose() {
 }
 
 _ui_choose_short_list() {
+    local folders_mode=false
+    if [ "$1" = --folders ]; then folders_mode=true; shift; fi
     local prompt="$1"
     local back_label="$2"
     shift 2
@@ -537,7 +539,13 @@ _ui_choose_short_list() {
     echo -e "${YELLOW}Choose:${NC} \c" >&2
 
     local choice
-    ui_read_choice choice
+    if [ "$folders_mode" = true ]; then
+        # A folder name can start with a shortcut. Resolve it only on Enter.
+        ui_read_line choice
+        choice=$(_ui_normalize_filter_query "$choice")
+    else
+        ui_read_choice choice
+    fi
 
     if ui_is_back_choice "$choice" || [ -z "$choice" ]; then
         ui_skip_next_pause
@@ -555,6 +563,18 @@ _ui_choose_short_list() {
         fi
     done
 
+    if [ "$folders_mode" = true ]; then
+        local folder
+        for item in "${items[@]}"; do
+            folder=${item##*/}
+            if [[ "${folder,,}" == "$choice" || "${item,,}" == "$choice" ]]; then
+                printf '%s\n' "$item"
+                return 0
+            fi
+        done
+        return 1
+    fi
+
     for ((i=0; i<${#items[@]}; i++)); do
         local match_candidate=${items[$i]}
         match_candidate=$(printf '%s' "$match_candidate" | sed 's/^[^ ]* //')
@@ -569,6 +589,14 @@ _ui_choose_short_list() {
 }
 
 ui_choose() {
+    if [ "$1" = --folders ]; then
+        shift
+        if [ "$#" -le 6 ]; then
+            shift
+            _ui_choose_short_list --folders "Folder name or letter + Enter" Cancel "$@"
+            return $?
+        fi
+    fi
     local prompt="$1"
     shift
 
