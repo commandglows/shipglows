@@ -1,3 +1,30 @@
+---
+artifact: spec
+metadata_schema_version: "1.0"
+artifact_version: "1.1.0"
+project: ShipGlows
+created: "2026-12-21"
+updated: "2026-12-22"
+status: active
+source_skill: 010-sg-technical
+scope: shared-architecture-radar
+owner: ShipGlows Core
+user_story: "As a maintainer, I want evidence of shared component usage and version drift so I can safely choose what to reuse or update."
+confidence: high
+risk_level: medium
+security_impact: yes
+docs_impact: yes
+linked_systems:
+  - tools/shared_capabilities.py
+  - tools/test_shared_capabilities.py
+  - skills/references/shared-capabilities-reuse-gate.md
+depends_on: []
+supersedes: []
+evidence:
+  - "Pilot review and portfolio results below."
+next_step: "Review remaining reuse candidates against consumer source."
+---
+
 # Shared architecture radar
 
 Status: local portfolio rollout approved after pilot review
@@ -5,6 +32,8 @@ Owner: ShipGlows Core, registry generation and CLI. Product integration consumes
 Scope: local application repositories and framework sources. No automatic extraction, pin changes or publication.
 
 ## Acceptance
+- Count local analyzer plugins as development usage and distinguish standalone Flutter apps from unused packages.
+- Report pins at the tracked remote tip separately within local HEAD drift. Preserve pre-push checks for unpublished changes.
 - Track Dart development consumers, keep archived engines out of recommendations and prefer direct functional matches in both languages.
 - Compose package cards from manifest facts, references to decisions, usage examples and project links. Never copy conversation text.
 - Surface local reuse candidates with evidence and project coverage. Treat them as review suggestions only.

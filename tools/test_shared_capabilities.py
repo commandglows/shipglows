@@ -210,6 +210,13 @@ def _build_synthetic_workspace(base: Path) -> tuple[Path, str, str]:
         "    path: ../../shipglows-app-engine/flutter/components/alpha_calendar\n",
         encoding="utf-8",
     )
+    (proj_a / "app" / "analysis_options.yaml").write_text(
+        "plugins:\n  alpha_lints:\n    path: ../../shipglows-app-engine/analyzer_plugins/alpha_lints\n",
+        encoding="utf-8",
+    )
+    (gal / "analysis_options.yaml").write_text(
+        "plugins:\n  alpha_lints:\n    path: ../analyzer_plugins/alpha_lints\n", encoding="utf-8",
+    )
     (proj_a / "app" / "engine-refs").write_text(f"app-engine {sha_app}\n", encoding="utf-8")
     (proj_a / "site").mkdir()
     (proj_a / "site" / "package.json").write_text(
@@ -274,7 +281,18 @@ class SharedCapabilitiesTests(unittest.TestCase):
         self.assertEqual(quoted["description"], "Quoted description.")
 
     def test_scan_covers_all_ecosystems_and_audit_findings(self) -> None:
-        reg = sc.scan_workspace(self.ws)
+        operator = self.ws / "shipglows-app-engine" / "app"
+        (operator / "lib").mkdir(parents=True)
+        (operator / "lib" / "main.dart").write_text("void main() {}", encoding="utf-8")
+        (operator / "pubspec.yaml").write_text(
+            "name: operator_app\ndependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8",
+        )
+        with mock.patch.object(check_pins, "_git_head", return_value="a" * 40):
+            reg = sc.scan_workspace(self.ws)
+        app_pin = next(d for d in reg["audit"]["pin_drift_consumers"]
+                       if d["project"] == "product-a" and d["surface"] == "app")
+        self.assertEqual(app_pin["state"], "behind_head")
+        self.assertEqual(app_pin["remote_tracking"], "current")
         self.assertEqual(reg["schema_version"], 1)
         cap_ids = {c["id"] for c in reg["capabilities"]}
 
@@ -306,11 +324,18 @@ class SharedCapabilitiesTests(unittest.TestCase):
         self.assertIn("alpha_window", dup_names)
         self.assertIn("window-engine", audit["orphan_engines"])
         self.assertIn("app-engine:dart:alpha_unused", audit["unused_capabilities"])
+        self.assertIn("app-engine:flutter:operator_app", cap_ids)
+        self.assertNotIn("app-engine:flutter:operator_app", audit["unused_capabilities"])
         self.assertNotIn("app-engine:flutter:alpha_gallery", audit["unused_capabilities"])
         self.assertEqual(len(audit["contract_mirror_drifts"]), 1)
         self.assertEqual(audit["contract_mirror_drifts"][0]["mirror_package"], "@shipglows/astro-updates")
         self.assertIn("product-b", audit["projects_missing_stack_json"])
         self.assertNotIn("product-a", audit["projects_missing_stack_json"])
+
+        plugin = next(c for c in reg["capabilities"] if c["name"] == "alpha_lints")
+        self.assertEqual(plugin["development_consumers"], ["product-a"])
+        self.assertEqual(plugin["development_dependents"], [gal["id"]])
+        self.assertNotIn(plugin["id"], audit["unused_capabilities"])
 
         # Pin drift captured
         drift_keys = {(d["project"], d["surface"], d["engine"]) for d in audit["pin_drift_consumers"]}

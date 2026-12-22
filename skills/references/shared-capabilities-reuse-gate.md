@@ -41,7 +41,7 @@ Direct leaf reference; it loads nothing else.
 
 ## Canonical Generated Registry
 
-The shared capabilities registry is generated solely from real manifests (`pubspec.yaml`, `package.json`, `pyproject.toml`, `shared/`, `contracts/`, and optional validated `shipglows.capabilities.json` sidecars) by `shipglows capabilities sync`. It lives at `$SHIPGLOWS_PRIVATE_DATA_DIR/capabilities/registry.json` (`schema_version: 1`) with its human summary `$SHIPGLOWS_PRIVATE_DATA_DIR/capabilities/index.md`.
+The shared capabilities registry is generated solely from real manifests (`pubspec.yaml`, local plugins in `analysis_options.yaml`, `package.json`, `pyproject.toml`, `shared/`, `contracts/`, and optional validated `shipglows.capabilities.json` sidecars) by `shipglows capabilities sync`. It lives at `$SHIPGLOWS_PRIVATE_DATA_DIR/capabilities/registry.json` (`schema_version: 1`) with its human summary `$SHIPGLOWS_PRIVATE_DATA_DIR/capabilities/index.md`.
 
 - **Never hand-edit** `registry.json` or `index.md`; regenerate with `shipglows capabilities sync` (check drift with `sync --check`).
 - **Standing read-only access:** reading `capabilities/registry.json` and `capabilities/index.md` is ambient read-only context like `projects/`; writing requires manifest `write` permission on the `capabilities` namespace and explicit approval.
@@ -75,9 +75,9 @@ Run `shipglows capabilities audit` to inspect:
 
 - `duplicate_capabilities`: same package name exported by more than one engine;
 - `orphan_engines`: engines with zero non-demo consumer projects;
-- `unused_capabilities`: non-demo capabilities with zero project consumers and zero internal dependents;
+- `unused_capabilities`: non-demo libraries without observed consumers or dependents, including development usage. Standalone Flutter apps with an `app/lib/main.dart` entry point are excluded;
 - `contract_mirror_drifts`: SHA-256 mismatches between embedded `contract/*.json` copies and canonical `shared/<name>/` schemas;
-- `pin_drift_consumers`: consumer surfaces with stale, missing, or unpushed pins (offline ref check);
+- `pin_drift_consumers`: consumer surfaces with stale, missing, or unpushed pins. For `behind_head`, `remote_tracking: current` means the pin matches the last known remote tip. Verify remote freshness before updates and keep the local HEAD check before shipping;
 - `projects_missing_stack_json`: scanned project repos lacking `shipglows_data/stack.json`.
 
 ## Portfolio feedback loop

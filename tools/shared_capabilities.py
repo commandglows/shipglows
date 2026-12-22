@@ -264,7 +264,16 @@ def _extract_github_repo(repo_dir: Path) -> str | None:
     return None
 
 
-def parse_pubspec_fields(text: str) -> dict[str, Any]:
+def _analyzer_plugins(directory: Path) -> dict[str, Path]:
+    """Read only local plugins declared under the top-level plugins key."""
+    options = directory / "analysis_options.yaml"
+    if options.is_symlink() or not options.is_file():
+        return {}
+    deps = parse_pubspec_fields(_safe_read_text(options), sections=("plugins:",))["dependencies"]
+    return {name: (directory / info["path"]).resolve() for name, info in deps.items() if info.get("path")}
+
+
+def parse_pubspec_fields(text: str, *, sections: tuple[str, ...] = ("dependencies:", "dev_dependencies:")) -> dict[str, Any]:
     """Parse name, description (including multiline YAML scalars), version, workspace, and dependencies."""
     lines = text.splitlines()
     name = ""
@@ -293,7 +302,7 @@ def parse_pubspec_fields(text: str) -> dict[str, Any]:
                 version = stripped.split(":", 1)[1].strip().strip("\"'")
             elif stripped == "workspace:" or stripped.startswith("workspace:"):
                 is_workspace_root = True
-            elif stripped in ("dependencies:", "dev_dependencies:"):
+            elif stripped in sections:
                 scope = stripped[:-1]
                 in_deps = True
             elif stripped.startswith("description:"):
@@ -589,6 +598,11 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                     eco = "flutter"
                 else:
                     eco = "dart"
+                # A standalone Flutter operator app is an entry point, not a
+                # library expected to have downstream importers.
+                main = directory / "lib" / "main.dart"
+                standalone = (eco == "flutter" and directory.name == "app"
+                              and not main.parent.is_symlink() and not main.is_symlink() and main.is_file())
                 dep_names = sorted(parsed["dependencies"].keys())
                 add_cap(
                     {
@@ -599,6 +613,7 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                         "version": _sanitize_text(parsed["version"], f"{slug}:{rel_dir}:version", 40) or None,
                         "description": _sanitize_text(parsed["description"], f"{slug}:{rel_dir}:desc", 400),
                         "is_demo": _is_demo_path(rel_dir, pkg_name),
+                        **({"standalone_app": True} if standalone else {}),
                         "raw_dependencies": dep_names,
                         "raw_dev": [name for name in dep_names
                                     if parsed["dependencies"][name]["scope"] == "dev_dependencies"],
@@ -765,6 +780,7 @@ def _collect_consumer_projects(
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     projects: list[dict[str, Any]] = []
     pin_drift_consumers: list[dict[str, str]] = []
+    remote_tips: dict[Path, str] = {}
     effective_engines_root = engines_root.resolve() if engines_root else workspace_root.resolve()
 
     for child in sorted(workspace_root.iterdir(), key=lambda p: p.name.lower()):
@@ -824,6 +840,17 @@ def _collect_consumer_projects(
                         # Only match if pubspec explicitly has a path dependency.
                         pass
 
+                for name, target in _analyzer_plugins(directory).items():
+                    for plugin in capabilities_by_name.get(name, []):
+                        checkout = effective_engines_root / plugin["engine_dir"]
+                        if plugin["ecosystem"] != "analyzer_plugin" or target != (checkout / plugin["path"]).resolve():
+                            continue
+                        surface_caps.add(plugin["id"])
+                        surface_engines[plugin["engine"]] = checkout
+                        consumers = plugin.setdefault("development_consumers", [])
+                        if slug not in consumers:
+                            consumers.append(slug)
+
             # JS / TS / Astro package.json
             pkg_json = directory / "package.json"
             if pkg_json.is_file() and not pkg_json.is_symlink():
@@ -861,6 +888,9 @@ def _collect_consumer_projects(
             if surface_engines or (directory / "engine-refs").is_file():
                 pins, issues = check_pins.parse_engine_refs_strict(directory)
                 issue_by_repo = {i["repository"]: i["state"] for i in issues}
+                # Include transitive path consumers already identified by check-pins.
+                if pins and not surface_engines:
+                    surface_engines.update(check_pins.find_consumer_engines(directory, effective_engines_root, child))
                 for eng_slug, eng_checkout in sorted(surface_engines.items()):
                     if eng_slug in issue_by_repo:
                         state = issue_by_repo[eng_slug]
@@ -880,14 +910,19 @@ def _collect_consumer_projects(
                                 state = "current"
                     engine_pin_states[eng_slug] = state
                     if state != "current":
-                        pin_drift_consumers.append(
-                            {
-                                "project": slug,
-                                "surface": rel_dir,
-                                "engine": eng_slug,
-                                "state": state,
-                            }
-                        )
+                        drift = {"project": slug, "surface": rel_dir, "engine": eng_slug, "state": state}
+                        # Keep the pre-push HEAD gate intact. Offline audit also
+                        # distinguishes pins already at the tracked remote tip.
+                        if state == "behind_head":
+                            if eng_checkout not in remote_tips:
+                                ref = check_pins._resolve_remote_default_ref(eng_checkout)
+                                remote_tips[eng_checkout] = check_pins._run_git(
+                                    eng_checkout, ["rev-parse", "--verify", ref]
+                                )[1].strip() if ref else ""
+                            tip = remote_tips[eng_checkout]
+                            if tip:
+                                drift["remote_tracking"] = "current" if pins[eng_slug] == tip else "behind"
+                        pin_drift_consumers.append(drift)
 
             if surface_caps:
                 consumed_cap_ids.update(surface_caps)
@@ -1038,6 +1073,21 @@ def scan_workspace(
     for cap in capabilities:
         cap["used_by_capabilities"] = sorted(used_by_caps.get(cap["id"], set()))
 
+    # Analyzer plugins are development dependencies even in engine galleries.
+    root = engines_root or workspace_root
+    for package in capabilities:
+        if package.get("source") != "pubspec.yaml":
+            continue
+        directory = root / package["engine_dir"] / package["path"]
+        for name, target in _analyzer_plugins(directory).items():
+            for plugin in cap_by_name.get(name, []):
+                if plugin["ecosystem"] != "analyzer_plugin" or plugin is package:
+                    continue
+                if target == (root / plugin["engine_dir"] / plugin["path"]).resolve():
+                    users = plugin.setdefault("development_dependents", [])
+                    if package["id"] not in users:
+                        users.append(package["id"])
+
     # Collect consumer projects
     projects, pin_drift_consumers = _collect_consumer_projects(
         workspace_root, {**engine_dir_map, **dict.fromkeys(archived, "")}, cap_by_name, engines_root=engines_root
@@ -1084,6 +1134,7 @@ def scan_workspace(
         for cap in capabilities
         if not cap["is_demo"]
         and cap["ecosystem"] != "contract"
+        and not cap.get("standalone_app")
         and not cap["used_by_projects"]
         and not cap["used_by_capabilities"]
         and not cap.get("development_dependents")
@@ -1106,6 +1157,7 @@ def scan_workspace(
             "unused_capability_count": len(unused_capabilities),
             "contract_mirror_drift_count": len(mirror_drifts),
             "pin_drift_count": len(pin_drift_consumers),
+            "pins_at_remote_tip": sum(d.get("remote_tracking") == "current" for d in pin_drift_consumers),
         },
         "engines": engines,
         "capabilities": capabilities,
@@ -1140,6 +1192,8 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
         f"- Engines: **{stats.get('engine_count', 0)}** · Capabilities: **{stats.get('capability_count', 0)}** ({stats.get('non_demo_capability_count', 0)} non-demo)",
         f"- Consumer projects: **{stats.get('consumer_project_count', 0)}** / {stats.get('scanned_project_count', 0)} scanned",
         f"- DRY findings: duplicates **{stats.get('duplicate_count', 0)}** · orphan engines **{stats.get('orphan_engine_count', 0)}** · mirror drifts **{stats.get('contract_mirror_drift_count', 0)}** · pin drifts **{stats.get('pin_drift_count', 0)}**",
+        "",
+        f"- Of these local pin drifts, **{stats.get('pins_at_remote_tip', 0)}** already match the tracked remote tip.",
         "",
         "## Engines",
         "",
@@ -1630,7 +1684,8 @@ def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> st
         f"orphans={len(audit.get('orphan_engines', []))} "
         f"unused={len(audit.get('unused_capabilities', []))} "
         f"mirror_drifts={len(audit.get('contract_mirror_drifts', []))} "
-        f"pin_drifts={len(audit.get('pin_drift_consumers', []))}"
+        f"pin_drifts={len(audit.get('pin_drift_consumers', []))} "
+        f"already_at_remote_tip={stats.get('pins_at_remote_tip', 0)}"
     ]
     for row in audit.get("architecture_coverage", []):
         lines.append(f"- [coverage] {row}")
