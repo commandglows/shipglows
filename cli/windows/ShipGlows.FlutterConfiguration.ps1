@@ -98,7 +98,7 @@ function Invoke-SgPublicFlutterResolver([string]$File,[string[]]$Arguments) {
     } $File $Arguments
 }
 
-function Get-SgFlutterConfiguration([string]$ProjectPath,[object]$Settings,[int]$Port,[scriptblock]$Runner = $null) {
+function Get-SgFlutterConfiguration([string]$ProjectPath,[object]$Settings,[int]$Port,[scriptblock]$Runner = $null,[string]$BackendOrigin = '') {
     $recipe = Read-SgFlutterRecipe $ProjectPath
     $target = [string]$Settings.FlutterDevice
     $origin = if ($target -in @('chrome','web-server')) {
@@ -123,7 +123,11 @@ function Get-SgFlutterConfiguration([string]$ProjectPath,[object]$Settings,[int]
             $doppler = Get-SgCommandPath @('doppler.exe', 'doppler.cmd')
             if (-not $doppler) { throw 'The declared Flutter recipe requires Doppler. No unauthenticated fallback is allowed.' }
             $arguments += @('run','--project',[string]$recipe.doppler.project,'--config',[string]$recipe.doppler.config,'--no-fallback','--no-check-version')
-            if ($recipe.forbiddenTrueDefines.Count -gt 0) { $arguments += '--preserve-env=' + ($recipe.forbiddenTrueDefines -join ',') }
+            $preserveEnv = @($recipe.forbiddenTrueDefines)
+            if ($BackendOrigin) {
+                $preserveEnv = @($preserveEnv + @('SHIPGLOWS_BACKEND_ORIGIN','SHIPGLOWS_BACKEND_PORT') | Select-Object -Unique)
+            }
+            if ($preserveEnv.Count -gt 0) { $arguments += '--preserve-env=' + ($preserveEnv -join ',') }
             $arguments += @('--',$python)
             $runnerFile = $doppler
         }
@@ -137,6 +141,14 @@ function Get-SgFlutterConfiguration([string]$ProjectPath,[object]$Settings,[int]
             # Public policy flags only; never enumerate, save or export secrets.
             # Forced off with or without Doppler so an ambient bypass never reaches the resolver.
             foreach ($key in $recipe.forbiddenTrueDefines) { $saved[$key] = [Environment]::GetEnvironmentVariable($key,'Process'); [Environment]::SetEnvironmentVariable($key,'false','Process') }
+            if ($BackendOrigin) {
+                if ($BackendOrigin -notmatch '^http://(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}$') { throw 'Managed backend origin must be a loopback HTTP origin.' }
+                $backendPort = [string]([uri]$BackendOrigin).Port
+                $saved['SHIPGLOWS_BACKEND_ORIGIN'] = [Environment]::GetEnvironmentVariable('SHIPGLOWS_BACKEND_ORIGIN','Process')
+                $saved['SHIPGLOWS_BACKEND_PORT'] = [Environment]::GetEnvironmentVariable('SHIPGLOWS_BACKEND_PORT','Process')
+                [Environment]::SetEnvironmentVariable('SHIPGLOWS_BACKEND_ORIGIN',$BackendOrigin,'Process')
+                [Environment]::SetEnvironmentVariable('SHIPGLOWS_BACKEND_PORT',$backendPort,'Process')
+            }
             $result = & $Runner $runnerFile $arguments
         } finally { foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key,$saved[$key],'Process') } }
         if (-not $result -or $result.ExitCode -ne 0) { throw 'Flutter configuration preflight failed. Check the declared configuration source and required public client configuration; the existing session was preserved.' }

@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.50.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-12-18"
+updated: "2026-12-22"
 status: reviewed
 source_skill: 300-sg-docs
 scope: windows-devserver-operator-guide
@@ -23,6 +23,7 @@ depends_on: []
 supersedes:
   - local/README_WINDOWS.md
 evidence:
+  - "Le 2026-12-22, le DevServer Windows attribue automatiquement des ports uniques persistants (`3210`–`3399`, disjoints des ports frontends) aux backends locaux déclarant `{BACKEND_PORT}` (et `{BACKEND_PORT_2}` pour une paire contiguë), les partage aux surfaces compagnes via `.shipglows.startup.json` et les propage via `SHIPGLOWS_BACKEND_PORT` / `SHIPGLOWS_BACKEND_PORT_2` / `SHIPGLOWS_BACKEND_ORIGIN` (y compris sous Doppler `--preserve-env`). Preuve : `tests/windows/devserver-backend-port-allocation.ps1`."
   - "Le 2026-12-18, la synchronisation des projets enregistrés restait la plus longue étape de `s update` (103 s) : la recherche des surfaces appliquait la détection complète (package.json, manifestes d'extension, plugin Obsidian, recette Node) à chacun des quelque 175 dossiers visités par racine. `Get-SgProjectKind` écarte désormais d'emblée un dossier sans aucun fichier ou dossier témoin (`Test-SgSurfaceMarkerPresent`) : 117 s → 23 s sur les 28 racines, avec des surfaces identiques ; preuve `tests/windows/devserver-monorepo-detection.ps1`. La même mesure a révélé que la réconciliation échouait sous Windows PowerShell 5.1, qui exécute l'installateur (`.Count` refusé en mode strict sur une session unique), corrigé."
   - "Le 2026-12-18, `s update` chronométré ligne par ligne (552 s) passait 179 s dans la synchronisation des projets enregistrés : `Register-SgProject` réconciliait le registre pour chacune des 28 racines, et une réconciliation énumère les processus du poste (5,5 à 8 s mesurées). `Sync-SgRegisteredProjectEnvironments` réconcilie désormais une seule fois avant la boucle : 44 s mesurées sur les mêmes 45 surfaces ; preuve `tests/windows/browser-extension-project.ps1`."
   - "Le 2026-12-18, `s update` a laissé la machine sans CLI Supabase : `mise install aqua:supabase/cli@3.6.0` échoue (« no checksum entry found for supabase_windows_amd64.tar.gz in checksum file », reproduit avec mise 2026.12.6 et 2026.12.11 ; le `checksums.txt` de la release ne liste que les archives nommées avec la version, 3.5.0 s'installe), ce qui faisait aussi échouer l'installation groupée de la boîte à outils. La boîte à outils retombe désormais sur la version installée la plus récente ; preuve `tests/windows/mobile-toolchain.ps1`."
@@ -174,6 +175,17 @@ Le backend local démarre caché dans un Job Windows supervisé, devient prêt a
 le lancement de l'application et s'arrête avec elle. La perte de son processus ou
 de sa disponibilité arrête l'application et enregistre une erreur. Un port déjà
 occupé n'est jamais adopté sans identité de processus et empreinte correspondantes.
+Pour éviter toute collision entre projets, un backend local peut remplacer son port
+fixe par `{BACKEND_PORT}` dans `readiness.url` (et dans `command.arguments`, avec
+`{BACKEND_PORT_2}` en option pour une paire contiguë) : la CLI réserve alors sous
+verrou de registre un port unique persistant dans la plage `3210`–`3399` (exclue des
+allocations frontends), puis transmet `SHIPGLOWS_BACKEND_PORT`,
+`SHIPGLOWS_BACKEND_PORT_2` (si paire) et `SHIPGLOWS_BACKEND_ORIGIN` au backend et à
+l'application (préservés sous Doppler). Une surface compagne `mode: remote` peut
+également déclarer `http://127.0.0.1:{BACKEND_PORT}/...` lorsque sa dépendance
+`.shipglows.startup.json` fournit le backend local. Un port fixe déjà occupé par
+une autre surface enregistrée nomme désormais le projet détenteur et suggère
+`{BACKEND_PORT}`.
 Si le superviseur lui-même est tué, la prochaine réconciliation signale la session
 en erreur ; l'arrêt explicite de l'application reste disponible.
 Le superviseur juge l'application par ses sessions de cible (n'importe quelle cible

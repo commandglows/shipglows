@@ -141,6 +141,11 @@ try {
     $info.UseShellExecute=$false
     $info.CreateNoWindow=$true
     foreach ($argument in $payload.Arguments) { $info.ArgumentList.Add([string]$argument) }
+    if ($payload.PSObject.Properties['Environment'] -and $payload.Environment) {
+        foreach ($prop in $payload.Environment.PSObject.Properties) {
+            $info.Environment[[string]$prop.Name] = [string]$prop.Value
+        }
+    }
     $child = [Diagnostics.Process]::Start($info)
     if ($null -eq $child) { throw 'Backend process handle was not returned on start.' }
 

@@ -5,6 +5,8 @@
 $script:RegistryVersion = 1
 $script:DefaultPortStart = 3000
 $script:DefaultPortEnd = 3100
+$script:DefaultBackendPortStart = 3210
+$script:DefaultBackendPortEnd = 3399
 $script:ProjectIndexSchemaVersion = 1
 $script:ProjectScannerVersion = '3'
 $script:ProjectCatalogMaxWorkspaceDepth = 3
@@ -52,6 +54,8 @@ function Get-SgDevConfig {
         LogDirectory = Join-Path $runtime 'logs'
         PortStart = $script:DefaultPortStart
         PortEnd = $script:DefaultPortEnd
+        BackendPortStart = $script:DefaultBackendPortStart
+        BackendPortEnd = $script:DefaultBackendPortEnd
     }
 }
 
@@ -1508,12 +1512,57 @@ function Get-SgRuntimeSettings([string]$ProjectPath) {
     return $settings
 }
 
-# Ports held by other surfaces (their persistent port and active sessions) and by the owner's other targets.
+function Get-SgBackendPortRange([object]$Config) {
+    $start = if ($Config -and $Config.PSObject.Properties['BackendPortStart'] -and [int]$Config.BackendPortStart -gt 0) { [int]$Config.BackendPortStart } else { $script:DefaultBackendPortStart }
+    $end = if ($Config -and $Config.PSObject.Properties['BackendPortEnd'] -and [int]$Config.BackendPortEnd -gt 0) { [int]$Config.BackendPortEnd } else { $script:DefaultBackendPortEnd }
+    return @($start..$end)
+}
+
+function Get-SgEntryBackendPorts([object]$Entry) {
+    $ports = New-Object 'System.Collections.Generic.List[int]'
+    if ($null -eq $Entry) { return @() }
+    $backend = Get-SgOptionalValue $Entry 'backend'
+    if ($backend -and [string](Get-SgOptionalValue $backend 'mode') -eq 'local') {
+        $recordedPort = Get-SgOptionalValue $backend 'port'
+        if ($null -ne $recordedPort -and [int]$recordedPort -gt 0) { $ports.Add([int]$recordedPort) }
+        $extraPorts = Get-SgOptionalValue $backend 'extraPorts'
+        if ($null -ne $extraPorts) {
+            foreach ($extra in @($extraPorts)) {
+                if ($null -ne $extra -and [int]$extra -gt 0) { $ports.Add([int]$extra) }
+            }
+        }
+    }
+    if ($ports.Count -eq 0) {
+        $projectPath = [string](Get-SgOptionalValue $Entry 'path')
+        if ($projectPath) {
+            try {
+                $manifestPath = Join-Path $projectPath '.shipglows.backend.json'
+                if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+                    $manifest = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json -ErrorAction Stop
+                    if ([string]$manifest.mode -eq 'local' -and $manifest.readiness -and $manifest.readiness.url) {
+                        $uri = $null
+                        if ([uri]::TryCreate([string]$manifest.readiness.url, [UriKind]::Absolute, [ref]$uri) -and $uri.Scheme -in @('http','https') -and $uri.IsLoopback -and -not $uri.IsDefaultPort -and $uri.Port -gt 0) {
+                            $ports.Add([int]$uri.Port)
+                        }
+                    }
+                }
+            } catch { }
+        }
+    }
+    return @($ports | Sort-Object -Unique)
+}
+
+# Ports held by other surfaces (their persistent port, local backend ports and active sessions) and by the owner's other targets.
 function Get-SgReservedPorts([object[]]$Projects, [string]$OwnerPath = '', [string]$OwnerTarget = '', [switch]$VerifySiblings) {
     $ports = New-Object 'System.Collections.Generic.List[int]'
     foreach ($project in @($Projects)) {
         $own = $OwnerPath -and [string]$project.path -eq $OwnerPath
         if (-not $own -and $project.PSObject.Properties['port'] -and [int]$project.port -gt 0) { $ports.Add([int]$project.port) }
+        if (-not $own) {
+            foreach ($backendPort in @(Get-SgEntryBackendPorts $project)) {
+                if ($backendPort -gt 0) { $ports.Add($backendPort) }
+            }
+        }
         foreach ($session in @(Get-SgEntrySessions $project)) {
             if ([string]$session.status -notin @('reserved','starting','running')) { continue }
             if ($own -and $OwnerTarget -and [string]$session.target -eq $OwnerTarget) { continue }
@@ -3443,7 +3492,7 @@ function Read-SgTauriRecipe([string]$ProjectPath) {
     return [pscustomobject]@{ BeforeDevCommand = $command; PublicEnv = $values }
 }
 
-function Get-SgLaunchSpec([string]$ProjectPath, [string]$Kind, [int]$Port, [bool]$FlutterVisible = $false, [string]$FlutterProfilePath = '', [string]$FlutterDevice = 'chrome', [string]$DartDefineFile = '', [string]$FlutterLaunchDirectory = '', [string]$FlutterLaunchIdentity = '', [string]$FlutterMode = 'debug', [string]$TauriDevice = '', [string]$TauriDeviceName = '', [ValidateSet('','own','shared')][string]$TauriFrontend = '', [string]$TauriSessionDirectory = '', [int]$ApiProxyPort = 0, [int[]]$AndroidReversePorts = @(), [ValidateSet('dev','prd')][string]$TauriEnvironment = 'dev') {
+function Get-SgLaunchSpec([string]$ProjectPath, [string]$Kind, [int]$Port, [bool]$FlutterVisible = $false, [string]$FlutterProfilePath = '', [string]$FlutterDevice = 'chrome', [string]$DartDefineFile = '', [string]$FlutterLaunchDirectory = '', [string]$FlutterLaunchIdentity = '', [string]$FlutterMode = 'debug', [string]$TauriDevice = '', [string]$TauriDeviceName = '', [ValidateSet('','own','shared')][string]$TauriFrontend = '', [string]$TauriSessionDirectory = '', [int]$ApiProxyPort = 0, [int[]]$AndroidReversePorts = @(), [ValidateSet('dev','prd')][string]$TauriEnvironment = 'dev', [string[]]$PreserveNodeEnvironment = @()) {
     if ($Kind -eq 'tauri') {
         $android = $TauriDevice -eq 'android'
         $tauri = Get-Content -LiteralPath (Join-Path $ProjectPath 'src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json
@@ -3542,14 +3591,14 @@ function Get-SgLaunchSpec([string]$ProjectPath, [string]$Kind, [int]$Port, [bool
             if (-not $packageManager) { throw 'pnpm is required by pnpm-lock.yaml but is unavailable.' }
             $file = $env:ComSpec
             $command = "call `"$packageManager`" exec astro dev --host 127.0.0.1 --port $Port & rem $signature"
-            $command = Add-SgNodeRecipeLauncher $ProjectPath $command
+            $command = Add-SgNodeRecipeLauncher $ProjectPath $command $PreserveNodeEnvironment
             $args = @('/d','/s','/c',"`"$command`"")
         } else {
             $packageManager = Get-SgCommandPath @('npm.cmd','npm.exe')
             if (-not $packageManager) { throw 'npm is required but is unavailable.' }
             $file = $env:ComSpec
             $command = "call `"$packageManager`" run dev -- --host 127.0.0.1 --port $Port & rem $signature"
-            $command = Add-SgNodeRecipeLauncher $ProjectPath $command
+            $command = Add-SgNodeRecipeLauncher $ProjectPath $command $PreserveNodeEnvironment
             $args = @('/d','/s','/c',"`"$command`"")
         }
     } elseif ($Kind -in @('vite','browser-extension')) {
@@ -3568,7 +3617,7 @@ function Get-SgLaunchSpec([string]$ProjectPath, [string]$Kind, [int]$Port, [bool
         } else {
             $command = "call `"$($packageManager.Manager)`" run dev -- --host 127.0.0.1 --port $Port & rem $signature"
         }
-        $command = Add-SgNodeRecipeLauncher $ProjectPath $command
+        $command = Add-SgNodeRecipeLauncher $ProjectPath $command $PreserveNodeEnvironment
         $args = @('/d','/s','/c',"`"$command`"")
     } elseif ($Kind -eq 'node-server') {
         # The declared package.json script runs through the project's own package manager; the
@@ -3581,7 +3630,8 @@ function Get-SgLaunchSpec([string]$ProjectPath, [string]$Kind, [int]$Port, [bool
         $file = $env:ComSpec
         $prefix = if (@($packageManager.PrefixArguments).Count -gt 0) { ' ' + (@($packageManager.PrefixArguments) -join ' ') } else { '' }
         $command = "call `"$($packageManager.Manager)`"$prefix run $scriptName & rem $signature"
-        $command = Add-SgNodeRecipeLauncher $ProjectPath $command @('PORT')
+        $preserveKeys = @(@('PORT') + @($PreserveNodeEnvironment) | Where-Object { $_ } | Select-Object -Unique)
+        $command = Add-SgNodeRecipeLauncher $ProjectPath $command $preserveKeys
         $args = @('/d','/s','/c',"`"$command`"")
     } elseif ($Kind -eq 'python') {
         $pythonRecipe = Read-SgPythonRecipe $ProjectPath
@@ -5054,17 +5104,18 @@ function Restore-SgTauriAndroidLink([object]$Entry) {
 
 # On a device, localhost is the device itself: every loopback port the Flutter app is configured to
 # call (public defines such as API_BASE_URL, and the declared backend readiness URL) is reversed to the PC.
-function Get-SgFlutterAndroidReversePorts([string]$ProjectPath, [object]$FlutterConfiguration) {
+function Get-SgFlutterAndroidReversePorts([string]$ProjectPath, [object]$FlutterConfiguration, [int]$BackendPort = 0) {
     $urls = @()
     if ($FlutterConfiguration -and $FlutterConfiguration.Defines) { $urls += @($FlutterConfiguration.Defines.Values | ForEach-Object { [string]$_ }) }
     try {
         $backendPath = Join-Path $ProjectPath '.shipglows.backend.json'
         if (Test-Path -LiteralPath $backendPath -PathType Leaf) { $urls += [string]((Get-Content -LiteralPath $backendPath -Raw | ConvertFrom-Json).readiness.url) }
     } catch { }
-    $ports = foreach ($url in $urls) {
+    $ports = @(foreach ($url in $urls) {
         $uri = $null
         if ($url -and [uri]::TryCreate($url,[UriKind]::Absolute,[ref]$uri) -and $uri.Scheme -in @('http','https') -and $uri.IsLoopback -and -not $uri.IsDefaultPort) { [int]$uri.Port }
-    }
+    })
+    if ($BackendPort -gt 0) { $ports += $BackendPort }
     return @($ports | Sort-Object -Unique)
 }
 
@@ -5223,7 +5274,10 @@ function Format-SgTauriFrontendConflict([object]$Entry, [object]$Holder, [string
     ) -join [Environment]::NewLine
 }
 
-function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$RequestedPort = 0, [switch]$FlutterVisible, [switch]$RetryingFlutterStartup, [ValidateSet('','windows','android','chrome','web-server')][string]$FlutterDevice = '', [string]$FlutterDeviceId = '', [ValidateSet('','debug','profile')][string]$FlutterMode = '', [ValidateSet('','dev','prd')][string]$FlutterEnvironment = '', [ValidateSet('','windows','android')][string]$TauriDevice = '', [string]$TauriDeviceId = '', [ValidateSet('','dev','prd')][string]$TauriEnvironment = '', [switch]$Restart, [ValidateSet('','own','shared')][string]$Frontend = '', [switch]$Replace) {
+function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$RequestedPort = 0, [switch]$FlutterVisible, [switch]$RetryingFlutterStartup, [ValidateSet('','windows','android','chrome','web-server')][string]$FlutterDevice = '', [string]$FlutterDeviceId = '', [ValidateSet('','debug','profile')][string]$FlutterMode = '', [ValidateSet('','dev','prd')][string]$FlutterEnvironment = '', [ValidateSet('','windows','android')][string]$TauriDevice = '', [string]$TauriDeviceId = '', [ValidateSet('','dev','prd')][string]$TauriEnvironment = '', [switch]$Restart, [ValidateSet('','own','shared')][string]$Frontend = '', [switch]$Replace, [object]$BackendState = $null) {
+    $backendOrigin = if ($BackendState -and $BackendState.PSObject.Properties['origin'] -and $BackendState.origin) { [string]$BackendState.origin } else { '' }
+    $backendPort = if ($BackendState -and $BackendState.PSObject.Properties['port'] -and $null -ne $BackendState.port -and [int]$BackendState.port -gt 0) { [int]$BackendState.port } else { 0 }
+    $backendPort2 = if ($BackendState -and $BackendState.PSObject.Properties['extraPorts'] -and @($BackendState.extraPorts).Count -gt 0 -and [int]@($BackendState.extraPorts)[0] -gt 0) { [int]@($BackendState.extraPorts)[0] } else { 0 }
     $requestedPath = ConvertTo-SgCanonicalPath $ProjectPath
     $entry = @((Reconcile-SgRegistry $Config).projects | Where-Object { $_.path -eq $requestedPath }) | Select-Object -First 1
     if (-not $entry) {
@@ -5416,10 +5470,10 @@ function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$Reques
             if (-not $alreadyRunning -or $configurationPort -le 0) { $configurationPort = Get-SgFreePort $Config 0 $entry.path $target }
             $configuredPort = $configurationPort
         }
-        $flutterConfiguration = Get-SgFlutterConfiguration $entry.path $settings $configurationPort
+        $flutterConfiguration = Get-SgFlutterConfiguration $entry.path $settings $configurationPort -BackendOrigin $backendOrigin
         if ($alreadyRunning) {
             if (-not $Restart -and (Test-SgFlutterSessionConfiguration $view $flutterConfiguration)) {
-                if ((Get-SgEntryDevice $view) -eq 'android') { Restore-SgAndroidReverse ([string](Get-SgOptionalValue $view 'flutterDeviceId')) @(Get-SgFlutterAndroidReversePorts $entry.path $flutterConfiguration) "s restart -ProjectPath `"$($entry.path)`" -FlutterDevice android" }
+                if ((Get-SgEntryDevice $view) -eq 'android') { Restore-SgAndroidReverse ([string](Get-SgOptionalValue $view 'flutterDeviceId')) @(Get-SgFlutterAndroidReversePorts $entry.path $flutterConfiguration $backendPort) "s restart -ProjectPath `"$($entry.path)`" -FlutterDevice android" }
                 Write-SgInfo "Already running with verified Flutter configuration: $label"
                 return $view
             }
@@ -5493,11 +5547,16 @@ function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$Reques
             Protect-SgOwnerOnlyPath $settings.DartDefineFile
         }
     }
-    $flutterReversePorts = $(if ($kind -eq 'flutter-web' -and $settings.FlutterDevice -eq 'android') { ,@(Get-SgFlutterAndroidReversePorts $entry.path $flutterConfiguration) } else { $null })
+    $flutterReversePorts = $(if ($kind -eq 'flutter-web' -and $settings.FlutterDevice -eq 'android') { ,@(Get-SgFlutterAndroidReversePorts $entry.path $flutterConfiguration $backendPort) } else { $null })
+    $preserveNodeEnv = @()
+    if ($backendOrigin -and $backendPort -gt 0) {
+        $preserveNodeEnv = @('SHIPGLOWS_BACKEND_PORT','SHIPGLOWS_BACKEND_ORIGIN')
+        if ($backendPort2 -gt 0) { $preserveNodeEnv += 'SHIPGLOWS_BACKEND_PORT_2' }
+    }
     try {
         Invoke-SgDependencySetup $Config $launchPath $kind $setupLog (Get-SgDependencyKindLabel $kind $resolvedFlutterDevice) | Out-Null
         if ($kind -eq 'astro') { [void](Repair-SgStaleAstroDevLock $launchPath) }
-        $launch = Get-SgLaunchSpec $launchPath $kind $(if ($apiProxy) { $flutterWebPort } else { $port }) ([bool]$FlutterVisible) $flutterProfilePath $resolvedFlutterDevice $settings.DartDefineFile $flutterLaunchDirectory $flutterLaunchIdentity $resolvedFlutterMode $(if ($tauriAndroid) { 'android' } else { '' }) $(if ($tauriAndroid) { $tauriAndroid.Name } else { '' }) $(if ($kind -eq 'tauri') { [string]$frontendMode } else { '' }) $logDir $(if ($apiProxy) { $port } else { 0 }) -AndroidReversePorts $flutterReversePorts -TauriEnvironment $resolvedTauriEnvironment
+        $launch = Get-SgLaunchSpec $launchPath $kind $(if ($apiProxy) { $flutterWebPort } else { $port }) ([bool]$FlutterVisible) $flutterProfilePath $resolvedFlutterDevice $settings.DartDefineFile $flutterLaunchDirectory $flutterLaunchIdentity $resolvedFlutterMode $(if ($tauriAndroid) { 'android' } else { '' }) $(if ($tauriAndroid) { $tauriAndroid.Name } else { '' }) $(if ($kind -eq 'tauri') { [string]$frontendMode } else { '' }) $logDir $(if ($apiProxy) { $port } else { 0 }) -AndroidReversePorts $flutterReversePorts -TauriEnvironment $resolvedTauriEnvironment -PreserveNodeEnvironment $preserveNodeEnv
         # A previous copy left running on the phone would satisfy readiness before the new build lands.
         if ($tauriAndroid) {
             $tauriAndroid | Add-Member -NotePropertyName InstallStamp -NotePropertyValue (Get-SgAndroidPackageInstallStamp $tauriAndroid.Adb $tauriAndroid.Serial $tauriAndroid.AppId) -Force
@@ -5515,6 +5574,11 @@ function Start-SgProjectCore([object]$Config, [string]$ProjectPath, [int]$Reques
     $launchEnvironment = @{}
     $launchEnvironment['PATH'] = Get-SgManagedProcessPath ([Environment]::GetEnvironmentVariable('PATH', 'Process'))
     $launchEnvironment['PORT'] = [string]$port
+    if ($backendOrigin -and $backendPort -gt 0) {
+        $launchEnvironment['SHIPGLOWS_BACKEND_PORT'] = [string]$backendPort
+        $launchEnvironment['SHIPGLOWS_BACKEND_ORIGIN'] = $backendOrigin
+        if ($backendPort2 -gt 0) { $launchEnvironment['SHIPGLOWS_BACKEND_PORT_2'] = [string]$backendPort2 }
+    }
     if ($kind -eq 'flutter-web') { $launchEnvironment['SHIPGLOWS_SUPERVISOR_TOKEN'] = $flutterToken }
     if ($apiProxy) {
         # Public defines of this web origin (e.g. REPLAYGLOWS_APP_URL) reach the API handlers; secrets come from Doppler.

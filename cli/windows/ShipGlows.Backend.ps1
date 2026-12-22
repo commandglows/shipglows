@@ -45,13 +45,26 @@ function Read-SgBackendManifest([string]$ProjectPath) {
     Assert-SgBackendFields $manifest @('schemaVersion','provider','mode','reason','command','dependencies','readiness')
     if ($manifest.schemaVersion -isnot [string] -or $manifest.mode -isnot [string] -or $manifest.provider -isnot [string] -or $manifest.schemaVersion -cne 'shipglows.backend.v1' -or $manifest.mode -cnotin @('none','local','remote') -or $manifest.provider -cnotin @('none','custom','convex','supabase','firebase','http')) { throw 'Unsupported backend schema, provider or mode.' }
     if ($manifest.dependencies -isnot [array]) { throw 'Backend dependencies must be an array of project-relative input files.' }
+    $dynamicPort = $false
+    $portCount = 1
+    $readinessUrlTemplate = $null
     if ($manifest.mode -eq 'none') {
         if ($manifest.provider -cne 'none' -or $manifest.reason -isnot [string] -or $manifest.reason.Trim().Length -lt 12 -or $null -ne $manifest.command -or $null -ne $manifest.readiness -or $manifest.dependencies.Count -ne 0) { throw 'Backend mode none requires provider none, a meaningful reason, null command/readiness and empty dependencies.' }
     } else {
         if ($manifest.provider -eq 'none' -or $null -ne $manifest.reason) { throw 'Required backends cannot use provider none or an exception reason.' }
         Assert-SgBackendFields $manifest.readiness @('url','statusCode','timeoutSeconds')
+        $readinessUrlTemplate = if ($manifest.readiness.url -is [string]) { [string]$manifest.readiness.url } else { '' }
+        if ($readinessUrlTemplate.Contains('{BACKEND_PORT_2}')) { throw 'Backend readiness URL supports {BACKEND_PORT}, not {BACKEND_PORT_2}.' }
+        $validationUrl = $readinessUrlTemplate
+        if ($readinessUrlTemplate.Contains('{BACKEND_PORT}')) {
+            if ($readinessUrlTemplate -cnotmatch '^http://(127\.0\.0\.1|localhost|\[::1\]):\{BACKEND_PORT\}(/[^?#\s]*)?$') {
+                throw 'Backend readiness URL with {BACKEND_PORT} must be a loopback HTTP URL (e.g. http://127.0.0.1:{BACKEND_PORT}/health).'
+            }
+            $validationUrl = $readinessUrlTemplate.Replace('{BACKEND_PORT}','3210')
+            $dynamicPort = $true
+        }
         $uri = $null
-        if ($manifest.readiness.url -isnot [string] -or -not [uri]::TryCreate($manifest.readiness.url,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -cnotin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment) { throw 'Backend readiness requires a public HTTP(S) URL without credentials, query or fragment.' }
+        if ($manifest.readiness.url -isnot [string] -or -not [uri]::TryCreate($validationUrl,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -cnotin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment) { throw 'Backend readiness requires a public HTTP(S) URL without credentials, query or fragment.' }
         if ($manifest.readiness.statusCode -isnot [long] -and $manifest.readiness.statusCode -isnot [int]) { throw 'Backend statusCode must be an integer.' }
         if ($manifest.readiness.statusCode -lt 200 -or $manifest.readiness.statusCode -gt 299 -or $manifest.readiness.timeoutSeconds -isnot [long] -and $manifest.readiness.timeoutSeconds -isnot [int] -or $manifest.readiness.timeoutSeconds -lt 1 -or $manifest.readiness.timeoutSeconds -gt 120) { throw 'Backend readiness requires a 2xx status and timeout between 1 and 120 seconds.' }
         if ($manifest.mode -eq 'local' -and -not $uri.IsLoopback) { throw 'Local backend readiness must use a loopback URL.' }
@@ -68,13 +81,17 @@ function Read-SgBackendManifest([string]$ProjectPath) {
         if ($manifest.command.authorized -isnot [bool] -or -not $manifest.command.authorized -or $manifest.command.executable -isnot [string] -or $manifest.command.executable -cnotmatch '^[A-Za-z0-9_.-]+\.exe$' -or $manifest.command.arguments -isnot [array]) { throw 'Local backend requires an explicitly authorized executable and argument array.' }
         foreach ($argument in $manifest.command.arguments) {
             if ($argument -isnot [string] -or $argument -match '[\x00-\x1f]') { throw 'Backend command arguments must be single-line strings.' }
+            if (($argument.Contains('{BACKEND_PORT}') -or $argument.Contains('{BACKEND_PORT_2}')) -and -not $dynamicPort) {
+                throw 'Backend port placeholders require a local backend with {BACKEND_PORT} in readiness.url.'
+            }
         }
+        if (@($manifest.command.arguments | Where-Object { ([string]$_).Contains('{BACKEND_PORT_2}') }).Count -gt 0) { $portCount = 2 }
         if ($manifest.dependencies.Count -eq 0) { throw 'Local backend must declare its command/configuration input dependencies.' }
         $executable = Get-SgCommandPath @($manifest.command.executable)
         if (-not $executable) { throw 'Declared backend executable is unavailable.' }
         $inputs += "executable=$executable=$((Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash)"
     }
-    return [pscustomobject]@{ Manifest=$manifest; Executable=$executable; Fingerprint=(Get-SgBackendDigest ($raw + ($inputs -join "`n"))); ProjectPath=$ProjectPath }
+    return [pscustomobject]@{ Manifest=$manifest; Executable=$executable; Fingerprint=(Get-SgBackendDigest ($raw + ($inputs -join "`n"))); ProjectPath=$ProjectPath; DynamicPort=$dynamicPort; PortCount=$portCount; ReadinessUrlTemplate=$readinessUrlTemplate }
 }
 
 function Test-SgBackendReady($Readiness, [double]$ProbeSeconds = 3) {
@@ -204,25 +221,213 @@ function Stop-SgProject([object]$Config, [string]$ProjectPath, [switch]$Preserve
     return Invoke-SgNamedMutex (Get-SgProjectBackendMutexName $Config $path) 'Project launch or stop is already in progress.' { Stop-SgProjectCore $Config $path -Target $Target -Reason $Reason }
 }
 
+function Get-SgBackendPortHolderName([object]$Config, [int]$Port, [string]$ExcludePath = '') {
+    try {
+        foreach ($project in @((Read-SgRegistry $Config).projects)) {
+            if ($ExcludePath -and [string]$project.path -ieq $ExcludePath) { continue }
+            $owned = @(Get-SgEntryBackendPorts $project)
+            if ($project.PSObject.Properties['port'] -and [int]$project.port -gt 0) { $owned += [int]$project.port }
+            foreach ($session in @(Get-SgEntrySessions $project)) {
+                if ([string]$session.status -in @('reserved','starting','running') -and [int]$session.port -gt 0) { $owned += [int]$session.port }
+            }
+            if ($owned -contains $Port) { return [string]$project.name }
+        }
+    } catch { }
+    return ''
+}
+
+function Reserve-SgLocalBackendPorts([object]$Config, [string]$ProjectPath, [object]$Existing, [int]$PortCount, [string]$InstanceId, [string]$Provider, [string]$Fingerprint) {
+    $box = @{ Port = 0; ExtraPorts = @(); ReservedInRegistry = $false }
+    Invoke-SgRegistryMutation $Config {
+        param($data)
+        $otherPorts = @(Get-SgReservedPorts @($data.projects | Where-Object { $_.path -ne $ProjectPath }))
+        $isRangeFree = {
+            param([int]$Base)
+            foreach ($offset in 0..($PortCount - 1)) {
+                $candidate = $Base + $offset
+                if ($candidate -lt 1024 -or $candidate -gt 65535 -or $otherPorts -contains $candidate -or -not (Test-SgPortAllocatable $candidate)) {
+                    return $false
+                }
+            }
+            return $true
+        }
+        $preferredPort = if ($Existing -and $Existing.PSObject.Properties['port'] -and $null -ne $Existing.port) { [int]$Existing.port } else { 0 }
+        $chosen = 0
+        if ($preferredPort -ge 1024 -and (& $isRangeFree $preferredPort)) {
+            $chosen = $preferredPort
+        } else {
+            foreach ($candidate in @(Get-SgBackendPortRange $Config)) {
+                if (& $isRangeFree ([int]$candidate)) {
+                    $chosen = [int]$candidate
+                    break
+                }
+            }
+        }
+        if ($chosen -le 0) { throw 'No free localhost backend port is available in the managed backend range.' }
+        $extra = if ($PortCount -gt 1) { [int[]]@(($chosen + 1)..($chosen + $PortCount - 1)) } else { [int[]]@() }
+        $box.Port = $chosen
+        $box.ExtraPorts = $extra
+        $entry = @($data.projects | Where-Object { $_.path -eq $ProjectPath }) | Select-Object -First 1
+        if ($entry) {
+            $reservation = [pscustomobject]@{
+                mode='local'; provider=$Provider; fingerprint=$Fingerprint; status='starting'
+                checkedAtUtc=$null; instanceId=$InstanceId; port=$chosen; extraPorts=$extra
+                origin=$null; url=$null; process=$null
+            }
+            $entry | Add-Member -NotePropertyName backend -NotePropertyValue $reservation -Force
+            $box.ReservedInRegistry = $true
+        }
+    } | Out-Null
+    return [pscustomobject]@{ Port=$box.Port; ExtraPorts=$box.ExtraPorts; ReservedInRegistry=$box.ReservedInRegistry }
+}
+
+function Restore-SgBackendReservation([object]$Config, [string]$ProjectPath, [string]$InstanceId, [object]$Existing) {
+    try {
+        Invoke-SgRegistryMutation $Config {
+            param($data)
+            $entry = @($data.projects | Where-Object { $_.path -eq $ProjectPath }) | Select-Object -First 1
+            if ($entry -and $entry.PSObject.Properties['backend'] -and $entry.backend -and [string](Get-SgOptionalValue $entry.backend 'instanceId') -eq $InstanceId) {
+                $entry | Add-Member -NotePropertyName backend -NotePropertyValue $Existing -Force
+            }
+        } | Out-Null
+    } catch { }
+}
+
+function Resolve-SgRemoteBackendPort([object]$Config, [string]$ProjectPath) {
+    $dependencies = @(Get-SgStartupDependencyPlan $Config $ProjectPath)
+    if ($dependencies.Count -eq 0) {
+        throw 'Remote backend uses {BACKEND_PORT}, but no running startup dependency provides a local backend port. Declare the backend-owning surface in .shipglows.startup.json.'
+    }
+    $projects = @((Read-SgRegistry $Config).projects)
+    $matches = @(foreach ($dependency in $dependencies) {
+        $project = @($projects | Where-Object { [string]$_.path -ieq $dependency }) | Select-Object -First 1
+        if (-not $project) { continue }
+        $backend = Get-SgOptionalValue $project 'backend'
+        if ($backend -and [string](Get-SgOptionalValue $backend 'mode') -eq 'local' -and [string](Get-SgOptionalValue $backend 'status') -eq 'ready') {
+            $port = Get-SgOptionalValue $backend 'port'
+            if ($null -ne $port -and [int]$port -gt 0) { $project }
+        }
+    })
+    if ($matches.Count -eq 0) {
+        throw 'Remote backend uses {BACKEND_PORT}, but no running startup dependency provides a local backend port. Declare the backend-owning surface in .shipglows.startup.json.'
+    }
+    if ($matches.Count -gt 1) {
+        throw 'Remote backend uses {BACKEND_PORT}, but multiple startup dependencies provide local backend ports.'
+    }
+    return [int]$matches[0].backend.port
+}
+
 function Initialize-SgBackend($Config, $Plan, $Existing) {
     $manifest = $Plan.Manifest
-    $state = [pscustomobject]@{ mode=$manifest.mode; provider=$manifest.provider; fingerprint=$Plan.Fingerprint; status='ready'; checkedAtUtc=$null; instanceId=[guid]::NewGuid().ToString('N'); process=$null }
+    $state = [pscustomobject]@{ mode=$manifest.mode; provider=$manifest.provider; fingerprint=$Plan.Fingerprint; status='ready'; checkedAtUtc=$null; instanceId=[guid]::NewGuid().ToString('N'); port=$null; extraPorts=@(); origin=$null; url=$null; process=$null }
     if ($manifest.mode -eq 'none') { $state.status='not-required'; $state.checkedAtUtc=[DateTime]::UtcNow.ToString('o'); return $state }
-    $created = $false; $replaced = $false
+    $created = $false; $replaced = $false; $reservedInRegistry = $false
     try {
-        if ($manifest.mode -eq 'local') {
+        if ($manifest.mode -eq 'remote') {
+            if ($Plan.DynamicPort) {
+                $remotePort = Resolve-SgRemoteBackendPort $Config $Plan.ProjectPath
+                $resolvedUrl = $Plan.ReadinessUrlTemplate.Replace('{BACKEND_PORT}', [string]$remotePort)
+                $manifest.readiness.url = $resolvedUrl
+                $resolvedUri = [uri]$resolvedUrl
+                $state.port = $remotePort
+                $state.origin = "http://$($resolvedUri.Host):$remotePort"
+                $state.url = $resolvedUrl
+            } else {
+                $state.url = [string]$manifest.readiness.url
+                $remoteUri = $null
+                if ([uri]::TryCreate($state.url, [UriKind]::Absolute, [ref]$remoteUri) -and $remoteUri.Scheme -in @('http','https') -and $remoteUri.IsLoopback -and -not $remoteUri.IsDefaultPort) {
+                    $state.port = [int]$remoteUri.Port
+                    $state.origin = "$($remoteUri.Scheme)://$($remoteUri.Host):$($remoteUri.Port)"
+                }
+            }
+        } elseif ($manifest.mode -eq 'local' -and $Plan.DynamicPort) {
+            $existingPort = if ($Existing -and $Existing.PSObject.Properties['port'] -and $null -ne $Existing.port) { [int]$Existing.port } else { 0 }
+            if ($Existing -and $Existing.fingerprint -eq $Plan.Fingerprint -and $Existing.process -and (Test-SgProcessIdentity $Existing.process) -and $existingPort -gt 0) {
+                $state = $Existing
+                $manifest.readiness.url = $Plan.ReadinessUrlTemplate.Replace('{BACKEND_PORT}', [string]$existingPort)
+            } else {
+                if ($Existing -and $Existing.mode -eq 'local' -and $Existing.process -and (Test-SgProcessIdentity $Existing.process) -and $existingPort -gt 0) {
+                    if (-not (Test-SgBackendReplaceable $Existing $existingPort)) {
+                        throw 'Backend port is occupied by an unverified or different backend; existing session preserved.'
+                    }
+                    Write-SgInfo "The local backend recipe or its dependencies changed; stopping the previous backend on port $existingPort to relaunch it."
+                    Stop-SgBackend $Existing
+                    $replaced = $true
+                    $portsToRelease = @($existingPort)
+                    if ($Existing.PSObject.Properties['extraPorts'] -and $Existing.extraPorts) {
+                        $portsToRelease += @($Existing.extraPorts | ForEach-Object { [int]$_ } | Where-Object { $_ -gt 0 })
+                    }
+                    foreach ($oldPort in @($portsToRelease | Sort-Object -Unique)) {
+                        if (-not (Wait-SgBackendPortReleased $oldPort)) { throw "Backend port $oldPort was not released after the previous backend stopped." }
+                    }
+                }
+                $alloc = Reserve-SgLocalBackendPorts $Config $Plan.ProjectPath $Existing $Plan.PortCount $state.instanceId $manifest.provider $Plan.Fingerprint
+                $selectedPort = [int]$alloc.Port
+                $extraPorts = @($alloc.ExtraPorts | Where-Object { $null -ne $_ -and [int]$_ -gt 0 } | ForEach-Object { [int]$_ })
+                $reservedInRegistry = [bool]$alloc.ReservedInRegistry
+                $resolvedUrl = $Plan.ReadinessUrlTemplate.Replace('{BACKEND_PORT}', [string]$selectedPort)
+                $manifest.readiness.url = $resolvedUrl
+                $resolvedUri = [uri]$resolvedUrl
+                $resolvedOrigin = "http://$($resolvedUri.Host):$selectedPort"
+                $resolvedArguments = @($manifest.command.arguments | ForEach-Object {
+                    $arg = ([string]$_).Replace('{BACKEND_PORT}', [string]$selectedPort)
+                    if ($extraPorts.Count -gt 0) { $arg = $arg.Replace('{BACKEND_PORT_2}', [string]$extraPorts[0]) }
+                    $arg
+                })
+                $backendEnv = [ordered]@{
+                    SHIPGLOWS_BACKEND_PORT = [string]$selectedPort
+                    SHIPGLOWS_BACKEND_ORIGIN = $resolvedOrigin
+                }
+                if ($extraPorts.Count -gt 0) { $backendEnv['SHIPGLOWS_BACKEND_PORT_2'] = [string]$extraPorts[0] }
+                $state.port = $selectedPort
+                $state.extraPorts = $extraPorts
+                $state.origin = $resolvedOrigin
+                $state.url = $resolvedUrl
+                $portSummary = if ($extraPorts.Count -gt 0) { "$selectedPort (+ $($extraPorts -join ', '))" } else { "$selectedPort" }
+                Write-SgInfo "Assigned local backend port: $portSummary"
+                $directory = Join-Path $Config.RuntimeDirectory ("backend-launch\" + $state.instanceId)
+                Ensure-SgDirectory $directory
+                $payload = Join-Path $directory 'launch.json'
+                $ownerSnapshot=Get-SgProcessSnapshot $PID
+                if (-not $ownerSnapshot) { throw 'Backend launch owner identity is unavailable.' }
+                $owner=[pscustomobject]@{pid=$PID;startTimeUtc=$ownerSnapshot.StartTimeUtc;executablePath=$ownerSnapshot.ExecutablePath;commandSignature=''}
+                [IO.File]::WriteAllText($payload,([pscustomobject]@{Config=$Config;ProjectPath=$Plan.ProjectPath;InstanceId=$state.instanceId;Executable=$Plan.Executable;Arguments=$resolvedArguments;Environment=$backendEnv;Readiness=$manifest.readiness;Owner=$owner} | ConvertTo-Json -Depth 20))
+                $process = Start-SgDetachedProcess (Resolve-SgPowerShellExecutable) @('-NoProfile','-NonInteractive','-File',('"'+(Join-Path $PSScriptRoot 'ShipGlows.BackendSupervisor.ps1')+'"'),'-PayloadPath',('"'+$payload+'"')) $Plan.ProjectPath (Join-Path $directory 'stdout.log') (Join-Path $directory 'stderr.log') @{}
+                # The supervisor ends with its whole Job; it proves its own membership before using this name.
+                [IO.File]::WriteAllText((Join-Path $directory 'job-name'), [string]$process.JobName)
+                $snapshot = Get-SgProcessSnapshot $process.Id
+                if (-not $snapshot) { throw 'Backend supervisor exited during startup.' }
+                $state.process = [pscustomobject]@{pid=$process.Id;startTimeUtc=$snapshot.StartTimeUtc;executablePath=$snapshot.ExecutablePath;commandSignature=$process.CommandSignature;jobName=$process.JobName}
+                $created = $true
+            }
+        } elseif ($manifest.mode -eq 'local') {
+            $uri = [uri]$manifest.readiness.url
+            $state.port = $uri.Port
+            $state.extraPorts = @()
+            $state.origin = "http://$($uri.Host):$($uri.Port)"
+            $state.url = [string]$manifest.readiness.url
             if ($Existing -and $Existing.fingerprint -eq $Plan.Fingerprint -and $Existing.process -and (Test-SgProcessIdentity $Existing.process)) {
                 $state = $Existing
+                if (-not $state.PSObject.Properties['port'] -or -not $state.port) { $state | Add-Member -NotePropertyName port -NotePropertyValue $uri.Port -Force }
+                if (-not $state.PSObject.Properties['origin'] -or -not $state.origin) { $state | Add-Member -NotePropertyName origin -NotePropertyValue "http://$($uri.Host):$($uri.Port)" -Force }
+                if (-not $state.PSObject.Properties['url'] -or -not $state.url) { $state | Add-Member -NotePropertyName url -NotePropertyValue ([string]$manifest.readiness.url) -Force }
             } else {
-                $uri = [uri]$manifest.readiness.url
                 if (-not (Test-SgPortAvailable $uri.Port)) {
                     # The fingerprint differs (recipe, dependency or executable changed): relaunch only this
                     # surface's own verified backend, after its port is free.
-                    if (($Existing -and $Existing.fingerprint -eq $Plan.Fingerprint) -or -not (Test-SgBackendReplaceable $Existing $uri.Port)) { throw 'Backend port is occupied by an unverified or different backend; existing session preserved.' }
+                    if (($Existing -and $Existing.fingerprint -eq $Plan.Fingerprint) -or -not (Test-SgBackendReplaceable $Existing $uri.Port)) {
+                        $holder = Get-SgBackendPortHolderName $Config $uri.Port $Plan.ProjectPath
+                        $hint = if ($holder) { " (port $($uri.Port) is used by $holder; use {BACKEND_PORT} in .shipglows.backend.json for automatic unique port allocation)" } else { '' }
+                        throw "Backend port is occupied by an unverified or different backend; existing session preserved.$hint"
+                    }
                     Write-SgInfo "The local backend recipe or its dependencies changed; stopping the previous backend on port $($uri.Port) to relaunch it."
                     Stop-SgBackend $Existing
                     $replaced = $true
                     if (-not (Wait-SgBackendPortReleased $uri.Port)) { throw "Backend port $($uri.Port) was not released after the previous backend stopped." }
+                }
+                $backendEnv = [ordered]@{
+                    SHIPGLOWS_BACKEND_PORT = [string]$uri.Port
+                    SHIPGLOWS_BACKEND_ORIGIN = $state.origin
                 }
                 $directory = Join-Path $Config.RuntimeDirectory ("backend-launch\" + $state.instanceId)
                 Ensure-SgDirectory $directory
@@ -230,7 +435,7 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
                 $ownerSnapshot=Get-SgProcessSnapshot $PID
                 if (-not $ownerSnapshot) { throw 'Backend launch owner identity is unavailable.' }
                 $owner=[pscustomobject]@{pid=$PID;startTimeUtc=$ownerSnapshot.StartTimeUtc;executablePath=$ownerSnapshot.ExecutablePath;commandSignature=''}
-                [IO.File]::WriteAllText($payload,([pscustomobject]@{Config=$Config;ProjectPath=$Plan.ProjectPath;InstanceId=$state.instanceId;Executable=$Plan.Executable;Arguments=$manifest.command.arguments;Readiness=$manifest.readiness;Owner=$owner} | ConvertTo-Json -Depth 20))
+                [IO.File]::WriteAllText($payload,([pscustomobject]@{Config=$Config;ProjectPath=$Plan.ProjectPath;InstanceId=$state.instanceId;Executable=$Plan.Executable;Arguments=$manifest.command.arguments;Environment=$backendEnv;Readiness=$manifest.readiness;Owner=$owner} | ConvertTo-Json -Depth 20))
                 $process = Start-SgDetachedProcess (Resolve-SgPowerShellExecutable) @('-NoProfile','-NonInteractive','-File',('"'+(Join-Path $PSScriptRoot 'ShipGlows.BackendSupervisor.ps1')+'"'),'-PayloadPath',('"'+$payload+'"')) $Plan.ProjectPath (Join-Path $directory 'stdout.log') (Join-Path $directory 'stderr.log') @{}
                 # The supervisor ends with its whole Job; it proves its own membership before using this name.
                 [IO.File]::WriteAllText((Join-Path $directory 'job-name'), [string]$process.JobName)
@@ -261,6 +466,7 @@ function Initialize-SgBackend($Config, $Plan, $Existing) {
         throw 'Backend readiness failed; application session preserved.'
     } catch {
         if ($created) { Stop-SgBackend $state }
+        if ($reservedInRegistry) { Restore-SgBackendReservation $Config $Plan.ProjectPath $state.instanceId $Existing }
         if ($replaced) { throw "The previous backend was stopped because its recipe changed, but the new backend did not start: $($_.Exception.Message)" }
         throw
     }
@@ -413,7 +619,7 @@ function Start-SgProjectSingle([object]$Config, [string]$ProjectPath, [int]$Requ
         # supervisor under the project lock. Other backends release it and let targets start side by side.
         if ($backend.mode -ne 'local') { $mutex.ReleaseMutex(); $locked = $false }
         $result = Invoke-SgNamedMutex (Get-SgSessionMutexName $Config $path $target) "A start of the $target target of this project is already in progress." {
-            Start-SgProjectCore $Config $path $RequestedPort -FlutterVisible:$FlutterVisible -RetryingFlutterStartup:$RetryingFlutterStartup -FlutterDevice $FlutterDevice -FlutterDeviceId $FlutterDeviceId -FlutterMode $FlutterMode -FlutterEnvironment $FlutterEnvironment -Restart:$Restart -TauriDevice $TauriDevice -TauriDeviceId $TauriDeviceId -TauriEnvironment $TauriEnvironment -Frontend $Frontend -Replace:$Replace
+            Start-SgProjectCore $Config $path $RequestedPort -FlutterVisible:$FlutterVisible -RetryingFlutterStartup:$RetryingFlutterStartup -FlutterDevice $FlutterDevice -FlutterDeviceId $FlutterDeviceId -FlutterMode $FlutterMode -FlutterEnvironment $FlutterEnvironment -Restart:$Restart -TauriDevice $TauriDevice -TauriDeviceId $TauriDeviceId -TauriEnvironment $TauriEnvironment -Frontend $Frontend -Replace:$Replace -BackendState $backend
         } 30000 (Get-SgSessionMutexOwnerPath $Config $path $target)
         if ($result.status -eq 'running') {
             if (($backend.process -and -not (Test-SgProcessIdentity $backend.process)) -or ($backend.mode -ne 'none' -and -not (Wait-SgBackendReady $plan.Manifest.readiness))) { [void](Stop-SgProject $Config $path -Target ([string]$result.target)); throw 'Backend lost readiness during application startup.' }
@@ -424,7 +630,10 @@ function Start-SgProjectSingle([object]$Config, [string]$ProjectPath, [int]$Requ
         }
         return $result
     } finally {
-        if (-not $completed -and $backend -and (-not $oldBackend -or $backend.instanceId -ne $oldBackend.instanceId)) { Stop-SgBackend $backend }
+        if (-not $completed -and $backend -and (-not $oldBackend -or $backend.instanceId -ne $oldBackend.instanceId)) {
+            Stop-SgBackend $backend
+            Restore-SgBackendReservation $Config $path ([string]$backend.instanceId) $oldBackend
+        }
         if ($locked) { $mutex.ReleaseMutex() }; $mutex.Dispose()
     }
 }
