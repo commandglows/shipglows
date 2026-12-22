@@ -192,7 +192,11 @@ def audit_project(root: Path, dormant_days: int = 90, today: date | None = None)
                 continue
             rel = path.relative_to(root).as_posix()
             text = path.read_text(encoding="utf-8", errors="replace") if path.suffix == ".md" else ""
-            needles = {path.name, path.stem} if len(path.stem) >= 8 else {rel}
+            # Accept a filename or standalone ID, never a prefix of another
+            # slug, project name or extension. Allow sentence-final periods.
+            names = (path.name, path.stem) if len(path.stem) >= 8 else (rel,)
+            alternatives = "|".join(map(re.escape, names))
+            mention = re.compile(rf"(?<![\w.-])(?:{alternatives})(?![\w-]|\.\w)")
             # Latest of frontmatter ``updated`` and the last non-bulk commit, so a
             # deliberate restore or keep decision resets dormancy.
             declared = UPDATED.search(_frontmatter(text))
@@ -200,7 +204,7 @@ def audit_project(root: Path, dormant_days: int = 90, today: date | None = None)
             if rel in touched:
                 dates.append(touched[rel])
             last = max(dates) if dates else None
-            mentioning = [row for row in rows if any(needle in row for needle in needles)]
+            mentioning = [row for row in rows if mention.search(row)]
             parts = path.relative_to(workflow).parts
             item_class = "untracked" if tracked is not None and rel not in tracked else (
                 "living" if parts[:2] == LIVING_SPECS else "archived" if "archives" in parts else None

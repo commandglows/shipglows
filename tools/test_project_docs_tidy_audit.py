@@ -21,6 +21,27 @@ def _spec(updated: str, extra: str = "", body: str = "") -> str:
 
 
 class ProjectDocsTidyAuditTests(unittest.TestCase):
+    def test_tracker_mentions_require_whole_identifiers(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            wf = "shipglows_data/workflow"
+            _write(root, f"{wf}/TASKS.md",
+                   "📋 gocharbon_quiz and my-gocharbon.json.bak\n"
+                   "📋 [proof](evidence/editorial-rubric-sample.md)\n"
+                   "📋 `BUG-2026-05-04-004`.\n"
+                   "✅ status: done | specs/finished-work.md\n")
+            for name in ("evidence/gocharbon.json", "specs/editorial-rubric.md",
+                         "evidence/editorial-rubric-sample.md", "bugs/BUG-2026-05-04-004.md",
+                         "specs/finished-work.md"):
+                _write(root, f"{wf}/{name}", _spec("2026-10-01"))
+            items = audit_project(root, today=date(2026, 10, 20))["items"]
+            classes = {Path(item["path"]).stem: item["class"] for item in items}
+            self.assertEqual(classes, {
+                "gocharbon": "recent", "editorial-rubric": "recent",
+                "editorial-rubric-sample": "open", "BUG-2026-05-04-004": "open",
+                "finished-work": "delivered",
+            })
+
     def test_classifies_workflow_artifacts(self) -> None:
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
