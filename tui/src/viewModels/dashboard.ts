@@ -53,35 +53,16 @@ function filteredProjects(data: DashboardData, filter: string): ProjectItem[] {
   return data.projects.filter((project) => matchesFilter(`${project.name} ${project.path ?? ""} ${project.stack ?? ""}`, filter));
 }
 
-function normalizedParts(value: string | undefined): string[] {
-  if (!value) {
-    return [];
-  }
-  return value
-    .toLowerCase()
-    .split(/[^a-z0-9._-]+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
 function projectAliases(project: ProjectItem): string[] {
-  const pathBaseName = project.path?.split("/").filter(Boolean).at(-1);
-  const aliases = [
-    ...normalizedParts(project.name),
-    ...normalizedParts(pathBaseName)
-  ];
-  return [...new Set(aliases)];
+  const folder = project.path?.split(/[\\/]/).filter(Boolean).at(-1);
+  return [project.name, folder ?? ""].map(normalizeComparable).filter(Boolean);
 }
 
 function specMatchesProjectScope(spec: SpecItem, project: ProjectItem | undefined, projectFilter: string): boolean {
-  const aliases = project ? projectAliases(project) : normalizedParts(projectFilter);
-  const specProject = spec.project?.toLowerCase().trim();
-  if (specProject) {
-    return aliases.some((alias) => specProject === alias || specProject.includes(alias) || alias.includes(specProject));
-  }
-
-  const specText = `${spec.title} ${spec.path} ${spec.userStory} ${spec.nextStep}`.toLowerCase();
-  return aliases.some((alias) => specText.includes(alias));
+  const aliases = project ? projectAliases(project) : [normalizeComparable(projectFilter)];
+  const owner = spec.project || spec.path.split(/[\\/]shipglows_data[\\/]/)[0]?.split(/[\\/]/).at(-1);
+  if (!owner) return false;
+  return aliases.some((alias) => alias && normalizeComparable(owner) === alias);
 }
 
 function filteredSpecs(
@@ -137,15 +118,13 @@ function selectableSectionLines(summary: TextSummary, selectedIndex: number, max
 
 function filteredSummaryLines(summary: TextSummary, projectFilter: string, selectedProject: ProjectItem | undefined): string[] {
   const filter = projectFilter.trim().toLowerCase();
-  if (!filter) {
-    return summary.lines;
-  }
-
-  const projectName = selectedProject?.name.toLowerCase().trim();
-  const terms = [filter, projectName].filter((term): term is string => Boolean(term));
+  if (!filter) return summary.lines;
+  const aliases = selectedProject ? projectAliases(selectedProject) : [normalizeComparable(filter)];
+  // Scope canonical records by their owner before limiting the visible list.
   return summary.lines.filter((line) => {
-    const normalized = line.toLowerCase();
-    return terms.some((term) => normalized.includes(term));
+    const owner = line.match(/^[^a-z0-9\[]*\[([^\]]+)\]/i)?.[1];
+    if (!owner) return matchesFilter(line, filter);
+    return owner.split("→").some((name) => aliases.includes(normalizeComparable(name)));
   });
 }
 
@@ -380,7 +359,10 @@ export function reduceDashboardViewState(
     }
     if (printable && !key.ctrl && name !== "return" && name !== "escape") {
       next[filterKey] = `${state[filterKey]}${printable}`;
-      next[selectedKey] = 0;
+      const retained = selectedProject && selectedKey === "selectedProjectIndex"
+        ? filteredProjects(data, next.projectFilter).indexOf(selectedProject)
+        : -1;
+      next[selectedKey] = Math.max(0, retained);
       if (filterKey === "projectFilter") {
         next.selectedTaskIndex = 0;
         next.selectedAuditIndex = 0;

@@ -560,8 +560,8 @@ export async function readDashboardData(config: ReaderConfig): Promise<Dashboard
     }
   }
 
-  const taskLines = summarizeTasks(taskSources, diagnostics);
-  const auditLines = summarizeAudits(auditSources, diagnostics);
+  const taskLines = summarizeTasks(taskSources, diagnostics, Infinity);
+  const auditLines = summarizeAudits(auditSources, diagnostics, Infinity);
 
   const opsLines = summarizeTopLines("Operations", operationLines);
   const depLines = summarizeTopLines("Dependencies", dependencyLines);

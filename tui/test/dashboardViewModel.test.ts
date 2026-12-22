@@ -254,6 +254,26 @@ describe("buildDashboardViewModel", () => {
     expect(vm.specLines.join("\n")).not.toContain("Spec X");
   });
 
+  it("scopes Windows projects by folder and filters before the activity limit", () => {
+    const data = {
+      ...dashboardData,
+      projects: [{ name: "bestfriedchicken", path: "C:\\work\\ShipGlows\\bestfriedchicken", source: "s" }],
+      specs: [
+        { ...dashboardData.specs[0]!, project: "ShipGlows" },
+        { ...dashboardData.specs[1]!, project: "best-fried-chicken" }
+      ],
+      tasks: { label: "Tasks", lines: [
+        ...Array(12).fill("[ShipGlows] mention bestfriedchicken"),
+        "[best-fried-chicken] confirm order"
+      ] }
+    };
+    const vm = buildDashboardViewModel(data, { ...DEFAULT_DASHBOARD_VIEW_STATE, projectFilter: "bestfriedchicken" });
+    expect(vm.specLines.join(" ")).toContain("Filtered Spec");
+    expect(vm.specLines.join(" ")).not.toContain("Spec X");
+    expect(vm.activityLines.join(" ")).toContain("confirm order");
+    expect(vm.activityLines.join(" ")).not.toContain("mention");
+  });
+
   it("uses the typed project filter as spec scope even when no project row matches", () => {
     const alphaAppState = "alpha_app".split("").reduce(
       (state, letter) => reduceDashboardViewState(dashboardData, state, { name: letter, sequence: letter }),
