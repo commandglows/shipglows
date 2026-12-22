@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.63.0"
+artifact_version: "1.64.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-20"
+updated: "2026-12-22"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -429,6 +429,16 @@ ShipGlows preserves the existing owner and reports the conflict.
 - Both tools support opt-in `--envelope` and `--exit-codes sysexits`, bypass the DevServer bootstrap and menu, and are exposed as read-only agent operations (`supply_chain.check_pins` / `shipglows_check_pins`, `supply_chain.house_rules` / `shipglows_house_rules`). Unit tests: `tools.test_check_pins`, `tools.test_house_rules`.
 - `shipglows glows-mcp [serve|apps <list|enable|disable|register>]` (alias `shipglows mcp --gateway`, `s glows-mcp ...` on Windows) forwards to `cli/contract/mcp_gateway.py`, exposing the 4-meta-tool MCP stdio gateway (`list_apps`, `find_tools`, `describe_tool`, `call_tool`) over the zero-secret local `apps.json` master switch registry (`%LOCALAPPDATA%\ShipGlows\mcp\apps.json` on Windows, `${XDG_CONFIG_HOME:-~/.config}/shipglows/mcp/apps.json` on POSIX). Registered external desktop apps stay disabled by default, support repeatable `--connection-file` (`connection_files` with `%VAR%` expansion, newest-live selection, and symlink refusal), and talk to `GET /tools` + `POST /call` with `POST /v1/request` fallback. Contract: `skills/references/app-agent-control-contract.md`. Unit tests: `tools.test_mcp_gateway`.
 - `shipglows capabilities <sync|search|impact|show|audit>` (routed via `shared-capabilities` internally on Windows so `s capabilities` stays the closed 31-record DevServer snapshot) forwards to `tools/shared_capabilities.py`, reusing `cli/private_data.py`, `tools/check_pins.py`, `tools/semantic_rank.py`, and `cli/contract/`. `sync [--workspace <dir>] [--output-dir <dir>] [--dry-run] [--check]` generates portable, secret-free `capabilities/registry.json` (`schema_version: 1`) and `capabilities/index.md` from real manifests and optional validated `shipglows.capabilities.json` sidecars after verifying `capabilities` namespace `write` permission. Read-only `search --query <text>`, `impact --capability <id>`, `show --capability <id>`, and `audit` expose FR/EN reuse lookup, cross-repo blast radius with pin drift, duplicate packages, orphan engines, and contract mirror drift. Exposed in `cli/contract/` as `capabilities.search`, `capabilities.impact`, and `capabilities.audit`. Contract: `skills/references/shared-capabilities-reuse-gate.md`. Unit tests: `tools.test_shared_capabilities`, `tools.test_shared_capabilities_contract`.
+
+### Reading the architecture radar and aligning engine references
+
+A match in `audit.reuse_candidates` identifies source paths to inspect. Compare behavior, exceptions and existing package exports before extracting code. Use the [portfolio decisions](../workflow/specs/shared-architecture-pilot.md#portfolio-decisions--2026-12-22) for the boundaries already reviewed. Regenerate the registry from its sources. Never edit generated counts or suppress matches to indicate completion.
+
+1. Inspect `shipglows capabilities audit` and `python -B tools/pre_push_gate.py engine-refs status --repo <consumer>` from the Core root. Count each project, surface and engine combination separately. One file can contain several pins.
+2. A `behind_head` finding can have `remote_tracking: current`. The pin then matches the locally tracked remote tip while the engine checkout has moved. Confirm the live main branch with `git -C <engine> ls-remote origin refs/heads/main` before publication. An offline match cannot establish remote availability.
+3. Check dependencies between engines first. Publish only authorized commits in dependency order. If a required pin correction changes the approved publication scope, obtain approval for the additional commit. Updating a consumer does not authorize pushing it.
+4. Review existing edits and confirm the local engine tips are published before running `python -B tools/pre_push_gate.py engine-refs update --repo <consumer>`. The updater writes local HEADs. Inspect the diff, repeat status and commit only the intended references.
+5. With registry write authorization, run `shipglows capabilities sync`, wait for completion and then run `shipglows capabilities sync --check`. If files changed during the scan, compare the affected inputs before refreshing. A successful check confirms snapshot consistency. Check pin drift separately.
 
 ## Linux Flox environment boundaries
 
