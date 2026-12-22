@@ -85,6 +85,28 @@ try {
     $installedAfterClone = @(Get-SgInstalledGitHubRepositoryIdentities $config $git)
     Assert-Sg (@(Select-SgGitHubCloneCandidates $available $installedAfterClone).Count -eq 0) 'A newly cloned repository remained available without a new process.'
 
+    # BUG-2026-08-26-001. Exercise the real wrapper in a child process,
+    # with a failing registration and no access to the installed registry.
+    $cliPath = Join-Path $root 'cli\windows\ShipGlows.DevServerCli.ps1'
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($cliPath, [ref]$null, [ref]$null)
+    $wrapper = $ast.Find({ param($n)
+        $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Register-SgClonedProject'
+    }, $true)
+    Assert-Sg ($null -ne $wrapper) 'Missing clone registration wrapper.'
+    $child = Join-Path $fixture 'registration-failure.ps1'
+    @(
+        'param($Destination)'
+        '$ErrorActionPreference = "Stop"'
+        'function Invoke-SgRegisterProject { throw "synthetic registration failure" }'
+        $wrapper.Extent.Text
+        'try { Register-SgClonedProject $Destination } catch { Write-Output $_.Exception.Message; exit 1 }'
+        'exit 0'
+    ) | Set-Content -LiteralPath $child -Encoding UTF8
+    $failure = & (Get-Process -Id $PID).Path -NoProfile -File $child $unmanagedClone
+    Assert-Sg ($LASTEXITCODE -eq 1) 'Registration failure was reported as success.'
+    Assert-Sg ($failure -contains "Clone completed but project preparation failed for '$unmanagedClone': synthetic registration failure") 'Lost destination or failure reason.'
+    Assert-Sg (Test-Path -LiteralPath (Join-Path $unmanagedClone '.git')) 'Registration failure removed the clone.'
+
     Write-Host 'Windows GitHub clone filter: OK'
 } finally {
     Remove-Module ShipGlows.DevServer -Force -ErrorAction SilentlyContinue

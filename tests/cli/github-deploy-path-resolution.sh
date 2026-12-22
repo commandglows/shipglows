@@ -33,11 +33,16 @@ get_github_username() {
 }
 
 git() {
-    [ "${1:-}" = "clone" ] || return 1
-    cloned_url="$2"
-    mkdir -p "$3/.git"
-    if [ "$(basename "$3")" = "monorepo" ]; then
-        mkdir -p "$3/site" "$3/worker"
+    [ "$#" -eq 4 ] && [ "$1" = clone ] && [ "$2" = -- ] || fail "expected git clone -- URL destination"
+    cloned_url="$3"
+    local destination="$4"
+    case "$destination" in
+        "$SHIPGLOWS_PROJECTS_DIR/gocharbon_quiz"|"$SHIPGLOWS_PROJECTS_DIR/monorepo") ;;
+        *) fail "unexpected clone destination" ;;
+    esac
+    mkdir -p "$destination/.git"
+    if [ "$(basename "$destination")" = "monorepo" ]; then
+        mkdir -p "$destination/site" "$destination/worker"
     fi
 }
 
