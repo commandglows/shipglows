@@ -19,5 +19,5 @@
 | [BUG-2026-07-26-001](shipglows_data/workflow/bugs/BUG-2026-07-26-001.md) | closed | medium | GitHub deployment cannot start a newly cloned Flox project | 2026-12-22 | Combined flow retired by 41ffd815. Local clone and registry lookup passed. |
 | [BUG-2026-08-01-001](shipglows_data/workflow/bugs/BUG-2026-08-01-001.md) | closed | medium | ShipGlows installer page selectors crash in the browser | 2026-12-22 | none |
 | [BUG-2026-09-18-001](shipglows_data/workflow/bugs/BUG-2026-09-18-001.md) | closed | medium | Agent CLI updater reports success without proving the requested version | 2026-12-22 | none |
-| [BUG-2026-10-04-001](shipglows_data/workflow/bugs/BUG-2026-10-04-001.md) | fix-attempted | medium | Windows root menu waits for PowerShell initialization | — | Confirm perceived responsiveness in Rio or Herdr |
+| [BUG-2026-10-04-001](shipglows_data/workflow/bugs/BUG-2026-10-04-001.md) | closed | medium | Windows root menu waits for PowerShell initialization | 2026-12-22 | Diane accepted menu startup responsiveness. |
 | [BUG-2026-10-07-001](shipglows_data/workflow/bugs/BUG-2026-10-07-001.md) | fix-attempted | medium | Readwise OAuth callback cannot bind Windows reserved port 6274 | 2026-12-22 | Verify live OAuth exchange and session compatibility |
