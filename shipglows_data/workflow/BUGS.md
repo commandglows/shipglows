@@ -13,7 +13,7 @@
 | [BUG-2026-05-04-003](shipglows_data/workflow/bugs/BUG-2026-05-04-003.md) | fix-attempted | medium | Blacksmith remote auth callback fails without SSH tunnel | 2026-05-04 | /sg-test --retest BUG-2026-05-04-003 |
 | [BUG-2026-05-04-001](shipglows_data/workflow/bugs/BUG-2026-05-04-001.md) | closed | high | Disk cleanup under-warns critical root disk pressure | 2026-05-04 | none |
 | [BUG-2026-07-26-002](shipglows_data/workflow/bugs/BUG-2026-07-26-002.md) | closed | medium | Environment removal left runtime and indexes stale | 2026-12-22 | none |
-| [BUG-2026-07-13-001](shipglows_data/workflow/bugs/BUG-2026-07-13-001.md) | fix-attempted | high | Mail Intelligence classification crashes with Avante codex provider | — | Replay classification with Avante and Codex |
+| [BUG-2026-07-13-001](shipglows_data/workflow/bugs/BUG-2026-07-13-001.md) | closed | high | Mail Intelligence classification crashes with Avante codex provider | — | Abandoned by operator on 2026-12-22. No retest. |
 | [BUG-2026-07-13-002](shipglows_data/workflow/bugs/BUG-2026-07-13-002.md) | fix-attempted | medium | Local installer misdetects Android Termux as generic Linux | 2026-12-22 | Confirm local installation on Android Termux |
 | [BUG-2026-07-17-001](shipglows_data/workflow/bugs/BUG-2026-07-17-001.md) | fix-attempted | medium | Public bootstrap requires root and bypasses the local installer on Android Termux | — | Check public bootstrap on Android without root |
 | [BUG-2026-07-26-001](shipglows_data/workflow/bugs/BUG-2026-07-26-001.md) | closed | medium | GitHub deployment cannot start a newly cloned Flox project | 2026-12-22 | Combined flow retired by 41ffd815. Local clone and registry lookup passed. |
