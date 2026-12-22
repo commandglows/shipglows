@@ -29,6 +29,7 @@ DEFAULT_ATLAS = "shipglows_data/workflow/atlas/approved-surfaces.json"
 DEFAULT_GLOBS = (  # discovery topology: ShipGlows canonical corpus; extend with --include
     "shipglows_data/business/business.md",
     "shipglows_data/business/product.md",
+    "shipglows_data/product/product.md",
     "shipglows_data/workflow/specs/*.md",
     "shipglows_data/workflow/test-checklists/*.md",
     "shipglows_data/workflow/verification/**/*.md",
@@ -544,7 +545,7 @@ def run(root: Path, atlas_path: Path | None, includes: list[str], previous_path:
     atlas_loaded = False
     if atlas_file.is_file():
         atlas_rel = atlas_file.resolve().relative_to(root).as_posix() if atlas_file.resolve().is_relative_to(root) else atlas_file.name
-    expected = {p for p in includes_files(root, includes)} | {"shipglows_data/business/business.md", "shipglows_data/business/product.md"}
+    expected = {p for p in includes_files(root, includes)} | {"shipglows_data/business/business.md", "shipglows_data/business/product.md", "shipglows_data/product/product.md"}
     legacy = 0
     found_total = 0
     for rel in sorted(files):

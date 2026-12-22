@@ -107,6 +107,12 @@ class TraceCase(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
         return root
 
+    def test_product_contract_in_dedicated_folder(self):
+        root = self.make({PRODUCT: None, "shipglows_data/product/product.md": PRODUCT_MD})
+        report = self.report(root, code=0)
+        self.assertEqual(report["summary"]["conflict"], 0)
+        self.assertEqual(report["summary"]["gap"], 0)
+
     def run_tool(self, root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run([sys.executable, str(TOOL), "--project-root", str(root), *extra], text=True, capture_output=True, check=False)
 
