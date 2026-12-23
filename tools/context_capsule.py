@@ -13,13 +13,14 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Iterable
 
-from tools.context_receipt import validate_read_receipt
-from tools.semantic_rank import rank_texts
-from tools.zone_memory import load_zone_memory
-try:
-    from tools.zone_memory import ZoneMemoryError, matches_glob, normalize_rel_path
-except ImportError:
-    from zone_memory import ZoneMemoryError, matches_glob, normalize_rel_path
+if __package__:
+    from .context_receipt import validate_read_receipt
+    from .semantic_rank import rank_texts
+    from .zone_memory import ZoneMemoryError, load_zone_memory, matches_glob, normalize_rel_path
+else:
+    from context_receipt import validate_read_receipt
+    from semantic_rank import rank_texts
+    from zone_memory import ZoneMemoryError, load_zone_memory, matches_glob, normalize_rel_path
 
 
 SCHEMA_VERSION = "shipglows.context-capsule/v1"
@@ -195,6 +196,7 @@ def build_capsule(
     max_items: int = 40,
     zone_memories: Iterable[Any] = (),
 ) -> dict[str, Any]:
+    explicit_seeds = tuple(explicit_seeds)
     ranked = rank_context(graph, task, explicit_seeds, max_items=max_items)
     repository = graph.get("repository", {})
     evidence = []
@@ -231,6 +233,8 @@ def build_capsule(
             }
         )
     evidence_paths = [str(item["path"]) for item in evidence if item.get("path")]
+    # A planned file can be subject to a rule before it exists in the graph.
+    evidence_paths.extend(seed[5:] for seed in explicit_seeds if seed.startswith("file:"))
     matched_memories = _match_zone_memories(zone_memories, evidence_paths, task)
     constraints = ["canonical_truth_outranks_derived_context", "context_never_authorizes_mutation"]
     for memory in matched_memories:

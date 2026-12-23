@@ -374,7 +374,7 @@ class TechnicalContractTests(unittest.TestCase):
             "dismissed=",
             "impact=",
             "skills/references/zone-memory-and-impact-gate.md",
-            "tools.zone_memory",
+            "tools/zone_memory.py",
             "liveness",
             "deadlock freedom",
             "linearizability",
@@ -401,8 +401,8 @@ class TechnicalContractTests(unittest.TestCase):
             "skills/102-sg-start/references/implementation-and-proof.md": ("adversarial-code-review-playbook.md", "--head <ref>"),
             "skills/103-sg-verify/references/verification-excellence.md": ("adversarial-code-review", "adversarial-code-review-playbook.md", "--head <ref>"),
             "skills/106-sg-fix/references/bug-fix-workflow.md": ("adversarial-code-review-playbook.md", "--head <ref>"),
-            "skills/010-sg-technical/references/technical-file-audit.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "--head <ref>", "zone-memory-and-impact-gate.md", "tools.zone_memory", "Dismissed / Écarté"),
-            "skills/010-sg-technical/references/technical-audit-protocol.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "zone-memory-and-impact-gate.md", "tools.zone_memory", "Dismissed / Écarté"),
+            "skills/010-sg-technical/references/technical-file-audit.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "--head <ref>", "zone-memory-and-impact-gate.md", "tools/zone_memory.py", "Dismissed / Écarté"),
+            "skills/010-sg-technical/references/technical-audit-protocol.md": ("adversarial-code-review-playbook.md", "Adversarial Review Gate", "zone-memory-and-impact-gate.md", "tools/zone_memory.py", "Dismissed / Écarté"),
         }
         for rel_path, markers in wiring_markers.items():
             text = (ROOT / rel_path).read_text(encoding="utf-8")

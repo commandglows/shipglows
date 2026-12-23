@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import json
 import re
 import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -193,6 +194,48 @@ class ContextHistoryTests(unittest.TestCase):
             self.assertEqual(metadata["codeGraph"]["status"], "ready")
             self.assertEqual(metadata["codeGraph"]["seedRefs"], ["service.py"])
             self.assertLessEqual(metadata["codeGraph"]["queryNodeCount"], 40)
+
+    def test_resume_rechecks_scoped_rules_even_without_a_graph(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository(root)
+            memory = root / "shipglows_data/memory"
+            memory.mkdir(parents=True)
+            for name, pattern in [("global-rule", "*"), ("publish-rule", "posts/**"), ("other-rule", "other/**")]:
+                (memory / f"{name}.md").write_text(f"""---
+id: {name}
+title: "Private rule text"
+severity: blocking
+status: active
+touches:
+  - "{pattern}"
+author: test
+created: "2026-12-19"
+updated: "2026-12-19"
+---
+## Decided
+- Private rule text
+""", encoding="utf-8")
+            self.assertIn("global-rule", generate_context_head(root, write_cache=False).markdown)
+            append_event(root, "fixture", "CONTEXT_CHANGE", "Publishing", refs=["posts/draft.md"])
+            with patch("tools.code_context_graph.build_graph", side_effect=OSError("unavailable")):
+                head = generate_context_head(root)
+            self.assertIn("`blocking` `publish-rule`", head.markdown)
+            self.assertNotIn("other-rule", head.markdown)
+            self.assertNotIn("Private rule text", head.markdown + head.metadata_path.read_text(encoding="utf-8"))
+            self.assertFalse(cache_status(root)["stale"])
+            cli = subprocess.run(
+                [sys.executable, "-B", "-X", "utf8", str(Path(__file__).with_name("context_history.py").resolve()),
+                 "--project-root", str(root), "head", "--print", "--no-write"],
+                cwd=root, check=True, capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+            self.assertIn("`blocking` `publish-rule`", cli.stdout)
+            self.assertNotIn("Derived graph unavailable", cli.stdout)
+            self.assertEqual(head.markdown, head.markdown_path.read_text(encoding="utf-8"))
+            rule = memory / "publish-rule.md"
+            rule.write_text(rule.read_text(encoding="utf-8").replace("status: active", "status: superseded"), encoding="utf-8")
+            self.assertIn("zoneMemory", cache_status(root)["changed"])
+            self.assertNotIn("publish-rule", generate_context_head(root).markdown)
 
     def test_head_degrades_safely_when_code_graph_is_unavailable(self) -> None:
         with TemporaryDirectory() as temporary:

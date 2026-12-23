@@ -24,7 +24,7 @@ class ContextLifecycleCapsuleContractTests(unittest.TestCase):
     def test_context_owner_names_incremental_and_small_task_paths(self) -> None:
         body = (ROOT / "skills/301-sg-context/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("code_context_graph.py update", body)
-        self.assertIn("python -m tools.context_capsule", body)
+        self.assertIn("tools/context_capsule.py", body)
         self.assertIn("Small deterministic tasks", body)
         self.assertIn("Never persist task text automatically", body)
 

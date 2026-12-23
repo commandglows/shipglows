@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.8.1"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-22"
+updated: "2026-12-23"
 status: active
 source_skill: 010-sg-technical
 scope: adversarial-code-review-playbook
@@ -77,11 +77,11 @@ Resolve exact Git boundaries first and state the resolved commits/refs and file 
 
 ## Phase 1 — Deterministic Probe & Impact Baseline
 
-Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius), run read-only `python -m tools.zone_memory check --project-root <dir> [--path ...]` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`, and conditionally run read-only `python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --fail-on-incomplete --format markdown` whenever the diff touches security-relevant surfaces (auth/tokens/entitlements/quotas/payments/webhooks/APIs/subprocess/git/CLI/paths/HTML-Markdown/Flutter secure storage/diagnostics redaction/sensitive routes/MCP configs/package registries/deserialization/CI workflows/shared packages):
+Run the stdlib probe in diff mode via `tools/code_antipattern_probe.py diff` (plus scoped `scan` when surrounding churn-hotspot or duplication context clarifies blast radius), run read-only `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) to capture reverse blast radius, active zone invariants, and `docs_to_align`, and conditionally run read-only `python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --fail-on-incomplete --format markdown` whenever the diff touches security-relevant surfaces (auth/tokens/entitlements/quotas/payments/webhooks/APIs/subprocess/git/CLI/paths/HTML-Markdown/Flutter secure storage/diagnostics redaction/sensitive routes/MCP configs/package registries/deserialization/CI workflows/shared packages):
 
 ```text
 python tools/code_antipattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --format markdown
-python -m tools.zone_memory --project-root <dir> check [--path ...] --json
+python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json
 python tools/security_pattern_probe.py --project-root <dir> diff --base <base> [--head <head>] [--paths ...] --fail-on-incomplete --format markdown
 ```
 

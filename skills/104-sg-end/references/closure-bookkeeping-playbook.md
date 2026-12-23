@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.13.0"
+artifact_version: "1.13.1"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-05"
+updated: "2026-12-23"
 status: active
 source_skill: 104-sg-end
 scope: closure-bookkeeping-playbook
@@ -76,7 +76,7 @@ If proof or ship is not complete, never set `closed`.
 ## Step 3: documentation reflection
 
 - Resolve the exact task-owned changed paths, revalidate the bounded capsule after Git/spec/lockfile invalidation, and use a fresh Context Head or targeted canonical fallback.
-- When `shipglows_data/memory/` or `shipglows_data/technical/code-docs-map.md` exists, run `python -m tools.zone_memory check --project-root <dir>` (`skills/references/zone-memory-and-impact-gate.md`) to cross-check `docs_to_align` and confirm no `verdict=blocked` zone invariant remains unresolved before `closed`.
+- When `shipglows_data/memory/` or `shipglows_data/technical/code-docs-map.md` exists, run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`) to cross-check `docs_to_align` and confirm no `verdict=blocked` zone invariant remains unresolved before `closed`.
 - Compare every changed code path with `shipglows_data/technical/code-docs-map.md`; missing coverage is `needs review`.
 - Classify documentation as `updated`, `not impacted — <concrete reason>`, or `needs review — <surface>`.
 - Apply directly mapped impacted documentation updates before setting `closed`.
@@ -97,7 +97,7 @@ If proof or ship is not complete, never set `closed`.
 ## Step 3c: post-chantier zone-memory reflection
 
 - Skip completely in `summary-only`.
-- When closing a substantive chantier that surfaced a reusable lesson, `premise_challenged` break, or cross-file guardrail, run read-only `python -m tools.zone_memory reflect-candidates --project-root <dir>` (`skills/references/post-chantier-zone-reflection.md`). If no durable lesson emerged, report `Zone Memory Reflection: no new durable lesson` and create nothing; agents may add/update `guidance` entries after checking `existing_overlaps[]`, while `blocking` invariants always require explicit operator confirmation.
+- When closing a substantive chantier that surfaced a reusable lesson, `premise_challenged` break, or cross-file guardrail, run read-only `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" reflect-candidates --path "<target>" --json` (`skills/references/post-chantier-zone-reflection.md`). If no durable lesson emerged, report `Zone Memory Reflection: no new durable lesson` and create nothing; agents may add/update `guidance` entries after checking `existing_overlaps[]`, while `blocking` invariants always require explicit operator confirmation.
 
 ## Step 4: tracker/changelog updates
 

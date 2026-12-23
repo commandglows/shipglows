@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import json
 import random
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from tools.code_context_graph import build_graph
+from tools.memory_search import search_memory
 from tools.zone_memory import (
     ZoneMemoryEntry,
     ZoneMemoryError,
@@ -406,6 +410,82 @@ class ZoneMemoryTests(unittest.TestCase):
         )
         with self.assertRaises(ZoneMemoryError):
             reflect_candidates(self.root, decision_log="shipglows_data/workflow/history/leak.decisions.tsv")
+
+    def test_documented_memory_commands_from_an_external_project(self) -> None:
+        repo = Path(__file__).resolve().parents[1]
+        project = self.root / "selected project"
+        project.mkdir()
+        target = "runner/src/auth/new guard.ts"
+        write_zone_memory_entry(project, ZoneMemoryEntry(
+            id="preserve-approval", title="Preserve approval", severity="blocking", status="active",
+            touches=("runner/src/auth/**",), author="operator", created="2026-12-19", updated="2026-12-19",
+            decided=("Preserve approval",), ruled_out=(), watch_out=(), source_path="", sha256="",
+        ))
+        graph = project / "project graph.json"
+        graph.write_text(json.dumps(build_graph(project)), encoding="utf-8")
+        replacements = {
+            "<shipglows-root>": repo.as_posix(), "<project-root>": project.as_posix(),
+            "<target>": target, "<graph>": graph.as_posix(), "<topic>": "Preserve approval",
+            "<outcome>": "Approval required",
+        }
+        def execute(command: str, expected: int) -> dict:
+            for key, value in replacements.items():
+                command = command.replace(key, value)
+            argv = shlex.split(command)
+            self.assertEqual(argv[0], "python")
+            proc = subprocess.run(
+                [sys.executable, "-B", "-X", "utf8", *argv[1:]], cwd=project, capture_output=True,
+                text=True, encoding="utf-8", timeout=30,
+            )
+            self.assertEqual(proc.returncode, expected, proc.stderr)
+            return json.loads(proc.stdout)
+
+        planning = (repo / "skills/100-sg-spec/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("memory_search", planning)
+        self.assertEqual(search_memory(project, "Preserve approval")["matches"][0]["id"], "preserve-approval")
+        context = (repo / "skills/301-sg-context/SKILL.md").read_text(encoding="utf-8")
+        capsule = execute(re.search(r'`(python [^`]*context_capsule\.py[^`]*)`', context)[1], 0)
+        self.assertIn("blocking_invariant:preserve-approval", capsule["constraints"])
+        self.assertTrue(any(gap["kind"] == "missing_seed" for gap in capsule["gaps"]))
+
+        stages = {
+            "001-sg-build/references/build-delivery-route.md": {"check"},
+            "005-sg-ship/references/ship-execution-playbook.md": {"check"},
+            "010-sg-technical/references/technical-audit-protocol.md": {"check"},
+            "010-sg-technical/references/technical-file-audit.md": {"check"},
+            "011-sg-pilotage/references/review-playbook.md": {"reflect-candidates"},
+            "102-sg-start/references/implementation-and-proof.md": {"list", "check"},
+            "103-sg-verify/references/verification-baseline.md": {"check"},
+            "103-sg-verify/references/verification-excellence.md": {"check"},
+            "104-sg-end/references/closure-bookkeeping-playbook.md": {"check", "reflect-candidates"},
+            "106-sg-fix/references/bug-fix-workflow.md": {"check"},
+            "706-continue/SKILL.md": {"list"},
+            "references/adversarial-code-review-playbook.md": {"check"},
+            "references/git-milestone-delivery-contract.md": {"check"},
+            "references/implementation-excellence-preflight.md": {"list", "check"},
+            "references/multi-model-council-and-arena.md": {"check"},
+            "references/post-chantier-zone-reflection.md": {"reflect-candidates"},
+            "references/zone-memory-and-impact-gate.md": {"check", "reflect-candidates"},
+        }
+        for path, required in stages.items():
+            with self.subTest(path=path):
+                text = (repo / "skills" / path).read_text(encoding="utf-8")
+                commands = re.findall(r'python (?:-m tools\.zone_memory|[^`\n]*?/zone_memory\.py)[^`\n]*', text)
+                seen = set()
+                for command in commands:
+                    if " add " in command:
+                        continue
+                    action = re.search(r'\b(check|list|reflect-candidates)\b', command)[1]
+                    seen.add(action)
+                    report = execute(command, 2 if action == "check" else 0)
+                    if action == "check":
+                        self.assertEqual(report["changed_paths"], [target])
+                        self.assertEqual(report["unacknowledged_blocking"], ["preserve-approval"])
+                    elif action == "list":
+                        self.assertEqual([entry["id"] for entry in report["entries"]], ["preserve-approval"])
+                    else:
+                        self.assertTrue(report["read_only"])
+                self.assertEqual(seen, required)
 
     def test_lifecycle_wiring_of_zone_memory_and_impact_gate(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]

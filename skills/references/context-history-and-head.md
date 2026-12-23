@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-25"
-updated: "2026-11-23"
+updated: "2026-12-23"
 status: active
 source_skill: 900-shipglows-core
 scope: context-history-and-head
@@ -53,7 +53,7 @@ Keep significant ShipGlows work resumable without turning every command into dur
 
 Use this contract when the selected Git project contains `shipglows_data/` or explicitly adopts the context-event format. Resolve the project root first and apply its mutation approval rules.
 
-- Read-only context may run `tools/context_history.py --project-root <root> head --print --no-write` without creating a cache.
+- Read-only context may run `python "<shipglows-root>/tools/context_history.py" --project-root "<project-root>" head --print --no-write` without creating a cache.
 - Writing `.shipglows/CONTEXT_HEAD.md`, `.shipglows/CONTEXT_HEAD.json`, or a history event requires the current task's applicable mutation authority.
 - The cache directory is worktree-local and ignored by Git. Event shards are repository truth only after normal review and delivery.
 - If the tool is absent, the project does not adopt the format, or writing is unauthorized, use the native targeted Git/source fallback and state that no Context Head cache was persisted.
@@ -72,6 +72,8 @@ untracked state changed. Compare code paths with the canonical
 canonical fallback and never authorizes `not impacted` by itself.
 
 Context Head generation combines the recent semantic event window with the native derived code graph through the shared capsule ranking API. Up to eight recent event file references seed a projection capped at 40 evidence items and 20 related source pointers. The generated section reports truncation and selection-reason counts explicitly. The graph and capsule are disposable discovery views, never canonical truth; an unavailable graph degrades to targeted canonical retrieval without making history unreadable.
+
+The head lists active global and scoped rule pointers for recent references and related files, blocking first. Rule content changes invalidate the cache. Check the actual next paths on every resume per `skills/references/zone-memory-and-impact-gate.md`, including when the graph is missing or the projection is truncated.
 
 Default bounds are 30 significant events and 16,000 characters. Increasing them requires evidence that the smaller projection omitted a decision-changing item; file or token volume is never a quality target.
 

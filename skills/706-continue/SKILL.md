@@ -46,6 +46,8 @@ Treat `$ARGUMENTS` as a focus, not proof of ownership. Confirm it against curren
 
 If the request is really a recap, doctrine question, tracker repair, new scope, or broad prioritization, route before loading the continuation playbook. If continuation owns the intent, use the playbook to resolve exactly one target and its first ready boundary.
 
+At every resume, even with a fresh Context Head, recheck active global and next-unit rules in the selected repository per `skills/references/zone-memory-and-impact-gate.md`. Run `zone_memory_lookup` or `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" list --path "<target>" --json` for the current paths. If paths are unknown, use `memory_search` or `s recall --query "<topic>"` first. Reconcile superseded, missing or conflicting rules before acting. Rebuild stale context through `301-sg-context`.
+
 For material adopted-repository continuation, consume the last bounded capsule and refresh it through `301-sg-context` when branch, HEAD, dirty state, task identity or a canonical dependency changed. Preserve evidence states, selection reasons and visible gaps across the continuation; use targeted reads for a small exact next unit.
 
 A short confirmation such as “continue”, “vas-y”, or “poursuis” authorizes the already resolved target only. It never selects among materially different chantiers.

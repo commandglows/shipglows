@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: ShipGlows
 created: "2026-08-30"
-updated: "2026-12-20"
+updated: "2026-12-23"
 status: active
 source_skill: 102-sg-start
 scope: native-code-context-graph
@@ -114,6 +114,8 @@ bounded and expose `truncated: true` when their neighborhood exceeds the cap.
 
 From a project root run `s recall --query "mouvements de cette illustration"` or use the codebase MCP tool `memory_search` with `query` and optional relative `paths`. Discovery is limited to eight active project rules. If truncated, use the complete path lookup for invariants. No chat text or private profile is indexed. The context capsule ranks guidance within the path scope after mandatory rules. Personal preferences remain in each host's existing instruction channel.
 
+Use discovery during spec intake and check the actual paths at readiness. A `file:` seed matches active rules even before the file exists. At resume, the Context Head lists up to 16 matching rule pointers, blocking first, for recent references and related files. Global and directly referenced rules survive a missing graph. The head stores a digest of project rules and diagnostics to detect stale memory. Recheck the next paths even on a fresh head.
+
 Run `python tools/semantic_rank.py --install` once per user to download the pinned MIT-licensed minishlab/blink-multilingual-64M-int8 tokenizer and weights. Installation checks both SHA-256 digests. Queries never download files. Missing or invalid weights retain local word and product vocabulary matching. The pure Python scorer adds the signed 256-dimensional WordPiece vectors, normalizes the sum and compares it by cosine similarity. Exact word coverage and a small bilingual vocabulary can raise the score. The threshold is a ranking choice, not a probability. ContentGlows vendors the same module under lab/api/services for independent deployment. Keep the two files byte-identical on updates.
 
 Run `python -m tools.evaluate_memory_search` at the ShipGlows root. The fixture compares top results above 0.35 on ten synthetic French questions, including exact terms, product vocabulary, paraphrases and a difficult indirect query. Keep misses distinct from wrong answers. On 2026-12-20 the combined method returned nine correct top results and abstained once. Word coverage alone returned three correct results and abstained seven times. Neither produced a wrong top result. The combined score includes vocabulary rules as well as embeddings. This small regression set does not estimate field accuracy.
@@ -131,9 +133,9 @@ alone grants no access. Older entries without an event ID remain valid.
 and `shipglows_data/technical/code-docs-map.md`:
 
 ```powershell
-python -m tools.zone_memory --project-root C:\path\to\project list --path runner/src/auth/guard.ts --json
-python -m tools.zone_memory --project-root C:\path\to\project check --json
-python -m tools.zone_memory --project-root C:\path\to\project reflect-candidates --json
+python "$env:SHIPGLOWS_ROOT/tools/zone_memory.py" --project-root "C:\path\to\project" list --path runner/src/auth/guard.ts --json
+python "$env:SHIPGLOWS_ROOT/tools/zone_memory.py" --project-root "C:\path\to\project" check --json
+python "$env:SHIPGLOWS_ROOT/tools/zone_memory.py" --project-root "C:\path\to\project" reflect-candidates --json
 ```
 
 `reflect-candidates` performs read-only post-chantier discovery (grouping touched files, detecting active memory overlaps, and extracting `premise_challenged` / repeated failure signals from decision logs; zero noise when nothing durable emerged, while `blocking` promotion still requires explicit operator confirmation per `skills/references/post-chantier-zone-reflection.md`).

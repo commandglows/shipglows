@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.1.1"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-06"
+updated: "2026-12-23"
 status: active
 source_skill: 900-shipglows-core
 scope: post-chantier-zone-reflection
@@ -48,13 +48,13 @@ When no durable cross-session lesson emerged, emit `Zone Memory Reflection: no n
 Run read-only candidate discovery before writing any memory entry:
 
 ```text
-python -m tools.zone_memory --project-root <dir> reflect-candidates [--path <rel> ...] [--decision-log <rel-tsv>] --json
+python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" reflect-candidates --path "<target>" --json
 ```
 
-Inspect `existing_overlaps[]` first so overlapping memories are updated with `add --overwrite` rather than duplicated.
+Repeat `--path` for each task-owned file and optionally supply `--decision-log "<relative-tsv>"`. Inspect `existing_overlaps[]` first so overlapping memories are updated with `add --overwrite` rather than duplicated.
 
 ## Promotion Boundary & Hygiene
 
-- **`guidance` entries:** agents may add or refine `guidance` entries under `shipglows_data/memory/<slug>.md` via `python -m tools.zone_memory --project-root <dir> add --severity guidance ...` once verified against existing overlaps. Reconcile and deduplicate any mid-task same-commit `CLAUDE.md` `## Failure Log` bullets with `shipglows_data/memory/*.md` at closure (graduating recurring module traps to scoped zone memory without duplicating prose).
+- **`guidance` entries:** agents may add or refine `guidance` entries under `shipglows_data/memory/<slug>.md` via `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" add --severity guidance ...` once verified against existing overlaps. Reconcile and deduplicate any mid-task same-commit `CLAUDE.md` `## Failure Log` bullets with `shipglows_data/memory/*.md` at closure (graduating recurring module traps to scoped zone memory without duplicating prose).
 - **`blocking` invariants:** promoting or creating a `blocking` invariant **always requires explicit operator confirmation** before writing.
 - **Never store:** secrets/tokens/credentials, ephemeral task state, raw command logs, or routine formatting/micro-edit trivia.

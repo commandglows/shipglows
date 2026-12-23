@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-05"
+updated: "2026-12-23"
 status: active
 source_skill: 900-shipglows-core
 scope: multi-model-council-and-arena
@@ -37,7 +37,7 @@ Direct leaf reference; it loads nothing else.
 Trigger on explicit `shipglows review --cross-model` (*« revue croisée »*) or optional high-risk diff escalation (authentication/sessions, payments/billing, data migrations, secrets, critical architecture).
 
 - **Model pairing:** inspect the exposed runtime capability catalog first (for example `orchestrator_capabilities` or the session model list). Pair the author's code with a challenger from a **distinct provider family** (`openai`, `anthropic`, `google`, `xai`) whenever exposed; never fabricate availability, read unconfigured API keys, or install external council binaries.
-- **Read-only posture:** the challenger receives the exact resolved Git diff, `tools/code_antipattern_probe.py diff` output, and `python -m tools.zone_memory check` output. Zero file writes, commits, or external mutations occur during review.
+- **Read-only posture:** the challenger receives the exact resolved Git diff, `tools/code_antipattern_probe.py diff` output, and `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` output. Zero file writes, commits, or external mutations occur during review.
 - **Anti-loop rule:** run one independent challenger pass plus at most **one targeted factual rebuttal** if the author disputes a `P0`/`P1` finding with direct code evidence (`max_debate_rounds = 1`).
 - **Ledger & dissent:** synthesize findings with `tools/council_synthesis.py synthesize`, keeping investigated non-promoted leads in `Dismissed / Écarté` (never dismissing `security`, `auth`, `tenant`, `billing`, `data_loss`, `secret`, or `blocking_invariant` defects) and preserving unresolved **Dissenting Views** for the operator.
 

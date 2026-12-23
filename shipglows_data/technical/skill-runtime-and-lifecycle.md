@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.59.0"
+artifact_version: "2.60.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-22"
+updated: "2026-12-23"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -476,7 +476,7 @@ The canonical behavior contract for profile resolution, precedence, fallback, an
 | `tools/shipglows_sync_skills.ps1` | Native Windows source-tree skill sync helper | Uses directory junctions, maintains `~/.gemini/config/skills.json` for Antigravity on Windows, and keeps the public installer plugin-first |
 | `tools/audit_shipglows_skills.py` | Versioned ShipGlows skill execution-fidelity audit helper used by `900-shipglows-core` and conversation follow-through gates | Keep read-only by default; audit findings classify risk but do not authorize broad edits without scenario-first triage |
 | `tools/{skill_budget_audit,skill_activation_budget,skill_invocation_check,reference_anchor_lint,orphan_reference_audit}.py` | Compaction, activation budget, invocation graph, anchor integrity, and orphan-reference auditors | Run after any `SKILL.md`, shared reference, or registry edit to preserve entry-surface budgets and non-chaining leaves |
-| `tools/{code_context_graph,context_capsule,zone_memory}.py`, `skills/references/zone-memory-and-impact-gate.md`, `shipglows_data/memory/` | Local AST/import graph (`schema 2.2`), explainable task capsules, zone-scoped technical memory, and pre-commit reverse blast-radius gate | Derived aids remain non-authoritative relative to Git/code/specs; secrets are stripped automatically |
+| `tools/{code_context_graph,context_capsule,zone_memory}.py`, `skills/references/zone-memory-and-impact-gate.md`, `shipglows_data/memory/` | Local AST/import graph (`schema 2.2`), explainable task capsules, scoped rules from spec intake through readiness and every resume, pre-commit impact checks and read-only closure reflection | Derived aids remain non-authoritative relative to Git/code/specs; secrets are stripped automatically |
 | `skills/references/{adversarial-code-review-playbook,bug-validation-gate,owasp-stack-vulnerability-class-checklist,executable-invariants-and-property-testing,sla-slo-sli-quality-gates,hoverify-mcp}.md` | Direct standalone gates for `shipglows review` (`Dismissed / Écarté` ledger), bug qualification, stack OWASP, property testing, SLA/SLO verification, and optional local Hoverify MCP evidence | Keep direct non-chaining leaves selectable at owner gates without inflating `SKILL.md` entrypoints |
 | `tools/shipglows_app_verify.py`, `skills/references/app-verification-harness.md` | Atlas-linked per-surface executable verification harnesses (`shipglows_data/workflow/verification/<surface>.md`) and anti-cheat `audit-diff` gate | Never delete or weaken assertions without an authorized spec change; Atlas stays read-only |
 | `tools/chantier_decision_log.py`, `skills/references/long-chantier-execution-fidelity.md` | Verbatim playbook checklist (`skip: <reason>`), 2-failure premise circuit breaker, and 8-column append-only TSV log (`shipglows_data/workflow/history/` or `.shipglows-blitz/decisions/`) | Keep bounded micro-edits exempt and preserve `#nolocal` under `708-sg-blitz` |

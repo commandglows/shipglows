@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.10.1"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-07"
+updated: "2026-12-23"
 status: active
 source_skill: 005-sg-ship
 scope: ship-execution
@@ -79,7 +79,7 @@ Stop on a required or attempted check failure. The user may then request a disti
 
 ## Stage, Inspect, Commit
 
-Stage explicit paths for bounded scope; use whole-repository staging only for explicit `all-dirty`, `ship-all`, or `tout-dirty`. Inspect the staged diff and staged file list after staging. If an Atlas registry applies, run its staged-path preflight now and stop on `block`. When `shipglows_data/memory/` exists or substantive code files are staged, run `python -m tools.zone_memory check --project-root <dir> --path <staged...>` (`skills/references/zone-memory-and-impact-gate.md`): stop on `verdict=blocked` unless an explicit human `--override id=reason` is recorded, and review surfaced `attention` dependents or `docs_to_align` before committing.
+Stage explicit paths for bounded scope; use whole-repository staging only for explicit `all-dirty`, `ship-all`, or `tout-dirty`. Inspect the staged diff and staged file list after staging. If an Atlas registry applies, run its staged-path preflight now and stop on `block`. When `shipglows_data/memory/` exists or substantive code files are staged, run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`): stop on `verdict=blocked` unless an explicit human `--override id=reason` is recorded, and review surfaced `attention` dependents or `docs_to_align` before committing.
 
 When changes create, rename, or materially update `skills/*/SKILL.md`, run the canonical `shipglows_sync_skills` check for the affected skill, or the all-skills check for broad visibility changes. Do not repair runtime links inside this skill.
 

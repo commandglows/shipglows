@@ -25,6 +25,7 @@ For a spec-first chantier, load `$SHIPGLOWS_ROOT/skills/references/chantier-trac
 
 Run the Existing Chantier Check in `chantier-tracking.md` before creation, including routed proposals. Continue one match, ask on ambiguity, justify a new outcome.
 
+- Before setting scope and acceptance criteria, search the selected repository with `memory_search` or `s recall --query "<topic>"` from its root. Verify candidates against active files per `skills/references/zone-memory-and-impact-gate.md`. Check global rules and repeat exact lookup for each proposed path, including new files. Carry applicable blocking rules into acceptance and proof with source pointers. Treat similarity alone as a lead.
 - New non-trivial work or a `Chantier potentiel` creates/updates a durable spec.
 - Blueprint intake uses its explicit blueprint before project-specific authoring.
 - Small deterministic work with no durable coordination value uses `(local)` and routes directly.

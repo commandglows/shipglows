@@ -22,7 +22,7 @@ import uuid
 
 
 SCHEMA_VERSION = "shipglows.context-event/v1"
-CACHE_SCHEMA_VERSION = "shipglows.context-head-cache/v2"
+CACHE_SCHEMA_VERSION = "shipglows.context-head-cache/v3"
 HISTORY_RELATIVE = Path("shipglows_data/workflow/history")
 CACHE_RELATIVE = Path(".shipglows")
 MAX_EVENT_FILE_BYTES = 64 * 1024
@@ -561,6 +561,44 @@ def _code_graph_context(root: Path, events: list[dict[str, Any]]) -> dict[str, A
     }
 
 
+def _project_memory(root: Path) -> tuple[list[Any], str, int]:
+    if __package__:
+        from .zone_memory import load_zone_memory
+    else:
+        from zone_memory import load_zone_memory
+
+    entries, diagnostics = load_zone_memory(root)
+    files = [(entry.source_path, entry.sha256) for entry in entries]
+    digest = sha256(_canonical_json([files, diagnostics]).encode("utf-8")).hexdigest()
+    return entries, digest, len(diagnostics)
+
+
+def _resume_memory(root: Path, events: list[dict[str, Any]], graph: dict[str, Any]) -> dict[str, Any]:
+    """Project pointers only, including paths not supported by the derived graph."""
+    if __package__:
+        from .zone_memory import match_zone_memory
+    else:
+        from zone_memory import match_zone_memory
+
+    entries, digest, skipped = _project_memory(root)
+    paths = set(graph.get("relatedPointers", []))
+    for event in events:
+        for ref in event["refs"]:
+            path = PurePosixPath(ref.replace("\\", "/"))
+            if not path.is_absolute() and ".." not in path.parts and ":" not in ref:
+                paths.add(path.as_posix())
+    matches = match_zone_memory(entries, paths)
+    return {
+        "digest": digest,
+        "diagnostics": skipped,
+        "truncated": len(matches) > 16,
+        "rules": [
+            {"id": entry.id, "severity": entry.severity, "source": entry.source_path}
+            for entry in (match["entry"] for match in matches[:16])
+        ],
+    }
+
+
 def generate_context_head(
     project_root: str | Path,
     *,
@@ -576,6 +614,7 @@ def generate_context_head(
     snapshot = git_snapshot(root)
     events = load_events(root)[-max_events:]
     code_graph = _code_graph_context(root, events)
+    memory = _resume_memory(root, events, code_graph)
     generated_at = _utc_timestamp()
     latest_next = next((event.get("nextAction") for event in reversed(events) if event.get("nextAction")), None)
     invalidations: list[str] = []
@@ -598,9 +637,15 @@ def generate_context_head(
         f"- Dirty entries: `{snapshot.dirtyCount}`",
         f"- Dirty fingerprint: `{snapshot.dirtyFingerprint}`",
         "",
-        "## Recent significant events",
+        "## Active project rules",
         "",
     ]
+    if memory["truncated"] or memory["diagnostics"]:
+        lines.append("- Incomplete rule lookup. Check canonical memory before continuing.")
+    for rule in memory["rules"]:
+        lines.append(f"- `{rule['severity']}` `{rule['id']}` · `{rule['source']}`")
+    lines.append("- Recheck current target paths before continuing.")
+    lines.extend(["", "## Recent significant events", ""])
     if events:
         for event in reversed(events):
             lines.append(f"- `{event['occurredAt']}` · `{event['kind']}` · {event['summary']} · `{event['id']}`")
@@ -640,6 +685,7 @@ def generate_context_head(
         "git": asdict(snapshot),
         "eventIds": [event["id"] for event in events],
         "codeGraph": code_graph,
+        "zoneMemory": memory,
         "markdownSha256": sha256(markdown.encode("utf-8")).hexdigest(),
     }
     if write_cache:
@@ -661,6 +707,8 @@ def cache_status(project_root: str | Path) -> dict[str, Any]:
     if metadata.get("schemaVersion") != CACHE_SCHEMA_VERSION or not isinstance(metadata.get("git"), dict):
         return {"stale": True, "reason": "schema", "changed": ["schemaVersion"]}
     changed = sorted(key for key, value in current.items() if metadata["git"].get(key) != value)
+    if metadata.get("zoneMemory", {}).get("digest") != _project_memory(root)[1]:
+        changed.append("zoneMemory")
     digest = sha256(markdown_path.read_bytes()).hexdigest()
     if metadata.get("markdownSha256") != digest:
         changed.append("markdownSha256")
