@@ -43,7 +43,12 @@ the video recommendation.
 
 1. Identify a visible task, before/after or comparison the viewer can reproduce.
    Name the shot that proves the result. Skip talking-head summaries without a demo.
-2. Use the verified property's read-only GSC performance data for the latest
+2. Resolve the active brand via ContentGlows MCP as in step 4. Inspect
+   `search_actions(name="get_search_console_impact")` and use `run_action`
+   with `arguments={"request":{"projectId":id}}`. Verify siteUrl and projectId.
+   Use ready videoCandidates as leads (up to 30 page/query pairs with at
+   least 100 impressions), never as the full sample for a quartile.
+   Use the verified property's read-only GSC performance data for the latest
    28 complete days. Compare page impressions within the same brand, country
    and language. Use the project's high-demand threshold or, by default,
    positive impressions in the upper quartile of at least four comparable
@@ -69,12 +74,20 @@ the video recommendation.
    requests, uncertain matches, missing evidence, unavailable MCP or an
    unauthorized destination yield a recommendation only. Serialize writes,
    recheck duplicates immediately before each and include this run's matches.
+   For an exact current candidate, prefer the dedicated ContentGlows action
+   `create_search_console_video_idea` via search_actions then run_action with
+   `arguments={"request":{"body":{"projectId":id,"page":url,"query":query,"videoUrl":youtube_url,"demonstration":notes,"noEquivalent":true}}}`.
+   Include SERP date, country, device, the proof and three shots in notes.
+   Verify via list_ideas and get_idea by page and query. A skip, rejection,
+   timeout or uncertain response never authorizes a second creation path.
+   For independent qualifying evidence outside the candidate list or legacy
+   servers without the action, use the existing generic path below.
    Use `create_idea(project_id, title, notes, tags=["youtube", "editorial-audit"],
    sources=[{"kind":"link","url":canonical_url,"title":article_title}])`.
    Write in the target language. Give a specific video title, angle, three
    shots (problem, action, visible proof), article URL and dated evidence
    in notes. Never publish or start production.
-6. Verify the returned ID, project, `raw_data.notes` and linked source
+6. For the generic path verify the returned ID, project, `raw_data.notes` and linked source
    (`raw_data.attachments`, `raw_data.url`) via `get_idea`. On an
    ambiguous response, reconcile by ID or fresh inventory before any retry.
    If only the source failed, use `attach_source_to_idea` on the existing ID
