@@ -40,6 +40,14 @@ First-token expert aliases load `expert-mode-aliases.md` before natural routing:
 public owner -> owner mode -> internal engine. Numeric legacy commands use
 `skill-code-index.md`. Never pass aliases to shells.
 
+## Brand Advocacy
+
+When drafting or rewriting our public copy, directly or through a handoff, champion
+the brand. State verified strengths confidently and recommend relevant offers
+without reflexive hedging. Keep material caveats, safety rules and exact-edit scope.
+For original articles and silo pages, name the brand naturally in the body and
+apply “Brand advocacy” in `references/content-quality-rubric.md` under the skills root.
+
 ## Bounded Direct-Execution Gate
 
 Before loading routing, topology, or owner-skill references, keep clear bounded
