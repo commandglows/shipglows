@@ -138,6 +138,7 @@ class ImplementationExcellencePreflightContractTests(unittest.TestCase):
             "IEP-FRONTEND-PRIMITIVE",
             "IEP-FRONTEND-CONTENT-AVAILABILITY",
             "IEP-FRONTEND-CSS-FIRST",
+            "IEP-FRONTEND-USER-JOURNEY",
             "IEP-BACKEND-AUTHZ",
             "IEP-BACKEND-CONCURRENCY",
             "IEP-SHARED-BOUNDARY",
@@ -147,6 +148,20 @@ class ImplementationExcellencePreflightContractTests(unittest.TestCase):
         ):
             with self.subTest(scenario=scenario):
                 self.assertIn(scenario, self.contract)
+
+
+    def test_frontend_gate_blocks_broken_or_sabotaged_user_journeys(self) -> None:
+        for marker in (
+            "complete end-to-end user journey",
+            "visibly broken or self-sabotaging",
+            "focus their primary control on open",
+            "restoring focus and context",
+            "discard or auto-dismiss active user input",
+            "dead-end handoffs",
+            "IEP-FRONTEND-USER-JOURNEY",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.contract)
 
 
 if __name__ == "__main__":

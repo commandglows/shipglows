@@ -379,6 +379,9 @@ class TechnicalContractTests(unittest.TestCase):
             "deadlock freedom",
             "linearizability",
             "vacuously true",
+            "user-journey sabotage attack",
+            "visibly broken or self-sabotaging user journey",
+            "unexercised real user gesture",
         ):
             self.assertIn(marker, playbook, marker)
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-07"
+updated: "2026-12-24"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-security-ui-runtime
@@ -23,6 +23,7 @@ supersedes: []
 evidence:
   - "Operator decision 2026-08-30: Flutter verification starts on the registry-backed live development target; standalone builds remain package-sensitive checkpoints."
   - "Security, UI, and runtime proof gates extracted from the former monolithic verification contract."
+  - "Operator directive 2026-12-24: require end-to-end user-journey and real-gesture verification across web, desktop/Tauri/WebView, and mobile surfaces so helper unit tests never certify an interactive UX flow."
 next_step: "/103-sg-verify progressive lifecycle activation compaction wave 4"
 ---
 
@@ -39,6 +40,8 @@ Map the actual internet-facing or privileged surface to relevant OWASP Top 10:20
 Confirm UI, IME, keyboard, overlay, responsive, spacing, typography, color, motion, target size, layout, and components use the canonical token/theme/component/measurement authority. Any literal must be named, scoped, platform-bound, and proven. Run the changed-file drift check or accept equivalent specialist evidence; unresolved drift prevents clean verification.
 
 Visual success requires rendered human evidence when the contract demands it. Static checks, HTTP success, or source inspection cannot prove visual resolution.
+
+**User-journey and real-gesture proof:** for any interactive UI flow (prompts, modals, overlays, forms, shortcuts, navigation, or multi-step handoffs across web, desktop/Tauri/WebView, or mobile), verify the complete end-to-end user journey on the target runtime—trigger, immediate readiness (including initial focus on prompted controls), primary completion, cancellation/back with focus and context restored, and interruption/error recovery—explicitly checking that container defaults, timers, or native window/WebView boundaries do not visibly break or sabotage the journey. Helper unit tests, typechecks, lint, or static source inspection never certify an interactive user journey; when live target execution is unavailable or skipped, name the exact unexercised user journey/gesture and keep the verification verdict `partial` rather than clean/verified.
 
 ## Flutter Proof Ladder
 

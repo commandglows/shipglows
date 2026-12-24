@@ -126,5 +126,18 @@ class VerifyCompactionContractTests(unittest.TestCase):
             self.assertIn(phrase, self.skill)
 
 
+    def test_security_ui_runtime_requires_end_to_end_user_journey_proof(self) -> None:
+        text = (REFS / "verification-security-ui-runtime.md").read_text(encoding="utf-8")
+        for phrase in (
+            "User-journey and real-gesture proof",
+            "complete end-to-end user journey",
+            "desktop/Tauri/WebView",
+            "visibly break or sabotage the journey",
+            "Helper unit tests, typechecks, lint, or static source inspection never certify an interactive user journey",
+            "keep the verification verdict `partial`",
+        ):
+            self.assertIn(phrase, text)
+
+
 if __name__ == "__main__":
     unittest.main()

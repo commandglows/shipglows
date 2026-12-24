@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.11.1"
+artifact_version: "1.12.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-23"
+updated: "2026-12-24"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -53,6 +53,7 @@ evidence:
   - "Operator decision 2026-09-03: stateful and temporal UI requires semantic state separation plus transition-based proof."
   - "Operator selection 2026-12-02: enforce read-only diff regression, AI false-guardrail, and low-evidence anti-pattern checks via tools/code_antipattern_probe.py on substantive authored-code diffs."
   - "Operator request 2026-12-06: enforce preventive test hygiene against wall-clock flaky_timer_tests, framework trivia, and type_redundant_tests on statically typed internals."
+  - "Operator directive 2026-12-24: block visibly broken or self-sabotaging user journeys in the Frontend Gate (end-to-end journey coherence, immediate readiness on prompted controls, clean exit/focus/context restoration, and real-gesture proof instead of helper-only tests)."
 next_review: "2026-11-21"
 next_step: "Apply the preflight before the next substantive authored-code chantier."
 ---
@@ -88,6 +89,7 @@ For any UI, layout, component, theme, motion, interaction, responsive, or visual
 - inspect and reuse maintained shared components, variants, utilities, and native/headless primitives before creating a new control
 - keep behavior and semantics in maintained primitives while project wrappers own composition and tokenized visuals
 - prove keyboard/focus behavior, accessible names/states, contrast, target sizes, reduced motion, responsive/adaptive behavior, text scaling, and supported themes when applicable
+- walk through and preserve the complete end-to-end user journey (`trigger -> immediate readiness -> primary action -> observable feedback/recovery -> clean exit`) before inheriting any container, component, or platform default; block any visibly broken or self-sabotaging flow—including prompted inputs/modals/overlays that fail to focus their primary control on open, broken `Enter` completion or `Escape`/back exit without restoring focus and context, timers or transitions that discard or auto-dismiss active user input, dead-end handoffs, trapped focus/scroll, or avoidable extra steps forced solely by an existing technical wrapper
 - keep essential content and primary actions present in the initial semantic document; JavaScript, observers, hydration, transitions, and animation may enhance presentation but must not be required to reveal or unlock them
 - use semantic HTML and native CSS by default for structure, layout, responsive behavior, visual states, themes, transitions, and decorative motion; add JavaScript only for a concrete need involving state, data, complex interaction, coordination, or runtime measurement that HTML/CSS cannot express robustly
 - record the functional justification for presentation-layer JavaScript and keep its client-owned behavior as small as practical; framework convenience, visual novelty, or library availability alone does not pass the gate
@@ -142,6 +144,8 @@ Re-run every applicable gate against the actual diff, not the initial intention.
 
 `classification · existing-authority reuse · frontend tokens/primitives/a11y/responsive/themes · backend validation/authz/isolation/concurrency/recovery/migrations/data-read perf pass · shared boundaries/DRY · focused proof`
 
+Also verify end-to-end user-journey coherence on every interactive frontend change (`IEP-FRONTEND-USER-JOURNEY`).
+
 Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` when security-relevant surfaces change, and `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before completion.
 
 ## Pressure Scenarios
@@ -151,6 +155,7 @@ Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions
 - `IEP-FRONTEND-CONTENT-AVAILABILITY`: essential content or primary actions hidden until JavaScript, observers, hydration, or animation initializes fail the frontend gate until the initial semantic document and failure-path proof preserve access.
 - `IEP-FRONTEND-CSS-FIRST`: presentation-layer JavaScript without a recorded functional need that HTML/CSS cannot robustly meet fails the frontend gate; retain the smallest justified behavior over a JavaScript-free dogma when state, data, complex interaction, coordination, or runtime measurement is genuinely required.
 - `IEP-FRONTEND-STATE-TRANSITIONS`: a stateful interaction fails when reachable states or transitions are undefined, one engine/rendering flag stands for independently varying product concepts, paused values advance, resumed values remain frozen, terminal/restart behavior is ambiguous, or proof covers only static renders.
+- `IEP-FRONTEND-USER-JOURNEY`: an interactive UI change fails the frontend gate when the end-to-end user journey is visibly broken or self-sabotaging (inheriting a container default that fights the user task, missing immediate primary-control readiness or `Enter`/`Escape` exit with focus and context restored, auto-dismissing or losing in-progress input, dead-end handoffs, or relying solely on helper unit tests without real-journey proof or an explicit `partial` gap).
 - `IEP-BACKEND-AUTHZ`: client-only permission checks fail the backend gate.
 - `IEP-BACKEND-CONCURRENCY`: mutation or autosave code must address applicable stale-write, replay, idempotence, partial-failure, and recovery behavior.
 - `IEP-SHARED-BOUNDARY`: reusable domain decisions stay independent of presentation or provider adapters when that boundary has concrete value.
