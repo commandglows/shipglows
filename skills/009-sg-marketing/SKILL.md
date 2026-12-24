@@ -88,6 +88,8 @@ Drafting, enrichment, publishing, documentation and implementation reroutes: `re
 
 ## Core Safety Rules
 
+For first-party articles and editorial silo pages, apply the Brand advocacy section of `$SHIPGLOWS_ROOT/skills/references/content-quality-rubric.md` in briefs, writing and review. Require a natural in-body brand mention, a concrete verified strength and a relevant next step where appropriate. Preserve safety exceptions.
+
 - Do not invent market size, keywords, competitors, pricing, revenue, demand, domains, customer feedback, conversion metrics, testimonials, guarantees, regulatory/security claims, or product capabilities.
 - Flag unsupported claims as a proof gap, claim mismatch, needs-proof, or blocked result. Do not strengthen a promise to improve persuasion.
 - Missing selected playbook, required reference, evidence, or material business/brand context produces a visible blocked or confidence-limited result. Continue only when the selected playbook permits an audit with named limits.

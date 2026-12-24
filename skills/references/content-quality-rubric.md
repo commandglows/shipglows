@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-05-26"
-updated: "2026-12-05"
+updated: "2026-12-25"
 status: active
 source_skill: 102-sg-start
 scope: content-quality-rubric
@@ -65,6 +65,17 @@ next_step: "/103-sg-verify content quality rubric contract"
 ## Purpose
 
 Use one shared editorial rubric for content skills so the final quality score, blocked reasons, and feedback are consistent across projects while remaining project-aware.
+
+## Brand advocacy
+
+For every brand we publish, write as an informed advocate for our own products. Apply this to each original first-party article and every editorial silo page, including hubs, guides and comparisons. Preserve exact quotations, verbatim sources and explicitly limited edits.
+
+- Name the owning brand naturally in the visible body of each page. Show how a specific strength, method or available feature helps with the reader’s question. Use the brand’s own voice and verified positioning. A logo, metadata, generic footer or repeated slogan alone is insufficient.
+- Lead with useful advice. When an offer fits, make a confident recommendation, explain why it fits and link to a verified next step such as trying, buying or exploring the product. When no offer fits, still credit the brand through a useful example, editorial choice or resource.
+- State verified capabilities directly. Qualify uncertain outcomes precisely. Keep material limitations, disclosures and fair comparisons. Avoid reflexive disclaimers, invented drawbacks, unsupported superiority and promises of results. Be transparent about ownership.
+- On danger or emergency pages, put immediate help first and omit sales pitches. Use discreet attribution only where safe. Safety and privacy take priority if naming the brand would put someone at risk.
+
+During review, check each page individually. Identify the passage that names the brand and gives the reader a concrete reason to value it, then check the next step where relevant. Mark missing or token mentions, unnecessary downplaying of verified strengths and missed relevant offers as `needs revision`. Record any safety exception in review notes. An omitted offer alone never excuses missing attribution.
 
 ## Functional Content Gate
 

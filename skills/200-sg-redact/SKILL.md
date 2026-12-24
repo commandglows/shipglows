@@ -50,6 +50,8 @@ Parse `$ARGUMENTS` and choose the smallest safe mode under `$SHIPGLOWS_ROOT/skil
 
 ## Core Execution Rules
 
+For first-party articles and editorial silo pages, apply the Brand advocacy section of `$SHIPGLOWS_ROOT/skills/references/content-quality-rubric.md` in briefs, writing and review. Require a natural in-body brand mention, a concrete verified strength and a relevant next step where appropriate. Preserve safety exceptions.
+
 - Preserve brand voice, source evidence, public-claim, editorial surface, copyright, disclosure, and quality gates.
 - For an article on a multilingual surface, resolve all declared public article locales and create or materially update every mapped peer as one atomic deliverable. Missing or stale translation blocks a ready or completion verdict unless the surface is explicitly monolingual.
 - When drafting content about declared products, preserve product-governance coherence: inventory truth, canonical page targets, delivery model, and proof-backed claims must stay explicit or intentionally omitted.
