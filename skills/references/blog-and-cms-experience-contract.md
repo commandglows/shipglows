@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-08-18"
-updated: "2026-08-18"
+updated: "2026-12-25"
 status: active
 source_skill: 900-shipglows-core
 scope: blog-and-cms-experience
@@ -37,6 +37,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "2026-12-25: article quizzes are optional across ShipGlows sites."
   - "Operator decision 2026-08-18: blog and CMS experience needs a reusable authority comparable to shared authentication and license UI contracts."
   - "Audit 2026-08-18: existing editorial governance owns claims, schemas, and publication operations but not a provider-neutral product experience and adapter boundary."
 next_review: "2027-02-18"
@@ -118,6 +119,7 @@ Unknown or absent values stay unknown or absent. Adapters never fabricate an aut
 - Author profile or contributor list when authorship is a meaningful public feature.
 - Taxonomy filters, search, or archive navigation when the corpus justifies them.
 - Related content based on declared deterministic rules, never undisclosed sensitive profiling.
+- End-of-article comprehension quizzes with public explanations, localized with the article. Keep rewards site-specific and omit the module when there are no questions.
 - Pagination or progressive loading with crawlable and accessible navigation semantics.
 - Sharing controls that work without dark patterns or mandatory tracking.
 - Reading progress, reactions, comments, newsletter conversion, or personalization only under separate product, privacy, data, and accessibility authority.

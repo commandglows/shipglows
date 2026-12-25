@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-21"
+updated: "2026-12-25"
 status: active
 source_skill: 007-sg-content
 scope: content-governance-and-quality
@@ -21,6 +21,7 @@ linked_systems:
 depends_on: []
 supersedes: []
 evidence:
+  - "2026-12-25: optional article quizzes use the shared Astro article model."
   - "Wave 8 extracted post-route governance and editorial quality."
   - "Operator correction 2026-08-21: agents must not omit translation when an article surface declares multiple locales."
 next_step: none
@@ -33,6 +34,10 @@ For public content, inspect the project content map and declared surface, page i
 Align title, slug, H1, intro, H2/H3, CTA, and internal links around one honest promise. Improve the real reader job, funnel role, adjacency, and discoverability without outgrowing product truth. Strong unused title variants may become truthful subheads. ShipGlows-led workflows should not be reframed as operator homework; distinguish what the requester supplied from what the skills transform.
 
 Resolve routine structure, cross-links, wording, and promise mismatch autonomously, applying `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to eliminate generic AI hype across FR/EN public prose. Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
+
+## Optional article quizzes
+
+When drafting or revising an Astro article, consider a short quiz if readers can apply a lesson or check a common misunderstanding. Skip it when it adds little. For a new or existing quiz, use the Article quiz section of `skills/references/content-tree-model.md`. Base every question and correction on the article alone. Give one unambiguous answer, plausible alternatives of similar length and a reason in the site's voice. Vary the correct position. Never ask for personal disclosures, screen for symptoms or turn a score into a health assessment.
 
 ## YouTube Opportunities During Editorial Audits
 

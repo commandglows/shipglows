@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-11-01"
-updated: "2026-12-19"
+updated: "2026-12-25"
 status: active
 source_skill: 900-shipglows-core
 scope: content-tree-model
@@ -29,6 +29,7 @@ depends_on:
     required_status: active
 supersedes: []
 evidence:
+  - "2026-12-25: optional end-of-article questions follow @shipglows/astro-quiz in shipglows-astro-engine/packages/quiz."
   - "2026-11-23: updates and roadmap declared as sibling collections, rendered by @shipglows/astro-updates and @shipglows/astro-roadmap against the shared app-engine contracts."
   - "Operator decision 2026-11-01: one content location and one taxonomy model on every site, so ContentGlows and shipglows_app read and write content without guessing."
   - "Operator decision 2026-11-01: evergreen content, so the collection is named articles, not blog."
@@ -136,10 +137,25 @@ Optional:
 | `draft` | `true` hides the entry from every listing, sitemap, feed, graph and route |
 | `hubFor` | taxonomy id; marks this article as the long-form introduction of that hub page |
 | `image`, `imageAlt` | cover image from `src/assets/articles/<translationKey>/` |
+| `quiz` | optional comprehension questions for this locale, rendered after the article |
 
 Forbidden, because the path or the taxonomy already carries them: `slug`, `locale`, `category`, `categories`, `section`, `permalink`, `url`, `parent`, and date aliases (`date`, `pubDate`). The schema rejects them.
 
 A project may add fields for its own domain (for example gocharbon's tool ratings), provided none of them encodes location, hierarchy or URL.
+
+### Article quiz
+
+Keep the questions with the article they depend on. Omit `quiz` when there is no useful check. The site handles placement, theme and any rewards. Never duplicate the quiz in the body or pull questions from an app's game bank.
+
+```yaml
+quiz:
+  - question: "Le guide conseille de garder l’original intact. Où appliquer le filtre ?"
+    options: ["Sur l’original", "Sur une copie", "Sur les deux fichiers"]
+    answer: 1
+    explanation: "La copie te permet de tester le filtre et de revenir au fichier intact."
+```
+
+Follow `quizFrontmatterSchema` in `@shipglows/astro-quiz`. Use up to 10 questions (5–280 characters each), each with 2–6 distinct options (up to 160 characters each). `answer` is the zero-based index of the one correct option. Include a short `explanation`. Optional `feedback` supplies one entry per option in the same order, with an empty string for the default explanation. Each explanation or feedback entry has a 1,500-character limit. The answer key is public.
 
 ## URLs
 
