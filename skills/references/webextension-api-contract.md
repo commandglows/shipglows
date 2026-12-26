@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-09-04"
-updated: "2026-10-06"
+updated: "2026-12-26"
 status: draft
 source_skill: 900-shipglows-core
 scope: webextension-api-design-and-proof
@@ -21,7 +21,8 @@ depends_on: []
 supersedes: []
 evidence:
   - "2026-10-06: selectively adapted from dev commits c202fc1 and 563feb5 to main's source lifecycle lab; execution validation remains deferred."
-next_review: "2026-12-04"
+  - "2026-12-26: harmonized with browser-extension-lab.md (installed s extension-inspect / s extension-lab) and WXT 0.21.x startup/build conventions."
+next_review: "2027-06-26"
 next_step: "Validate the adapted contract in a separate development environment."
 ---
 
@@ -71,11 +72,7 @@ adapters, message validation, denial/revocation, unavailable APIs, restart and
 storage failure where relevant. Build only through the reviewed project command
 in an environment where execution is authorized.
 
-For Chromium MV3 lifecycle diagnostics, use the source lab described in
-`shipglows_data/technical/extension-lifecycle-lab.md`. It requires an already
-loadable artifact, installed prerequisites and a trusted product-owned scenario.
-It is not an installed `s extension-lab` command. Do not import dev's WXT,
-Obsidian or Windows-lab presets merely to activate this contract.
+For Chromium, Edge, Vivaldi, and Firefox MV3 lifecycle proof, use `s extension-inspect` and `s extension-lab` (source tool `tools/extension_lab.mjs`) as specified in `skills/references/browser-extension-lab.md`, keeping WXT/Vue presets governed by `preferred-stacks.md`. On WXT `0.21.x` projects, disable automatic browser startup (`webExt: { disabled: true }` or `web-ext.config.ts`) so `s extension-lab` retains ownership of disposable profiles, keep background service workers framework-free, and emit explicit per-browser targets (`dist/chrome`, `dist/firefox`).
 
 The lab's Chromium evidence does not prove Firefox or other browser support,
 every API outcome, permission behavior, or natural worker suspension. Preserve

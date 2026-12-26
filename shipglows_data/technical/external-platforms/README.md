@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.2.1"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-12-06"
+updated: "2026-12-26"
 status: draft
 source_skill: sg-docs
 scope: external-platforms-corpus
@@ -38,7 +38,8 @@ evidence:
   - "Vue added on 2026-10-21 as a specialist-backed note for Astro Vue islands."
   - "Appetize and E2B added on 2026-10-24 as the free-tier remote device lanes (iOS/Android simulators, Linux desktop sandboxes) for agent-driven native-app testing."
   - "Readwise Reader added on 2026-08-26 as the freshness source for the first provider-neutral source-ingestion pilot."
-next_review: "2027-06-06"
+  - "Tauri v2 global platform note added on 2026-12-26 for the rare desktop-exception surface (IPC capabilities, permissions, scopes, OS WebView security)."
+next_review: "2027-06-26"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -133,6 +134,7 @@ Each provider note should include:
 - `stripe-managed-payments.md`
 - `supabase.md`
 - `tanstack-start.md`
+- `tauri.md`
 - `turso.md`
 - `typescript.md`
 - `vercel.md`

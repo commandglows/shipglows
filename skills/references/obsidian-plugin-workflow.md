@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.1.1"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-10-07"
-updated: "2026-10-19"
+updated: "2026-12-26"
 status: draft
 source_skill: 900-shipglows-core
 scope: obsidian-plugin-workflow
@@ -21,7 +21,8 @@ depends_on: []
 supersedes: []
 evidence:
   - "2026-10-07: selectively adapted from origin/dev 4aa0c5a; no Windows Obsidian runtime or historical proof imported."
-next_review: "2026-11-07"
+  - "2026-12-26: aligned with obsidian@1.16.0, TypeScript 7.x, and Vue 3.5 lifecycle cleanup conventions."
+next_review: "2027-06-26"
 next_step: "Validate routing and plugin behavior in a separate authorized development environment."
 ---
 
@@ -40,10 +41,14 @@ artifact compatibility controls a decision. Existing accepted architecture
 remains authoritative; this reference does not mandate a migration.
 
 Keep commands, vault access, persistence, event registration and cleanup owned
-by the Obsidian plugin lifecycle. Mount rich UI only inside a host-owned
-container, retain its application handle and unmount it when the surface closes
-and defensively during plugin unload. Inherit host theme variables and verify
-keyboard access and the accepted desktop/mobile footprint.
+by the Obsidian plugin lifecycle (`obsidian@1.16.0`, TypeScript 7.x): register
+events, DOM listeners, and intervals through `this.registerEvent`,
+`this.registerDomEvent`, and `this.registerInterval` so unload cleanup is
+automatic. Support desktop and mobile by default (`isDesktopOnly: true` only
+for verified Node/Electron dependencies). Mount rich Vue 3.5 UI only inside a
+host-owned container, retain its application handle and unmount it when the
+surface closes and defensively during `onunload()`. Inherit host theme
+variables and verify keyboard access and the accepted desktop/mobile footprint.
 
 ## Build And Vault Boundaries
 

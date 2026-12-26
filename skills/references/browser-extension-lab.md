@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "0.1.2"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-10-07"
-updated: "2026-10-30"
+updated: "2026-12-26"
 status: draft
 source_skill: 900-shipglows-core
 scope: browser-extension-lab
@@ -24,7 +24,8 @@ depends_on: []
 supersedes: []
 evidence:
   - "2026-10-07: adapted origin/dev 4aa0c5a guidance to the existing source Chromium lifecycle lab."
-next_review: "2026-11-07"
+  - "2026-12-26: verified WXT 0.21.5 browser-startup docs (webExt.disabled / web-ext.config.ts) and local cleanup conventions."
+next_review: "2027-06-26"
 next_step: "Validate the adapted routing in a separate authorized development environment."
 ---
 
@@ -46,7 +47,11 @@ follow `shipglows_data/technical/extension-lifecycle-lab.md` with an already
 loadable artifact, installed prerequisites and a trusted product-owned scenario.
 `s extension-inspect` and `s extension-lab` are installed on this branch with
 the Chromium, Edge, Vivaldi and Firefox backends; `tools/extension_lab.mjs`
-is the separate source tool for the lifecycle contract.
+is the separate source tool for the lifecycle contract. On WXT `0.21.5`
+projects, disable automatic `web-ext` browser startup (`disabled: true` in
+`wxt.config.ts` or `web-ext.config.ts`) so `s extension-lab` owns disposable
+profiles, and clean up any stray outputs outside the expected artifact directory
+after local verification builds.
 
 ## Agent contract
 
