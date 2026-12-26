@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.64.0"
+artifact_version: "1.65.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-22"
+updated: "2026-12-26"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -48,6 +48,7 @@ depends_on:
     required_status: reviewed
 supersedes: []
 evidence:
+  - "2026-12-26: Extended `shipglows stack scan -Checks` with late-2026 read-only guardrails for Astro `@astrojs/vercel` v12+ (`vercel-node-version-unsupported`, `vercel-node-engine-unpinned`, `vercel-edge-cache-isolation`), Flutter 3.47->3.50 (`flutter-material-ui-dependency-mismatch`, `flutter-localizations-ambiguous-import`, `flutter-semantics-header-deprecated`, `flutter-legacy-js-interop`), and Convex 1.52+ (`convex-version-below-1-52`, `convex-deprecated-ctx-auth-signjwt`, `convex-eslint-determinism-missing`); proof in `tests/windows/stack-scan-2026-guardrails.ps1`."
   - "2026-12-20: Added `check-pins`, `house-rules`, and `glows-mcp` (`shipglows mcp --gateway` / `shipglows glows-mcp [serve|apps ...]`) control-plane dispatchers with multi-candidate `connection_files` support for dual dev/prod desktop apps."
   - "2026-12-17: Added `perf` and `portfolio` subcommands to `shipglows-seo-audit` (MCP `web.seo_audit_perf` / `web.seo_audit_portfolio`) for real throttled mobile CWV medians and sequential cross-site ranking, plus `trailing-slash-unset`, `llms-txt-missing`, `seo-head-custom`, and `defineShipGlowsSite` awareness in `shipglows stack scan -Checks`."
   - "2026-12-17: ShipGlows.BackendSupervisor.ps1 now reads its JSON launch payload and starts the declared backend command before Import-Module ShipGlows.DevServer.psm1 so the backend boots in parallel with module loading, protected by strict-mode-safe try/catch/finally cleanup (whole-Job termination via native fallback if module import fails, or child tree kill if the Job is unproved) and fast early-exit handling while the backend mutex is held. Measured across 5 isolated Initialize-SgBackend launches on Windows: median launch_to_child dropped from 13,120.5 ms to 11,894.2 ms (-1.23 s) and median launch_to_ready from 16,660.5 ms to 14,462.5 ms (-2.20 s; isolated Import-Module median 9,859 ms before / 6,434 ms after, min 823 ms); proof in tests/windows/devserver-backend-supervision.ps1."

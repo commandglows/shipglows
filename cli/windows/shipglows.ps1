@@ -232,6 +232,25 @@ function Get-SgStackRelative([string]$Root, [string]$Path) {
     return (($Path.Substring($Root.Length).TrimStart('\', '/')) -replace '\\', '/')
 }
 
+function Get-SgSemverTuple([string]$Spec) {
+    # Parses the leading numeric version from a semver range or scalar spec; returns $null for non-semver specs.
+    if ([string]::IsNullOrWhiteSpace($Spec)) { return $null }
+    $trimmed = $Spec.Trim()
+    if ($trimmed -match '^(?:workspace:|link:|file:|portal:|git\+|https?:|latest$|\*$)') { return $null }
+    if ($trimmed -match '(\d+)(?:\.(\d+))?(?:\.(\d+))?') {
+        $minor = if ($Matches.ContainsKey(2) -and $Matches[2]) { [int]$Matches[2] } else { 0 }
+        $patch = if ($Matches.ContainsKey(3) -and $Matches[3]) { [int]$Matches[3] } else { 0 }
+        return @{ Major = [int]$Matches[1]; Minor = $minor; Patch = $patch }
+    }
+    return $null
+}
+
+function Remove-SgCodeComments([string]$Text) {
+    # Strips JS/TS/Dart block and line comments while preserving URL schemes (http://, https://).
+    if ([string]::IsNullOrEmpty($Text)) { return '' }
+    return [regex]::Replace([regex]::Replace($Text, '(?s)/\*.*?\*/', ''), '(?m)(?<!:)//[^\r\n]*', '')
+}
+
 function Get-SgStackDependencies($Package) {
     # Flat list of { Section, Name, Spec } over every dependency section of a parsed package.json.
     $items = New-Object Collections.Generic.List[object]
@@ -1085,6 +1104,34 @@ function Get-SgStackSiteChecks($Site, [string]$ProjectRoot) {
         }
     }
 
+    # 7. Late-2026 @astrojs/vercel runtime pinning & edge cache-isolation checks.
+    $vercelDep = $Site.Dependencies | Where-Object { $_.Name -ceq '@astrojs/vercel' } | Select-Object -First 1
+    if ($null -ne $vercelDep) {
+        $vercelVer = Get-SgSemverTuple -Spec $vercelDep.Spec
+        if ($null -ne $vercelVer -and $vercelVer.Major -ge 12) {
+            $nodeEngine = ''
+            if ($Site.Package.PSObject.Properties['engines'] -and $null -ne $Site.Package.engines -and $Site.Package.engines.PSObject.Properties['node'] -and $null -ne $Site.Package.engines.node) {
+                $nodeEngine = ([string]$Site.Package.engines.node).Trim()
+            }
+            $isUnsupportedNode = $false
+            if (-not [string]::IsNullOrWhiteSpace($nodeEngine)) {
+                if ($nodeEngine -match '^(?:v)?(1\d|20)(?:\.|$|x)' -or $nodeEngine -match '^(?:>=|>|\^|~)\s*v?(1\d|20)(?:\.|$|x)' -or $nodeEngine -match '^v?22\.([0-9]|1[0-9]|2[01])(?:\.|$|x)') {
+                    $isUnsupportedNode = $true
+                }
+            }
+            if ($isUnsupportedNode) {
+                & $add 'error' 'vercel-node-version-unsupported' 'package.json' '@astrojs/vercel' "engines.node ('$nodeEngine') targets deprecated/unsupported Node; Astro 7.4+ requires >=22.22.0 and @astrojs/vercel 12+ drops Node 20 (pin e.g. '24.x')"
+            } elseif ([string]::IsNullOrWhiteSpace($nodeEngine) -or $nodeEngine -match '^\s*(\*|latest|x)\s*$' -or ($nodeEngine -match '^\s*(>=|>|\^)' -and $nodeEngine -notmatch '<')) {
+                & $add 'warn' 'vercel-node-engine-unpinned' 'package.json' '@astrojs/vercel' "@astrojs/vercel 12.x defaults to nodejs26.x when engines.node is omitted or open-ended; pin an explicit major line (e.g. '24.x')"
+            }
+        }
+        if ($null -ne $vercelVer -and ($vercelVer.Major -lt 12 -or ($vercelVer.Major -eq 12 -and $vercelVer.Minor -eq 0 -and $vercelVer.Patch -lt 2))) {
+            if ($astroConfigNoComments -match '(\bedgeMiddleware\s*:\s*true\b|\bmiddlewareMode\s*:\s*[''"]edge[''"])' -and $astroConfigNoComments -match '\bcacheVercel\s*\(') {
+                & $add 'error' 'vercel-edge-cache-isolation' $astroConfigName '@astrojs/vercel' 'combining edgeMiddleware with cacheVercel() on @astrojs/vercel < 12.0.2 shares one cache entry across routes; upgrade to @astrojs/vercel >= 12.0.3'
+            }
+        }
+    }
+
     return ,$findings
 }
 
@@ -1446,6 +1493,196 @@ function Get-SgStackFaviconChecks([string]$ProjectRoot) {
     return ,$findings
 }
 
+function Get-SgStackFlutterChecks([string]$ProjectRoot) {
+    # Read-only Flutter 3.47 -> 3.50 guardrail checks across Flutter surface roots.
+    $findings = New-Object Collections.Generic.List[object]
+    foreach ($surface in @(Get-SgStackSurfaceRoots -Root $ProjectRoot)) {
+        $pubspecPath = Join-Path $surface 'pubspec.yaml'
+        $pubspecText = Read-SgStackFileText $pubspecPath
+        if (-not $pubspecText -or $pubspecText -notmatch '(?m)^\s*sdk\s*:\s*flutter\s*$') { continue }
+
+        $surfaceName = Get-SgStackRelative -Root $ProjectRoot -Path $surface
+        if (-not $surfaceName) { $surfaceName = '.' }
+        $add = {
+            param($Severity, $Code, $Path, $Package, $Message)
+            $findings.Add([ordered]@{ surface = $surfaceName; severity = $Severity; code = $Code; path = $Path; package = $Package; message = $Message })
+        }
+
+        $deps = @{}
+        $inDeps = $false
+        foreach ($line in ($pubspecText -split "\r?\n")) {
+            if ($line -match '^dependencies\s*:\s*(?:#.*)?$') { $inDeps = $true; continue }
+            if ($inDeps -and $line -match '^[A-Za-z0-9_-]+\s*:') { $inDeps = $false; continue }
+            if ($inDeps -and $line -match '^  ([A-Za-z0-9_]+)\s*:\s*(.*)$') {
+                $depName = $Matches[1]
+                $rawVal = ($Matches[2] -replace '\s+#.*$', '').Trim().Trim("'", '"')
+                $deps[$depName] = $rawVal
+            }
+        }
+
+        $hasMaterialUi = $deps.ContainsKey('material_ui')
+        $libDir = Join-Path $surface 'lib'
+        $dartFiles = @()
+        if (Test-Path -LiteralPath $libDir -PathType Container) {
+            $dartFiles = @(Get-ChildItem -LiteralPath $libDir -Recurse -File -Filter '*.dart' -Force -ErrorAction SilentlyContinue | Where-Object {
+                $_.FullName -notmatch '[\\/](?:build|\.dart_tool)[\\/]' -and $_.Name -notmatch '\.(?:g|freezed|mocks)\.dart$'
+            })
+        }
+
+        $usesLegacyMaterial = $false
+        $ambiguousL10nFile = ''
+        $semanticsHeaderFile = ''
+        $semanticsHeaderCount = 0
+        $legacyJsInteropFile = ''
+        $legacyJsInteropCount = 0
+
+        foreach ($df in $dartFiles) {
+            $rawDart = Read-SgStackFileText $df.FullName
+            if (-not $rawDart) { continue }
+            $cleanDart = Remove-SgCodeComments -Text $rawDart
+            $relDart = Get-SgStackRelative -Root $surface -Path $df.FullName
+
+            if (-not $usesLegacyMaterial -and $cleanDart -match 'import\s+[''"]package:flutter/material\.dart[''"]') {
+                $usesLegacyMaterial = $true
+            }
+            if ($hasMaterialUi -and -not $ambiguousL10nFile) {
+                foreach ($m in [regex]::Matches($cleanDart, '(?s)import\s+[''"]package:flutter_localizations/flutter_localizations\.dart[''"][^;]*;')) {
+                    if ($m.Value -notmatch '\bshow\b[^;]*\bGlobalWidgetsLocalizations\b') {
+                        $ambiguousL10nFile = $relDart
+                        break
+                    }
+                }
+            }
+            if ($cleanDart -match '(?s)\bSemantics\s*\([^;{}]{0,400}\bheader\s*:\s*true\b') {
+                $semanticsHeaderCount += 1
+                if (-not $semanticsHeaderFile) { $semanticsHeaderFile = $relDart }
+            }
+            if ($cleanDart -match 'import\s+[''"](?:dart:(?:html|js|js_util)|package:js(?:/[^''"]*)?)[''"]') {
+                $legacyJsInteropCount += 1
+                if (-not $legacyJsInteropFile) { $legacyJsInteropFile = $relDart }
+            }
+        }
+
+        if (-not $hasMaterialUi -and ($usesLegacyMaterial -or $dartFiles.Count -eq 0)) {
+            $triggered = New-Object Collections.Generic.List[string]
+            if ($deps.ContainsKey('go_router')) {
+                $grVer = Get-SgSemverTuple -Spec ([string]$deps['go_router'])
+                if ($null -ne $grVer -and $grVer.Major -ge 18) { $triggered.Add("go_router $($deps['go_router'])") }
+            }
+            if ($deps.ContainsKey('flutter_riverpod')) {
+                $rpVer = Get-SgSemverTuple -Spec ([string]$deps['flutter_riverpod'])
+                if ($null -ne $rpVer -and ($rpVer.Major -gt 3 -or ($rpVer.Major -eq 3 -and $rpVer.Minor -ge 5))) {
+                    $triggered.Add("flutter_riverpod $($deps['flutter_riverpod'])")
+                }
+            }
+            if ($triggered.Count -gt 0) {
+                & $add 'warn' 'flutter-material-ui-dependency-mismatch' 'pubspec.yaml' 'flutter' ("unmigrated app (no material_ui dependency) pins " + ($triggered -join ', ') + "; verify MaterialLocalizations, theme, and ancestor compatibility for the 3.47 -> 3.50 standalone material_ui transition")
+            }
+        }
+        if ($ambiguousL10nFile) {
+            & $add 'warn' 'flutter-localizations-ambiguous-import' $ambiguousL10nFile 'flutter' "material_ui app imports package:flutter_localizations/flutter_localizations.dart without 'show GlobalWidgetsLocalizations'; restrict the import to avoid ambiguous_import"
+        }
+        if ($semanticsHeaderCount -gt 0) {
+            & $add 'warn' 'flutter-semantics-header-deprecated' $semanticsHeaderFile 'flutter' "Semantics(header: true) in $semanticsHeaderCount file(s) is a no-op on iOS/Android since Flutter 3.47; use Semantics(headingLevel: 1..6)"
+        }
+        if ($legacyJsInteropCount -gt 0) {
+            & $add 'warn' 'flutter-legacy-js-interop' $legacyJsInteropFile 'flutter' "deprecated web JS interop (dart:html / dart:js / dart:js_util / package:js) in $legacyJsInteropCount file(s); migrate to dart:js_interop and package:web (--no-deprecated-js-interop)"
+        }
+    }
+    return ,$findings
+}
+
+function Get-SgStackConvexChecks([string]$ProjectRoot) {
+    # Read-only Convex 1.52+ guardrail checks across Convex surface roots.
+    $findings = New-Object Collections.Generic.List[object]
+    $eslintConfigNames = @('eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', '.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.json', '.eslintrc.yml', '.eslintrc.yaml')
+
+    foreach ($surface in @(Get-SgStackSurfaceRoots -Root $ProjectRoot)) {
+        $pkgPath = Join-Path $surface 'package.json'
+        $pkgText = Read-SgStackFileText $pkgPath
+        $pkg = $null
+        $deps = New-Object Collections.Generic.List[object]
+        $depNames = @()
+        $pkgName = ''
+        if ($pkgText) {
+            try { $pkg = $pkgText | ConvertFrom-Json } catch { $pkg = $null }
+            if ($null -ne $pkg) {
+                if ($pkg.PSObject.Properties['name'] -and $null -ne $pkg.name) { $pkgName = [string]$pkg.name }
+                if ($pkgName.StartsWith('@shipglows/astro-')) { continue }
+                $deps = Get-SgStackDependencies -Package $pkg
+                $depNames = @($deps | ForEach-Object { [string]$_.Name })
+            }
+        }
+        $convexDep = $deps | Where-Object { $_.Name -ceq 'convex' } | Select-Object -First 1
+        $hasConvexDir = Test-SgStackPath $surface 'convex' 'Container'
+        $hasConvexJson = Test-SgStackPath $surface 'convex.json' 'Leaf'
+        if (-not ($hasConvexDir -or $hasConvexJson -or $null -ne $convexDep)) { continue }
+
+        $surfaceName = Get-SgStackRelative -Root $ProjectRoot -Path $surface
+        if (-not $surfaceName) { $surfaceName = '.' }
+        $add = {
+            param($Severity, $Code, $Path, $Package, $Message)
+            $findings.Add([ordered]@{ surface = $surfaceName; severity = $Severity; code = $Code; path = $Path; package = $Package; message = $Message })
+        }
+
+        if ($null -ne $convexDep) {
+            $cvVer = Get-SgSemverTuple -Spec $convexDep.Spec
+            if ($null -ne $cvVer) {
+                if ($cvVer.Major -lt 1 -or ($cvVer.Major -eq 1 -and $cvVer.Minor -lt 51) -or ($cvVer.Major -eq 1 -and $cvVer.Minor -eq 51 -and $cvVer.Patch -lt 2)) {
+                    & $add 'error' 'convex-version-below-1-52' 'package.json' 'convex' "convex ($($convexDep.Spec)) is below 1.51.2 and misses MCP production safety guards and local workspace:/link:/portal: bundling fix; upgrade to convex >= 1.52.0"
+                } elseif ($cvVer.Major -eq 1 -and $cvVer.Minor -eq 51) {
+                    & $add 'warn' 'convex-version-below-1-52' 'package.json' 'convex' "convex ($($convexDep.Spec)) is below 1.52.0; upgrade to >= 1.52.0 for standalone signJwt, v.function() env vars, and non-zero CLI exit on push failure"
+                }
+            }
+        }
+
+        $convexDir = Join-Path $surface 'convex'
+        if (Test-Path -LiteralPath $convexDir -PathType Container) {
+            $signJwtHits = 0
+            $firstSignJwtFile = ''
+            $convexFiles = @(Get-ChildItem -LiteralPath $convexDir -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object {
+                $_.Extension -in @('.ts', '.js', '.mts', '.cts') -and $_.FullName -notmatch '[\\/](?:_generated|node_modules)[\\/]'
+            })
+            foreach ($cf in $convexFiles) {
+                $rawConvex = Read-SgStackFileText $cf.FullName
+                if (-not $rawConvex) { continue }
+                $cleanConvex = Remove-SgCodeComments -Text $rawConvex
+                if ($cleanConvex -match '\bctx\.auth\.signJwt\b') {
+                    $signJwtHits += 1
+                    if (-not $firstSignJwtFile) { $firstSignJwtFile = Get-SgStackRelative -Root $surface -Path $cf.FullName }
+                }
+            }
+            if ($signJwtHits -gt 0) {
+                & $add 'warn' 'convex-deprecated-ctx-auth-signjwt' $firstSignJwtFile 'convex' "deprecated ctx.auth.signJwt in $signJwtHits file(s); migrate to standalone signJwt from 'convex/server' (Convex 1.52.0+)"
+            }
+        }
+
+        $eslintConfigs = New-Object Collections.Generic.List[string]
+        foreach ($cfgName in $eslintConfigNames) {
+            $cfgPath = Join-Path $surface $cfgName
+            if (Test-Path -LiteralPath $cfgPath -PathType Leaf) { $eslintConfigs.Add($cfgName) }
+        }
+        if (($depNames -contains 'eslint') -or ($eslintConfigs.Count -gt 0)) {
+            $pluginDep = $deps | Where-Object { $_.Name -ceq '@convex-dev/eslint-plugin' } | Select-Object -First 1
+            $pluginVer = if ($null -ne $pluginDep) { Get-SgSemverTuple -Spec $pluginDep.Spec } else { $null }
+            $hasPluginV6 = ($null -ne $pluginVer) -and ($pluginVer.Major -gt 6 -or ($pluginVer.Major -eq 6 -and $pluginVer.Minor -ge 1) -or ($pluginVer.Major -eq 6 -and $pluginVer.Minor -eq 0 -and $pluginVer.Patch -ge 1))
+            $hasDeterminismRule = $false
+            foreach ($cfgName in $eslintConfigs) {
+                $cfgText = Remove-SgCodeComments -Text (Read-SgStackFileText (Join-Path $surface $cfgName))
+                if ($cfgText -match 'no-time-or-random-in-queries' -or ($cfgText -match '@convex-dev/eslint-plugin' -and $cfgText -match 'configs\.recommended')) {
+                    $hasDeterminismRule = $true
+                    break
+                }
+            }
+            if (-not ($hasPluginV6 -and $hasDeterminismRule)) {
+                $cfgReportPath = if ($eslintConfigs.Count -gt 0) { $eslintConfigs[0] } else { 'package.json' }
+                & $add 'info' 'convex-eslint-determinism-missing' $cfgReportPath '@convex-dev/eslint-plugin' 'ESLint configured on Convex surface without @convex-dev/eslint-plugin >= 6.0.1 / no-time-or-random-in-queries; enable to catch non-deterministic Date.now()/Math.random() in queries'
+            }
+        }
+    }
+    return ,$findings
+}
+
 function ConvertTo-SgStackChecksJson([Collections.Generic.List[object]]$Findings, [int]$SiteCount) {
     $lines = New-Object Collections.Generic.List[string]
     $lines.Add('{')
@@ -1570,6 +1807,10 @@ function Invoke-SgStack([string[]]$Arguments) {
         }
         $faviconFindings = Get-SgStackFaviconChecks -ProjectRoot $root
         foreach ($finding in $faviconFindings) { $findings.Add($finding) }
+        $flutterFindings = Get-SgStackFlutterChecks -ProjectRoot $root
+        foreach ($finding in $flutterFindings) { $findings.Add($finding) }
+        $convexFindings = Get-SgStackConvexChecks -ProjectRoot $root
+        foreach ($finding in $convexFindings) { $findings.Add($finding) }
         Write-Output ((ConvertTo-SgStackChecksJson -Findings $findings -SiteCount $sites.Count).TrimEnd("`n"))
         exit 0
     }
