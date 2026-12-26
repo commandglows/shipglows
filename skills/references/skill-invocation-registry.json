@@ -1399,6 +1399,19 @@
           ],
           "shared-capabilities-reuse-gate": [
             "skills/references/shared-capabilities-reuse-gate.md"
+          ],
+          "authority": [
+            "skills/references/mutation-blitz-authority.md"
+          ],
+          "adversarial-code-review": [
+            "skills/references/adversarial-code-review-playbook.md"
+          ],
+          "multi-model-council": [
+            "skills/references/multi-model-council-and-arena.md"
+          ],
+          "live-questions": [
+            "skills/references/question-contract.md",
+            "skills/references/strategic-choice-contract.md"
           ]
         }
       },

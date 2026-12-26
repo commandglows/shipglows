@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-20"
-updated: "2026-12-05"
+updated: "2026-12-26"
 status: active
 source_skill: 708-sg-blitz
 scope: autonomous-credit-window
@@ -18,6 +18,11 @@ linked_systems:
   - skills/708-sg-blitz/references/blitz-session-coordination.md
   - skills/references/no-local-execution-policy.md
   - skills/references/long-chantier-execution-fidelity.md
+  - skills/references/adversarial-code-review-playbook.md
+  - skills/references/multi-model-council-and-arena.md
+  - skills/references/question-contract.md
+  - skills/references/strategic-choice-contract.md
+  - tools/shipglows_blitz_claim.py
   - tools/chantier_decision_log.py
 depends_on: []
 supersedes: []
@@ -45,6 +50,23 @@ use the window for evidence-backed architecture, security/compliance analysis,
 spec hardening, or static remediation that creates durable future value. Never
 invent work or produce artificial output to consume credits.
 
+When ready specs run dry, run a bounded **multi-facet static opportunity sweep**
+before stopping:
+
+- **Architecture & DRY reuse:** inspect cross-file coupling, duplication, and
+  shared capabilities (`shipglows capabilities search|impact`, read-only).
+- **OWASP static security hardening:** scan authorized surfaces with
+  `tools/security_pattern_probe.py` and remediate safe static issues without
+  touching secrets, auth policy, billing, or production.
+- **UX, accessibility & SEO static checks:** review templates, routes, metadata,
+  focus/keyboard flows, and schema parity from source files only.
+- **Ready spec drafting:** turn verified findings or roadmap items into ready
+  specs for later `#local` execution.
+- **Unit/property test authoring:** write high-signal unit or property tests for
+  critical logic without running them (queued as deferred proof).
+- **Content & i18n quality:** check locale parity and screen prose filler with
+  `tools/editorial_slop_probe.py` (read-only).
+
 Exclude candidates that are speculative, already complete, dependent on a
 missing runtime observation, blocked by an operator-owned product decision,
 overlapping unrelated dirty work, or likely to require forbidden effects.
@@ -56,14 +78,18 @@ Apply these gates and scores in order:
 1. **Eligibility gate:** safety, authority, and evidence eligibility, resolved
    ownership, and compatibility with the no-local policy.
 2. **Primary ordering dimension:** expected durable project value delivered per
-   remaining wall-clock minute.
+   remaining wall-clock minute — placing **product impact, customer experience,
+   perceived performance, and software feel/delight** ahead of purely internal
+   refactoring once baseline correctness and safety hold.
 3. **Quality floor:** durable product value, roadmap relevance, architecture
    coherence, and non-negotiable security remain sufficient.
 4. **Tie-breakers:** independence, amount of useful code or contract output,
    low operator-decision risk, and the likelihood that deferred proof can be
    run cleanly later.
 
-High-priority work can include deep architecture analysis, security and compliance
+High-priority work leads with customer-facing product improvements, UX flow and
+feel/delight refinements, perceived performance gains, and security/safety
+hardening, alongside deep architecture analysis, security and compliance
 audits or hardening, multi-file implementation, complex refactoring,
 large-context review, cross-surface consistency work, and substantial spec/code
 generation. Small copy edits, formatting, trivial renames, mechanical cleanup,
@@ -87,9 +113,39 @@ quota the runtime cannot observe.
 Fast may increase useful throughput when the client already applies it. Treat
 its state as `active`, `inactive`, or `unknown` only from runtime evidence. Each
 subagent records its own runtime-observed state and never inherits the parent's
-state. The
-agent does not self-assign Fast, edit global configuration, or interrupt the run
-to request it.
+state. The agent does not self-assign Fast, edit global configuration, or
+interrupt the run to request it.
+
+### Multi-provider & active-quota discipline
+
+In multi-provider runtimes (including T3 Code), prefer native/same-provider
+subagents for the operator's expiring quota window. Never silently spill onto
+an unasked paid relay (such as Grok) merely to parallelize or continue Blitz.
+Use cross-model challengers (`skills/references/multi-model-council-and-arena.md`)
+only when a distinct provider family is explicitly exposed and value-justified
+(e.g., high-risk diff review); otherwise run a fresh-context same-provider
+challenger and report `single_provider_fallback` honestly.
+
+## Interactive presence mode (`blitz live`)
+
+When invoked with `shipglows blitz live` (also `present`, `présent`,
+`interactif`, or explicit operator presence), switch candidate handling for
+operator-owned product truth from skip-only to interactive partnership:
+
+- Instead of excluding or skipping high-value product, customer-experience,
+  perceived-performance, software-feel, or scope candidates that require
+  operator direction, prepare a decision-ready brief and prompt the operator
+  via `skills/references/question-contract.md` and
+  `skills/references/strategic-choice-contract.md`.
+- Ask **one** integrated T3 Code prompt at a time (never duplicate options in
+  chat). Keep it **clear, concise, and briefly educational** for a
+  non-developer founder: in 1–2 plain sentences explain customer impact,
+  feel/performance, and trade-off before stating the recommendation.
+- Keep independent safe, claim-disjoint parallel work moving while awaiting an
+  answer whenever possible; never interrupt for internal code mechanics, file
+  locations, or low-risk reversible implementation details.
+- Live answers steer product/UX/scope direction inside the frozen root(s) only.
+  `#nolocal` and every excluded authority boundary remain strictly unchanged.
 
 ## Continuous loop
 
@@ -104,20 +160,39 @@ For each selected candidate:
 3. Record owned and forbidden files, assumptions, and deferred proof before
    editing, logging steps, explicit `skip: <reason>`, and any 2-failure premise
    challenges via `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py --mode blitz --run-id <run-id>`, `.shipglows-blitz/decisions/<run-id>.tsv` as static local bookkeeping only — preserving `#nolocal` with zero builds, tests, lint, or Git commits).
-4. Choose topology. Subagents are authorized and recommended when independent
-   useful missions improve time, isolation, or coverage. Parallel writes
-   require ready non-overlapping Execution Batches; otherwise keep writes
-   sequential. Every delegated mission inherits the frozen root and nolocal.
+4. Choose topology (parallel pipeline):
+   - Use **read-only discovery fan-out** to map independent facets or specs.
+   - Use **claim-disjoint parallel write workers** (typically 2–3 concurrent
+     workers max) across distinct independent candidates whose non-overlapping
+     file ownership is mechanically reserved via `shipglows_blitz_claim.py`
+     before dispatch, or inside ready spec `Execution Batches`. Parent owns
+     integration. Keep cohesive or overlapping edits sequential.
+   - Overlap **read-only static adversarial review** of finished slice N with
+     implementation of independent slice N+1 when throughput improves.
+   - Every delegated mission inherits the frozen root and nolocal.
 5. Load the selected owner contract plus the no-local policy and implement the
    largest coherent slice that fits the remaining horizon without forbidden
    execution.
-6. Inspect the diff statically, record `implemented — unverified`, and collect
-   deferred verification commands without running them.
-7. If a candidate becomes blocked, preserve partial truth, record the reason,
-   skip it, and immediately select the next safe candidate.
-8. Move any owned coordination claim to its truthful completed state,
-   then continue until a terminal stop condition applies. Do not return to the
-   operator merely to choose the next ordinary candidate.
+6. Run the **bounded static adversarial review gate** on substantive
+   authored-code slices (`skills/references/adversarial-code-review-playbook.md`,
+   read-only): `tools/code_antipattern_probe.py diff --base HEAD`,
+   `tools/zone_memory.py check`, conditional `tools/security_pattern_probe.py
+   diff --base HEAD --fail-on-incomplete`, and a fresh-context (or exposed
+   cross-model) challenger. Skip for pure copy/doc `IEP-MICRO-EDIT` slices. Fix
+   `P0`/`P1` findings statically before completing the claim; if a finding cannot
+   be resolved safely under `#nolocal`, release the claim via `release` and
+   quarantine partial notes in the handoff manifest. Inspect the diff statically,
+   record `implemented — unverified`, and collect deferred verification commands
+   without running them.
+7. If a candidate becomes blocked or skipped mid-edit, preserve partial truth,
+   release the active claim via `shipglows_blitz_claim.py release --reason ...`,
+   record the entry in `.shipglows-blitz/handoffs/<run-id>.json` (`handoff-record
+   --status skipped`), and immediately select the next safe candidate.
+8. Move any completed owned claim to `completed`, record the slice in
+   `.shipglows-blitz/handoffs/<run-id>.json` (`handoff-record --status
+   applied_unverified` or `audit_only`), then continue until a terminal stop
+   condition applies. Do not return to the operator merely to choose the next
+   ordinary candidate.
 
 Never edit overlapping files concurrently. Preserve unrelated changes and stop
 or skip before any overwrite, deletion, checkout, reset, stash, branch/worktree
@@ -136,10 +211,12 @@ recorded minimally and skipped to preserve the rest of the credit window.
 
 ## Handoff
 
-Return one compact portfolio grouped as:
+Return one compact portfolio backed by `.shipglows-blitz/handoffs/<run-id>.json`
+(so post-Blitz `$shipglows verify` can verify and commit slice-by-slice) grouped as:
 
 - applied candidates and changed surfaces;
 - skipped candidates and non-sensitive reasons;
+- static adversarial review status per substantive code slice;
 - deferred verification commands in dependency order;
 - remaining lifecycle owner for every `implemented — unverified` slice;
 - agent receipt and terminal stop reason.
@@ -159,4 +236,11 @@ audit findings, releases, or security/compliance claims.
 - `BLITZ-NOLOCAL-REDUNDANT`: `shipglows blitz #nolocal` and legacy `shipglows blitz nolocal` behave exactly as `shipglows blitz`; `#local` and legacy `local` are unsupported.
 - `BLITZ-CI-DEFERRED`: `shipglows blitz #ci` retains nolocal and records existing CI only as a deferred proof destination; it never triggers remote execution.
 - `BLITZ-UNVERIFIED`: static edits yield `implemented — unverified` plus deferred verification commands, never a fixed/secure/compliant/closed claim.
-- `BLITZ-SELF-GUARD`: an blitz run never expands its own authority, no-local policy, agent permissions, or safety guardrails.
+- `BLITZ-SELF-GUARD`: a blitz run never expands its own authority, no-local policy, agent permissions, or safety guardrails.
+- `BLITZ-CLAIM-DISJOINT-PARALLEL`: independent candidates reserved with non-overlapping atomic claims may run as 2–3 concurrent write workers under parent integration.
+- `BLITZ-STATIC-ADVERSARIAL`: substantive authored-code slices run static adversarial review (probes + zone memory + fresh-context/cross-model challenger) before claim completion; unresolved `P0`/`P1` releases the claim and records partial notes.
+- `BLITZ-SKIP-RELEASE`: a candidate skipped mid-edit releases its active claim with a secret-free reason so a later run can reclaim it.
+- `BLITZ-SLICE-HANDOFF`: every applied, skipped, or audit-only slice is recorded in `.shipglows-blitz/handoffs/<run-id>.json` for slice-by-slice post-Blitz verification and commits.
+- `BLITZ-PROVIDER-QUOTA-DISCIPLINE`: Blitz stays on the active provider quota and never silently spills onto an unasked paid relay.
+- `BLITZ-LIVE-PRODUCT-PROMPT`: in `blitz live`, high-value product/UX/scope choices trigger one concise educational non-developer prompt (impact, trade-off, recommendation) instead of silently skipping, while disjoint safe work continues and `#nolocal` holds.
+- `BLITZ-PRODUCT-UX-PRIORITY`: once baseline correctness and safety hold, product impact, customer experience, perceived performance, and software feel/delight outrank purely internal refactoring.

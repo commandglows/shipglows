@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-20"
-updated: "2026-08-20"
+updated: "2026-12-26"
 status: active
 source_skill: 708-sg-blitz
 scope: no-local-workload-execution
@@ -62,10 +62,7 @@ the run.
   material and no external write, authentication, or private data is involved;
 - prepare deferred verification commands and a precise handoff without running
   them.
-- when `shipglows blitz` composes this policy, execute only the canonical
-  `$SHIPGLOWS_ROOT/tools/shipglows_blitz_claim.py` helper to maintain minimal ignored claims
-  below the frozen project root; this is control-plane bookkeeping, not
-  permission to execute project tooling or any arbitrary local script.
+- when `shipglows blitz` composes this policy, execute only ShipGlows control-plane helpers and read-only stdlib static probes: `$SHIPGLOWS_ROOT/tools/shipglows_blitz_claim.py` (claims, inspection, release, explicit maintenance prune, repo-local `.git/info/exclude` wiring, and ignored handoff manifests), `$SHIPGLOWS_ROOT/tools/chantier_decision_log.py` (ignored `.shipglows-blitz/decisions/<run-id>.tsv` bookkeeping), and read-only static probes (`tools/code_antipattern_probe.py`, `tools/security_pattern_probe.py`, `tools/zone_memory.py check`, `tools/editorial_slop_probe.py`, `tools/council_synthesis.py`, `shipglows capabilities search|impact`). These inspect static files or maintain ignored local metadata only; they never authorize running project builds, tests, project linters, typechecks, installs, servers, or Git writes.
 
 Shell-based file discovery or text inspection is allowed when it remains
 read-only. `nolocal` means no application or validation workload execution; it

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.20.0"
+artifact_version: "1.21.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-05"
+updated: "2026-12-26"
 status: active
 source_skill: 001-sg-build
 scope: master-delegation-semantics
@@ -100,10 +100,15 @@ Invoking a master or orchestrator skill is consent for bounded sequential subage
 explicit `shipglows blitz` invocation authorizes its bounded parent and delegated
 write missions without a new approval per candidate. Blitz subagents are
 recommended when at least two independent useful missions improve elapsed time,
-isolation, or coverage. They all inherit the frozen launch root and mandatory
-nolocal policy. This exception never authorizes overlapping writes, duplicate
-work, another project, artificial fan-out, forced reasoning effort, or any
-effect forbidden by the no-local policy.
+isolation, or coverage. Distinct independent Blitz candidates whose
+non-overlapping file ownership is reserved atomically via
+`tools/shipglows_blitz_claim.py` before dispatch may run as bounded parallel
+write workers (typically 2–3 concurrent workers plus optional read-only
+discovery or adversarial-review subagents) under parent integration. They all
+inherit the frozen launch root and mandatory nolocal policy. This exception
+never authorizes overlapping writes, duplicate work, another unrelated project,
+artificial fan-out, forced reasoning effort, or any effect forbidden by the
+no-local policy.
 
 In `delegated sequential` mode, use one bounded subagent at a time. Do not delegate a small cohesive edit, focused check, closure, or ship merely because a subagent exists; coordination must buy measurable speed, isolation, or evidence.
 

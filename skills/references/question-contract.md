@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "2.7.0"
+artifact_version: "2.8.0"
 project: ShipGlows
 created: "2026-05-05"
-updated: "2026-12-16"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: skill-question-contract
@@ -36,10 +36,7 @@ next_step: "Verify question gates."
 
 Load before user-facing routing, clarification, product, persona, scope, content,
 source/target selection, risk, recovery questions and unfinished-chantier choices.
-Not for internal analysis, progress updates, completed reports or subagents forbidden
-to ask users. All paths below are canonical shared references; missing required
-content stops the dependent decision. Metadata dependencies validate documents,
-not mandatory full-body reads. Load only the triggered branch; never chain siblings.
+Skip for internal analysis, progress, final reports or non-asking subagents. Paths are canonical; missing required content stops the dependent decision. Metadata dependencies validate docs, not reads. Load only the triggered branch; never chain siblings.
 
 - Before recommending a default, load `decision-quality-contract.md`.
 - Material operator choices, unfinished-chantier choice blocks and useful completed
@@ -72,8 +69,7 @@ commands, internal owners, workflow phases or routine editorial decisions.
 A question is not a validation request, and its answer never authorizes a mutation
 outside existing authority. Apply bounded-request and Git-stewardship authority;
 ordinary commit, push, synchronization, safe reconciliation and proven cleanup
-never create a validation question. Dedicated safety gates and explicit restrictions
-still apply. Material expansion requires its own authority; silence is no answer.
+never create a validation question. Dedicated safety gates still apply. Material expansion requires its own authority; silence is no answer.
 
 ## Decide Or Ask
 
@@ -104,6 +100,6 @@ irrelevant gap or stale date alone does not justify interruption.
 
 ## Required Shape
 
-Ask one question at a time in the active language. In T3 Code use the integrated prompt for each decision, including approvals. Explain the situation, the practical consequence of each option and the reason for the recommendation in plain language. Wait for the answer. Never duplicate the options in chat or require a numbered reply. If unavailable, say so briefly and ask one concise question in chat. Avoid code identifiers and jargon unless essential.
+Ask one question at a time in the active language. In T3 Code use the integrated prompt for each decision, including approvals. For a non-developer founder, frame options concisely and educationally: in 1–2 plain sentences explain why the trade-off matters for customers, product feel, performance, or future options, then state the recommendation. Wait for the answer; never duplicate options in chat or require numbers. If unavailable, ask concisely in chat. Skip code jargon unless essential.
 Unfinished choices concern product direction, priority or pause/continue, never
 internal skills or commands; apply `reporting-contract.md` before reporting.

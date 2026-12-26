@@ -28,19 +28,14 @@ and grants no CI trigger, push, or external-write authority.
 
 ## Frozen project root
 
-At activation, resolve and freeze the chantier and its roots: the current
-project root, using the current Git top-level when available and otherwise the
-already resolved managed project root, plus the repositories the operator names
-or the chantier requires (for example a shared package and its consumers).
-These are the only work roots for the full run; claims are kept per root. The
-parent and every subagent must receive them explicitly and may discover, claim,
-or edit project work only below them. A cross-repository chantier may move
-between its roots. Resolve every owned path canonically; reject `..` traversal
-and any symlink whose real target leaves the frozen roots. Never change
-chantier, switch to an unrelated sibling repository, clone another repository,
-create or enter another worktree, or follow roadmap references into another
-project to find more work. Add a root after activation only when it is a direct
-dependency of the original chantier and the operator approves it.
+Freeze the chantier roots: current Git top-level (else managed project root)
+plus operator-named or chantier-required repos. These are the only work roots
+for the full run; claims stay per root. The parent and every subagent must
+receive them explicitly and edit only below them; reject `..` traversal and any
+symlink whose real target leaves the frozen roots. Never switch to an unrelated
+sibling repository, clone another repository, create/enter another worktree, or
+follow references into unrelated projects. Add a root later only for a direct
+dependency approved by the operator.
 
 Canonical ShipGlows contracts and current official sources may be read outside
 the work root when required, but they never expand the project scope and no
@@ -69,6 +64,12 @@ missing horizon means the current agent run until platform stop, operator
 interruption, or exhaustion of safe actionable candidates; never promise to
 consume an exact balance that the runtime cannot observe.
 
+`blitz live` (`present`/`présent`/`interactif`) keeps high-value product, UX,
+feel, or scope items needing operator truth instead of skipping them: load
+`question-contract.md` + `strategic-choice-contract.md` for one concise
+educational non-dev prompt at a time while disjoint safe work continues. Without
+`live`, Blitz stays silent and skips blocked items.
+
 Load `$SHIPGLOWS_ROOT/skills/708-sg-blitz/references/blitz-credit-window-playbook.md`
 before candidate discovery. It owns evidence eligibility, priority order,
 continuous execution, skip behavior, topology, and the final portfolio handoff.
@@ -85,7 +86,7 @@ surface. Do not load unrelated owner skills speculatively.
 Fast is a client/service-tier setting, not an authority or reasoning level. Use
 it when the runtime proves it is already active. Never claim to self-activate
 Fast, issue a client slash command on the operator's behalf, edit user-level
-Codex configuration, pause for Fast, or infer its state. When it is not
+client configuration, pause for Fast, or infer its state. When it is not
 observable, record `Fast: unknown/not applied` internally and continue.
 
 ## Execution invariants
@@ -94,15 +95,23 @@ observable, record `Fast: unknown/not applied` internally and continue.
 
 - Safety, authority, root confinement, evidence, cross-conversation claims,
   dirty-file ownership, and readiness gate the candidate pool.
-- Within that pool, expected durable value per wall-clock minute is the primary
-  ordering dimension. Reasoning depth, model choice, generation volume, and
-  agent count are task-fit means, never goals or credit-burning proxies.
+- Within that pool, expected durable value per wall-clock minute — product
+  impact, customer experience, perceived performance, and software feel/delight
+  ahead of purely internal refactoring — is the primary ordering dimension.
+  Reasoning depth, model choice, generation volume, and agent count are task-fit
+  means, never goals or credit-burning proxies.
 - Prefer deep architecture, security/compliance, multi-file implementation,
   complex refactoring, and large-context review over small mechanical work.
 - Subagents are authorized and recommended when two or more independent useful
-  missions can improve elapsed time, isolation, or coverage. Use available
-  parallelism without creating duplicate analysis or handoff ceremony. Keep a
-  cohesive task main-only when delegation adds no material value.
+  missions improve elapsed time, isolation, or coverage: read-only discovery
+  fan-out, claim-disjoint parallel write workers (reserved via
+  `shipglows_blitz_claim.py`), and overlapping read-only static adversarial
+  review (`adversarial-code-review-playbook.md`). Keep a cohesive task main-only
+  when delegation adds no material value.
+- Stay on the active provider's quota; never silently spill onto an unasked paid
+  relay. Use cross-model challengers only when exposed and value-justified.
+- When ready specs run dry, run a multi-facet static opportunity sweep before
+  stopping (details in the playbook).
 - Choose the lowest reasoning effort that preserves the required quality.
   `high` is a normal baseline for complex blitz work; use `xhigh`, `max`, or
   `ultra` only when concrete ambiguity, architecture, security, or error cost
@@ -111,12 +120,15 @@ observable, record `Fast: unknown/not applied` internally and continue.
 - After a candidate is selected, preserve its owner, architecture, acceptance
   contract, and security boundary; do not use blitz as permission to invent
   product truth.
+- On substantive code slices, run bounded read-only static adversarial review
+  before completing the claim; fix `P0`/`P1` statically or release via
+  `shipglows_blitz_claim.py release`.
 - If routine proof or a material decision blocks one candidate, skip the
-  candidate and continue: skip the candidate and continue with the next safe one. Ask only when the whole run
+  candidate and continue with the next safe one. Ask only when the whole run
   cannot continue safely without operator-owned authority or truth.
 - Every applied slice remains `implemented — unverified` and retains deferred
-  proof. Never claim `fixed`, `verified`, `secure`, `compliant`, `closed`, or
-  `shipped`.
+  proof in `.shipglows-blitz/handoffs/<run-id>.json`. Never claim `fixed`,
+  `verified`, `secure`, `compliant`, `closed`, or `shipped`.
 - Record skipped steps (`skip: <reason>`) and 2-failure premise challenges via
   `$SHIPGLOWS_ROOT/skills/references/long-chantier-execution-fidelity.md`
   (`.shipglows-blitz/decisions/<run-id>.tsv`, static local coordination only under `#nolocal`).
@@ -131,7 +143,7 @@ changes, external writes, or a material product decision absent from governed
 truth.
 
 Never modify this blitz engine, its no-local policy, mutation authority,
-permissions configuration, or equivalent autonomy guardrail from inside an
+permissions configuration, or equivalent autonomy guardrail from inside a
 blitz run. Such self-expansion requires an ordinary explicitly approved
 ShipGlows-core chantier.
 

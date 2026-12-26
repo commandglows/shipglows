@@ -201,6 +201,82 @@ class ShipGlowsAutoNolocalContractTests(unittest.TestCase):
         self.assertEqual("policy:\n  allow_implicit_invocation: false", AUTO_POLICY.read_text(encoding="utf-8").strip())
         self.assertEqual("708-sg-blitz", self.auto.split("name: ", 1)[1].splitlines()[0])
 
+    def test_blitz_v2_multi_root_static_probes_and_gates_are_aligned(self) -> None:
+        self.assertIn("declared cross-repository chantier", self.approval_flat)
+        self.assertIn("kept per frozen root", self.approval_flat)
+        for allowed_tool in (
+            "tools/shipglows_blitz_claim.py",
+            "tools/chantier_decision_log.py",
+            "tools/code_antipattern_probe.py",
+            "tools/security_pattern_probe.py",
+            "tools/zone_memory.py check",
+            "tools/editorial_slop_probe.py",
+            "tools/council_synthesis.py",
+            "shipglows capabilities search|impact",
+        ):
+            self.assertIn(allowed_tool, self.nolocal_flat)
+
+        gates = self.registry["activation_profiles"]["skills"]["708-sg-blitz"]["gates"]
+        self.assertEqual(["skills/references/mutation-blitz-authority.md"], gates["authority"])
+        self.assertEqual(["skills/references/adversarial-code-review-playbook.md"], gates["adversarial-code-review"])
+        self.assertEqual(["skills/references/multi-model-council-and-arena.md"], gates["multi-model-council"])
+
+    def test_blitz_v2_parallel_claims_static_review_handoff_and_quota(self) -> None:
+        self.assertIn("reserved atomically via `tools/shipglows_blitz_claim.py`", self.approval_flat)
+        self.assertIn("reserved atomically via `tools/shipglows_blitz_claim.py`", self.delegation_flat)
+        self.assertIn("claim-disjoint parallel write workers", self.playbook_flat)
+        self.assertIn("bounded static adversarial review gate", self.playbook_flat)
+        self.assertIn("multi-facet static opportunity sweep", self.playbook_flat)
+        self.assertIn("Never silently spill onto an unasked paid relay", self.playbook_flat)
+        self.assertIn(".shipglows-blitz/handoffs/<run-id>.json", self.playbook_flat)
+        self.assertIn("shipglows_blitz_claim.py release", self.playbook_flat)
+        self.assertIn(".git/info/exclude", self.coordination_flat)
+        self.assertIn("prune --root <root> --claim-key <key> --operator-approved", self.coordination_flat)
+        self.assertIn("BLITZ-CLAIM-DISJOINT-PARALLEL", self.playbook)
+        self.assertIn("BLITZ-STATIC-ADVERSARIAL", self.playbook)
+        self.assertIn("BLITZ-SKIP-RELEASE", self.playbook)
+        self.assertIn("BLITZ-SLICE-HANDOFF", self.playbook)
+        self.assertIn("BLITZ-PROVIDER-QUOTA-DISCIPLINE", self.playbook)
+        self.assertNotIn("skip the candidate and continue: skip the candidate and continue", self.auto_flat)
+        self.assertNotIn("an blitz run", self.auto_flat)
+        self.assertNotIn("an blitz run", self.playbook_flat)
+
+    def test_blitz_skill_stays_under_entry_cap(self) -> None:
+        lf_text = self.auto.replace("\r\n", "\n")
+        self.assertLessEqual(len(lf_text), 9000)
+
+    def test_blitz_live_mode_educational_prompts_and_product_priority(self) -> None:
+        live = check("shipglows blitz live")
+        self.assertEqual("valid", live["status"])
+        self.assertEqual("blitz", live["mode"])
+        self.assertEqual("708-sg-blitz", live["selected_internal_engine"])
+        self.assertEqual(["#nobuild", "#nocommit", "#nolocal", "#noserver", "#notest"], live["effective_execution_tags"])
+        live_local = check("shipglows blitz live #local")
+        self.assertEqual("invalid", live_local["status"])
+        self.assertEqual("unsupported_execution_tag", live_local["error"])
+
+        self.assertIn("`blitz live`", self.auto_flat)
+        self.assertIn("Interactive presence mode (`blitz live`)", self.playbook)
+        self.assertIn("BLITZ-LIVE-PRODUCT-PROMPT", self.playbook)
+        self.assertIn("BLITZ-PRODUCT-UX-PRIORITY", self.playbook)
+        self.assertIn("In `blitz live`", self.approval_flat)
+        self.assertIn("customer experience, perceived performance, and software feel/delight", self.auto_flat)
+        self.assertIn("customer experience, perceived performance, and software feel/delight", self.playbook_flat)
+
+        gates = self.registry["activation_profiles"]["skills"]["708-sg-blitz"]["gates"]
+        self.assertEqual(
+            ["skills/references/question-contract.md", "skills/references/strategic-choice-contract.md"],
+            gates["live-questions"],
+        )
+
+        question = (ROOT / "skills/references/question-contract.md").read_text(encoding="utf-8")
+        decision = (ROOT / "skills/references/decision-quality-contract.md").read_text(encoding="utf-8")
+        self.assertIn("non-developer founder", question)
+        self.assertIn("educationally", question)
+        self.assertIn("product value, customer experience, perceived performance, and software feel/delight", decision)
+        self.assertLessEqual(len(question.replace("\r\n", "\n")), 6088)
+        self.assertLessEqual(len(decision.replace("\r\n", "\n")), 5664)
+
 
 if __name__ == "__main__":
     unittest.main()

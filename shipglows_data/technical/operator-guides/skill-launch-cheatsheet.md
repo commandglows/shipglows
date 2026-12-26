@@ -78,12 +78,20 @@ executable proof may run.
 - `shipglows auto [focus]` works alone to improve the whole business (product,
   technical, SEO, UX, content, marketing) with local proof and milestone
   commits, no push; it asks only when truly blocked.
-- `shipglows blitz [scope or horizon]` autonomously selects safe work already
-  grounded in roadmap, planning, specs, architecture, security, or compliance
-  evidence. After safety and authority eligibility, it prioritizes durable
-  value per wall-clock minute. It freezes the launch root, coordinates claims
-  across concurrent conversations, and recommends subagents when independent
-  useful missions exist. It always implies `#nolocal`, continues past
+- `shipglows blitz [live] [scope or horizon]` autonomously selects safe work
+  already grounded in roadmap, planning, specs, architecture, security, or
+  compliance evidence (and runs a multi-facet static opportunity sweep when ready
+  specs run dry). After safety and authority eligibility, it prioritizes durable
+  value per wall-clock minute — product impact, customer experience, perceived
+  performance, and software feel/delight ahead of purely internal refactoring.
+  Add `live` (`present`/`présent`/`interactif`) when present to validate
+  product/UX choices via concise educational non-dev prompts in real time while
+  disjoint safe work continues. It freezes the chantier root(s), coordinates
+  atomic claims (auto-excluded via repo-local `.git/info/exclude`, with `list`,
+  `release`, and operator-approved `prune`), supports claim-disjoint parallel
+  write workers with read-only static adversarial review, and saves
+  slice-by-slice handoffs in `.shipglows-blitz/handoffs/<run-id>.json`. It
+  always implies `#nolocal`, stays on the active provider quota, continues past
   individually blocked candidates, and reports every edit as
   `implemented — unverified`.
 

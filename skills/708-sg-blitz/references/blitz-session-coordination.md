@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-20"
-updated: "2026-08-20"
+updated: "2026-12-26"
 status: active
 source_skill: 708-sg-blitz
 scope: blitz-session-coordination
@@ -37,36 +37,55 @@ not assign quota, elect a global leader, or authorize broader scope.
 
 ## Root and storage
 
-Use only `<frozen-project-root>/.shipglows-blitz/claims/`. The project must ignore
-`.shipglows-blitz/`. Never place claims in a home directory, sibling repository,
-global runtime, external service, branch, or additional worktree.
+Use only `<frozen-project-root>/.shipglows-blitz/` (`claims/`, `decisions/`, and
+`handoffs/`). Never place claims in a home directory, sibling repository, global
+runtime, external service, branch, or additional worktree.
 
-Use `$SHIPGLOWS_ROOT/tools/shipglows_blitz_claim.py`; do not recreate claim logic ad hoc. It
-stores claims in `active` and `completed` directories. Claim metadata is
-minimal and non-sensitive: run identifier, canonical candidate or tracker,
-owned relative paths, `captured_git_root`, and status. Do not copy
-prompts, findings, source content, secrets, or diffs into claims.
+Use `$SHIPGLOWS_ROOT/tools/shipglows_blitz_claim.py`; do not recreate claim
+logic ad hoc. On mutating operations (`claim`, `complete`, `release`, `prune`,
+`handoff-record`), when `git check-ignore` does not already ignore
+`.shipglows-blitz/`, the helper safely appends `/.shipglows-blitz/` to the
+repository-local `.git/info/exclude` (symlink-checked, confined to the git dir,
+never modifying tracked `.gitignore`). Read-only commands (`list`,
+`handoff-show`) never create directories or modify `.git/info/exclude`.
+
+Claims are stored in `active`, `completed`, and `released` directories with
+minimal non-sensitive metadata: run identifier, canonical candidate or tracker,
+owned relative paths, `captured_git_root`, `created_at`, `updated_at`, and
+status. Do not copy prompts, findings, source content, secrets, or diffs into
+claims.
+
+Slice-by-slice handoff manifests live at
+`<frozen-project-root>/.shipglows-blitz/handoffs/<run-id>.json` via
+`handoff-record` and `handoff-show` (recording `work_item`, `slice`, `status`,
+`owner_skill`, `changed_paths`, `deferred_commands`, `review_status`, and
+secret-free `notes`) so post-Blitz `$shipglows verify` can verify and commit
+slice-by-slice.
 
 ## Claim protocol
 
 1. Derive a stable claim key from the canonical tracker/spec path and bounded
    slice. Use the smallest useful relative file or directory ownership.
-2. Inspect active claims and current read-only Git status/diff before selection.
+2. Inspect active claims (`list --root <root> --stale-hours 12`, read-only) and
+   current read-only Git status/diff before selection.
 3. Reject any candidate whose files equal, contain, or are contained by an
    active claim. A different candidate name never permits overlapping paths.
 4. Reserve through the helper's atomic exclusive creation. Never overwrite an
    existing claim. If the reservation loses a race, skip it and select another
    candidate.
-5. On a truthful handoff, use the helper to move the owned claim atomically
-   from `active` to `completed`.
+5. On a truthful completed handoff, use `complete` to move the owned claim
+   atomically from `active` to `completed`. If a candidate is skipped or blocked
+   mid-edit, use `release --reason "<secret-free reason>"` to archive it under
+   `released/` so a later run can re-claim it.
 
 Never reclaim, expire, delete, or replace an abandoned active claim silently.
-Recovery is ordinary explicitly approved maintenance because a hidden live
-conversation may still own it.
+Recovery uses `prune --root <root> --claim-key <key> --operator-approved
+--reason "<reason>"` only after explicit operator approval, because a hidden
+live conversation may still own it.
 
-Claim creation and moves are the only coordination mutations. They do not
-permit builds, tests, installs, Git state changes, external writes, or edits
-outside the frozen root.
+Claim, release, approved prune, local `.git/info/exclude`, and handoff manifest
+writes are the only coordination mutations. They do not permit builds, tests,
+installs, Git state changes, external writes, or edits outside the frozen root.
 
 ## Delegated ownership
 

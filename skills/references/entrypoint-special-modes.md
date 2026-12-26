@@ -67,13 +67,17 @@ profile through `$SHIPGLOWS_ROOT/tools/shipglows_execution_profile.py`
 request). Natural requests such as « change mon profil par défaut » select it.
 See `execution-posture-tags.md` for axes and precedence.
 
-`shipglows blitz [scope or horizon]` is the public autonomous credit-window
-mode. The canonical router hands it to internal `708-sg-blitz`, which freezes the
-current project root, prioritizes safe evidence-backed work by durable value per
-wall-clock minute, recommends subagents for independent useful missions, and
-always applies the shared no-local-execution policy implicitly. It has no
-local-execution override, never forces reasoning or agents to consume credits,
-never self-activates Fast, and never promises exact credit exhaustion.
+`shipglows blitz [live] [scope or horizon]` is the public autonomous
+credit-window mode. The canonical router hands it to internal `708-sg-blitz`,
+which freezes the chantier root(s), prioritizes product impact, customer
+experience, perceived performance, and software feel/delight (within safe
+evidence-backed durable value per wall-clock minute), recommends subagents for
+independent useful missions, and always applies the shared no-local-execution
+policy implicitly. Adding `live` (`present`/`présent`/`interactif`) switches
+operator-owned product/UX/scope decisions to concise educational non-dev prompts
+while disjoint safe work continues. It has no local-execution override, never
+forces reasoning or agents to consume credits, never self-activates Fast, and
+never promises exact credit exhaustion.
 
 `shipglows auto [focus]` is the public autonomous business-improvement mode.
 The canonical router hands it to internal `709-sg-auto`, which freezes the

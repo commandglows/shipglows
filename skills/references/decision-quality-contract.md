@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "2.3.1"
+artifact_version: "2.4.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-11-21"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: decision-quality-contract
@@ -41,15 +41,15 @@ next_step: "/103-sg-verify decision-quality-contract"
 
 ## Decision Quality Baseline
 
-Set the mandatory decision posture: ship useful product value quickly through the smallest coherent architecture for the accepted horizon. The primary goal is shipped business and user value; architecture, security, and proof enable it. Optimize in order:
+Set the mandatory decision posture: ship useful product value quickly via the smallest coherent architecture. Optimize in order:
 
-1. identify the smallest valuable product outcome to ship and learn from;
-2. choose the shortest credible path to production or real-user feedback;
-3. preserve correctness and reliability;
-4. use coherent boundaries and maintainable architecture proportionate to the product horizon and demonstrated evolution pressure;
-5. preserve security, privacy, permissions, tenant isolation, data safety, and abuse resistance;
-6. protect performance and robustness where they affect use, cost, reliability, or trust;
-7. gather only proof proportional to the claim and cost of error.
+1. product value, customer experience, perceived performance, and software feel/delight to ship and learn from;
+2. shortest credible path to real-user feedback;
+3. correctness and reliability;
+4. security, privacy, permissions, tenant isolation, data safety, and abuse resistance;
+5. coherent boundaries proportionate to horizon and evolution pressure;
+6. robustness where it affects cost or trust;
+7. proof proportional to the claim and error cost.
 
 Once the floor is met, prefer the faster, simpler, smaller implementation; slow down only for a concrete risk or near-term dead end. Do not trade shipping speed for speculative architecture, ceremonial process, optional proof, or hypothetical requirements.
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-09-05"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: mutation-blitz-authority
@@ -31,13 +31,16 @@ without a plan/approval round trip for every selected candidate. Quoted text,
 discussion about the mode, any execution posture tag alone, an implicit inference, or an
 invocation aimed at an unresolved project does not activate it.
 
-At activation, freeze the current Git top-level when available, otherwise the
-already resolved managed project root. This authority covers only project edits
-and ignored blitz-coordination claims below that root. Reading canonical
-ShipGlows contracts or current official sources outside it does not authorize
-outside-project edits. Switching repositories, cloning, creating or entering a
-different worktree, or following a roadmap item into another project is outside
-the authority.
+At activation, freeze the chantier and its roots: the current Git top-level
+when available, otherwise the already resolved managed project root, plus any
+repositories explicitly named by the operator or required by a declared
+cross-repository chantier (for example a shared package and its consumers).
+This authority covers only project edits and ignored blitz-coordination claims,
+decision logs, and handoff manifests kept per frozen root. Reading canonical
+ShipGlows contracts or current official sources outside those roots does not
+authorize outside-project edits. Switching to an unrelated sibling repository,
+cloning, creating or entering a different worktree, or following a roadmap item
+into an unrelated project is outside the authority.
 
 The authority applies only while every selected candidate:
 
@@ -55,8 +58,11 @@ The same invocation authorizes bounded subagents dispatched by `708-sg-blitz`
 when their mission is independently useful and explicitly carries the frozen
 root, mandatory nolocal policy, owned paths, forbidden paths, reasoning choice,
 and stop conditions. It does not authorize agents created merely to consume
-credits. Parallel writes still require ready non-overlapping Execution Batches;
-cross-conversation claims make ownership visible but never widen it.
+credits. Parallel writes are authorized either via ready non-overlapping
+`Execution Batches` or across distinct independent candidates whose
+non-overlapping file ownership is reserved atomically via
+`tools/shipglows_blitz_claim.py` before dispatch; parent owns integration.
+Cross-conversation claims make ownership visible but never widen it.
 
 This authority never permits destructive or irreversible changes; deletion;
 credential, secret, permission, auth-policy, billing, payment, production,
@@ -66,6 +72,11 @@ workloads; commits, branches, worktrees, tags, pushes, pull requests, releases,
 deployments, publication, messages, or any external write. It also never permits
 the blitz run to modify its own authority, no-local policy, agent permissions, or
 equivalent safety guardrails.
+
+In `blitz live`, live operator choices steer product, UX, and scope direction
+inside the frozen root(s) and unblock those bounded reversible local edits
+immediately without lifting `#nolocal` or any excluded boundary above (still no
+commits, pushes, builds/tests, secrets, billing, or destructive actions).
 
 When one candidate reaches an excluded boundary, skip it and continue another
 safe candidate. Stop the whole session when the project is unresolved, no safe
