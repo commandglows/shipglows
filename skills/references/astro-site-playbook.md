@@ -88,8 +88,8 @@ These rules win over any Astro tutorial, skill default, scaffold template or age
 
 1. Dev servers only through `shipglows-dev` (alias `s`): `s start -ProjectPath <p>`, `s open -ProjectPath <p>`, `s stop -ProjectPath <p>`, `s status`. Never run `npm run dev`, `pnpm dev` or `astro dev` by hand. Astro 7's native `--background` and `--ignore-lock` flags for `astro dev` / `astro preview` do not override this rule. Read the project's `ENVIRONMENT.md` before any local-server or tool-dependent work.
 2. Local `astro build` is authorized intelligently without asking when genuinely used to verify build/prerender/CSP behavior with recorded proof and raw build outputs (`dist/`, `.vercel/output/`) are deleted immediately afterwards. Never run a build merely to confirm "it starts", and never run a build to prove editorial quality.
-3. `astro check`, type checks, lint, and focused tests run without asking for code, template, schema, or configuration changes, chosen proportionately to risk. Content collection schema validation (`astro check` / `astro sync`) also runs on `site/` content edits before any push.
-4. Content-only changes (articles, Markdown, MDX, frontmatter, copy, skill pages) are never proved by a build. Their proof is frontmatter conformity with the declared collection schema, locale-peer parity, and editorial quality. See the Content Proof section.
+3. `astro check`, type checks, lint, and focused tests run without asking for code, template, schema, or configuration changes, chosen proportionately to risk. Never run them (nor `astro sync`) for content-only edits.
+4. Content-only changes (articles, internal links/wikilinks, Markdown, MDX, frontmatter, copy, skill pages) run zero build, compilation, test, lint, type/schema check, or `astro sync` (including before push) unless explicitly asked; verify by reading the declared schema and edited files directly. See the Content Proof section.
 5. Before any approved push of a site referencing `@shipglows/astro-*` engines, align `site/engine-refs` (`python $SHIPGLOWS_ROOT/tools/pre_push_gate.py engine-refs update --repo <repo>`) and ensure every pinned engine commit is already pushed.
 6. Doppler only through `doppler run -- <project-declared command>` for a scope the project declares as dev or staging. Never print, persist or download secret values. Never use a production scope without explicit approval.
 7. CI is manual. Never add push, pull_request or schedule triggers to an Astro workflow, and never run `gh workflow run` without operator agreement.
@@ -379,9 +379,9 @@ Proof, and only proof:
 2. Locale parity: every changed entry's peer exists, shares the same `translationKey` (or project identity field), and its `locale` value is correct. Missing peers are reported as gaps.
 3. Editorial quality against `content-quality-rubric.md`, the editorial corpus, the claim register for any sensitive claim, and the voice rules.
 4. Dates are real, `draft` is set as intended, and no secret or private path appears in the text.
-5. On `content-tree-model` sites (`.shipglows.content.json`), run `shipglows-content-audit site <repo> --no-save --check --changed-path <changed files...>` to deterministically enforce schema/wikilinks, locale parity, and snippet budgets (title ≤ 60, description ≤ 158) without running a build.
+5. Reserve `shipglows-content-audit site <repo> --no-save --check` for explicit site/editorial audits or explicit operator requests; never run it automatically on routine article or internal-linking edits.
 
-Never run a build, check, lint, or test to claim editorial quality on content-only edits. Schema conformity (`astro check` / `astro sync`) validates collection schemas before push, while code/template/config changes run proportional `astro check`, lint, focused tests, and—when genuinely verifying bundle/prerender behavior—a cleaned-up local `astro build` with recorded proof. A passing build is never reported as proof of content quality.
+Never run a build, compilation, `astro sync`, `astro check`, lint, test, or automated technical check on content-only edits (during editing or before push) unless the operator explicitly asks, while code/template/schema/config changes run proportional `astro check`, lint, focused tests, and—when genuinely verifying bundle/prerender behavior—a cleaned-up local `astro build` with recorded proof. A passing build is never reported as proof of content quality.
 
 ## Definition Of Done
 

@@ -30,7 +30,7 @@ class DailyConstructionContractTests(unittest.TestCase):
 
     def test_daily_validation_is_zero_or_one_focused_check(self) -> None:
         self.assertIn("zero or one sufficient focused check", self.ship)
-        self.assertIn("use no extra automated check for a low-risk doc-only change outside `site/`", self.ship_execution)
+        self.assertIn("use no extra automated check for a low-risk doc-only or content-only change", self.ship_execution)
         self.assertIn("otherwise run focused owner checks", self.ship_execution)
         self.assertIn("zero or one focused scenario/contract check", self.core_build)
 

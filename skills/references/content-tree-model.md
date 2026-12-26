@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-11-01"
-updated: "2026-12-25"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: content-tree-model
@@ -213,7 +213,7 @@ The `taxonomy.yaml` loader, the wikilink resolvers, breadcrumb trails, `redirect
 
 ## Proof
 
-Content changes follow the Content Proof section of `astro-site-playbook.md`: schema conformity, locale parity, editorial quality, no build. `shipglows stack scan -ProjectPath <site repo> -Checks` verifies the manifest (including `trailingSlash`), the fixed paths, no subfolder under a locale, the locale folders, `taxonomy.yaml`, forbidden fields, and the `src/pages/content-graph.json.*` endpoint. For the editorial graph, locale parity, hubs, freshness and length, run `shipglows-content-audit site <site repo>` (or `shipglows-content-audit portfolio --workspace <dir>` to rank the whole portfolio worst-first; 100% Python stdlib, read-only, zero network). The full check will also verify: unique slugs, every `topic` and wikilink resolving, every locale label present, no catch-all node, and a redirect for every URL that disappeared.
+Routine content, article, and wikilink edits run zero build, test, `astro sync`, or automated check (verify by reading the edited files and declared schema directly). Reserve `shipglows stack scan -ProjectPath <site repo> -Checks` (manifest, `trailingSlash`, fixed paths, no subfolder under a locale, locale folders, `taxonomy.yaml`, forbidden fields, and `src/pages/content-graph.json.*`) and `shipglows-content-audit site <site repo>` (or `portfolio --workspace <dir>`, 100% Python stdlib, read-only, zero network) for explicit audits or migrations. The full audit also checks unique slugs, every `topic` and wikilink resolving, every locale label present, no catch-all node, and a redirect for every URL that disappeared.
 
 ## Migration
 

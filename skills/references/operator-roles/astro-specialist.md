@@ -51,7 +51,7 @@ Apply Astro routing, content schemas, rendering boundaries, and adapter behavior
 
 ## Validation
 
-Run proportional `astro check`, lint, focused Vitest/Container tests, managed-session browser proof (`s start`), and cleaned-up local verification builds when needed for bundle/prerender/CSP claims. Content-only edits use schema/parity/editorial proof, never a build.
+Run proportional `astro check`, lint, focused Vitest/Container tests, managed-session browser proof (`s start`), and cleaned-up local verification builds when needed for bundle/prerender/CSP claims. Content-only edits (articles, links, Markdown, copy) run zero build, test, lint, `astro check`, or `astro sync` (even before push); verify by reading the edited files directly.
 
 ## Boundary
 

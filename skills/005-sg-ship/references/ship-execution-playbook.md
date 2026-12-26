@@ -74,8 +74,8 @@ Stop for `blocked` unless the user explicitly accepts risk. Retain `partial-risk
 Unless `skip-check` was explicit, verify pre-push readiness before pushing:
 
 - run `python $SHIPGLOWS_ROOT/tools/pre_push_gate.py engine-refs status --repo <repo>` whenever the repo depends on sibling `shipglows-*-engine` checkouts; if an engine changed locally, push the engine first (under approval) and update `engine-refs` before pushing the consumer;
-- let `tools/pre_push_gate.py check` (via global `pre-push` hook or explicit run) verify touched Astro schemas, Dart/Flutter analyze & format, TUI typecheck/tests, Python syntax, tracked sensitive files, and proportional `tools/security_pattern_probe.py` checks on pushed files; never bypass the hook silently (use `SHIPGLOWS_PREPUSH_BYPASS_REASON` only with explicit justification);
-- use no extra automated check for a low-risk doc-only change outside `site/` when no focused check adds regression signal, and record that reason;
+- let `tools/pre_push_gate.py check` (via global `pre-push` hook or explicit run) verify touched Astro code/schema changes (skipping `astro sync`/`astro check` on content-only edits), Dart/Flutter analyze & format, TUI typecheck/tests, Python syntax, tracked sensitive files, and proportional `tools/security_pattern_probe.py` checks on pushed files; never bypass the hook silently (use `SHIPGLOWS_PREPUSH_BYPASS_REASON` only with explicit justification);
+- use no extra automated check for a low-risk doc-only or content-only change (articles, internal links, Markdown, copy—including inside `site/`) when no code, template, schema, or config changed, and record that reason;
 - otherwise run focused owner checks (or a cleaned-up local verification build when build/prerender risk justifies it) without turning quick daily shipping into a full-repo release rehearsal.
 
 Stop on a required or attempted check failure. The user may then request a distinct risk-accepted ship, but the failed proof remains visible.

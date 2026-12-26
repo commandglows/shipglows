@@ -64,7 +64,7 @@ Do not load a domain or lifecycle skill: direct work needs no owner skill.
 An explicitly named skill still activates in its smallest safe mode;
 let that skill reroute explicitly.
 `skill-execution-fidelity.md` is advisory here; apply the gate above and smallest relevant proof.
-Content-only proof rule: `$SHIPGLOWS_ROOT/skills/000-shipglows/references/router-routing.md#bounded-gate-classification`.
+Content-only changes (articles, links, docs, Markdown, copy): zero build, test, lint, type/schema check, or astro sync unless asked ($SHIPGLOWS_ROOT/skills/000-shipglows/references/router-routing.md#bounded-gate-classification).
 
 ### Bounded internal reference-register updates
 

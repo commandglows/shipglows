@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-21"
+updated: "2026-12-26"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-coherence
@@ -45,7 +45,7 @@ Rerun Atlas protection against actual changed paths. Unapproved `block` fails; u
 
 ## Editorial Score
 
-When required, validate score schema, signature, input refs, applied rules, status, evidence, confidence, and expiry. Reject stale/mismatched or recoverable non-final states. Only `ready`, `needs revision`, `blocked`, and `publishable with caveats` are final; any blocking criterion prevents ship-readiness. For touched editorial/copy surfaces, screen added prose via `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py diff`). For touched `content-tree-model` articles (`.shipglows.content.json`), require `shipglows-content-audit site <repo> --no-save --check --changed-path <touched files...>` to exit `0` (blocking broken wikilinks, missing/stale locale peers, missing descriptions, and titles > 60 / descriptions > 158) and surface any `without_media` warning on practical product guides.
+When required, validate score schema, signature, input refs, applied rules, status, evidence, confidence, and expiry. Reject stale/mismatched or recoverable non-final states. Only `ready`, `needs revision`, `blocked`, and `publishable with caveats` are final; any blocking criterion prevents ship-readiness. Routine content-only updates (articles, internal linking, copy) are verified by reading the edited files and frontmatter directly with zero build, test, `astro sync`, or automated technical check. Reserve `tools/editorial_slop_probe.py diff` and `shipglows-content-audit site <repo> --no-save --check --changed-path <touched files...>` for explicit editorial/site audits or explicit operator verification requests (surfacing any `without_media` warning on practical product guides there).
 
 ## Dependencies And Risk
 

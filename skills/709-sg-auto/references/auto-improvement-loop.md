@@ -93,8 +93,9 @@ For each selected candidate:
 3. Load the owner contract and implement the largest coherent slice it allows.
 4. Prove it with the owner's proportional local checks: lint, analyze or type
    check, focused tests, managed dev session through `shipglows-dev`, and
-   browser proof when behavior is user-visible. Content-only slices prove by
-   schema conformity, locale parity and editorial quality, not by builds.
+   browser proof when behavior is user-visible. Content-only slices (articles,
+   internal links, docs, Markdown, copy) run zero build, test, lint,
+   type/schema check, or `astro sync`; verify by reading the edited files directly.
 5. On substantive authored-code slices (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only pre-commit adversarial review (`skills/references/adversarial-code-review-playbook.md` against `--base HEAD`) by default before committing if not already passed on the unchanged diff; fix any `P0 Blocker`/`P1 High` finding or revert the slice to the last good state. Never leave the checkout broken.
 6. Commit the validated milestone with an exact-scope conventional commit on
    the current branch. Leave unrelated changes untouched.

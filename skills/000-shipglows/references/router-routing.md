@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-12-04"
-updated: "2026-12-04"
+updated: "2026-12-26"
 status: active
 source_skill: 000-shipglows
 scope: router-routing
@@ -57,6 +57,7 @@ load `shipglows-terms.md` and matching explicit gates; source intake loads
 This includes exact edits, exact-scope commits, ordinary resolved pushes or a small
 sequence; local/remote and model reasoning do not change classification.
 
-Content-only changes (articles, docs, Markdown, frontmatter, copy) prove by schema/frontmatter
-conformity and locale parity only; never run a build, type check, lint, or test for them
-unless code, templates, schema, or config also changed or the operator explicitly asks.
+Content-only changes (articles, internal links/wikilinks, docs, Markdown, frontmatter, copy)
+never trigger any build, compilation, test, lint, type/schema check, `astro sync`, or automated
+technical/content-audit check (including before push) unless code, templates, schema, or config
+also changed or the operator explicitly asks; verify by reading the edited files directly.

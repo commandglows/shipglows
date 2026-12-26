@@ -20,7 +20,7 @@ Load `$SHIPGLOWS_ROOT/skills/references/intent-to-outcome-autonomy.md`; own the 
 
 Before parsing an explicit invocation, load `$SHIPGLOWS_ROOT/skills/references/skill-invocation-preflight.md`; invalid or ambiguous preflight never activates this skill.
 
-`007-sg-content` owns substantive content lifecycles and owner coherence, not generic writing or specialist internals. Do not activate it for an explicit atomic string, placeholder, typo, heading-tag, or formatting replacement that needs no content strategy, claim decision, or new surface. Execute that change directly and check only frontmatter/schema conformity and locale parity; never run a build, type check, lint, or test for a content-only change.
+`007-sg-content` owns substantive content lifecycles and owner coherence, not generic writing or specialist internals. Do not activate it for an explicit atomic string, placeholder, typo, heading-tag, or formatting replacement that needs no content strategy, claim decision, or new surface. Execute that change directly by reading the file; for any content-only change (articles, links, docs, Markdown, copy), run zero build, test, lint, type/schema check, astro sync, or automated check unless explicitly asked.
 
 If intent, source, surface, or public promise is too fuzzy, route `700-sg-explore`; use `100-sg-spec` for non-trivial, multi-surface, new-surface, or claim-sensitive work. Never invent an undeclared public surface.
 
@@ -63,7 +63,7 @@ Keep source truth separate from public claims. Declared surfaces beat invented p
 
 ## Stop Conditions
 
-Stop when source/goal/surface cannot be inferred; a requested surface is undeclared; a required spec is not ready; an owner would be bypassed; claims are blocked, mismatched, or unproven; schema, build, metadata, budget, runtime link, verification, or ship scope fails; fresh external truth is missing; or unrelated dirty files would ship.
+Stop when source/goal/surface cannot be inferred; a requested surface is undeclared; a required spec is not ready; an owner would be bypassed; claims are blocked, mismatched, or unproven; frontmatter, metadata, claim, verification, or ship scope fails (builds apply only when code changed); fresh external truth is missing; or unrelated dirty files would ship.
 
 ## Final Report
 

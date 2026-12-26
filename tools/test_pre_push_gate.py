@@ -164,14 +164,17 @@ class PrePushGateTests(unittest.TestCase):
             called.append((list(cmd), cwd))
             return (0, "ok", "")
 
-        # Content change inside site/ triggers pnpm exec astro sync (not full astro check)
+        # Content-only changes inside site/ run ZERO astro sync / astro check subprocesses
         rc, _ = gate.run_check(
             repo,
-            explicit_changed_files=["site/src/content/articles/fr/guide.md"],
+            explicit_changed_files=[
+                "site/src/content/articles/fr/guide.md",
+                "site/src/content/taxonomy.yaml",
+            ],
             runner=fake_runner,
         )
         self.assertEqual(rc, 0)
-        self.assertEqual(called, [(["pnpm", "exec", "astro", "sync"], site.resolve())])
+        self.assertEqual(called, [])
 
         # Code change inside non-TS7 site/ triggers astro sync + pnpm run check
         called.clear()
@@ -211,22 +214,22 @@ class PrePushGateTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(called, [])
 
-        # Monorepo pnpm-lock.yaml at repo root still detects pnpm (not npx)
+        # Monorepo pnpm-lock.yaml at repo root still detects pnpm (not npx) on code/schema edits
         (site / "pnpm-lock.yaml").unlink()
         (repo / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
         called.clear()
         rc, _ = gate.run_check(
             repo,
-            explicit_changed_files=["site/src/content/articles/fr/guide.md"],
+            explicit_changed_files=["site/src/content.config.ts"],
             runner=fake_runner,
         )
         self.assertEqual(rc, 0)
         self.assertEqual(called, [(["pnpm", "exec", "astro", "sync"], site.resolve())])
 
-        # Failing astro sync blocks push
+        # Failing astro sync blocks push on code/schema edits
         rc, errs = gate.run_check(
             repo,
-            explicit_changed_files=["site/src/content/articles/fr/guide.md"],
+            explicit_changed_files=["site/src/content.config.ts"],
             runner=lambda cmd, cwd: (1, "", "InvalidContentEntryDataError"),
         )
         self.assertEqual(rc, 1)

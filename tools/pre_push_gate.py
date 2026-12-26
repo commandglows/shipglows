@@ -162,7 +162,7 @@ def _is_astro_code_file(rel_file: str) -> bool:
     name = rel_file.rsplit("/", 1)[-1]
     if name in {"package.json", "tsconfig.json", "astro.config.mjs", "astro.config.ts"}:
         return True
-    return rel_file.endswith((".astro", ".ts", ".tsx", ".mts", ".js", ".mjs", ".vue"))
+    return rel_file.endswith((".astro", ".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".vue"))
 
 
 def _uses_typescript_7(pkg: dict) -> bool:
@@ -515,6 +515,9 @@ def _check_astro_sites(
         if not site_changed:
             continue
         errors.extend(_check_astro_perf_seo_hygiene(directory, rel_dir, site_changed, repo_root))
+        has_code_change = any(_is_astro_code_file(f) for f in site_changed)
+        if not has_code_change:
+            continue
         scripts = pkg.get("scripts") if isinstance(pkg.get("scripts"), dict) else {}
         use_pnpm = _uses_pnpm(directory, repo_root)
         sync_cmd = ["pnpm", "exec", "astro", "sync"] if use_pnpm else ["npx", "astro", "sync"]
@@ -525,7 +528,7 @@ def _check_astro_sites(
                 f"Astro schema sync failed in {rel_dir} (`{' '.join(sync_cmd)}`): " + " | ".join(detail)
             )
             continue
-        if "check" in scripts and any(_is_astro_code_file(f) for f in site_changed) and not _uses_typescript_7(pkg):
+        if "check" in scripts and has_code_change and not _uses_typescript_7(pkg):
             check_cmd = ["pnpm", "run", "check"] if use_pnpm else ["npm", "run", "check"]
             rc, out, err = runner(check_cmd, directory)
             if rc != 0:

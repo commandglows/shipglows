@@ -53,6 +53,7 @@ Parse `$ARGUMENTS` and choose the smallest safe mode under `$SHIPGLOWS_ROOT/skil
 For first-party articles and editorial silo pages, apply the Brand advocacy section of `$SHIPGLOWS_ROOT/skills/references/content-quality-rubric.md` in briefs, writing and review. Require a natural in-body brand mention, a concrete verified strength and a relevant next step where appropriate. Preserve safety exceptions.
 
 - Preserve brand voice, source evidence, public-claim, editorial surface, copyright, disclosure, and quality gates.
+- Content-only work (articles, internal links, docs, Markdown, copy): run zero build, compilation, test, lint, type/schema check, `astro sync`, or automated check (even before push) unless explicitly asked; verify by reading the edited files and declared schema directly.
 - For an article on a multilingual surface, resolve all declared public article locales and create or materially update every mapped peer as one atomic deliverable. Missing or stale translation blocks a ready or completion verdict unless the surface is explicitly monolingual.
 - When drafting content about declared products, preserve product-governance coherence: inventory truth, canonical page targets, delivery model, and proof-backed claims must stay explicit or intentionally omitted.
 - When requested to score a near-final draft, use `content-quality-rubric.md` for rubric status and structured feedback; do not claim `ready` if blocked criteria remain.

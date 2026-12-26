@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-26"
 status: active
 source_skill: 201-sg-enrich
 scope: enrichment-quality-and-reporting
@@ -23,7 +23,7 @@ next_step: "/103-sg-verify enrichment workflow compaction"
 
 # Enrichment Quality And Reporting
 
-Before completion, verify all added claims and links, technical examples, language and accents, author voice, reading flow, useful next actions, metadata preservation, modified dates when applicable, schema validity, declared surface intent, and absence of placeholders or invented proof. Check for stale dates, deprecated tools, unsupported structured data, and broken internal destinations.
+Before completion, verify all added claims and links, technical examples, language and accents, author voice, reading flow, useful next actions, metadata preservation, modified dates when applicable, schema validity, declared surface intent, and absence of placeholders or invented proof by reading the edited files and declared schema directly. Check for stale dates, deprecated tools, unsupported structured data, and broken internal destinations. For content-only updates (articles, internal links, docs, Markdown, copy), run zero build, compilation, test, lint, type/schema check, or `astro sync` (even before push) unless the operator explicitly asks.
 
 Load `skills/references/content-quality-rubric.md` for the final enrichment gate. Keep `needs revision` or `blocked` when required evidence, schema, authorship, public-claim, or editorial criteria fail. Skip already-strong files in a batch and explain why; do not churn them to satisfy a quota.
 
