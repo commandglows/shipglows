@@ -12,17 +12,21 @@ Sources checked:
 - https://clerk.com/changelog/2025-03-26-flutter-sdk-beta
 - https://clerk.com/docs/guides/development/errors/frontend-api
 
-Last reviewed: 2026-04-26
+- https://clerk.com/changelog
+- https://clerk.com/docs/guides/sessions/signing-keys
+- https://clerk.com/docs/guides/ai/personal-agent-protocol
+
+Last reviewed: 2026-12-26 (`@clerk/astro` 4.2.1, `@clerk/backend` 3.41.0, RSA-3072 transition, canonical `shipglows_clerk_auth` OIDC + PKCE)
 
 ## Ideal Flow
 
-1. The app initializes Clerk at its root: the `clerk()` integration plus `@clerk/astro/components` in the Astro layout, or `ClerkAuth` around the auth area in Flutter.
+1. The app initializes Clerk at its root: the `clerk()` integration (or `deferredClerk()` from `@shipglows/astro-perf/clerk`) plus `@clerk/astro/components` on Astro, or `shipglows_clerk_auth` (hosted OIDC Authorization Code + PKCE) on Flutter. (Beta `clerk_flutter` / `ClerkAuth` is banned for new/suite apps and only inspected on legacy pre-migration debugging.)
 2. Public sign-in or sign-up route is reachable without route protection blocking it.
-3. User starts sign-in from Clerk UI, Account Portal, or a custom flow.
-4. For OAuth, Clerk redirects through the provider and receives the callback. On native Android, the callback is owned by the Clerk Android SDK component (see `flutter-clerk-convex.md`).
-5. Clerk completes the auth process, creates or resumes the session, and sets the expected browser or app state.
+3. User starts sign-in from Clerk UI, Account Portal (Astro), or Clerk hosted OIDC pages (Flutter: app-scheme redirect on mobile, loopback on desktop).
+4. For OAuth, Clerk redirects through the provider and receives the callback, then returns to the configured app redirect URI.
+5. Clerk completes the auth process, creates or resumes the session, and sets the expected browser or app secure-storage state.
 6. App redirects to the intended post-login URL from `redirect_url`, force redirect, fallback redirect, or provider defaults.
-7. Protected routes see an authenticated Clerk state through Astro middleware or server helpers, or through Flutter auth state, and the session token reaches Convex when backend calls need it.
+7. Protected routes see an authenticated Clerk state through Astro middleware or server helpers, or through `shipglows_clerk_auth` session state, and the session token reaches Convex when backend calls need it.
 
 ## Files And Config To Inspect
 
@@ -33,13 +37,13 @@ Last reviewed: 2026-04-26
   - pages that render signed-in or signed-out content
   - sign-in and sign-up pages, and any custom OAuth callback route
 - Flutter:
-  - `pubspec.yaml` (pinned Clerk package versions)
-  - `lib/main.dart` and the root auth/provider setup
-  - `ClerkAuth` / `ClerkAuthConfig` usage and signed-in/signed-out builders
-  - `AndroidManifest.xml` (INTERNET permission, callback components)
+  - `pubspec.yaml` (`shipglows_clerk_auth` via `shipglows-app-engine`, not beta `clerk_flutter`)
+  - `lib/main.dart`, `bootstrap.dart`, and the root auth/provider setup
+  - hosted OIDC + PKCE redirect config (app scheme on mobile, loopback on desktop)
+  - `AndroidManifest.xml` (INTERNET permission, OAuth redirect intent filter)
   - iOS/macOS URL scheme or associated domain config when OAuth depends on it
-  - storage/persistor setup for Clerk auth state
-  - code passing session tokens to Convex or custom backend calls
+  - secure-storage setup (fail-closed; no blanket `deleteAll()` or `resetOnError: true`)
+  - code passing session tokens to Convex HTTP calls
 - `.env*`, deployment env, and dashboard config:
   - Astro: `PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and the integration redirect options
   - Flutter: the publishable key and Convex URL injected for the target environment
@@ -52,7 +56,7 @@ Last reviewed: 2026-04-26
 - Astro: if the app protects everything by default, explicitly keep the sign-in and sign-up routes public.
 - Astro: confirm the protection covers the pages and API endpoints that rely on auth state.
 - Astro: in dev only, consider temporary debug logging on the middleware, if the installed `@clerk/astro` version supports it.
-- Flutter: confirm signed-out screens are gated by `ClerkAuthBuilder` or an equivalent signed-in state, and that Convex calls only run after a session exists.
+- Flutter: confirm signed-out screens are gated by the `shipglows_clerk_auth` auth state (router redirect), and that Convex HTTP calls only run after a valid session token exists (legacy `ClerkAuthBuilder` applies only to unmigrated beta apps).
 
 ## Redirect Checks
 
@@ -93,7 +97,7 @@ Last reviewed: 2026-04-26
 - Mixed key families, such as `pk_test_` with `sk_live_` or `pk_live_` with `sk_test_`.
 - Middleware protects the sign-in, sign-up, callback, or return route.
 - Middleware matcher is too broad or misses API endpoints that need auth.
-- Astro server auth expected without `output: "server"` or an SSR adapter.
+- Astro server auth expected without an SSR adapter and either per-route `export const prerender = false` (ShipGlows default with `output: "static"` and `@shipglows/astro-perf/clerk`) or `output: "server"` when most routes require SSR.
 - Astro middleware file placed in the wrong directory for the project layout.
 - Assuming `clerkMiddleware()` protects all routes.
 - Redirect settings point to an old route or wrong environment domain.
@@ -107,7 +111,9 @@ Last reviewed: 2026-04-26
 - Asset or route `404` interacts badly with middleware or the root layout and surfaces as an auth error.
 - Sign-in UI renders while already signed in and redirects according to Clerk session settings.
 - Flutter: beta `clerk_flutter` / `clerk_auth` upgraded loosely, causing breaking changes.
-- Flutter Android: a custom `MainActivity` callback handler competes with the Clerk SDK callback component.
+- Flutter Android: a custom `MainActivity` callback handler competes with the OAuth redirect scheme (or legacy beta SDK callback component).
+- RSA-3072 signing-key transition (Dec 2026): tokens grow by ~170 characters, potentially overflowing the **4 KB cookie limit** when custom session claims are large; pinned public keys (`jwtKey` / `CLERK_JWT_KEY`) fail verification after switching unless dual keys are pre-deployed (`@clerk/backend >= 3.38.0` on Core 3, `>= 2.36.0` on Core 2); long-lived M2M/template JWTs fail after the 30-day retired-key revocation.
+- `@clerk/astro >= 4.2` Personal Agent Protocol (`/.well-known/poppy.json`): misconfigured `poppy` middleware or missing on-demand rendering breaks agent discovery.
 
 ## Debug Checklist
 
@@ -117,6 +123,7 @@ Last reviewed: 2026-04-26
 - Verify sign-in, sign-up, and callback routes are public.
 - Verify the protected route matcher only matches intended app areas.
 - Verify post-login redirect settings and URL params.
+- If an instance switched (or plans to switch) to RSA-3072, check session-cookie size against 4 KB, dual-key deployment for pinned `jwtKey`/`CLERK_JWT_KEY`, and long-lived token rotation.
 - Test once in a clean browser profile or private context to separate stale cookie state from app behavior.
 - For web/Astro, use Playwright to capture URL transitions and visible errors before reading too much code. For Flutter native, capture the stop point on a real target device.
 - After a fix, retest the original URL and the protected destination, not only the login page.
