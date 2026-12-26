@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-10"
+updated: "2026-12-26"
 status: active
 source_skill: 009-sg-marketing
 scope: copywriting-audit
@@ -17,6 +17,7 @@ linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - skills/references/landing-page-copywriting-framework.md
   - skills/references/offer-and-gtm-growth-doctrine.md
+  - skills/references/authentic-urgency-doctrine.md
   - skills/references/design-inspiration-library.md
   - skills/references/content-quality-rubric.md
   - skills/references/editorial-content-corpus.md
@@ -45,6 +46,8 @@ Use only for `009-sg-marketing copywriting <page|funnel|offer|project|global>` o
 Start with the intended buyer, not the text. This mode answers whether an offer persuades the right persona through a credible customer journey; it does not duplicate the clarity, grammar, microcopy, or rewrite contract of `copy`.
 
 Check the **7 Offer components** per `$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md` (especially financial pain, measurable outcome != features, end-to-end mechanism, legitimate risk-reversal guarantee, ICP-matched proof or bounded pilot strategy, and ROI-anchored pricing) before optimizing persuasion. Surface missing offer pillars as `offer-gate: incomplete (soft-blocked)` with honest pilot/remediation options rather than compensating with hype (unless exploratory or explicitly operator-overridden).
+
+When evaluating or building "why act now" persuasion, launch/pilot windows, or conversion urgency, load `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` (three legitimate levers: cost of status quo, buyer trigger, real kept offer window; strict ban on promotional urgency for sensitive health/addiction audiences).
 
 Read business and branding contracts and existing persona/customer-journey/strategy artifacts before scoring or persisting strategy. Report their version, status, freshness, and confidence; missing or stale contracts cap confidence and must appear as proof gaps. Public funnel/strategy changes require the editorial and technical-documentation corpus gates, including Editorial, Claim Impact, and Documentation Update Plans. Use `content-quality-rubric.md` for rubric statuses, `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to block generic AI hype and unsupported claims, and `task-registry-routing.md` before follow-up writes.
 

@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-07-17"
+updated: "2026-12-26"
 status: active
 source_skill: 009-sg-marketing
 scope: landing-page-copywriting-framework
@@ -20,6 +20,7 @@ linked_systems:
   - skills/references/design-inspiration-library.md
   - skills/references/content-quality-rubric.md
   - skills/references/editorial-content-corpus.md
+  - skills/references/authentic-urgency-doctrine.md
 depends_on:
   - artifact: skills/references/skill-instruction-layering.md
     artifact_version: "1.1.0"
@@ -157,6 +158,7 @@ Treat a cosmetic paraphrase as duplication, not progress. Retain a later occurre
 - Use CTA progression that matches awareness and commitment. An early orientation or micro-commitment may be appropriate; the primary CTA belongs after the minimum honest case is established.
 - A secondary CTA must serve a distinct uncertainty or readiness state, not compete with the primary CTA or disguise the same action under different wording.
 - Risk reversal follows verified policy and evidence. Never manufacture guarantees, scarcity, deadlines, urgency, or social proof.
+- Ground legitimate "why act now" persuasion in cost of status quo, a real buyer trigger, or a governed, kept offer window (zero promotional urgency on sensitive health/addiction audiences).
 - Long pages may repeat a CTA when the Repetition Ledger names a distinct CTA function or real decision point; repeated buttons do not justify repeated promises.
 
 ## Landing Sequence Plan
@@ -201,6 +203,7 @@ The output must also show the selected framework path, the argument spine, proof
 - `editorial-content-corpus.md` owns public page intent, claim impact, and documentation update plans.
 - `content-quality-rubric.md` owns optional rubric scoring when explicitly requested. The sequence plan does not add a new scoring surface.
 - `decision-quality-contract.md` owns the excellence, structure-replacement, and anti-shortcut bar.
+- `authentic-urgency-doctrine.md` owns the three legitimate urgency levers, verification of real offer/pilot windows, and the strict sensitive-domain ban on promotional urgency.
 
 Do not reproduce those contracts here. Load them only when their existing gates apply.
 
