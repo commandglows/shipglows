@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-05"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-quality-playbook
@@ -42,7 +42,8 @@ evidence:
   - "Operator directive 2026-11-21 (supersedes 2026-10-20): builds need approval; analyze, tests and goldens verification run without asking, proportionate to risk; CI is manual; Git per mutation-git-authority.md."
   - "Operator context 2026-10-20: the portfolio is French-first for copy."
   - "Sibling playbook skills/references/flutter-engineering-playbook.md is being written in parallel; this file links to it by path and does not cover its topics."
-next_review: "2026-11-20"
+  - "2026-12-26 primary-source alignment: Flutter 3.47-3.50 (Semantics headingLevel/SemanticsRole, Android highContrastOf/invertColorsOf, MediaQueryData.reduceMotion, Web viewport-fit=cover SafeArea, Widget Previews, soft-hyphen/RTL WidgetSpan, SwiftPM/Xcode 27, AGP 9.1.1+ & Intent hardening, Wasm content hashing), Riverpod 3.5 test utilities, and harmonized local verification build policy with FE-OPS-3/AGENTS.md."
+next_review: "2027-03-26"
 next_step: "/103-sg-verify flutter quality playbook adoption"
 ---
 
@@ -62,7 +63,7 @@ The MIT-licensed Flutter Agent Skills pack is a source of rules, not an authorit
 |---|---|
 | `flutter run`, `flutter drive`, `flutter run --profile` by hand | Only `s start -ProjectPath <p> -FlutterDevice windows\|android\|chrome\|web-server`, then `s reload`, `s open`, `s stop`. Profile: `s start ... -FlutterMode profile`. Profile has no hot reload; rebuild with `s restart ... -FlutterMode profile`. |
 | Release-build screenshot sweep | Visual proof comes from the running managed session (screenshots; Browser pane for Web). A release-build sweep waits for an operator-approved build. |
-| `flutter build` in any form, including `--analyze-size` and `--trace-startup` builds | No builds unless the operator asks. |
+| `flutter build` in any form, including `--analyze-size` and `--trace-startup` builds | Local verification builds are authorized without asking only when genuinely used to verify target compilation/behavior with recorded proof AND raw build outputs (`build/`, etc.) are deleted immediately afterwards. Store submissions, production tags, and unverified `--release` shortcuts remain operator-gated. |
 | `flutter analyze`, `flutter test`, goldens, pre-PR scripts | Run without asking, chosen by the risk of the change. Critical or counter-intuitive requirements get a failing test first, never edited to pass. |
 | `--update-goldens` | Never silently. Re-bless only through the rebaseline ritual in section 3.1, with operator approval. |
 | Pull requests, branches, worktrees, push | Git and GitHub persistence follows `$SHIPGLOWS_ROOT/skills/references/mutation-git-authority.md`; the operator's own instructions (for example no branches, worktrees or pull requests) take precedence. |
@@ -112,7 +113,7 @@ Shape follows the code, not a pyramid.
 - Every conversion gets a round-trip test and boundary rounding cases. Every universal claim is a seeded fuzz loop checked against an independent oracle, with the generated input echoed in `reason:`.
 - The data layer runs on `NativeDatabase.memory()` with `addTearDown(db.close)`. A mocked DAO proves nothing about SQL, constraints or migrations.
 - Owned collaborators are bare `implements` fakes, so an interface change breaks compilation. `mocktail` is for external dependencies only, with `registerFallbackValue` for every custom type passed to `any()`. No `mockito`.
-- Notifiers are tested headlessly through `ProviderContainer` overrides, disposed in teardown. Never pump a widget to test state.
+- Notifiers are tested headlessly through `ProviderContainer.test(overrides: ...)` (auto-disposed after each test; use `WidgetTester.container()` inside widget tests, `NotifierProvider.overrideWithBuild` for partial build stubbing, and `Future/StreamProvider.overrideWithValue`). Never pump a widget to test state.
 - Timers run under `fakeAsync`. Never `pumpAndSettle()` on an indefinite animation (splash, shimmer, spinner).
 - Authenticated flows use authorized test context: a test account, or a fake session injected by provider override. A bypass flag in product code is forbidden.
 - Each app has one acceptance test asserting a realistic scenario to the exact result, plus the conservation invariant. The primitive it relies on carries a runtime `assert` tripwire.
@@ -164,14 +165,15 @@ Authored into each widget as it is written. No lint enforces it, so review and w
 
 - Every interactive node: `Semantics(button: true, label: displayLabel)`. A bare `GestureDetector` is a defect.
 - Every `Icon` and `Image`: a `semanticLabel`, or `ExcludeSemantics` when decorative. There is no third option.
-- Read `MediaQuery.boldTextOf`, `disableAnimationsOf` and `accessibleNavigationOf` at build time, never from app state. Never gate a feature on `highContrastOf`: it is iOS-only and always false on Android.
+- Read `MediaQuery.boldTextOf`, `disableAnimationsOf`, `reduceMotionOf` (Flutter 3.50+), `highContrastOf`, and `accessibleNavigationOf` at build time, never from app state. Android supports `highContrastOf` and `invertColorsOf` since Flutter 3.47, though desktop/Web coverage still varies — adapt styling progressively and never gate core features on `highContrastOf`.
 - Never clamp the text scaler (`withClampedTextScaling`, `textScaleFactor`). Never use `FittedBox`, a computed `fontSize`, or `TextOverflow.ellipsis` to make a real label fit. Text wraps. Display text wraps to a second line rather than truncating.
 - No state through colour alone. Pair each state with an icon shape, a localized word, and a position or weight.
 - Contrast is measured against the composited background in both themes: 4.5:1 for body text, 3:1 for large text. Check grayscale and colour-vision-deficiency simulations too.
 - Interactive targets: at least 44 by 44 logical pixels, single tap. No long-press-only or precise-gesture-only affordance.
 - Traversal: when layout order differs from priority order, author `sortKey` (`OrdinalSortKey`) from priority and assert it in a test.
 - Eye-only results (saved, deleted, filtered) are announced through `liveRegion` or `SemanticsService.announce`.
-- Honest limit: no automated test simulates Switch Access or Switch Control. Record them as manual device passes.
+- Headings and roles: declare section headings with `Semantics(headingLevel: 1..6)` — `Semantics(header: true)` became a no-op on iOS and Android in Flutter 3.47. Use `SemanticsRole` (e.g. `SemanticsRole.slider`) for custom controls; `ignoringSemantics` is removed in Flutter 3.50.
+- Honest limit: no automated test simulates Switch Access or Switch Control. Record them as manual device passes. Official AI accessibility agents (e.g. `@flutter_a11y_agent` via Dart MCP) are optional review aids that complement — never replace — `isSemantics` tests, contrast math, and manual passes.
 
 ## 6. Adaptive layout across the six targets
 
@@ -180,7 +182,7 @@ Authored into each widget as it is written. No lint enforces it, so review and w
 - Navigation chrome is chosen by width in one shell: `NavigationBar`, then `NavigationRail`, then `NavigationDrawer`. Screens stay chrome-agnostic.
 - List-detail: one pane on compact (the list navigates to detail); two panes on expanded, with the selection held in a Notifier that both panes read.
 - Readable prose is capped near 720 logical pixels. Top-level regions use `Expanded`, `Flexible` or `FractionallySizedBox`, never fixed widths.
-- `SafeArea` wraps edge content. The keyboard inset comes from `MediaQuery.viewInsetsOf`. Never lock orientation.
+- `SafeArea` wraps edge content (Flutter 3.50+ also handles mobile-browser notches and home indicators when `viewport-fit=cover` is set). The keyboard inset comes from `MediaQuery.viewInsetsOf`. Never lock orientation (Android 17 ignores orientation and resizability locks on large screens since Flutter 3.44).
 - Foldables: read `MediaQuery.displayFeaturesOf` and split around a vertical hinge when one is present.
 - Zoom: where a Web or desktop app needs app-wide Ctrl or Command with wheel zoom, wrap it in `FlutterZoomViewport` from `skills/references/flutter-app-zoom.md`. Do not copy its implementation. The adaptive proof then includes a zoomed state.
 
@@ -214,12 +216,13 @@ nullable-getter: false
 - Direction-implying glyphs (back, next, chevrons) mirror through a directional wrapper. Phosphor glyphs are not mirrored automatically.
 - Storage is canonical: UTC instants, ASCII digits, untranslated enum codes. Localization happens at render time.
 - Isolate technical runs (references, identifiers) with FSI and PDI at the view layer only. Isolate characters never reach storage, search or export.
+- Flutter 3.50 text & `material_ui` localization: soft hyphens render visibly at line breaks (controllable via `Hyphens`), and inline `WidgetSpan` inside RTL now follows natural reading order. When migrating to `material_ui` / `cupertino_ui`, restrict `package:flutter_localizations/flutter_localizations.dart` with `show GlobalWidgetsLocalizations` to avoid `ambiguous_import` with the standalone delegates.
 - RTL is conditional: it applies only when an RTL locale is in the shipped list. Then `Directionality` follows the locale. A locale `flutter_localizations` lacks needs the vendored-delegate rule from the pack's `i18n-rtl-l10n` skill, and the bundled fonts must cover that language's letters, checked against each font's cmap.
 - Proof: P1 screenshots of every changed screen in fr and en. A string that appears in one locale only is a defect.
 
 ## 8. UI states and feedback
 
-- One resolution point per screen: a single `AsyncValue.when` or a sealed view state renders loading, empty, error or content. Never a triple of `isLoading`, `error` and `items` booleans.
+- One resolution point per screen: render loading, empty, error, or content from an exhaustive `switch` on sealed `AsyncValue` (`AsyncData`, `AsyncError`, `AsyncLoading`) or a sealed view state — prefer this over `.when(...)` and never use a triple of `isLoading`, `error` and `items` booleans. Use `AsyncValue.value` (not removed `valueOrNull`).
 - Loading is a delayed skeleton shaped like the result, not a spinner. Suppress it for the first few hundred milliseconds so fast loads do not flash. Durations come from design tokens.
 - A refresh keeps the previous content on screen with a subtle indicator.
 - Empty, filtered-empty and error are three views. Filtered-empty offers to clear the filter. Error offers retry.
@@ -264,7 +267,7 @@ Declare each moment before building it: trigger, what changes, duration role, ha
 - Every animation is interruptible: a tap resolves it to its end state. Input is never blocked for a flourish.
 - Celebrations are bounded, start at the point of action, play once and never loop. Failure states get acknowledgment with no shaming motion.
 - Repeating animations declare stop conditions: route no longer current, app backgrounded, reduced motion on.
-- Reduced motion: toggle the OS setting when the target allows it. Where it cannot be set (often Web and desktop), record the moment as unverified.
+- Reduced motion: check `MediaQueryData.reduceMotion` / `reduceMotionOf` (Flutter 3.50+) alongside `disableAnimationsOf` so slide/parallax motions degrade to gentle fades or instant states. Toggle the OS setting when the target allows it. Where it cannot be set (often Web and desktop), record the moment as unverified.
 
 ## 11. Design system and design review
 
@@ -279,6 +282,7 @@ Declare each moment before building it: trigger, what changes, duration role, ha
 - Grade every finding BLOCKER, FIX or NOTE. Every accessibility-floor miss is a BLOCKER. One scoped fix round; re-shoot only affected cells; open no new critique during verification.
 - Sign-off is a dated, tracked file in the repository: reviewer, commit, matrix inventory, findings with resolutions, and a verdict line. Release depends on it.
 - A clean grep or drift scan proves only the mechanical half. Report it as that, never as a passed review.
+- Flutter Widget Previews (`@Preview` / `MultiPreview`, stable in 3.47+): useful for fast isolated inspection across light/dark themes and text scales. Respect Web-runtime limits (no `dart:io`/`dart:ffi`, public `const` callbacks, package-based asset paths). Previews aid iteration and never replace P1 managed-session proof or P2 widget tests.
 
 ## 12. Custom canvas and gestures
 
@@ -362,6 +366,9 @@ Every step here is operator-gated. Reading and enforcing config rules is always 
 - A staged rollout has its halt criterion written before it starts.
 - Store-side state is read back before any submission claim (P4): price and availability, in-app purchases attached to the version, screenshots for every required display type, metadata. Account-holder-only steps (privacy questionnaire, paid-apps agreement) go to the operator.
 - A first release submits the app version and its first in-app purchase together. Verify the submission carries both items before submitting.
+- Apple (iOS 27 / macOS 27 / Xcode 27): keep Swift Package Manager enabled — CocoaPods trunk becomes read-only in December 2026, so do not rely on opt-out flags; macOS Intel host builds are deprecated (`--enable-macos-arm64-only` for Apple Silicon targets).
+- Android (3.50+): verify AGP 9.1.1+, Gradle 9.3.1+, and Built-in Kotlin readiness before upgrading to Flutter 3.50; release builds enforce stricter `Intent` verification and reject runtime engine flags (`--dart-flags`).
+- Web (3.50+): production Wasm builds (`flutter build web --wasm --web-content-hash`) pair long-TTL immutable caching on hashed assets with `no-cache` on `index.html` and `flutter_bootstrap.js`.
 
 ## 18. CI gates
 
@@ -391,6 +398,7 @@ Every step here is operator-gated. Reading and enforcing config rules is always 
 - An entitlement read from a local cache, a client claim, or the raw store stream.
 - Restorable exports, restores that write into the live database, or CSV with raw formula cells.
 - Reminders scheduled from UI code, or recurring reminders stored as UTC instants.
+- `Semantics(header: true)` for section headings (use `headingLevel: 1..6`), removed `AsyncValue.valueOrNull`, or assuming `highContrastOf` is always false on Android.
 
 ## Definition of done
 
@@ -422,7 +430,7 @@ For each applicable change:
 
 ## Related ShipGlows references
 
-- `skills/references/flutter-engineering-playbook.md`: architecture, state, async, errors, navigation, persistence, startup, codegen, dependencies, lint (sibling, in progress).
+- `skills/references/flutter-engineering-playbook.md`: architecture, state, async, errors, navigation, persistence, startup, codegen, dependencies, lint (sibling playbook).
 - `skills/010-sg-technical/references/performance-audit-playbook.md`: performance budgets and profile-session measurement.
 - `skills/references/product-entitlements-playbook.md`: entitlement authority and the suite commercial contract.
 - `skills/references/design-system-token-contract.md`: token authority, drift scan, icon canon, touch targets.

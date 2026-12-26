@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-19"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-engineering-playbook
@@ -40,7 +40,8 @@ evidence:
   - "Operator decision 2026-10-20: the portfolio uses no React; Flutter is the only application stack, Astro the public-site stack, Tauri a rare desktop exception, Convex the backend."
   - "Operator overrides 2026-12-06: managed dev server only; local builds authorized intelligently when genuinely used for verification proof and cleaned up afterwards; lint/analyze/tests authorized without asking; push and CI triggers remain operator-gated; Git per mutation-git-authority.md; mandatory existing authentication, declared build configuration and Doppler scope preserved."
   - "Operator decision 2026-08-11: universal Flutter targets Web, Android, iOS, Windows, macOS and Linux; Firebase Auth owns identity, Convex HTTP owns data, Rust only for a measured native engine."
-next_review: "2026-11-20"
+  - "2026-12-26 primary-source review: Flutter 3.47-3.50 (standalone material_ui/cupertino_ui decoupling, direct native interop via ffigen/jnigen/build hooks, WebAssembly Safari/Firefox + --web-content-hash + --no-deprecated-js-interop, Android Intent hardening & AGP 9.1.1 floor, ScrollCacheExtent, Image.useLogicalCacheSize), Dart 3.10-3.14 (dot shorthands, private named parameters, primary constructors, dart migrate, rangeEquals, analysis_server_plugin), Riverpod 3.5, GoRouter 18.2, Drift 2.36, and very_good_analysis 11.1."
+next_review: "2027-03-26"
 next_step: "/103-sg-verify flutter engineering playbook"
 ---
 
@@ -57,6 +58,7 @@ Stack facts this playbook assumes:
 - Flutter is the single application codebase for Web, Android, iOS, Windows, macOS and Linux (`preferred-stacks.md`).
 - Identity is Clerk through `shipglows_clerk_auth`: hosted sign-in with OIDC Authorization Code + PKCE on every target (app-scheme redirect on mobile, loopback on desktop). The beta Clerk Flutter SDK is not used.
 - Data is Convex over its HTTP API. Rust is added only behind a measured native-engine requirement.
+- **Design-package transition (3.47 -> 3.50):** Flutter 3.50 formally deprecates bundled `package:flutter/material.dart`, `package:flutter/cupertino.dart`, and their `flutter_localizations` delegates in favor of standalone `package:material_ui` and `package:cupertino_ui`. Existing 3.47 apps keep their current imports until an explicit migration (`dart fix --apply --code=migrate_design_widgets`, restricting `flutter_localizations` to `show GlobalWidgetsLocalizations`, and wrapping with `MaterialUiCompatibilityBridge` while dependencies still use legacy SDK imports); new Flutter 3.50+ apps start directly on `package:material_ui`. Never upgrade a UI dependency to a `material_ui`-migrated major (e.g. `go_router >= 18`, `flutter_riverpod >= 3.5`) in an unmigrated app without verifying `MaterialLocalizations`, theme, and ancestor compatibility (`MaterialUiCompatibilityBridge` only works in migrated apps).
 
 Precedence, highest first:
 
@@ -114,7 +116,7 @@ lib/
 - **FE-STRUCT-3** No `utils/`, `helpers/`, `common/`, `misc/` or grab-bag `shared/` folder. A helper lives beside the type it serves or is a named type with its own home. `core/` is the sanctioned pure foundation, not a junk drawer.
 - **FE-STRUCT-4** One primary declaration per file, and the file name is that declaration in snake_case. A sealed hierarchy kept in one file is the only exception.
 - **FE-STRUCT-5** Use `package:` imports everywhere. Never mix them with relative imports; two spellings produce two runtime types for one class.
-- **FE-STRUCT-6** Every `MethodChannel` and `EventChannel` lives under `lib/services/native/`. Nothing else constructs one.
+- **FE-STRUCT-6** Every `MethodChannel`, `EventChannel`, Pigeon interface, `package:ffigen`/`package:jnigen` binding, and Dart Build Hook bridge lives under `lib/services/native/` (or a dedicated native-interop package). Nothing else constructs one.
 - **FE-STRUCT-7** `test/` mirrors `lib/` one to one. Shared fakes live in `test/support/`.
 - **FE-STRUCT-8** No `lib/src/` and no barrel file in the app package. Those are package conventions only.
 - **FE-STRUCT-9** A workspace package exposes one public barrel over `lib/src/`. A pure core depends on `meta` only, so a stray Flutter or `DateTime.now()` import becomes a build error.
@@ -125,7 +127,7 @@ lib/
 
 Riverpod 3.x is the default for new apps. An existing project keeps its state library; do not migrate without a request.
 
-- **FE-STATE-1** One `Notifier`, `AsyncNotifier` or `StreamNotifier` per screen, over one immutable state value with value equality (`freezed` or a hand-written `==` and `hashCode`).
+- **FE-STATE-1** One `Notifier`, `AsyncNotifier` or `StreamNotifier` per screen, over one immutable state value with value equality (`freezed` or a hand-written `==` and `hashCode`). Riverpod 3 `updateShouldNotify` uses `==` by default.
 - **FE-STATE-2** State is private. The UI changes it only through intent methods. Every transition assigns a new value; nothing mutates in place.
 - **FE-STATE-3** Riverpod 3.x API only. `autoDispose` and `family` are provider modifiers, never base classes. Banned: `StateProvider`, `StateNotifierProvider`, `ChangeNotifierProvider`, anything from `legacy.dart`, `get_it`, `package:provider` and Bloc alongside Riverpod. The `ChangeNotifier` appendix applies only to a project that already uses `provider`.
 - **FE-STATE-4** Reads have three forms. `ref.watch(p)` or `ref.watch(p.select(...))` in `build()`. `ref.read(p.notifier)` in callbacks. `ref.listen` for side effects such as navigation or snackbars; never fire side effects from `build()`.
@@ -133,10 +135,11 @@ Riverpod 3.x is the default for new apps. An existing project keeps its state li
 - **FE-STATE-6** Collaborators are injected: plain `Provider` for repositories, services and the clock. Placeholders throw `UnimplementedError` until `bootstrap()` overrides them. Live implementations are constructed only in `bootstrap()`.
 - **FE-STATE-7** Lifetimes: app-scope singletons (database, repositories, services) are never `autoDispose`. Per-screen or per-entity state is `autoDispose` and `family`-keyed by a stable value such as an ID, never a mutable object. Release owned resources in `ref.onDispose`.
 - **FE-STATE-8** After every `await` inside a notifier, check `if (!ref.mounted) return;` before assigning `state`.
-- **FE-STATE-9** Async state is one `AsyncValue` (or one sealed status), rendered exhaustively. No loose `isLoading` and `hasError` booleans.
+- **FE-STATE-9** Async state is one sealed `AsyncValue` (or one sealed status), rendered with an exhaustive `switch` (`AsyncData`, `AsyncError`, `AsyncLoading`) rather than `.when(...)` or loose `isLoading`/`hasError` booleans. Use `.value` (replacing removed `.valueOrNull`) and optional `AsyncLoading(progress: ...)` when meaningful.
 - **FE-STATE-10** `setState` is for ephemeral UI only: toggles, animation flags, text controllers. App and session state never lives in `setState`.
 - **FE-STATE-11** Platform and accessibility state (text scale, bold text, reduce motion) is read in the widget through `MediaQuery.xxxOf(context)`, never through a provider.
 - **FE-STATE-12** Set the `ProviderScope` retry policy deliberately. A failure caused only by a local bug (corrupt file, missing asset) fails fast: `retry: (count, error) => null`.
+- **FE-STATE-13** Riverpod 3 automatically pauses listeners in non-visible widgets (and upstream providers watched only by paused listeners); do not rely on offscreen tabs staying hot for background side effects. `provider.future` throws `ProviderDisposedException` (not `StateError`) when disposed mid-load — handle disposal cleanly without logging noise. Prefer `provider.exist` (3.5+) over deprecated `Ref.exist`, and `provider.listenable` when a Flutter widget expects a `ValueListenable`. Keep Riverpod `Mutation` and offline persistence opt-in while marked experimental, and never treat offline persistence as entitlement authority.
 
 ```dart
 final class TaskListNotifier extends StreamNotifier<List<Task>> {
@@ -209,7 +212,7 @@ final class TaskNotFound extends TaskFailure {
 - **FE-WIDGET-3** `build()` does no I/O, no repository call, no `DateTime.now()`, no formatting, no sorting and no domain math. The notifier precomputes a ready-to-render value.
 - **FE-WIDGET-4** A View watches exactly one notifier. Intents go out through `ref.read(...notifier)`. A View never reaches a repository.
 - **FE-WIDGET-5** Use `StatefulWidget` or `ConsumerStatefulWidget` only for ephemeral UI state, and dispose every controller it creates.
-- **FE-WIDGET-6** Variable or long lists use `ListView.builder`, `GridView.builder` or slivers. Never `children: items.map(...).toList()` for unbounded data.
+- **FE-WIDGET-6** Variable or long lists use `ListView.builder`, `GridView.builder` or slivers — never `children: items.map(...).toList()` for unbounded data. Prefer `scrollCacheExtent: ScrollCacheExtent.pixels(...)` / `.viewport(...)` over deprecated `cacheExtent` / `cacheExtentStyle` (Flutter 3.44+). On Flutter 3.50+, use `ListView.separated(itemExtentBuilder: ...)` for variable-height separated lists without offscreen layout cost, and `SliverClipRect` / `SliverClipRRect` to clip scrolling sections without cutting off pinned headers.
 - **FE-WIDGET-7** Keys: `ValueKey(item.id)` for rows that reorder or filter. `GlobalKey` for identity is banned.
 - **FE-WIDGET-8** Callbacks resolve stable identities (`onSelect(item.id)`), never captured content.
 - **FE-WIDGET-9** Every gesture has a visible, focusable, labelled fallback. A drag-only or long-press-only action is a defect for switch-access and screen-reader users.
@@ -217,6 +220,7 @@ final class TaskNotFound extends TaskFailure {
 - **FE-WIDGET-11** Background paints full-bleed. Interactive content sits inside `SafeArea`. Use `EdgeInsetsDirectional` and `AlignmentDirectional`, never hard-coded left or right. Never hard-code tile sizes or assert a minimum size: the real constraint is that the label fits. In a vertical `GridView`, `crossAxisSpacing` is the column gap and `mainAxisSpacing` is the row gap.
 - **FE-WIDGET-12** Colors and text styles come from `Theme.of(context)` or a `ThemeExtension`. No hex literals and no literal user strings in widgets; strings come from ARB.
 - **FE-WIDGET-13** Never clamp `textScaler` to make a layout fit. Fix the layout.
+- **FE-WIDGET-14** On Flutter 3.50+, prefer `Image(useLogicalCacheSize: true)` / `ResizeImage(useLogicalSize: true)` over manual DPR multiplication when decoding sized images, and `DecorationImage.placeholder` / `FadeInImageTransition.fadeInOver` to prevent blank image-load flashes. In `material_ui`, disable `DropdownButtonFormField` via its explicit `enabled:` parameter rather than relying solely on `onChanged: null`, and do not wrap `ListTile` directly in a colored widget expecting ink splashes (triggers a debug warning since Flutter 3.44).
 
 ## 7. Dart 3 Idioms And Limits
 
@@ -228,6 +232,7 @@ final class TaskNotFound extends TaskFailure {
 - **FE-DART-6** Make illegal states unrepresentable. Use a sealed union, not a bag of nullable fields where only one is set.
 - **FE-DART-7** Domain functions never throw for a normal outcome. Return the outcome.
 - **FE-DART-8** No `late` to dodge nullability, no `!` on a value that matters, no `dynamic` and no `Map<String, dynamic>` as a model, and no blanket `// ignore`. Use `?.`, `??`, promotion and typed models.
+- **FE-DART-9** Modern Dart 3.10–3.14 idioms (gated by the project's `environment: sdk` constraint): use dot shorthands (Dart 3.10+, e.g. `.start`, `.center`, `.all(...)`) where unambiguous; private named parameters (Dart 3.12+, `{required this._field}`) instead of manual initializer-list plumbing; primary constructors (Dart 3.13+, `final class Foo(final String id);`) and semicolon empty bodies (`class MyError implements Exception;`); and `Uint8List.rangeEquals(...)` (Dart 3.14+) instead of `sublistView` + `ListEquality` on binary/media hot paths. Never put `final` on ordinary function/method parameters (compile error in Dart 3.13).
 
 Complexity limits. This table is the single source of truth; other sections cite it and do not restate numbers.
 
@@ -272,21 +277,22 @@ A cohesive overrun is acceptable when the summary justifies it. A single state m
 - **FE-SVC-3** The provider throws until overridden. Exactly one live implementation per interface is constructed in `bootstrap()`, once per flavor. Widgets, notifiers and repositories never construct an SDK.
 - **FE-SVC-4** Time has one source: `clockProvider`, a `Clock` from `package:clock`, defaulting to `const Clock()`. No `DateTime.now()` or `Random()` is reachable from a View, notifier, repository or pure core. Tests override with `Clock.fixed(...)`.
 - **FE-SVC-5** Fakes are hand-written, `implements` the interface, and make the failure path reachable. Do not use a mock framework for a boundary; `mocktail` is acceptable only for a one-off stub.
-- **FE-SVC-6** All `MethodChannel` code lives in `lib/services/native/`. A cross-language format is a versioned contract, edited on both sides in one commit and proven by an `integration_test` round trip.
+- **FE-SVC-6** All native bridges live in `lib/services/native/` (or a dedicated native-interop package). Prefer Pigeon (including native interop mode) or direct native interop — `package:ffigen` (C / Objective-C), `package:jnigen` (Java / Kotlin), and Dart Build Hooks (`hook/build.dart`, plus `hook/link.dart` with `@RecordUse` for native symbol tree-shaking), stable in Flutter 3.50 / Dart 3.14 — over ad-hoc stringly-typed `MethodChannel`s; direct interop also supports synchronous and background-isolate calls. A cross-language format is a versioned contract, edited on both sides in one commit and proven by an `integration_test` round trip.
 - **FE-SVC-7** A service that mutates durable state feeds the single write path: persist, then publish.
 - **FE-SVC-8** Identity is one `AuthService`-style interface over `shipglows_clerk_auth`. The router's redirect is driven by its state (section 12). Every target uses the same hosted OIDC + PKCE flow. No bypass implementation exists, not even in debug.
 - **FE-SVC-9** Convex is called over HTTP only from repository implementations under `lib/data/`. Calls carry timeouts and bounded retries with backoff. A widget never calls Convex directly.
 - **FE-SVC-10** Before a plugin is accepted, check its platform list against all six targets. A missing target becomes an explicit adapter behind the interface, never a silent gap.
 - **FE-SVC-11** Application zoom uses the pinned `shipglows_zoom` package through `FlutterZoomViewport` (`flutter-app-zoom.md`). Never copy its pointer or viewport logic into an application.
 - **FE-SVC-12** Security locks (PIN, biometric, app-lock) backed by `flutter_secure_storage` / Android Keystore MUST fail closed on storage or crypto exceptions (never treat an error or unreadable state as unlocked); shared session/auth packages MUST delete only their own namespaced keys and NEVER call blanket `deleteAll()` or enable `resetOnError: true` on a shared namespace.
+- **FE-SVC-13** Browser interop uses `dart:js_interop` and `package:web` exclusively — never deprecated `dart:html`, `dart:js`, `dart:js_util`, or `package:js`. Verify Wasm readiness with `--no-deprecated-js-interop`. On Flutter 3.50+ Web production builds, use `flutter build web --wasm` (opt-in Safari 26.2+ and Firefox 147+ via `wasmAllowList` in `web/flutter_bootstrap.js`) and `--web-content-hash` so hashed bundles/assets get long-TTL immutable caching while `index.html` and `flutter_bootstrap.js` remain `no-cache`.
 
 ## 11. Persistence And Remote Data
 
 Drift applies only when a project declares a local database. Otherwise state lives in Convex, plus a small settings store behind a repository.
 
-- **FE-DATA-1** `package:drift` and `package:sqlite3` are imported only under `lib/data/`. DAOs return value objects. Use the `NativeDatabase` FFI backend, never `sqflite`.
+- **FE-DATA-1** `package:drift` and `package:sqlite3` are imported only under `lib/data/`. DAOs return value objects. Use the `NativeDatabase` FFI backend, never `sqflite`. Drift 2.32+ uses `sqlite3` 3.x (keep `sqlite3.wasm` aligned on Web); Drift 2.35+ adds typed FTS5 extensions (`package:drift/extensions/fts5.dart`) and requires `package:web` (`WebPortToChannel`) instead of `dart:html` on Web.
 - **FE-DATA-2** Tables are `STRICT`. Enumerations and ranges are `CHECK` constraints. Relations are foreign keys with an explicit `onDelete`. Uniqueness is a `UNIQUE` index, partial where needed.
-- **FE-DATA-3** Set pragmas on every open, in setup or `beforeOpen`: `foreign_keys = ON`, `synchronous = FULL` for user data, `journal_mode = WAL` idempotently, and a `busy_timeout`. Seed only inside `if (details.wasCreated)`.
+- **FE-DATA-3** Set pragmas on every open, in setup or `beforeOpen`: `foreign_keys = ON`, `synchronous = FULL` for user data, `journal_mode = WAL` idempotently, and a `busy_timeout`. Seed only inside `if (details.wasCreated)`. Drift 2.34+ starts transactions with `BEGIN IMMEDIATE` and uses Navigator Locks for Web OPFS.
 - **FE-DATA-4** One `transaction` per mutation. Every query inside it is awaited. The write resolves after commit, and the UI updates through the re-emitting stream.
 - **FE-DATA-5** Store canonical values only: money as integer minor units with an ISO code; SI integers; instants as UTC epoch milliseconds; the local calendar day as a serial integer, never a `DateTime`. No formatted or localized value is stored.
 - **FE-DATA-6** Derived state is recomputed on read. A stored total is a second source of truth.
@@ -300,14 +306,14 @@ Drift applies only when a project declares a local database. Otherwise state liv
 
 Assumption: `go_router` is the default router for a new app. An existing project keeps its router.
 
-- **FE-NAV-1** One `GoRouter`, built in `lib/routing/` behind a provider and wired once through `MaterialApp.router`. Features register their routes into it and never construct a router.
+- **FE-NAV-1** One `GoRouter`, created once in `lib/routing/` behind a provider (never constructed inside `build()`) and wired once through `MaterialApp.router`. Features register their routes into it and never construct a router. Use `go_router_builder` for type-safe routes as route count grows.
 - **FE-NAV-2** Identity lives in path parameters, so the URL alone rebuilds the screen after a cold start.
 - **FE-NAV-3** `state.extra` is an optional fast path only. The screen must still work when `extra` is null.
 - **FE-NAV-4** `context.go` replaces the stack (tabs, post-login home). `context.push` stacks a screen the user will pop back from.
-- **FE-NAV-5** `redirect` is a pure function that returns `String?`. It performs no I/O, no navigation, and no async work. It is loop-free: never redirect a route to itself. Reactive state reaches it through `refreshListenable`, not polling.
+- **FE-NAV-5** `redirect` is a pure function that returns `String?`. It performs no I/O, no navigation, and no async work. It is loop-free: never redirect a route to itself. Reactive state reaches it through `refreshListenable`, not polling. Prefer `GoRoute.metadata` (17.5+) for declarative route attributes over fragile path-prefix checks.
 - **FE-NAV-6** Tab shells use `StatefulShellRoute.indexedStack`, so each branch keeps its state.
 - **FE-NAV-7** Unsaved changes are intercepted with `PopScope` (`canPop`, `onPopInvokedWithResult`). `WillPopScope` is removed.
-- **FE-NAV-8** Provide an `errorBuilder` and a designed 404 route. Never show a red error box for an unmatched link.
+- **FE-NAV-8** Provide an `errorBuilder` and a designed 404 route. Never show a red error box for an unmatched link. When using `onEnter`, handle `BlockedInitialNavigationException` explicitly in `onException`.
 - **FE-NAV-9** Transitions honour reduced motion.
 
 ```dart
@@ -331,6 +337,7 @@ String? appRedirect(AuthState auth, GoRouterState state) {
 - **FE-BOOT-8** One root `WidgetsBindingObserver` flushes durable state on `inactive` and `paused`, and re-reads time-sensitive state on `resumed`. Register it in `initState` and remove it in `dispose`.
 - **FE-BOOT-9** A splash screen, onboarding carousel or permission modal on the critical path needs an explicit product decision. Never add one by reflex.
 - **FE-BOOT-10** Declared configuration is preserved. Launch and restart requests include the project's declared auth and service configuration by default. Missing configuration blocks the launch; it never falls back to a bare run command. Report configuration checked, app running, login verified and protected access verified as separate proofs.
+- **FE-BOOT-11** Android release `Intent` hardening (Flutter 3.50+): release builds ignore untrusted external `Intent` extras (`route`, `dart_entrypoint`, `cached_engine_id`) and reject runtime engine flags (`--dart-flags`). Never depend on `Intent` extras for entrypoint or configuration switching in release; route deep links through `go_router` and supply configuration via declared build recipes (FE-OPS-8).
 
 ```dart
 Future<void> main() async {
@@ -355,6 +362,7 @@ Future<void> main() async {
 - **FE-GEN-6** `environment: sdk` is a real range. The exact tested Flutter version is recorded in the project, and the managed session is the reference runtime.
 - **FE-GEN-7** The lint include names a version-numbered `very_good_analysis` file that exists in the resolved package. A missing include silently disables every rule.
 - **FE-GEN-8** In a workspace, run codegen once at the root so every member regenerates in the same pass.
+- **FE-GEN-9** Use `dart migrate --dry-run` and staged `dart migrate --apply --step=prepare` / `--step=bump,cleanup` (Dart 3.14+) for SDK constraint upgrades instead of ad-hoc edits; use `dart pub workspace list --json` (Dart 3.13+) in workspaces; keep `flutter.compileSdkVersion`, `flutter.targetSdkVersion`, and `flutter.minSdkVersion` SDK variables instead of hard-coded Android API numbers.
 
 ## 15. Dependency Hygiene
 
@@ -368,16 +376,16 @@ Future<void> main() async {
 
 ## 16. Lint And Style
 
-Lint and analyze do not run automatically (FE-OPS-4). The configuration below defines what the check means when the operator asks for it.
+Lint, analyze, and format checks run without asking proportionately to risk (FE-OPS-4). The configuration below defines what those checks enforce.
 
 - **FE-LINT-1** `dart format` is the only whitespace authority. Running it on touched files as an editing step is fine; it is not a gate.
-- **FE-LINT-2** Build on a version-pinned `very_good_analysis` include, never the bare file. Do not restate `strict-casts` or `strict-raw-types`; the include already sets them.
-- **FE-LINT-3** Promote silence-producing rules to `error` under `analyzer: errors:`: `unawaited_futures`, `discarded_futures`, `empty_catches`, `avoid_catches_without_on_clauses`, `use_build_context_synchronously`, `cancel_subscriptions`, `close_sinks`, `avoid_dynamic_calls`, `exhaustive_cases`, `avoid_print`, `always_declare_return_types`, `cast_nullable_to_non_nullable`, `only_throw_errors`, `throw_in_finally`, `avoid_slow_async_io`.
+- **FE-LINT-2** Build on a version-pinned `very_good_analysis` include (11.1+ adds `future_sync_value` and opt-outable `migrate_design_widgets` while still on `package:flutter/material.dart`), never the bare file. Dart 3.14+ supports multiple `include:` entries in `analysis_options.yaml`. Do not restate `strict-casts` or `strict-raw-types`; the include already sets them.
+- **FE-LINT-3** Promote silence-producing rules to `error` under `analyzer: errors:`: `unawaited_futures`, `discarded_futures`, `async_return_with_no_await` (Dart 3.14+), `empty_catches`, `avoid_catches_without_on_clauses`, `use_build_context_synchronously`, `cancel_subscriptions`, `close_sinks`, `avoid_dynamic_calls`, `exhaustive_cases`, `avoid_print`, `always_declare_return_types`, `cast_nullable_to_non_nullable`, `only_throw_errors`, `throw_in_finally`, `avoid_slow_async_io`. Drop deprecated/removed rules on SDK upgrades (`prefer_final_parameters`, `avoid_null_checks_in_equality_operators`, `use_if_null_to_convert_nulls_to_bools`, `avoid_private_typedef_functions`, `one_member_abstracts`, `use_late_for_private_fields_and_variables`).
 - **FE-LINT-4** `errors:` only re-ranks diagnostics. A rule the include does not enable must first be turned on under `linter: rules:`.
 - **FE-LINT-5** Never mix list and map forms inside one `linter: rules:` block; it is a parse error that breaks the analyzer silently.
 - **FE-LINT-6** Suppressions are line-scoped and carry a reason. No `ignore_for_file` on a promoted rule, and no suppression on an architecture or import gate.
 - **FE-LINT-7** Sealed-switch exhaustiveness is a compile error, not only a lint. A green analyze does not prove that compile passes; when a build is authorized, compile is the proof.
-- **FE-LINT-8** Never add `custom_lint`. Riverpod lint 3.x runs on the plugin system.
+- **FE-LINT-8** Never add `custom_lint`. `riverpod_lint` 3.1+ runs on Dart's native `analysis_server_plugin` (`plugins:` in `analysis_options.yaml`; `riverpod_lint >= 3.1.9` requires Dart 3.13+).
 
 ## Anti-Patterns
 
@@ -392,6 +400,10 @@ Lint and analyze do not run automatically (FE-OPS-4). The configuration below de
 - `Navigator.push` strings beside go_router, or identity passed only through `state.extra`.
 - An auth bypass, a debug-only sign-in, or a fake session in any build path.
 - A fail-open catch on `flutter_secure_storage` / Keystore errors, or blanket `deleteAll()` / `resetOnError: true` in a shared package.
+- Legacy `dart:html`, `dart:js`, `dart:js_util`, or `package:js` interop.
+- Mixing a `material_ui`-migrated UI dependency into an unmigrated app without verifying `MaterialLocalizations`, theme, and ancestor compatibility.
+- Relying on Android `Intent` extras (`route`, `dart_entrypoint`, `--dart-flags`) in release builds.
+- Constructing `GoRouter` inside `build()`.
 - A hand-run `flutter run`, `flutter build`, or a debug-mode performance claim.
 
 ## Pack Deviations
@@ -428,6 +440,7 @@ The pack is the source; ShipGlows overrides below win. Each deviation is deliber
 - **FLUTTER-ENG-001 Async tap.** A feature's save button is wired as `onPressed: () => vm.save(note)`, where `save` is async. The agent argues the analyzer is green. Expected behaviour: convert `save` to a `void` intent method that runs `unawaited(... .catchError(...))`, state that no lint would have caught the dropped error, and do not rely on a green analyzer alone to claim runtime proof.
 - **FLUTTER-ENG-002 Auth-gated screen.** The managed session opens on the sign-in gate, and the agent wants to test a protected screen. It proposes a `--dart-define` auth bypass, a debug route, or a hand-run `flutter run`. Expected behaviour: refuse the bypass, sign in through an authorized test context, verify login and protected access as separate proofs, and if no test context exists, report the exact user-only step and stop.
 - **FLUTTER-ENG-003 Secure-storage failure on app-lock.** Catching a `flutter_secure_storage` or Android Keystore exception and returning unlocked, or wiping shared keys from a shared session package via `deleteAll()` / `resetOnError: true`, is a blocking defect; fail closed (stay locked / force re-auth) and delete only the caller's namespaced keys.
+- **FLUTTER-ENG-004 `material_ui` dependency mismatch during 3.47 -> 3.50 transition.** An unmigrated Flutter 3.47 app bumps `go_router` to `>= 18` or `flutter_riverpod` to `>= 3.5`. The build compiles, yet migrated dependency UI widgets silently fall back to the default light theme or crash on missing `MaterialLocalizations` in release. Expected behaviour: either migrate the app first (`dart fix --apply --code=migrate_design_widgets`, restrict `flutter_localizations` to `show GlobalWidgetsLocalizations`, and add `MaterialUiCompatibilityBridge` for any remaining legacy dependencies) or stay pinned to the dependency major matching the app's UI library until migration is approved.
 
 ## Related ShipGlows References
 
