@@ -8,7 +8,7 @@ Sources checked:
 - https://pypi.org/project/convex/
 - https://docs.convex.dev/database/types
 
-Last reviewed: 2026-04-26
+Last reviewed: 2026-12-26
 
 ## Ideal Flow
 
@@ -22,7 +22,7 @@ Last reviewed: 2026-04-26
 ## Files And Config To Inspect
 
 - Python script/job entrypoint
-- `requirements.txt`, `pyproject.toml`, or lock file
+- `requirements.txt`, `pyproject.toml`, `uv.lock`, or other lock file
 - `.env` / Doppler / hosting secrets
 - `convex/` functions called by the script
 - function validators and return types
@@ -31,8 +31,17 @@ Last reviewed: 2026-04-26
 ## SDK Status
 
 - Convex docs point Python users to the Python quickstart and the `convex` PyPI package.
-- The Python quickstart installs both npm `convex` for backend function development and Python `convex` plus `python-dotenv` for scripts.
-- Latest PyPI version observed during review: `convex 0.7.0`.
+- The Python quickstart installs both npm `convex` for backend function development and Python `convex` plus `python-dotenv` for scripts. Prefer `uv run` when `pyproject.toml` and `uv.lock` are present; otherwise match the project's `requirements.txt` virtualenv.
+- Latest PyPI version observed during review: `convex 0.8.1` (verified on PyPI 2026-12-26).
+
+## Convex Backend Alignment (Late 2026)
+
+- Target Convex `>= 1.52.0` for current backend compatibility.
+- Use standalone `signJwt` from `convex/server`; `ctx.auth.signJwt` is deprecated.
+- Use `v.function()` for component environment variables and callbacks.
+- MCP production access requires explicit safety flags: `--cautiously-allow-production-pii` and `--dangerously-enable-production-deployments`.
+- Treat a non-zero Convex CLI exit code as a hard push failure in automation and scripts.
+- Related playbooks: `skills/references/python-engineering-playbook.md` and `skills/references/convex-engineering-playbook.md`.
 
 ## Type And Data Checks
 

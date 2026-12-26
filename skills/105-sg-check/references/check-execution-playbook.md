@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-06"
+updated: "2026-12-26"
 status: active
 source_skill: 105-sg-check
 scope: check-execution
@@ -38,7 +38,7 @@ Run dependent checks sequentially so the first meaningful failure remains clear.
 
 - TypeScript/JavaScript: declared typecheck, lint, test, and build scripts through npm, pnpm, or yarn according to the lockfile.
 - Astro: the declared Astro check and build commands.
-- Python: compile changed modules or collect tests first, then run the relevant pytest scope with early failure.
+- Python: match the declared runner (`uv run` when `uv.lock` or `pyproject.toml` is present), run `ruff check` and `ruff format --check` when configured, compile changed modules or collect tests first, and run the relevant `pytest` or stdlib `python -m unittest` scope with early failure (see `skills/references/python-engineering-playbook.md`).
 - Bash: `bash -n` on relevant scripts, then existing focused test scripts.
 
 Prefer the project's documented commands over generic defaults. Missing commands are coverage gaps, not silent passes. Do not run a framework-heavy full sequence when a scoped syntax, type, lint, or test check is sufficient.
@@ -53,6 +53,6 @@ When skills were added, renamed, edited, or reported stale, run the canonical sy
 
 ## Quick dependency scan
 
-When selected, use the installed package manager's audit and outdated commands. Report high/critical vulnerabilities and summarize outdated packages. For Python, use `pip-audit` only if already available and inspect outdated packages without installing tooling.
+When selected, use the installed package manager's audit and outdated commands. Report high/critical vulnerabilities and summarize outdated packages. For Python, use `pip-audit` only if already available and inspect `uv.lock` / `uv pip list --outdated` (or the active environment's outdated packages) without installing tooling.
 
 Treat unavailable registries, missing audit tools, auth requirements, and partial output as incomplete proof. Never auto-update dependencies. Route comprehensive analysis to `/010-sg-technical deps <project>`.

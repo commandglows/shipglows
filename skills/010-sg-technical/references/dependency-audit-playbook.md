@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-06"
+updated: "2026-12-26"
 status: active
 source_skill: 010-sg-technical
 scope: dependency-audit-playbook
@@ -55,9 +55,9 @@ Because this skill has process role `source-de-chantier`, evaluate the standard 
 - Project CLAUDE.md: !`head -120 CLAUDE.md 2>/dev/null || echo "no CLAUDE.md"`
 - Package.json: !`cat package.json 2>/dev/null | head -80 || echo "no package.json"`
 - Dependencies: !`cat package.json 2>/dev/null | grep -E '"(dependencies|devDependencies)"' -A 100 | head -80 || pip list 2>/dev/null | head -40 || echo "unknown"`
-- Lockfile: !`ls -1 package-lock.json yarn.lock pnpm-lock.yaml requirements.txt Pipfile.lock 2>/dev/null | head -3 || echo "none"`
+- Lockfile: !`ls -1 package-lock.json yarn.lock pnpm-lock.yaml uv.lock requirements.txt Pipfile.lock 2>/dev/null | head -3 || echo "none"`
 - Node/Python version: !`node -v 2>/dev/null; python3 --version 2>/dev/null; cat .nvmrc .python-version .node-version 2>/dev/null || echo "not pinned"`
-- Security config: !`ls -1 .github/dependabot.yml renovate.json .npmrc 2>/dev/null || echo "none"`
+- Security config: !`ls -1 .github/dependabot.yml renovate.json .npmrc pyproject.toml uv.toml 2>/dev/null || echo "none"`
 - Project structure: !`find . -maxdepth 2 -type f \( -name "pubspec.yaml" -o -name "package.json" -o -name "Cargo.toml" -o -name "*.astro" -o -name "*.vue" -o -name "*.dart" \) 2>/dev/null | grep -v node_modules | grep -v .git | grep -v dist | grep -v .dart_tool | sort | head -40`
 
 ## Mode detection
@@ -136,7 +136,7 @@ Then proceed to **GLOBAL MODE** with the selected projects.
 Run the appropriate security audit tool:
 
 **Node.js**: `npm audit` / `yarn audit` / `pnpm audit` (match the lockfile)
-**Python**: `pip-audit` if available, or `safety check` if already available; otherwise report partial proof. Do not install audit tooling without explicit authority.
+**Python**: `pip-audit` if available, or `safety check` if already available; otherwise report partial proof. Do not install audit tooling without explicit authority. For `uv` projects, verify locked versions in `uv.lock` and check that an `exclude-newer` cooldown is configured in `uv.toml` or `pyproject.toml` alongside `minimumReleaseAge` (npm/pnpm).
 
 For each vulnerability found:
 - [ ] CVE ID and severity (critical/high/medium/low)
@@ -171,7 +171,7 @@ For each vulnerability found:
 Run the appropriate outdated check:
 
 **Node.js**: `npm outdated` / `yarn outdated` / `pnpm outdated`
-**Python**: `pip list --outdated`
+**Python**: `uv pip list --outdated` (when managed with `uv`) or `pip list --outdated`
 
 Classify each outdated package:
 - **Patch** (1.2.3 → 1.2.4) — safe to update, bug fixes only
@@ -208,7 +208,7 @@ Cross-reference installed dependencies with actual usage:
 List all dependency licenses:
 
 **Node.js**: `npx license-checker --summary 2>/dev/null || npx license-checker-rspack --summary 2>/dev/null` or parse from `node_modules/*/package.json`
-**Python**: `pip-licenses 2>/dev/null` or parse from package metadata
+**Python**: `pip-licenses 2>/dev/null` or inspect `uv.lock` / package metadata
 
 - [ ] Flag copyleft licenses (GPL, AGPL, LGPL) — may be incompatible with commercial use
 - [ ] Flag unknown or missing licenses
@@ -342,7 +342,7 @@ Create either file if missing with a short heading and traffic-first audit recor
 - SocialFlowz is empty — skip it.
 - Never auto-upgrade major versions. Always recommend `010-sg-technical migrate` for breaking changes.
 - For monorepos (tubeflow), audit all workspace package.json files.
-- For Python projects, check both `requirements.txt` and `pyproject.toml`.
+- For Python projects (2026 standard: `uv`, `ruff`, target Python 3.15 where supported), check `pyproject.toml`, `uv.lock`, `uv.toml`, `requires-python`, and `requirements.txt`, and consult `skills/references/python-engineering-playbook.md`.
 - If `npm audit` / `pip-audit` is unavailable, use an already available safe alternative or report partial proof. Do not install audit tooling without explicit authority.
 - Do not conclude `dependencies are healthy` from quiet tooling alone. Distinguish `no known findings from available tools` from `supply-chain posture demonstrated sound`.
 - If lockfile integrity, registry trust, CI install behavior, or runtime reachability could not be checked, record that explicitly as a proof gap.

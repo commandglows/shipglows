@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-07-17"
+updated: "2026-12-26"
 status: active
 source_skill: 010-sg-technical
 scope: migration-playbook
@@ -57,6 +57,7 @@ Default to `report=user`: concise, outcome-first, and without modified file name
 - Flutter/Dart: !`grep -E '^\s*(sdk|flutter):|^environment:' -A2 pubspec.yaml 2>/dev/null | head -10 || echo "no pubspec.yaml"`
 - Tauri/Rust: !`grep -E '^(tauri|tauri-build)\s*=' src-tauri/Cargo.toml 2>/dev/null || echo "no src-tauri"`
 - Node version: !`node -v 2>/dev/null; cat .nvmrc .node-version 2>/dev/null || echo "not pinned"`
+- Python: !`python3 --version 2>/dev/null; cat .python-version 2>/dev/null || true; grep -E 'requires-python' pyproject.toml 2>/dev/null || true; ls -1 uv.lock 2>/dev/null || echo "no uv.lock"`
 - Git status: !`git status --short 2>/dev/null | head -5 || echo "no git"`
 - Current branch: !`git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown"`
 
@@ -64,7 +65,7 @@ Default to `report=user`: concise, outcome-first, and without modified file name
 
 - **`$ARGUMENTS` is `package@version`** → Migrate that specific package to that version.
 - **`$ARGUMENTS` is a package name** (no version) → Detect latest version and confirm.
-- **`$ARGUMENTS` is empty** → Run `npm outdated` / `pip list --outdated`, show major upgrades, let user choose.
+- **`$ARGUMENTS` is empty** → Run `npm outdated` / `uv pip list --outdated` (or `pip list --outdated`; apply `uv` upgrades via `uv lock --upgrade` only after approval), show major upgrades, let user choose.
 
 ---
 
@@ -73,7 +74,7 @@ Default to `report=user`: concise, outcome-first, and without modified file name
 ### Step 1: Determine target
 
 If `$ARGUMENTS` is empty:
-1. Run `npm outdated` / `yarn outdated` / `pnpm outdated` or `pip list --outdated`
+1. Run `npm outdated` / `yarn outdated` / `pnpm outdated`, `uv pip list --outdated` (upgrading via `uv lock --upgrade` only during the approved apply phase), or `pip list --outdated`
 2. Filter for major version bumps only
 3. Use the runtime's structured question tool when available, or a concise plain-text question:
    - Question: "Which package should I migrate?"
@@ -98,6 +99,8 @@ Compile a list of ALL breaking changes with:
 - What changed
 - Old pattern → new pattern
 - Required action (code change, config change, dependency update)
+
+**Python note:** Before adopting Python 3.15-only syntax or builtins (`lazy import`, `frozendict`, `sentinel`), verify `requires-python` in `pyproject.toml` and the target host Python version, and consult `skills/references/python-engineering-playbook.md`.
 
 ### Step 3: Scan codebase for affected patterns
 
