@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: shared-capabilities-reuse-gate
@@ -31,6 +31,7 @@ depends_on:
 supersedes: []
 evidence:
   - "2026-12-21 Temps 1: auto-generated shared capabilities registry, CLI/contract/MCP read-only surface, and Build-vs-Reuse Gate."
+  - "2026-12-26 Coherence update: mechanical quality alerts (quality_alerts/package_health/engine_health), shared-engines 90-day cadence, and lightweight read-only domain-batch adversarial review."
 next_review: "2027-06-21"
 next_step: none
 ---
@@ -78,7 +79,21 @@ Run `shipglows capabilities audit` to inspect:
 - `unused_capabilities`: non-demo libraries without observed consumers or dependents, including development usage. Standalone Flutter apps with an `app/lib/main.dart` entry point are excluded;
 - `contract_mirror_drifts`: SHA-256 mismatches between embedded `contract/*.json` copies and canonical `shared/<name>/` schemas;
 - `pin_drift_consumers`: consumer surfaces with stale, missing, or unpushed pins. For `behind_head`, `remote_tracking: current` means the pin matches the last known remote tip. Verify remote freshness before updates and keep the local HEAD check before shipping;
-- `projects_missing_stack_json`: scanned project repos lacking `shipglows_data/stack.json`.
+- `projects_missing_stack_json`: scanned project repos lacking `shipglows_data/stack.json`;
+- `archived_engines`: engine directories marked `(archived)` still present on disk (also surfaced as `engine-archived-on-disk` info alerts);
+- `quality_alerts`: comment- and string-safe mechanical findings (`code`/`rule`, `severity`, `category`, `scope`, `engine`, `capability_id`, `package`, `ecosystem`, `path`, `count`, capped `files`, `message`) covering Flutter 3.47–3.50 deprecations/blockers, empty catches, secure-storage misuse (same-file context), Riverpod `.valueOrNull` (Riverpod context), `DateTime.now()` in `core/`, raw colors outside `shipglows_theme`, missing tests/README, malformed summaries, and Dart SDK constraint missing/drift;
+- `package_health` / `engine_health`: additive per-package and per-engine health rollups (`healthy`, `warning`, `critical`, `archived`), including `shipglows_app` compatibility aliases (`critical_count`, `warning_count`, `alert_count`, `packages_without_tests_count`, `packages_without_readme_count`, and `stats.{critical,warning}_quality_alert_count`), keeping `schema_version: 1` backward compatible. Narrow output read-only with `--engine <slug|dir>`, `--severity <error|warn|info>`, or `--category <deprecation|reliability|security|design|hygiene>`.
+
+## Shared-Engine Adversarial Review (Read-Only Domain Batches)
+
+Run this lightweight two-stage review under the `shared-engines` cadence (`skills/references/audit-cadence-matrix.json`: `max_age_days: 90`, or immediately after a stack playbook update, major SDK/framework upgrade, package add/remove, or critical mechanical alert). It never runs as a per-product Cockpit health dimension and never mutates engine or app repositories.
+
+1. **Stage 1 — Mechanical pre-pass:** run `shipglows capabilities audit --format json` (optionally filtered with `--engine`, `--severity`, or `--category`). Treat mechanical findings as baseline evidence rather than rediscovering them manually.
+2. **Stage 2 — Read-only domain batches:** group active non-demo packages by coherent layer/domain into batches of ~6–10 packages (never mix unrelated stacks in one batch). Review each batch strictly read-only against the matching stack playbook (`flutter-engineering-playbook.md` and `flutter-quality-playbook.md`, `astro-site-playbook.md`, or `convex-engineering-playbook.md`) and validate high-severity findings with `bug-validation-gate.md`.
+3. **Rule promotion & closure:**
+   - Record recurring systemic patterns as proposals to extend `QUALITY_RULES` in `tools/shared_capabilities.py` (keep the registry schema stable at `schema_version: 1`);
+   - Keep engine/consumer edits in separate explicitly approved remediation chantiers;
+   - Log completed portfolio reviews in `AUDIT_LOG.md` using `domain: shared-engines`.
 
 ## Portfolio feedback loop
 

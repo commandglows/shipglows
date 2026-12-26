@@ -786,7 +786,7 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
         tool_name="shipglows_capabilities_audit",
         group="capabilities",
         cli_command=("shipglows", "capabilities", "audit"),
-        description="Audit duplicate packages, orphan engines, unused capabilities, contract mirror drift, and pin drift (read-only).",
+        description="Audit duplicate packages, orphan engines, unused capabilities, contract mirror drift, pin drift, archived engines, and mechanical shared-engine quality alerts/health (read-only).",
         platforms=("windows", "unix"),
         read_only=True,
         replay_safe=True,
@@ -797,6 +797,17 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
             {
                 "registry": {"type": "string", "minLength": 1, "description": "Optional explicit registry.json path."},
                 "workspace": {"type": "string", "minLength": 1, "description": "Optional workspace fallback directory."},
+                "engine": {"type": "string", "minLength": 1, "description": "Optional engine slug or directory filter."},
+                "severity": {
+                    "type": "string",
+                    "enum": ["error", "warn", "info"],
+                    "description": "Optional quality alert severity filter.",
+                },
+                "category": {
+                    "type": "string",
+                    "enum": ["deprecation", "reliability", "security", "design", "hygiene"],
+                    "description": "Optional quality alert category filter.",
+                },
             },
         ),
         error_codes=_common_error_codes("CONTRACT_ERROR", "LOCAL_IO_ERROR"),

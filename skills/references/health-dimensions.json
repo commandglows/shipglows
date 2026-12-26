@@ -17,5 +17,5 @@
     { "id": "documentation", "audit_invocation": "300-sg-docs audit", "cadence_domains": ["documentation-claims"] },
     { "id": "production", "audit_invocation": "405-sg-prod", "cadence_domains": ["recovery-release"] }
   ],
-  "cadence_domains_without_dimension": ["workflow-tidy"]
+  "cadence_domains_without_dimension": ["workflow-tidy", "shared-engines"]
 }

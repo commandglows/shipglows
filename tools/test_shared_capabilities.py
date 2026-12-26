@@ -480,6 +480,285 @@ class SharedCapabilitiesTests(unittest.TestCase):
             fallback = check_pins.known_engine_dir_to_repo()
             self.assertEqual(fallback, dict(check_pins.ENGINE_DIR_TO_REPO))
 
+    def test_parse_pubspec_environment_sdk_ignores_flutter_dep_sdk(self) -> None:
+        parsed = sc.parse_pubspec_fields(
+            "name: sdk_pkg\n"
+            "description: Valid package description.\n"
+            "environment:\n"
+            "  sdk: '^3.11.3' # pinned\n"
+            "dependencies:\n"
+            "  flutter:\n"
+            "    sdk: flutter\n"
+        )
+        self.assertEqual(parsed["sdk_constraint"], "^3.11.3")
+
+        range_sdk = sc.parse_pubspec_fields(
+            "name: range_pkg\n"
+            "environment:\n"
+            "  sdk: '>=3.10.0 <4.0.0'\n"
+        )
+        self.assertEqual(range_sdk["sdk_constraint"], ">=3.10.0 <4.0.0")
+
+        missing = sc.parse_pubspec_fields(
+            "name: no_sdk_pkg\n"
+            "dependencies:\n"
+            "  flutter:\n"
+            "    sdk: flutter\n"
+        )
+        self.assertEqual(missing["sdk_constraint"], "")
+
+    def test_mechanical_quality_rules_exemptions_and_filters(self) -> None:
+        def max_depth(node: object, depth: int = 0) -> int:
+            if isinstance(node, dict):
+                return max((max_depth(v, depth + 1) for v in node.values()), default=depth)
+            if isinstance(node, list):
+                return max((max_depth(v, depth + 1) for v in node), default=depth)
+            return depth
+
+        with tempfile.TemporaryDirectory() as tmp:
+            qws = Path(tmp) / "ws"
+            qws.mkdir()
+
+            eng = qws / "shipglows-app-engine"
+            _init_git_repo(eng, "https://github.com/org/app-engine.git")
+
+            # 1. Dominant SDK packages (2x ^3.11.3) + clean theme package (raw color exempt)
+            theme = eng / "flutter" / "foundation" / "shipglows_theme"
+            (theme / "lib").mkdir(parents=True)
+            (theme / "test").mkdir(parents=True)
+            (theme / "pubspec.yaml").write_text(
+                "name: shipglows_theme\n"
+                "description: Shared semantic theme roles and palette tokens.\n"
+                "version: 1.0.0\n"
+                "environment:\n"
+                "  sdk: ^3.11.3\n"
+                "dependencies:\n"
+                "  flutter:\n"
+                "    sdk: flutter\n",
+                encoding="utf-8",
+            )
+            (theme / "README.md").write_text("# shipglows_theme\n\nSemantic palette tokens for ShipGlows apps.\n", encoding="utf-8")
+            (theme / "lib" / "palette.dart").write_text(
+                "const c = Color(0xFF112233);\n"
+                "// Semantics(header: true)\n"
+                "/* WillPopScope */\n",
+                encoding="utf-8",
+            )
+            (theme / "test" / "palette_test.dart").write_text("void main() {}\n", encoding="utf-8")
+
+            # 2. YAML-only lint package (no dart lib files -> must NOT flag missing tests)
+            lints = eng / "flutter" / "foundation" / "shipglows_lints"
+            lints.mkdir(parents=True)
+            (lints / "pubspec.yaml").write_text(
+                "name: shipglows_lints\n"
+                "description: Shared analyzer lint rules configuration.\n"
+                "version: 1.0.0\n"
+                "environment:\n"
+                "  sdk: ^3.11.3\n",
+                encoding="utf-8",
+            )
+            (lints / "README.md").write_text("# shipglows_lints\n\nAnalyzer rules shared across packages.\n", encoding="utf-8")
+
+            # 3. Core package with DateTime.now() and SDK drift (^3.12.0) + missing tests
+            core_pkg = eng / "flutter" / "core" / "alpha_core"
+            (core_pkg / "lib").mkdir(parents=True)
+            (core_pkg / "pubspec.yaml").write_text(
+                "name: alpha_core\n"
+                "description: Pure domain calculations for tasks.\n"
+                "version: 0.1.0\n"
+                "environment:\n"
+                "  sdk: ^3.12.0\n",
+                encoding="utf-8",
+            )
+            (core_pkg / "README.md").write_text("# alpha_core\n\nPure domain core package.\n", encoding="utf-8")
+            (core_pkg / "lib" / "clock_bug.dart").write_text("DateTime now() => DateTime.now();\n", encoding="utf-8")
+
+            # 4. Bad Flutter package hitting all 7 deprecations, empty catch, secure storage, raw color, missing README, missing SDK
+            bad = eng / "flutter" / "features" / "alpha_bad"
+            (bad / "lib").mkdir(parents=True)
+            (bad / "test").mkdir(parents=True)
+            (bad / "pubspec.yaml").write_text(
+                "name: alpha_bad\n"
+                "description: A new Flutter package project.\n"
+                "version: 0.1.0\n"
+                "dependencies:\n"
+                "  flutter:\n"
+                "    sdk: flutter\n"
+                "  flutter_riverpod: ^3.5.0\n"
+                "  flutter_secure_storage: ^9.0.0\n",
+                encoding="utf-8",
+            )
+            (bad / "lib" / "bad.dart").write_text(
+                "import 'dart:html';\n"
+                "import 'package:js/js.dart';\n"
+                "import 'package:flutter_secure_storage/flutter_secure_storage.dart';\n"
+                "void f(dynamic s, dynamic v) {\n"
+                "  Semantics(header: true, ignoringSemantics: true);\n"
+                "  final t = s.textScaleFactor;\n"
+                "  final w = s.withClampedTextScaling(maxScaleFactor: 1.2);\n"
+                "  final p = WillPopScope(onWillPop: () async => true);\n"
+                "  final x = v.valueOrNull;\n"
+                "  try { s.deleteAll(); } catch (_) {}\n"
+                "  final opt = AndroidOptions(resetOnError: true);\n"
+                "  final col = Colors.red;\n"
+                "  final dt = DateTime.now();\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (bad / "lib" / "unrelated_cache.dart").write_text(
+                "void clearCache(dynamic cache) { cache.deleteAll(); }\n",
+                encoding="utf-8",
+            )
+            (bad / "test" / "bad_test.dart").write_text("void main() {}\n", encoding="utf-8")
+
+            # 5. Clean-except-exempt Flutter package: Colors.transparent, non-secure deleteAll(), malformed README
+            exempt = eng / "flutter" / "features" / "alpha_exempt"
+            (exempt / "lib").mkdir(parents=True)
+            (exempt / "test").mkdir(parents=True)
+            (exempt / "pubspec.yaml").write_text(
+                "name: alpha_exempt\n"
+                "description: Notification inbox controller and view.\n"
+                "version: 0.1.0\n"
+                "environment:\n"
+                "  sdk: ^3.11.3\n"
+                "dependencies:\n"
+                "  flutter:\n"
+                "    sdk: flutter\n",
+                encoding="utf-8",
+            )
+            (exempt / "README.md").write_text("# alpha_exempt\n\n![badge](https://example.test/b.svg)\n", encoding="utf-8")
+            (exempt / "lib" / "view.dart").write_text(
+                "// /* do not swallow subsequent code\n"
+                "const note = 'WillPopScope Colors.red .valueOrNull';\n"
+                "const glob = 'assets/*'; const other = 'docs/*';\n"
+                "final c = Colors.transparent;\n"
+                "void clear(dynamic controller) { controller.deleteAll(); }\n"
+                "dynamic readOpt(dynamic subject) => subject.valueOrNull;\n"
+                "DateTime now() => DateTime.now();\n",
+                encoding="utf-8",
+            )
+            (exempt / "test" / "view_test.dart").write_text("void main() {}\n", encoding="utf-8")
+
+            # 6. Astro/TS engine: empty catch, missing tests, HTML comment ignored
+            astro_eng = qws / "shipglows-astro-engine"
+            _init_git_repo(astro_eng, "https://github.com/org/astro-engine.git")
+            (astro_eng / "package.json").write_text(
+                json.dumps({"name": "astro-root", "private": True, "workspaces": ["packages/*"]}),
+                encoding="utf-8",
+            )
+            ts_pkg = astro_eng / "packages" / "ui"
+            (ts_pkg / "src").mkdir(parents=True)
+            (ts_pkg / "package.json").write_text(
+                json.dumps({"name": "@shipglows/astro-ui", "version": "1.0.0", "description": "Shared Astro UI primitives and tokens."}),
+                encoding="utf-8",
+            )
+            (ts_pkg / "README.md").write_text("# @shipglows/astro-ui\n\nShared Astro components and CSS tokens.\n", encoding="utf-8")
+            (ts_pkg / "src" / "widget.astro").write_text(
+                "---\n"
+                "try { work(); } catch {}\n"
+                "---\n"
+                "<!-- catch {} -->\n",
+                encoding="utf-8",
+            )
+
+            # 7. Archived engine on disk
+            arch = qws / "shipglows-window-engine"
+            _init_git_repo(arch, "https://github.com/org/window-engine.git")
+            (arch / "README.md").write_text("# Window Engine (archived)\n\nMerged into app-engine.\n", encoding="utf-8")
+
+            reg = sc.scan_workspace(qws)
+            self.assertEqual(reg["schema_version"], 1)
+            self.assertLessEqual(max_depth(reg), 6)
+            self.assertIsNone(sc._ABS_PATH_RE.search(json.dumps(reg)))
+
+            audit = reg["audit"]
+            alerts = audit["quality_alerts"]
+            by_pkg: dict[str, set[str]] = {}
+            for a in alerts:
+                key = a["package"] or a["engine"]
+                by_pkg.setdefault(key, set()).add(a["code"])
+
+            # Theme & lints are clean
+            self.assertNotIn("shipglows_theme", by_pkg)
+            self.assertNotIn("shipglows_lints", by_pkg)
+
+            # Core flags DateTime.now(), missing tests, SDK drift
+            self.assertTrue(
+                {"dart-core-datetime-now", "package-missing-tests", "dart-sdk-constraint-drift"} <= by_pkg["alpha_core"],
+                by_pkg["alpha_core"],
+            )
+
+            # Bad flags all 7 deprecations + empty catch + secure storage + raw color + hygiene (NOT core datetime)
+            expected_bad = {
+                "flutter-semantics-header-deprecated",
+                "flutter-ignoring-semantics-removed",
+                "flutter-text-scale-factor-deprecated",
+                "flutter-clamped-text-scaling",
+                "flutter-will-pop-scope-removed",
+                "flutter-async-value-or-null-removed",
+                "flutter-legacy-js-interop",
+                "dart-empty-catch",
+                "flutter-secure-storage-delete-all",
+                "flutter-secure-storage-reset-on-error",
+                "flutter-raw-color-outside-theme",
+                "package-missing-readme",
+                "package-malformed-summary",
+                "dart-sdk-constraint-missing",
+            }
+            self.assertTrue(expected_bad <= by_pkg["alpha_bad"], expected_bad - by_pkg["alpha_bad"])
+            self.assertNotIn("dart-core-datetime-now", by_pkg["alpha_bad"])
+
+            # Exempt flags malformed README only (no raw color for transparent, no deleteAll, no core datetime)
+            self.assertEqual(by_pkg["alpha_exempt"], {"package-malformed-summary"})
+
+            # Astro UI flags ts-empty-catch and package-missing-tests
+            self.assertEqual(by_pkg["@shipglows/astro-ui"], {"ts-empty-catch", "package-missing-tests"})
+
+            # Archived engine surfaced
+            self.assertIn("shipglows-window-engine", audit["archived_engines"])
+            self.assertEqual(by_pkg["shipglows-window-engine"], {"engine-archived-on-disk"})
+
+            # Check shipglows_app compatibility alias keys and same-file secure-storage scoping
+            bad_del = next(a for a in alerts if a.get("package") == "alpha_bad" and a["code"] == "flutter-secure-storage-delete-all")
+            self.assertEqual(bad_del["rule"], "flutter-secure-storage-delete-all")
+            self.assertEqual(bad_del["files"], ["flutter/features/alpha_bad/lib/bad.dart"])
+            self.assertEqual(reg["stats"]["critical_quality_alert_count"], reg["stats"]["quality_error_count"])
+            self.assertEqual(reg["stats"]["warning_quality_alert_count"], reg["stats"]["quality_warn_count"])
+
+            # Engine health summaries present
+            eh_by_name = {e["engine"]: e for e in audit["engine_health"]}
+            self.assertEqual(eh_by_name["app-engine"]["status"], "critical")
+            self.assertEqual(eh_by_name["app-engine"]["dominant_dart_sdk"], "^3.11.3")
+            self.assertEqual(eh_by_name["app-engine"]["warning_count"], eh_by_name["app-engine"]["warn_count"])
+            self.assertEqual(eh_by_name["app-engine"]["critical_count"], eh_by_name["app-engine"]["error_count"])
+            self.assertEqual(eh_by_name["app-engine"]["packages_without_tests_count"], 1)
+            self.assertEqual(eh_by_name["app-engine"]["packages_without_readme_count"], 1)
+            self.assertEqual(eh_by_name["astro-engine"]["status"], "warning")
+            self.assertEqual(eh_by_name["shipglows-window-engine"]["status"], "archived")
+
+            # Filtering works without mutating original registry
+            orig_alert_count = len(audit["quality_alerts"])
+            unfiltered = sc.build_audit_output(reg)
+            self.assertEqual(len(unfiltered["audit"]["quality_alerts"]), orig_alert_count)
+
+            sec_only = sc.build_audit_output(reg, engine="app-engine", severity="error", category="security")
+            self.assertEqual(
+                {a["code"] for a in sec_only["audit"]["quality_alerts"]},
+                {"flutter-secure-storage-delete-all", "flutter-secure-storage-reset-on-error"},
+            )
+            self.assertEqual(sec_only["stats"]["quality_error_count"], 2)
+            self.assertEqual(sec_only["stats"]["quality_warn_count"], 0)
+            self.assertEqual(len(sec_only["audit"]["package_health"]), 1)
+            self.assertEqual(len(reg["audit"]["quality_alerts"]), orig_alert_count)
+
+            # Text and Markdown renderers include health summary
+            text_out = sc._format_audit_text(unfiltered["audit"], unfiltered["stats"])
+            self.assertIn("quality_alerts=", text_out)
+            self.assertIn("[archived_engine] shipglows-window-engine", text_out)
+            md_out = sc.render_index_markdown(reg)
+            self.assertIn("## Engine Quality Health", md_out)
+            self.assertIn("## Archived Engines on Disk", md_out)
+
 
 if __name__ == "__main__":
     unittest.main()

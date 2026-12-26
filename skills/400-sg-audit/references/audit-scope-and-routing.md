@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.6.0"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-15"
+updated: "2026-12-26"
 status: active
 source_skill: 400-sg-audit
 scope: audit-scope-routing
@@ -67,7 +67,7 @@ The ShipGlows app launches one owner per health dimension with the scope `<dimen
 | `documentation` | `300-sg-docs audit` |
 | `production` | `405-sg-prod` |
 
-`security` covers code, tests, and security; `tech` is the dependency audit. Workflow docs tidy (`300-sg-docs tidy`) deletes files and is never a health dimension.
+`security` covers code, tests, and security; `tech` is the dependency audit. Workflow docs tidy (`300-sg-docs tidy`) deletes files and is never a health dimension. Portfolio-wide `shared-engines` (90-day / event-triggered cadence in `skills/references/audit-cadence-matrix.json`, audited via `shipglows capabilities audit` and `skills/references/shared-capabilities-reuse-gate.md`) stays outside per-project Cockpit dimensions so cross-repo engine health never distorts individual product scores.
 
 On-demand composition/flow alternatives (`008-sg-customer critique`) never drive a periodic health verdict.
 

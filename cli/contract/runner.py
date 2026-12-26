@@ -289,9 +289,15 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
             cli_args.extend(["--workspace", args["workspace"]])
     elif op == "capabilities.audit":
         if "registry" in args:
-            cli_args.extend(["--registry", args["registry"]])
+            cli_args.append(f"--registry={args['registry']}")
         if "workspace" in args:
-            cli_args.extend(["--workspace", args["workspace"]])
+            cli_args.append(f"--workspace={args['workspace']}")
+        if "engine" in args:
+            cli_args.append(f"--engine={args['engine']}")
+        if "severity" in args:
+            cli_args.append(f"--severity={args['severity']}")
+        if "category" in args:
+            cli_args.append(f"--category={args['category']}")
     elif op == "web.search":
         for q in args["queries"]:
             cli_args.extend(["--query", q])

@@ -176,6 +176,37 @@ class AuditCadenceStatusTests(unittest.TestCase):
             self.assertEqual("2026-11-20", by_id["copy-editorial"]["last_audit"])
             self.assertEqual("never-run", by_id["gtm-funnel"]["state"])
 
+    def test_canonical_matrix_tracks_shared_engines_90_day_and_triggered(self) -> None:
+        matrix = Path(__file__).resolve().parents[1] / "skills/references/audit-cadence-matrix.json"
+        with TemporaryDirectory() as tmp:
+            audit_log = Path(tmp) / "AUDIT_LOG.md"
+            audit_log.write_text(
+                "# Audit Log\n\n"
+                "audit: Shared engines review | date: 2026-11-01 | domain: shared-engines | overall: B\n",
+                encoding="utf-8",
+            )
+            current = {item["id"]: item for item in calculate_audit_status(matrix, audit_log, date(2026, 12, 26))}
+            self.assertIn("shared-engines", current)
+            self.assertEqual(90, current["shared-engines"]["max_age_days"])
+            self.assertEqual("current", current["shared-engines"]["state"])
+
+            overdue = {item["id"]: item for item in calculate_audit_status(matrix, audit_log, date(2027, 2, 15))}
+            self.assertEqual("overdue", overdue["shared-engines"]["state"])
+
+            triggered = calculate_audit_status(
+                matrix, audit_log, date(2026, 12, 26), triggered_domains={"shared-engines"}
+            )
+            self.assertEqual("shared-engines", triggered[0]["id"])
+            self.assertEqual("event-triggered", triggered[0]["state"])
+
+            audit_log.write_text(
+                "# Audit Log\n\n"
+                "audit: Briques partagees check | date: 2026-12-01 | overall: B\n",
+                encoding="utf-8",
+            )
+            by_alias = {item["id"]: item for item in calculate_audit_status(matrix, audit_log, date(2026, 12, 26))}
+            self.assertEqual("2026-12-01", by_alias["shared-engines"]["last_audit"])
+
 
 if __name__ == "__main__":
     unittest.main()

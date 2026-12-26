@@ -27,6 +27,10 @@ class SharedCapabilitiesContractTests(unittest.TestCase):
             "Never hand-edit",
             "shared_capabilities_search",
             "shared_capabilities_impact",
+            "package_health",
+            "quality_alerts",
+            "shared-engines",
+            "Read-Only Domain Batches",
         ):
             self.assertIn(needle, gate_text)
 
@@ -96,9 +100,16 @@ class SharedCapabilitiesContractTests(unittest.TestCase):
             self.assertTrue(static_read_only(spec), f"{op_id} must be statically read-only")
             self.assertEqual(spec.execution_target["script"], "tools/shared_capabilities.py")
 
+        audit_spec = by_op["capabilities.audit"]
+        audit_props = audit_spec.input_schema["properties"]
+        for opt in ("engine", "severity", "category"):
+            self.assertIn(opt, audit_props)
+
         runner = (REPO_ROOT / "cli" / "contract" / "runner.py").read_text(encoding="utf-8")
         for op_id in ("capabilities.search", "capabilities.impact", "capabilities.audit"):
             self.assertIn(f'op == "{op_id}"', runner)
+        for flag in ('"--engine=', '"--severity=', '"--category='):
+            self.assertIn(flag.strip('"'), runner)
 
     def test_codebase_mcp_registers_shared_capabilities_tools(self) -> None:
         server = (REPO_ROOT / "tools" / "codebase-mcp" / "server.py").read_text(encoding="utf-8")

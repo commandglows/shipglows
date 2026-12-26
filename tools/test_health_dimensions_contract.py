@@ -96,7 +96,7 @@ class HealthDimensionsContractTests(unittest.TestCase):
         self.assertEqual(["privacy-data"], by_id["privacy"]["cadence_domains"])
         self.assertEqual("006-sg-design audit a11y", by_id["accessibility"]["audit_invocation"])
         self.assertEqual("300-sg-docs audit", by_id["documentation"]["audit_invocation"])
-        self.assertEqual(["workflow-tidy"], load_table()["cadence_domains_without_dimension"])
+        self.assertEqual(["workflow-tidy", "shared-engines"], load_table()["cadence_domains_without_dimension"])
 
     def test_invocations_follow_the_grammar_except_known_gaps(self) -> None:
         gaps = {}

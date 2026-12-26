@@ -78,15 +78,31 @@ dependencies:
   flutter:
     sdk: flutter
   go_router: ^18.2.0
+  flutter_riverpod: ^3.5.0
 "@)
     [IO.File]::WriteAllText((Join-Path $flBad 'app\lib\main.dart'), @"
 import 'dart:html';
 import 'package:flutter/material.dart';
-Widget buildHeading() => Semantics(header: true, child: const Text('Title'));
+Widget buildHeading(dynamic s, dynamic v) {
+  final t = s.textScaleFactor;
+  final w = s.withClampedTextScaling(maxScaleFactor: 1.2);
+  final p = WillPopScope(onWillPop: () async => true);
+  final x = v.valueOrNull;
+  return Semantics(header: true, ignoringSemantics: true, child: const Text('Title'));
+}
 "@)
     $res = Invoke-StackScanChecks $flBad
     $codes = @($res.checks | ForEach-Object { [string]$_.code })
-    foreach ($expected in @('flutter-material-ui-dependency-mismatch', 'flutter-semantics-header-deprecated', 'flutter-legacy-js-interop')) {
+    foreach ($expected in @(
+        'flutter-material-ui-dependency-mismatch',
+        'flutter-semantics-header-deprecated',
+        'flutter-ignoring-semantics-removed',
+        'flutter-text-scale-factor-deprecated',
+        'flutter-clamped-text-scaling',
+        'flutter-will-pop-scope-removed',
+        'flutter-async-value-or-null-removed',
+        'flutter-legacy-js-interop'
+    )) {
         Assert-Sg ($codes -contains $expected) "Flutter bad fixture missing '$expected'. Found: $($codes -join ', ')"
     }
 
@@ -121,11 +137,14 @@ dependencies:
   flutter_riverpod: ^3.5.0
 "@)
     [IO.File]::WriteAllText((Join-Path $flClean 'app\lib\main.dart'), @"
-// import 'dart:html';
+// import 'dart:html'; /*
 // Semantics(header: true)
+// ignoringSemantics: true, textScaleFactor, withClampedTextScaling, WillPopScope, .valueOrNull
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart';
+const docNote = 'WillPopScope textScaleFactor .valueOrNull';
+final willPopScope = false;
 Widget buildHeading() => Semantics(headingLevel: 2, child: const Text('Title'));
 "@)
     $res = Invoke-StackScanChecks $flClean

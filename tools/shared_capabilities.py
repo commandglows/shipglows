@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,159 @@ MAX_MANIFEST_BYTES = 512 * 1024
 MAX_SIDECAR_BYTES = 256 * 1024
 MAX_REGISTRY_BYTES = 16 * 1024 * 1024
 MAX_SEARCH_LIMIT = 50
+MAX_ALERT_FILES = 10
+MAX_README_SUMMARY_BYTES = 4096
+
+VALID_ALERT_SEVERITIES = ("error", "warn", "info")
+VALID_ALERT_CATEGORIES = ("deprecation", "reliability", "security", "design", "hygiene")
+_SEVERITY_ORDER = {"error": 0, "warn": 1, "info": 2}
+_BOILERPLATE_DESCRIPTIONS = frozenset({
+    "a new flutter package project.",
+    "a starting point for dart libraries or applications.",
+    "todo",
+})
+
+_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_LINE_COMMENT_RE = re.compile(r"(?<!:)//[^\r\n]*")
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+_FRONTMATTER_RE = re.compile(r"\A---\s*\r?\n.*?\r?\n---\s*(?:\r?\n|$)", re.S)
+_FENCED_CODE_RE = re.compile(r"```.*?```", re.S)
+_WORD_ALNUM_RE = re.compile(r"[^\W_]{3,}")
+_SECURE_STORAGE_CONTEXT_RE = re.compile(
+    r"\b(?:flutter_secure_storage|FlutterSecureStorage|SecureStorage|SecureVault)\b"
+)
+_RIVERPOD_DEPS = frozenset({"riverpod", "flutter_riverpod", "hooks_riverpod", "riverpod_annotation"})
+_RIVERPOD_IMPORT_RE = re.compile(r"""import\s+['"]package:(?:riverpod|flutter_riverpod|hooks_riverpod)/""")
+_TS_SOURCE_EXTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".astro"})
+_TS_TEST_NAME_RE = re.compile(r"\.(?:test|spec)\.(?:ts|tsx|js|jsx|mjs|cjs)$", re.I)
+_TS_TEST_DIRS = frozenset({"test", "tests", "__tests__"})
+_DART_GENERATED_SUFFIXES = (".g.dart", ".freezed.dart", ".mocks.dart")
+
+# Declarative mechanical quality rule registry (extensible as adversarial findings emerge).
+QUALITY_RULES: tuple[dict[str, Any], ...] = (
+    {
+        "code": "flutter-semantics-header-deprecated",
+        "severity": "warn",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\bSemantics\s*\([^;{}]{0,400}\bheader\s*:\s*true\b", re.S),
+        "message": "Semantics(header: true) is a no-op on iOS/Android since Flutter 3.47; use Semantics(headingLevel: 1..6).",
+    },
+    {
+        "code": "flutter-ignoring-semantics-removed",
+        "severity": "error",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\bignoringSemantics\s*:"),
+        "message": "ignoringSemantics is removed in Flutter 3.50; use ExcludeSemantics or SemanticsRole instead.",
+    },
+    {
+        "code": "flutter-text-scale-factor-deprecated",
+        "severity": "warn",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\btextScaleFactor(?:Of)?\b"),
+        "message": "textScaleFactor/textScaleFactorOf is deprecated in favor of MediaQuery.textScalerOf(context).",
+    },
+    {
+        "code": "flutter-clamped-text-scaling",
+        "severity": "warn",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\bwithClampedTextScaling\b"),
+        "message": "Avoid withClampedTextScaling; let labels wrap and adapt layout to large text scales.",
+    },
+    {
+        "code": "flutter-will-pop-scope-removed",
+        "severity": "error",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\bWillPopScope\b"),
+        "message": "WillPopScope is removed; migrate to PopScope(canPop, onPopInvokedWithResult).",
+    },
+    {
+        "code": "flutter-async-value-or-null-removed",
+        "severity": "error",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "requires_riverpod_context": True,
+        "pattern": re.compile(r"\.valueOrNull\b"),
+        "message": "AsyncValue.valueOrNull is removed in Riverpod 3; use .value or exhaustive switch.",
+    },
+    {
+        "code": "flutter-legacy-js-interop",
+        "severity": "error",
+        "category": "deprecation",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "scan_with_strings": True,
+        "pattern": re.compile(r"""(?:import|export)\s+['"](?:dart:(?:html|js|js_util)|package:js(?:/[^'"]*)?)['"]"""),
+        "message": "Deprecated JS interop (dart:html/dart:js/dart:js_util/package:js); migrate to dart:js_interop and package:web.",
+    },
+    {
+        "code": "dart-empty-catch",
+        "severity": "warn",
+        "category": "reliability",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\bcatch\s*\([^)]*\)\s*\{\s*\}"),
+        "message": "Empty catch block swallows errors silently; log or return a typed Failure.",
+    },
+    {
+        "code": "ts-empty-catch",
+        "severity": "warn",
+        "category": "reliability",
+        "ecosystems": frozenset({"typescript", "astro"}),
+        "scope": "ts_src",
+        "pattern": re.compile(r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}"),
+        "message": "Empty catch block swallows errors silently; log or surface the failure explicitly.",
+    },
+    {
+        "code": "flutter-secure-storage-delete-all",
+        "severity": "error",
+        "category": "security",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "requires_secure_storage_context": True,
+        "pattern": re.compile(r"\.deleteAll\s*\("),
+        "message": "Blanket deleteAll() on secure storage wipes keys outside this package namespace; delete only owned keys.",
+    },
+    {
+        "code": "flutter-secure-storage-reset-on-error",
+        "severity": "error",
+        "category": "security",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "pattern": re.compile(r"\bresetOnError\s*:\s*true\b"),
+        "message": "resetOnError: true silently wipes secure storage on transient crypto/keystore failures.",
+    },
+    {
+        "code": "dart-core-datetime-now",
+        "severity": "warn",
+        "category": "reliability",
+        "ecosystems": frozenset({"dart", "flutter"}),
+        "scope": "dart_lib",
+        "core_only": True,
+        "pattern": re.compile(r"\bDateTime\.now\s*\("),
+        "message": "Avoid DateTime.now() in core/ packages; inject a Clock from package:clock.",
+    },
+    {
+        "code": "flutter-raw-color-outside-theme",
+        "severity": "warn",
+        "category": "design",
+        "ecosystems": frozenset({"flutter"}),
+        "scope": "dart_lib",
+        "exclude_packages": frozenset({"shipglows_theme"}),
+        "pattern": re.compile(r"\b(?:Colors\.(?!transparent\b)[A-Za-z_]\w*|Color\s*\(\s*0x[0-9A-Fa-f]{6,8}\s*\))"),
+        "message": "Raw color literal outside shipglows_theme; consume semantic roles from Theme.of(context) or ShipglowsTheme.",
+    },
+)
 
 DEMO_SEGMENTS = frozenset({"demo", "demos", "example", "examples", "gallery", "fixture", "fixtures"})
 EXTRA_SKIP_DIRS = check_pins.SKIP_DIRS | {
@@ -215,6 +369,10 @@ def _assert_no_absolute_paths_in_payload(payload: Any, trail: str = "root") -> N
             _assert_no_absolute_paths_in_payload(item, f"{trail}[{idx}]")
     elif isinstance(payload, dict):
         for key, val in payload.items():
+            if isinstance(key, str):
+                _assert_no_secrets(key, f"{trail}.<key>")
+                if _ABS_PATH_RE.search(key):
+                    raise CapabilitiesError(f"absolute host path forbidden in registry output key at {trail}")
             _assert_no_absolute_paths_in_payload(val, f"{trail}.{key}")
 
 
@@ -274,13 +432,15 @@ def _analyzer_plugins(directory: Path) -> dict[str, Path]:
 
 
 def parse_pubspec_fields(text: str, *, sections: tuple[str, ...] = ("dependencies:", "dev_dependencies:")) -> dict[str, Any]:
-    """Parse name, description (including multiline YAML scalars), version, workspace, and dependencies."""
+    """Parse name, description (including multiline YAML scalars), version, environment SDK, workspace, and dependencies."""
     lines = text.splitlines()
     name = ""
     description = ""
     version = ""
+    sdk_constraint = ""
     is_workspace_root = False
     in_deps = False
+    in_env = False
     deps: dict[str, dict[str, str]] = {}
     current_dep: str | None = None
 
@@ -295,11 +455,22 @@ def parse_pubspec_fields(text: str, *, sections: tuple[str, ...] = ("dependencie
         indent = len(raw) - len(raw.lstrip(" "))
         if indent == 0:
             in_deps = False
+            in_env = False
             current_dep = None
             if stripped.startswith("name:"):
                 name = stripped.split(":", 1)[1].strip().strip("\"'")
             elif stripped.startswith("version:"):
                 version = stripped.split(":", 1)[1].strip().strip("\"'")
+            elif stripped == "environment:" or stripped.startswith("environment:"):
+                env_rest = stripped.split(":", 1)[1].strip()
+                if env_rest.startswith("{") and env_rest.endswith("}"):
+                    flow_sdk = re.search(r"""\bsdk\s*:\s*(?:"([^"]+)"|'([^']+)'|([^,}\s#]+))""", env_rest)
+                    if flow_sdk:
+                        candidate = (flow_sdk.group(1) or flow_sdk.group(2) or flow_sdk.group(3) or "").strip()
+                        if candidate and not re.fullmatch(r"[>|][+-]?\d*", candidate):
+                            sdk_constraint = candidate
+                else:
+                    in_env = True
             elif stripped == "workspace:" or stripped.startswith("workspace:"):
                 is_workspace_root = True
             elif stripped in sections:
@@ -353,6 +524,16 @@ def parse_pubspec_fields(text: str, *, sections: tuple[str, ...] = ("dependencie
                     continue
                 else:
                     description = rest
+        elif in_env:
+            sdk_match = re.match(r"^\s+sdk:\s*(.*)$", raw)
+            if sdk_match:
+                val = sdk_match.group(1).strip()
+                if len(val) >= 2 and val[0] in {"'", '"'} and val.find(val[0], 1) > 0:
+                    candidate = val[1 : val.find(val[0], 1)].strip()
+                else:
+                    candidate = re.split(r"\s+#", val, maxsplit=1)[0].strip().strip("\"'")
+                if candidate and not re.fullmatch(r"[>|][+-]?\d*", candidate):
+                    sdk_constraint = candidate
         elif in_deps:
             dep_match = _DEPENDENCY_NAME_RE.match(raw)
             if dep_match:
@@ -369,6 +550,7 @@ def parse_pubspec_fields(text: str, *, sections: tuple[str, ...] = ("dependencie
         "name": name,
         "description": description,
         "version": version,
+        "sdk_constraint": sdk_constraint,
         "is_workspace_root": is_workspace_root,
         "dependencies": deps,
     }
@@ -617,6 +799,7 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                         "raw_dependencies": dep_names,
                         "raw_dev": [name for name in dep_names
                                     if parsed["dependencies"][name]["scope"] == "dev_dependencies"],
+                        "_sdk_constraint": parsed.get("sdk_constraint", ""),
                         "depends_on": [],
                         "source": "pubspec.yaml",
                     }
@@ -961,6 +1144,608 @@ def _match_engine_in_path(
     return None
 
 
+def _scan_code_text(text: str, *, is_astro: bool = False, allow_backtick: bool = False) -> tuple[str, str]:
+    """Single-pass lexer returning (code_only_masked_strings, comments_stripped)."""
+    n = len(text)
+    i = 0
+    no_comments: list[str] = []
+    code_only: list[str] = []
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        # Line comment // ...
+        if ch == "/" and nxt == "/":
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        # Block comment /* ... */
+        if ch == "/" and nxt == "*":
+            end = text.find("*/", i + 2)
+            chunk = text[i:] if end == -1 else text[i : end + 2]
+            newlines = "\n" * chunk.count("\n")
+            no_comments.append(newlines)
+            code_only.append(newlines)
+            i = n if end == -1 else end + 2
+            continue
+        # Astro HTML comment <!-- ... -->
+        if is_astro and text.startswith("<!--", i):
+            end = text.find("-->", i + 4)
+            chunk = text[i:] if end == -1 else text[i : end + 3]
+            newlines = "\n" * chunk.count("\n")
+            no_comments.append(newlines)
+            code_only.append(newlines)
+            i = n if end == -1 else end + 3
+            continue
+        # String literals: triple-quoted, single/double quoted, backtick (TS/JS/Astro only)
+        if ch in {"'", '"'} or (allow_backtick and ch == "`"):
+            is_raw = i > 0 and text[i - 1] == "r" and (i < 2 or not (text[i - 2].isalnum() or text[i - 2] == "_"))
+            if ch in {"'", '"'} and text.startswith(ch * 3, i):
+                delim = ch * 3
+                j = i + 3
+                while j < n:
+                    if not is_raw and text[j] == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if text.startswith(delim, j):
+                        j += 3
+                        break
+                    j += 1
+                lit = text[i:j]
+                no_comments.append(lit)
+                code_only.append(delim + re.sub(r"[^\n]", " ", lit[3:-3] if lit.endswith(delim) and len(lit) >= 6 else lit[3:]) + (delim if lit.endswith(delim) and len(lit) >= 6 else ""))
+                i = j
+                continue
+            delim = ch
+            j = i + 1
+            while j < n:
+                if not is_raw and delim != "`" and text[j] == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if delim == "`" and text[j] == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if text[j] == delim:
+                    j += 1
+                    break
+                if delim != "`" and text[j] == "\n":
+                    break
+                j += 1
+            lit = text[i:j]
+            no_comments.append(lit)
+            closed = len(lit) >= 2 and lit[-1] == delim
+            inner = lit[1:-1] if closed else lit[1:]
+            code_only.append(delim + re.sub(r"[^\n]", " ", inner) + (delim if closed else ""))
+            i = j
+            continue
+        no_comments.append(ch)
+        code_only.append(ch)
+        i += 1
+    return "".join(code_only), "".join(no_comments)
+
+
+def _strip_code_comments(text: str, *, is_astro: bool = False) -> str:
+    """Strip comments safely while keeping string literals intact."""
+    return _scan_code_text(text, is_astro=is_astro)[1]
+
+
+def _is_reparse_link(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junc = getattr(path, "is_junction", None)
+    return bool(is_junc and is_junc())
+
+
+def _walk_package_files(pkg_dir: Path, *, max_depth: int | None = None) -> list[Path]:
+    """Walk regular contained files inside one package, skipping symlinks, NTFS junctions, and build/demo dirs."""
+    files: list[Path] = []
+    if not pkg_dir.is_dir() or _is_reparse_link(pkg_dir):
+        return files
+    root = pkg_dir.resolve()
+    for cur_root, subdirs, filenames in os.walk(root):
+        cur = Path(cur_root)
+        rel_parts = () if cur == root else cur.relative_to(root).parts
+        if max_depth is not None and len(rel_parts) >= max_depth:
+            subdirs[:] = []
+        else:
+            kept: list[str] = []
+            for sub in sorted(subdirs):
+                if sub in EXTRA_SKIP_DIRS or sub.startswith(".") or sub.lower() in DEMO_SEGMENTS:
+                    continue
+                cand = cur / sub
+                if _is_reparse_link(cand):
+                    continue
+                try:
+                    if not cand.resolve().is_relative_to(root):
+                        continue
+                except OSError:
+                    continue
+                kept.append(sub)
+            subdirs[:] = kept
+        for fname in sorted(filenames):
+            fpath = cur / fname
+            if _is_reparse_link(fpath):
+                continue
+            try:
+                if not fpath.resolve().is_relative_to(root):
+                    continue
+            except OSError:
+                continue
+            files.append(fpath)
+    return files
+
+
+def _is_valid_readme_summary(readme_path: Path) -> bool | None:
+    """Return True if README.md has H1 + prose, False if malformed, None if unreadable/not regular."""
+    try:
+        st = readme_path.lstat()
+        if not stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
+            return None
+        read_len = min(st.st_size, MAX_README_SUMMARY_BYTES)
+        with readme_path.open("rb") as handle:
+            raw = handle.read(read_len).decode("utf-8-sig", errors="replace")
+    except OSError:
+        return None
+    body = _FRONTMATTER_RE.sub("", raw)
+    body = _HTML_COMMENT_RE.sub("", body)
+    body = _FENCED_CODE_RE.sub("", body)
+    has_h1 = False
+    for raw_line in body.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if re.match(r"^#\s+\S", line):
+            has_h1 = True
+            continue
+        if line.startswith(("#", "![", "[![", "<", "|", "---", "===", ">")):
+            continue
+        if _WORD_ALNUM_RE.search(line) and has_h1:
+            return True
+    return False
+
+
+def _is_valid_manifest_description(description: str) -> bool:
+    desc = description.strip()
+    if len(desc) < 10:
+        return False
+    if desc[0] in {">", "|"}:
+        return False
+    return desc.lower() not in _BOILERPLATE_DESCRIPTIONS
+
+
+def _make_quality_alert(
+    *,
+    code: str,
+    severity: str,
+    category: str,
+    scope: str,
+    engine: str,
+    capability_id: str | None,
+    package: str | None,
+    ecosystem: str | None,
+    path: str,
+    count: int,
+    files: Sequence[str],
+    message: str,
+) -> dict[str, Any]:
+    capped_files = sorted(set(files))[:MAX_ALERT_FILES]
+    return {
+        "code": code,
+        "rule": code,
+        "severity": severity,
+        "category": category,
+        "scope": scope,
+        "engine": engine,
+        "capability_id": capability_id,
+        "package": package,
+        "ecosystem": ecosystem,
+        "path": path,
+        "count": max(1, int(count)),
+        "files": capped_files,
+        "message": _sanitize_text(message, f"quality_alert:{code}", 320),
+    }
+
+
+def _compute_quality_audit(
+    engines: Sequence[Mapping[str, Any]],
+    archived_dirs: Sequence[str],
+    engine_paths: Mapping[str, Path],
+    capabilities: Sequence[Mapping[str, Any]],
+    raw_dep_map: Mapping[str, set[str]],
+    sdk_map: Mapping[str, str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Run deterministic read-only quality checks across active and archived engines."""
+    quality_alerts: list[dict[str, Any]] = []
+    package_health: list[dict[str, Any]] = []
+    engine_health_by_key: dict[tuple[bool, str], dict[str, Any]] = {}
+    checked_ecosystems = {"dart", "flutter", "analyzer_plugin", "typescript", "astro", "python"}
+
+    # Pass 1: resolve validated, contained, non-demo, non-sidecar packages first.
+    valid_packages: list[tuple[Mapping[str, Any], Path, Path]] = []
+    for cap in sorted(capabilities, key=lambda c: c["id"]):
+        if cap.get("is_demo") or cap["ecosystem"] not in checked_ecosystems:
+            continue
+        if cap.get("source") == "sidecar":
+            continue
+        eng_dir = engine_paths.get(cap["engine_dir"])
+        if eng_dir is None or not eng_dir.is_dir():
+            continue
+        eng_root = eng_dir.resolve()
+        pkg_dir = eng_root if cap["path"] == "." else (eng_root / cap["path"])
+        if _is_reparse_link(pkg_dir) or not pkg_dir.is_dir():
+            continue
+        try:
+            pkg_resolved = pkg_dir.resolve()
+        except OSError:
+            continue
+        if not pkg_resolved.is_relative_to(eng_root):
+            continue
+        valid_packages.append((cap, eng_root, pkg_resolved))
+
+    # Dominant Dart SDK constraint per engine from validated packages only.
+    sdks_by_engine: dict[str, dict[str, int]] = {}
+    for cap, _, _ in valid_packages:
+        if cap["ecosystem"] not in {"dart", "flutter", "analyzer_plugin"}:
+            continue
+        constraint = sdk_map.get(cap["id"], "").strip()
+        if constraint:
+            bucket = sdks_by_engine.setdefault(cap["engine"], {})
+            bucket[constraint] = bucket.get(constraint, 0) + 1
+
+    dominant_sdk_by_engine: dict[str, str | None] = {}
+    for eng_slug, counts in sdks_by_engine.items():
+        if sum(counts.values()) >= 2:
+            dominant_sdk_by_engine[eng_slug] = max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        else:
+            dominant_sdk_by_engine[eng_slug] = None
+
+    for eng in engines:
+        slug = eng["slug"]
+        engine_health_by_key[(False, slug)] = {
+            "engine": slug,
+            "repo_dir": eng["repo_dir"],
+            "archived": False,
+            "status": "healthy",
+            "package_count": 0,
+            "healthy_package_count": 0,
+            "warning_package_count": 0,
+            "critical_package_count": 0,
+            "error_count": 0,
+            "critical_count": 0,
+            "warn_count": 0,
+            "warning_count": 0,
+            "info_count": 0,
+            "alert_count": 0,
+            "packages_without_tests_count": 0,
+            "packages_without_readme_count": 0,
+            "dominant_dart_sdk": dominant_sdk_by_engine.get(slug),
+            "dart_sdk_constraints": dict(sorted(sdks_by_engine.get(slug, {}).items())),
+            "alert_counts_by_category": {cat: 0 for cat in VALID_ALERT_CATEGORIES},
+        }
+
+    for arch_dir in sorted(archived_dirs, key=str.lower):
+        quality_alerts.append(
+            _make_quality_alert(
+                code="engine-archived-on-disk",
+                severity="info",
+                category="hygiene",
+                scope="engine",
+                engine=arch_dir,
+                capability_id=None,
+                package=None,
+                ecosystem=None,
+                path=".",
+                count=1,
+                files=["README.md"],
+                message=f"Archived engine directory '{arch_dir}' is still present on disk; remove or relocate once consumers confirm no dependency.",
+            )
+        )
+        engine_health_by_key[(True, arch_dir)] = {
+            "engine": arch_dir,
+            "repo_dir": arch_dir,
+            "archived": True,
+            "status": "archived",
+            "package_count": 0,
+            "healthy_package_count": 0,
+            "warning_package_count": 0,
+            "critical_package_count": 0,
+            "error_count": 0,
+            "critical_count": 0,
+            "warn_count": 0,
+            "warning_count": 0,
+            "info_count": 1,
+            "alert_count": 1,
+            "packages_without_tests_count": 0,
+            "packages_without_readme_count": 0,
+            "dominant_dart_sdk": None,
+            "dart_sdk_constraints": {},
+            "alert_counts_by_category": {cat: (1 if cat == "hygiene" else 0) for cat in VALID_ALERT_CATEGORIES},
+        }
+
+    rules_by_code = {r["code"]: r for r in QUALITY_RULES}
+    for cap, eng_root, pkg_resolved in valid_packages:
+        cap_id = cap["id"]
+        eng_slug = cap["engine"]
+        eco = cap["ecosystem"]
+        pkg_name = cap["name"]
+        rel_pkg = cap["path"]
+        layer = cap["layer"]
+        is_standalone = bool(cap.get("standalone_app"))
+        is_core_pkg = layer == "core" or "core" in rel_pkg.split("/")
+        pkg_deps = raw_dep_map.get(cap_id, set())
+        has_riverpod_dep = bool(_RIVERPOD_DEPS & pkg_deps)
+        sdk_constraint = sdk_map.get(cap_id, "").strip() or None
+
+        pkg_alerts: list[dict[str, Any]] = []
+        rule_hits: dict[str, list[str]] = {}
+
+        all_pkg_files = _walk_package_files(pkg_resolved)
+        dart_lib_files: list[Path] = []
+        dart_test_files: list[Path] = []
+        ts_src_files: list[Path] = []
+        ts_test_files: list[Path] = []
+
+        for fpath in all_pkg_files:
+            rel_in_pkg = fpath.relative_to(pkg_resolved).as_posix()
+            parts = rel_in_pkg.split("/")
+            fname = fpath.name
+            if eco in {"dart", "flutter", "analyzer_plugin"}:
+                if fname.endswith("_test.dart"):
+                    dart_test_files.append(fpath)
+                elif (
+                    parts[0] == "lib"
+                    and fname.endswith(".dart")
+                    and not fname.endswith(_DART_GENERATED_SUFFIXES)
+                ):
+                    dart_lib_files.append(fpath)
+            elif eco in {"typescript", "astro"}:
+                in_test_dir = bool(_TS_TEST_DIRS.intersection(parts))
+                is_test_file = in_test_dir or bool(_TS_TEST_NAME_RE.search(fname))
+                if is_test_file and fpath.suffix.lower() in _TS_SOURCE_EXTS:
+                    ts_test_files.append(fpath)
+                elif (
+                    not is_test_file
+                    and fpath.suffix.lower() in _TS_SOURCE_EXTS
+                    and not fname.endswith(".d.ts")
+                ):
+                    ts_src_files.append(fpath)
+
+        for fpath in dart_lib_files:
+            try:
+                raw_text = _safe_read_text(fpath, max_bytes=MAX_MANIFEST_BYTES)
+            except CapabilitiesError:
+                continue
+            code_only, comments_stripped = _scan_code_text(raw_text)
+            rel_in_eng = fpath.relative_to(eng_root).as_posix()
+            if not _is_relative_path_portable(rel_in_eng):
+                continue
+            file_has_secure_ctx = bool(_SECURE_STORAGE_CONTEXT_RE.search(code_only)) or bool(
+                re.search(r"""import\s+['"]package:flutter_secure_storage/""", comments_stripped)
+            )
+            file_has_riverpod_ctx = has_riverpod_dep or bool(_RIVERPOD_IMPORT_RE.search(comments_stripped))
+            for rule in QUALITY_RULES:
+                if rule["scope"] != "dart_lib" or eco not in rule["ecosystems"]:
+                    continue
+                if rule.get("core_only") and not is_core_pkg:
+                    continue
+                excluded = rule.get("exclude_packages", ())
+                if excluded and (pkg_name in excluded or any(ex in rel_pkg.split("/") for ex in excluded)):
+                    continue
+                if rule.get("requires_secure_storage_context") and not file_has_secure_ctx:
+                    continue
+                if rule.get("requires_riverpod_context") and not file_has_riverpod_ctx:
+                    continue
+                target_text = comments_stripped if rule.get("scan_with_strings") else code_only
+                if rule["pattern"].search(target_text):
+                    rule_hits.setdefault(rule["code"], []).append(rel_in_eng)
+
+        for fpath in ts_src_files:
+            try:
+                raw_text = _safe_read_text(fpath, max_bytes=MAX_MANIFEST_BYTES)
+            except CapabilitiesError:
+                continue
+            code_only, _ = _scan_code_text(raw_text, is_astro=(fpath.suffix.lower() == ".astro"), allow_backtick=True)
+            rel_in_eng = fpath.relative_to(eng_root).as_posix()
+            if not _is_relative_path_portable(rel_in_eng):
+                continue
+            for rule in QUALITY_RULES:
+                if rule["scope"] != "ts_src" or eco not in rule["ecosystems"]:
+                    continue
+                if rule["pattern"].search(code_only):
+                    rule_hits.setdefault(rule["code"], []).append(rel_in_eng)
+
+        for code, hit_files in sorted(rule_hits.items()):
+            rule = rules_by_code[code]
+            unique_files = sorted(set(hit_files))
+            pkg_alerts.append(
+                _make_quality_alert(
+                    code=code,
+                    severity=rule["severity"],
+                    category=rule["category"],
+                    scope="package",
+                    engine=eng_slug,
+                    capability_id=cap_id,
+                    package=pkg_name,
+                    ecosystem=eco,
+                    path=rel_pkg,
+                    count=len(unique_files),
+                    files=unique_files,
+                    message=rule["message"],
+                )
+            )
+
+        has_tests = True
+        if not is_standalone:
+            if eco in {"dart", "flutter", "analyzer_plugin"} and dart_lib_files:
+                has_tests = bool(dart_test_files)
+            elif eco in {"typescript", "astro"} and ts_src_files:
+                has_tests = bool(ts_test_files)
+        if not has_tests:
+            pkg_alerts.append(
+                _make_quality_alert(
+                    code="package-missing-tests",
+                    severity="warn",
+                    category="hygiene",
+                    scope="package",
+                    engine=eng_slug,
+                    capability_id=cap_id,
+                    package=pkg_name,
+                    ecosystem=eco,
+                    path=rel_pkg,
+                    count=1,
+                    files=[f"{rel_pkg}/test" if rel_pkg != "." else "test"],
+                    message=f"Package '{pkg_name}' has source files but no test files.",
+                )
+            )
+
+        readme_path = pkg_resolved / "README.md"
+        has_readme = readme_path.is_file() and not _is_reparse_link(readme_path)
+        if not has_readme:
+            pkg_alerts.append(
+                _make_quality_alert(
+                    code="package-missing-readme",
+                    severity="warn",
+                    category="hygiene",
+                    scope="package",
+                    engine=eng_slug,
+                    capability_id=cap_id,
+                    package=pkg_name,
+                    ecosystem=eco,
+                    path=rel_pkg,
+                    count=1,
+                    files=[f"{rel_pkg}/README.md" if rel_pkg != "." else "README.md"],
+                    message=f"Package '{pkg_name}' is missing a README.md file.",
+                )
+            )
+
+        desc_ok = _is_valid_manifest_description(str(cap.get("description") or ""))
+        readme_check = _is_valid_readme_summary(readme_path) if has_readme else True
+        readme_ok = True if readme_check is None else readme_check
+        summary_ok = desc_ok and readme_ok
+        if not summary_ok:
+            reasons: list[str] = []
+            bad_files: list[str] = []
+            if not desc_ok:
+                reasons.append("manifest description is empty, too short, boilerplate, or unparsed block scalar")
+                manifest_name = str(cap.get("source") or "manifest")
+                bad_files.append(f"{rel_pkg}/{manifest_name}" if rel_pkg != "." else manifest_name)
+            if has_readme and not readme_ok:
+                reasons.append("README.md lacks an H1 heading or prose summary line")
+                bad_files.append(f"{rel_pkg}/README.md" if rel_pkg != "." else "README.md")
+            pkg_alerts.append(
+                _make_quality_alert(
+                    code="package-malformed-summary",
+                    severity="warn",
+                    category="hygiene",
+                    scope="package",
+                    engine=eng_slug,
+                    capability_id=cap_id,
+                    package=pkg_name,
+                    ecosystem=eco,
+                    path=rel_pkg,
+                    count=1,
+                    files=bad_files,
+                    message=f"Package '{pkg_name}': {'; '.join(reasons)}.",
+                )
+            )
+
+        if eco in {"dart", "flutter", "analyzer_plugin"}:
+            pubspec_rel = f"{rel_pkg}/pubspec.yaml" if rel_pkg != "." else "pubspec.yaml"
+            if not sdk_constraint:
+                pkg_alerts.append(
+                    _make_quality_alert(
+                        code="dart-sdk-constraint-missing",
+                        severity="warn",
+                        category="hygiene",
+                        scope="package",
+                        engine=eng_slug,
+                        capability_id=cap_id,
+                        package=pkg_name,
+                        ecosystem=eco,
+                        path=rel_pkg,
+                        count=1,
+                        files=[pubspec_rel],
+                        message=f"Package '{pkg_name}' lacks environment.sdk constraint in pubspec.yaml.",
+                    )
+                )
+            else:
+                dominant = dominant_sdk_by_engine.get(eng_slug)
+                if dominant and sdk_constraint != dominant:
+                    pkg_alerts.append(
+                        _make_quality_alert(
+                            code="dart-sdk-constraint-drift",
+                            severity="info",
+                            category="hygiene",
+                            scope="package",
+                            engine=eng_slug,
+                            capability_id=cap_id,
+                            package=pkg_name,
+                            ecosystem=eco,
+                            path=rel_pkg,
+                            count=1,
+                            files=[pubspec_rel],
+                            message=f"Dart SDK constraint '{sdk_constraint}' differs from engine dominant '{dominant}'.",
+                        )
+                    )
+
+        err_count = sum(1 for a in pkg_alerts if a["severity"] == "error")
+        warn_count = sum(1 for a in pkg_alerts if a["severity"] == "warn")
+        info_count = sum(1 for a in pkg_alerts if a["severity"] == "info")
+        pkg_status = "critical" if err_count > 0 else ("warning" if warn_count > 0 else "healthy")
+
+        package_health.append(
+            {
+                "capability_id": cap_id,
+                "name": pkg_name,
+                "engine": eng_slug,
+                "ecosystem": eco,
+                "layer": layer,
+                "path": rel_pkg,
+                "status": pkg_status,
+                "error_count": err_count,
+                "warn_count": warn_count,
+                "info_count": info_count,
+                "has_tests": has_tests,
+                "has_readme": has_readme,
+                "summary_ok": summary_ok,
+                "sdk_constraint": sdk_constraint,
+                "alert_codes": sorted(a["code"] for a in pkg_alerts),
+            }
+        )
+        quality_alerts.extend(pkg_alerts)
+
+        eh = engine_health_by_key[(False, eng_slug)]
+        eh["package_count"] += 1
+        if pkg_status == "critical":
+            eh["critical_package_count"] += 1
+        elif pkg_status == "warning":
+            eh["warning_package_count"] += 1
+        else:
+            eh["healthy_package_count"] += 1
+        if not has_tests:
+            eh["packages_without_tests_count"] += 1
+        if not has_readme:
+            eh["packages_without_readme_count"] += 1
+        eh["error_count"] += err_count
+        eh["critical_count"] += err_count
+        eh["warn_count"] += warn_count
+        eh["warning_count"] += warn_count
+        eh["info_count"] += info_count
+        eh["alert_count"] += len(pkg_alerts)
+        for a in pkg_alerts:
+            eh["alert_counts_by_category"][a["category"]] += 1
+
+    for eh in engine_health_by_key.values():
+        if not eh["archived"]:
+            eh["status"] = "critical" if eh["error_count"] > 0 else ("warning" if eh["warn_count"] > 0 else "healthy")
+
+    quality_alerts.sort(
+        key=lambda a: (_SEVERITY_ORDER.get(a["severity"], 9), a["engine"], a["code"], a["package"] or "", a["path"])
+    )
+    package_health.sort(key=lambda p: (p["engine"], p["name"], p["capability_id"]))
+    engine_health = sorted(engine_health_by_key.values(), key=lambda e: (e["archived"], e["engine"]))
+    return quality_alerts, package_health, engine_health
+
+
 def _compute_contract_mirror_drifts(
     capabilities: Sequence[dict[str, Any]],
     contract_mirrors: Sequence[dict[str, str]],
@@ -1050,10 +1835,17 @@ def scan_workspace(
 
     # Resolve intra-engine and cross-engine capability dependencies
     used_by_caps: dict[str, set[str]] = {c["id"]: set() for c in capabilities}
+    raw_dep_map: dict[str, set[str]] = {}
+    sdk_map: dict[str, str] = {}
     for cap in capabilities:
         resolved_deps: set[str] = set(cap.get("depends_on", []))
         dev_only = set(cap.pop("raw_dev", []))
-        for raw_dep in cap.get("raw_dependencies", []):
+        raw_deps = list(cap.get("raw_dependencies", []))
+        raw_dep_map[cap["id"]] = set(raw_deps)
+        sdk_val = cap.pop("_sdk_constraint", "")
+        if isinstance(sdk_val, str) and sdk_val:
+            sdk_map[cap["id"]] = sdk_val
+        for raw_dep in raw_deps:
             candidates = cap_by_name.get(raw_dep, [])
             if not candidates:
                 continue
@@ -1141,6 +1933,13 @@ def scan_workspace(
     )
 
     projects_missing_stack = sorted(p["slug"] for p in projects if not p["has_stack_json"])
+    quality_alerts, package_health, engine_health = _compute_quality_audit(
+        engines, archived, engine_paths, capabilities, raw_dep_map, sdk_map
+    )
+    quality_error_count = sum(1 for a in quality_alerts if a["severity"] == "error")
+    quality_warn_count = sum(1 for a in quality_alerts if a["severity"] == "warn")
+    quality_info_count = sum(1 for a in quality_alerts if a["severity"] == "info")
+    unhealthy_package_count = sum(1 for p in package_health if p["status"] != "healthy")
 
     payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -1158,6 +1957,14 @@ def scan_workspace(
             "contract_mirror_drift_count": len(mirror_drifts),
             "pin_drift_count": len(pin_drift_consumers),
             "pins_at_remote_tip": sum(d.get("remote_tracking") == "current" for d in pin_drift_consumers),
+            "archived_engine_count": len(archived),
+            "quality_alert_count": len(quality_alerts),
+            "quality_error_count": quality_error_count,
+            "critical_quality_alert_count": quality_error_count,
+            "quality_warn_count": quality_warn_count,
+            "warning_quality_alert_count": quality_warn_count,
+            "quality_info_count": quality_info_count,
+            "unhealthy_package_count": unhealthy_package_count,
         },
         "engines": engines,
         "capabilities": capabilities,
@@ -1170,6 +1977,9 @@ def scan_workspace(
             "contract_mirror_drifts": mirror_drifts,
             "pin_drift_consumers": pin_drift_consumers,
             "projects_missing_stack_json": projects_missing_stack,
+            "quality_alerts": quality_alerts,
+            "package_health": package_health,
+            "engine_health": engine_health,
         },
     }
     try:
@@ -1225,6 +2035,29 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
         for dr in drifts:
             lines.append(
                 f"- `{dr['canonical_contract']}` vs `{dr['mirror_engine']}:{dr['mirror_path']}` ({dr['canonical_sha256']} != {dr['mirror_sha256']})"
+            )
+
+    archived_engines = audit.get("archived_engines", [])
+    if archived_engines:
+        lines.extend(["", "## Archived Engines on Disk", ""])
+        for arch in archived_engines:
+            lines.append(f"- `{arch}`")
+
+    engine_health = audit.get("engine_health", [])
+    if engine_health:
+        lines.extend(
+            [
+                "",
+                "## Engine Quality Health",
+                "",
+                "| Engine | Status | Packages (critical / warning / healthy) | Errors | Warnings | Info | Dominant Dart SDK |",
+                "| --- | --- | --- | ---: | ---: | ---: | --- |",
+            ]
+        )
+        for eh in engine_health:
+            sdk = f"`{eh['dominant_dart_sdk']}`" if eh.get("dominant_dart_sdk") else "-"
+            lines.append(
+                f"| `{eh['engine']}` | `{eh['status']}` | {eh.get('critical_package_count', 0)} / {eh.get('warning_package_count', 0)} / {eh.get('healthy_package_count', 0)} | {eh.get('error_count', 0)} | {eh.get('warn_count', 0)} | {eh.get('info_count', 0)} | {sdk} |"
             )
 
     lines.extend(["", "## Capabilities by Engine", ""])
@@ -1677,7 +2510,142 @@ def _format_impact_text(result: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def build_audit_output(
+    registry: Mapping[str, Any],
+    *,
+    engine: str | None = None,
+    severity: str | None = None,
+    category: str | None = None,
+) -> dict[str, Any]:
+    """Return audit payload; preserve registry verbatim when no filters are supplied."""
+    raw_stats = dict(registry.get("stats", {}))
+    raw_audit = dict(registry.get("audit", {}))
+    eng_filter = engine.strip() if engine is not None else None
+    if eng_filter == "":
+        eng_filter = None
+    if eng_filter is None and severity is None and category is None:
+        return {"stats": raw_stats, "audit": raw_audit}
+
+    if severity is not None and severity not in VALID_ALERT_SEVERITIES:
+        raise CapabilitiesError(f"invalid severity filter: {severity}")
+    if category is not None and category not in VALID_ALERT_CATEGORIES:
+        raise CapabilitiesError(f"invalid category filter: {category}")
+
+    all_engine_health = list(raw_audit.get("engine_health", []))
+    repo_dir_by_engine = {eh.get("engine"): eh.get("repo_dir") for eh in all_engine_health}
+    engine_by_repo_dir = {eh.get("repo_dir"): eh.get("engine") for eh in all_engine_health}
+
+    def matches_engine(name: str | None) -> bool:
+        if eng_filter is None:
+            return True
+        if name is None:
+            return False
+        return (
+            name == eng_filter
+            or repo_dir_by_engine.get(name) == eng_filter
+            or engine_by_repo_dir.get(name) == eng_filter
+        )
+
+    filtered_archived = [a for a in raw_audit.get("archived_engines", []) if matches_engine(a)]
+    filtered_alerts = [
+        dict(a)
+        for a in raw_audit.get("quality_alerts", [])
+        if matches_engine(a.get("engine"))
+        and (severity is None or a.get("severity") == severity)
+        and (category is None or a.get("category") == category)
+    ]
+
+    alerts_by_cap: dict[str, list[dict[str, Any]]] = {}
+    alerts_by_eng: dict[str, list[dict[str, Any]]] = {}
+    for a in filtered_alerts:
+        cid = a.get("capability_id")
+        if cid:
+            alerts_by_cap.setdefault(cid, []).append(a)
+        alerts_by_eng.setdefault(a.get("engine", ""), []).append(a)
+
+    filtered_packages: list[dict[str, Any]] = []
+    has_alert_filter = severity is not None or category is not None
+    for pkg in raw_audit.get("package_health", []):
+        if not matches_engine(pkg.get("engine")):
+            continue
+        palerts = alerts_by_cap.get(pkg.get("capability_id", ""), [])
+        if has_alert_filter and not palerts:
+            continue
+        err_c = sum(1 for a in palerts if a.get("severity") == "error")
+        warn_c = sum(1 for a in palerts if a.get("severity") == "warn")
+        info_c = sum(1 for a in palerts if a.get("severity") == "info")
+        status = "critical" if err_c > 0 else ("warning" if warn_c > 0 else "healthy")
+        updated = dict(pkg)
+        updated.update(
+            {
+                "status": status,
+                "error_count": err_c,
+                "warn_count": warn_c,
+                "info_count": info_c,
+                "alert_codes": sorted(a["code"] for a in palerts),
+            }
+        )
+        filtered_packages.append(updated)
+
+    filtered_engines: list[dict[str, Any]] = []
+    for eh in all_engine_health:
+        ename = eh.get("engine", "")
+        if not matches_engine(ename):
+            continue
+        ealerts = alerts_by_eng.get(ename, [])
+        epkgs = [p for p in filtered_packages if p.get("engine") == ename]
+        if has_alert_filter and not ealerts and not epkgs:
+            continue
+        err_c = sum(1 for a in ealerts if a.get("severity") == "error")
+        warn_c = sum(1 for a in ealerts if a.get("severity") == "warn")
+        info_c = sum(1 for a in ealerts if a.get("severity") == "info")
+        cat_counts = {cat: 0 for cat in VALID_ALERT_CATEGORIES}
+        for a in ealerts:
+            c = a.get("category")
+            if c in cat_counts:
+                cat_counts[c] += 1
+        updated_eh = dict(eh)
+        updated_eh.update(
+            {
+                "status": "archived" if eh.get("archived") else ("critical" if err_c > 0 else ("warning" if warn_c > 0 else "healthy")),
+                "package_count": len(epkgs),
+                "healthy_package_count": sum(1 for p in epkgs if p["status"] == "healthy"),
+                "warning_package_count": sum(1 for p in epkgs if p["status"] == "warning"),
+                "critical_package_count": sum(1 for p in epkgs if p["status"] == "critical"),
+                "error_count": err_c,
+                "critical_count": err_c,
+                "warn_count": warn_c,
+                "warning_count": warn_c,
+                "info_count": info_c,
+                "alert_count": len(ealerts),
+                "packages_without_tests_count": sum(1 for p in epkgs if not p.get("has_tests", True)),
+                "packages_without_readme_count": sum(1 for p in epkgs if not p.get("has_readme", True)),
+                "alert_counts_by_category": cat_counts,
+            }
+        )
+        filtered_engines.append(updated_eh)
+
+    raw_audit["archived_engines"] = filtered_archived
+    raw_audit["quality_alerts"] = filtered_alerts
+    raw_audit["package_health"] = filtered_packages
+    raw_audit["engine_health"] = filtered_engines
+
+    err_total = sum(1 for a in filtered_alerts if a.get("severity") == "error")
+    warn_total = sum(1 for a in filtered_alerts if a.get("severity") == "warn")
+    info_total = sum(1 for a in filtered_alerts if a.get("severity") == "info")
+    raw_stats["archived_engine_count"] = len(filtered_archived)
+    raw_stats["quality_alert_count"] = len(filtered_alerts)
+    raw_stats["quality_error_count"] = err_total
+    raw_stats["critical_quality_alert_count"] = err_total
+    raw_stats["quality_warn_count"] = warn_total
+    raw_stats["warning_quality_alert_count"] = warn_total
+    raw_stats["quality_info_count"] = info_total
+    raw_stats["unhealthy_package_count"] = sum(1 for p in filtered_packages if p["status"] != "healthy")
+    return {"stats": raw_stats, "audit": raw_audit}
+
+
 def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> str:
+    quality_alerts = audit.get("quality_alerts", [])
     lines = [
         f"capabilities audit: engines={stats.get('engine_count', 0)} capabilities={stats.get('capability_count', 0)} "
         f"duplicates={len(audit.get('duplicate_capabilities', []))} "
@@ -1685,8 +2653,25 @@ def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> st
         f"unused={len(audit.get('unused_capabilities', []))} "
         f"mirror_drifts={len(audit.get('contract_mirror_drifts', []))} "
         f"pin_drifts={len(audit.get('pin_drift_consumers', []))} "
-        f"already_at_remote_tip={stats.get('pins_at_remote_tip', 0)}"
+        f"already_at_remote_tip={stats.get('pins_at_remote_tip', 0)} "
+        f"quality_alerts={len(quality_alerts)} "
+        f"(error={stats.get('quality_error_count', sum(1 for a in quality_alerts if a.get('severity') == 'error'))}, "
+        f"warn={stats.get('quality_warn_count', sum(1 for a in quality_alerts if a.get('severity') == 'warn'))}, "
+        f"info={stats.get('quality_info_count', sum(1 for a in quality_alerts if a.get('severity') == 'info'))})"
     ]
+    for arch in audit.get("archived_engines", []):
+        lines.append(f"- [archived_engine] {arch}")
+    for eh in audit.get("engine_health", []):
+        lines.append(
+            f"- [engine_health] {eh['engine']}: status={eh['status']} "
+            f"pkgs={eh.get('package_count', 0)} "
+            f"(critical={eh.get('critical_package_count', 0)}, warning={eh.get('warning_package_count', 0)}, healthy={eh.get('healthy_package_count', 0)})"
+        )
+    for alert in quality_alerts[:30]:
+        target = alert.get("package") or alert.get("engine")
+        lines.append(f"- [{alert['severity']}:{alert['category']}] {alert['code']} ({alert['engine']}:{target}, count={alert['count']})")
+    if len(quality_alerts) > 30:
+        lines.append(f"- ... {len(quality_alerts) - 30} more quality alert(s); use --format json or filter by --engine/--severity/--category")
     for row in audit.get("architecture_coverage", []):
         lines.append(f"- [coverage] {row}")
     for candidate in audit.get("reuse_candidates", []):
@@ -1738,9 +2723,12 @@ def build_parser() -> argparse.ArgumentParser:
     show_p.add_argument("--workspace", type=Path, default=None)
     show_p.add_argument("--format", choices=("text", "json"), default="text")
 
-    audit_p = sub.add_parser("audit", help="Report duplicates, orphan engines, mirror drift, and pin drift (read-only)")
+    audit_p = sub.add_parser("audit", help="Report duplicates, orphan engines, mirror drift, pin drift, and quality alerts (read-only)")
     audit_p.add_argument("--registry", type=Path, default=None)
     audit_p.add_argument("--workspace", type=Path, default=None)
+    audit_p.add_argument("--engine", default=None, help="Filter quality health and alerts to one engine slug or directory")
+    audit_p.add_argument("--severity", choices=VALID_ALERT_SEVERITIES, default=None, help="Filter quality alerts by severity")
+    audit_p.add_argument("--category", choices=VALID_ALERT_CATEGORIES, default=None, help="Filter quality alerts by category")
     audit_p.add_argument("--format", choices=("text", "json"), default="text")
 
     return parser
@@ -1800,7 +2788,12 @@ def _legacy_main(argv: list[str]) -> int:
             return 0
 
         if args.command == "audit":
-            payload = {"stats": registry.get("stats", {}), "audit": registry.get("audit", {})}
+            payload = build_audit_output(
+                registry,
+                engine=args.engine,
+                severity=args.severity,
+                category=args.category,
+            )
             if args.format == "json":
                 print(json.dumps(payload, indent=2, ensure_ascii=False))
             else:

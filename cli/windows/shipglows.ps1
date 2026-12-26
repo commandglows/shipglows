@@ -245,10 +245,85 @@ function Get-SgSemverTuple([string]$Spec) {
     return $null
 }
 
+function ConvertTo-SgScannedCode([string]$Text) {
+    # Single-pass lexer returning CommentsStripped (string literals kept) and CodeOnly (string contents masked).
+    if ([string]::IsNullOrEmpty($Text)) {
+        return [pscustomobject]@{ CommentsStripped = ''; CodeOnly = '' }
+    }
+    $len = $Text.Length
+    $noComments = [System.Text.StringBuilder]::new($len)
+    $codeOnly = [System.Text.StringBuilder]::new($len)
+    $i = 0
+    while ($i -lt $len) {
+        $ch = $Text[$i]
+        $nxt = if ($i + 1 -lt $len) { $Text[$i + 1] } else { [char]0 }
+        if ($ch -eq '/' -and $nxt -eq '/') {
+            while ($i -lt $len -and $Text[$i] -ne "`n") { $i++ }
+            continue
+        }
+        if ($ch -eq '/' -and $nxt -eq '*') {
+            $end = $Text.IndexOf('*/', $i + 2, [StringComparison]::Ordinal)
+            $stop = if ($end -lt 0) { $len } else { $end + 2 }
+            for ($k = $i; $k -lt $stop; $k++) {
+                if ($Text[$k] -eq "`n") {
+                    [void]$noComments.Append("`n")
+                    [void]$codeOnly.Append("`n")
+                }
+            }
+            $i = $stop
+            continue
+        }
+        if ($ch -eq "'" -or $ch -eq '"') {
+            $isRaw = ($i -gt 0 -and $Text[$i - 1] -ceq 'r' -and ($i -lt 2 -or $Text[$i - 2] -cnotmatch '[A-Za-z0-9_]'))
+            $triple = ($i + 2 -lt $len -and $Text[$i + 1] -eq $ch -and $Text[$i + 2] -eq $ch)
+            $delimLen = if ($triple) { 3 } else { 1 }
+            $delim = if ($triple) { ([string]$ch) * 3 } else { [string]$ch }
+            $j = $i + $delimLen
+            $closed = $false
+            while ($j -lt $len) {
+                if (-not $isRaw -and $Text[$j] -eq '\' -and $j + 1 -lt $len) {
+                    $j += 2
+                    continue
+                }
+                if ($triple) {
+                    if ($j + 2 -lt $len -and $Text[$j] -eq $ch -and $Text[$j + 1] -eq $ch -and $Text[$j + 2] -eq $ch) {
+                        $j += 3
+                        $closed = $true
+                        break
+                    }
+                } else {
+                    if ($Text[$j] -eq $ch) {
+                        $j += 1
+                        $closed = $true
+                        break
+                    }
+                    if ($Text[$j] -eq "`n") { break }
+                }
+                $j++
+            }
+            $lit = $Text.Substring($i, $j - $i)
+            [void]$noComments.Append($lit)
+            $innerStart = $delimLen
+            $innerLen = if ($closed) { $lit.Length - (2 * $delimLen) } else { $lit.Length - $delimLen }
+            [void]$codeOnly.Append($delim)
+            for ($m = 0; $m -lt $innerLen; $m++) {
+                $mc = $lit[$innerStart + $m]
+                [void]$codeOnly.Append($(if ($mc -eq "`n") { "`n" } else { ' ' }))
+            }
+            if ($closed) { [void]$codeOnly.Append($delim) }
+            $i = $j
+            continue
+        }
+        [void]$noComments.Append($ch)
+        [void]$codeOnly.Append($ch)
+        $i++
+    }
+    return [pscustomobject]@{ CommentsStripped = $noComments.ToString(); CodeOnly = $codeOnly.ToString() }
+}
+
 function Remove-SgCodeComments([string]$Text) {
-    # Strips JS/TS/Dart block and line comments while preserving URL schemes (http://, https://).
-    if ([string]::IsNullOrEmpty($Text)) { return '' }
-    return [regex]::Replace([regex]::Replace($Text, '(?s)/\*.*?\*/', ''), '(?m)(?<!:)//[^\r\n]*', '')
+    # Strips JS/TS/Dart block and line comments safely while preserving string literals and URL schemes.
+    return (ConvertTo-SgScannedCode -Text $Text).CommentsStripped
 }
 
 function Get-SgStackDependencies($Package) {
@@ -1521,6 +1596,7 @@ function Get-SgStackFlutterChecks([string]$ProjectRoot) {
         }
 
         $hasMaterialUi = $deps.ContainsKey('material_ui')
+        $hasRiverpodDep = ($deps.ContainsKey('riverpod') -or $deps.ContainsKey('flutter_riverpod') -or $deps.ContainsKey('hooks_riverpod') -or $deps.ContainsKey('riverpod_annotation'))
         $libDir = Join-Path $surface 'lib'
         $dartFiles = @()
         if (Test-Path -LiteralPath $libDir -PathType Container) {
@@ -1533,31 +1609,64 @@ function Get-SgStackFlutterChecks([string]$ProjectRoot) {
         $ambiguousL10nFile = ''
         $semanticsHeaderFile = ''
         $semanticsHeaderCount = 0
+        $ignoringSemanticsFile = ''
+        $ignoringSemanticsCount = 0
+        $textScaleFactorFile = ''
+        $textScaleFactorCount = 0
+        $clampedTextScalingFile = ''
+        $clampedTextScalingCount = 0
+        $willPopScopeFile = ''
+        $willPopScopeCount = 0
+        $valueOrNullFile = ''
+        $valueOrNullCount = 0
         $legacyJsInteropFile = ''
         $legacyJsInteropCount = 0
 
         foreach ($df in $dartFiles) {
             $rawDart = Read-SgStackFileText $df.FullName
             if (-not $rawDart) { continue }
-            $cleanDart = Remove-SgCodeComments -Text $rawDart
+            $scannedDart = ConvertTo-SgScannedCode -Text $rawDart
+            $cleanDart = $scannedDart.CommentsStripped
+            $codeOnly = $scannedDart.CodeOnly
             $relDart = Get-SgStackRelative -Root $surface -Path $df.FullName
+            $hasRiverpodCtx = $hasRiverpodDep -or ($cleanDart -cmatch 'import\s+[''"]package:(?:riverpod|flutter_riverpod|hooks_riverpod)/')
 
-            if (-not $usesLegacyMaterial -and $cleanDart -match 'import\s+[''"]package:flutter/material\.dart[''"]') {
+            if (-not $usesLegacyMaterial -and $cleanDart -cmatch 'import\s+[''"]package:flutter/material\.dart[''"]') {
                 $usesLegacyMaterial = $true
             }
             if ($hasMaterialUi -and -not $ambiguousL10nFile) {
                 foreach ($m in [regex]::Matches($cleanDart, '(?s)import\s+[''"]package:flutter_localizations/flutter_localizations\.dart[''"][^;]*;')) {
-                    if ($m.Value -notmatch '\bshow\b[^;]*\bGlobalWidgetsLocalizations\b') {
+                    if ($m.Value -cnotmatch '\bshow\b[^;]*\bGlobalWidgetsLocalizations\b') {
                         $ambiguousL10nFile = $relDart
                         break
                     }
                 }
             }
-            if ($cleanDart -match '(?s)\bSemantics\s*\([^;{}]{0,400}\bheader\s*:\s*true\b') {
+            if ($codeOnly -cmatch '(?s)\bSemantics\s*\([^;{}]{0,400}\bheader\s*:\s*true\b') {
                 $semanticsHeaderCount += 1
                 if (-not $semanticsHeaderFile) { $semanticsHeaderFile = $relDart }
             }
-            if ($cleanDart -match 'import\s+[''"](?:dart:(?:html|js|js_util)|package:js(?:/[^''"]*)?)[''"]') {
+            if ($codeOnly -cmatch '\bignoringSemantics\s*:') {
+                $ignoringSemanticsCount += 1
+                if (-not $ignoringSemanticsFile) { $ignoringSemanticsFile = $relDart }
+            }
+            if ($codeOnly -cmatch '\btextScaleFactor(?:Of)?\b') {
+                $textScaleFactorCount += 1
+                if (-not $textScaleFactorFile) { $textScaleFactorFile = $relDart }
+            }
+            if ($codeOnly -cmatch '\bwithClampedTextScaling\b') {
+                $clampedTextScalingCount += 1
+                if (-not $clampedTextScalingFile) { $clampedTextScalingFile = $relDart }
+            }
+            if ($codeOnly -cmatch '\bWillPopScope\b') {
+                $willPopScopeCount += 1
+                if (-not $willPopScopeFile) { $willPopScopeFile = $relDart }
+            }
+            if ($hasRiverpodCtx -and $codeOnly -cmatch '\.valueOrNull\b') {
+                $valueOrNullCount += 1
+                if (-not $valueOrNullFile) { $valueOrNullFile = $relDart }
+            }
+            if ($cleanDart -cmatch '(?:import|export)\s+[''"](?:dart:(?:html|js|js_util)|package:js(?:/[^''"]*)?)[''"]') {
                 $legacyJsInteropCount += 1
                 if (-not $legacyJsInteropFile) { $legacyJsInteropFile = $relDart }
             }
@@ -1585,8 +1694,23 @@ function Get-SgStackFlutterChecks([string]$ProjectRoot) {
         if ($semanticsHeaderCount -gt 0) {
             & $add 'warn' 'flutter-semantics-header-deprecated' $semanticsHeaderFile 'flutter' "Semantics(header: true) in $semanticsHeaderCount file(s) is a no-op on iOS/Android since Flutter 3.47; use Semantics(headingLevel: 1..6)"
         }
+        if ($ignoringSemanticsCount -gt 0) {
+            & $add 'error' 'flutter-ignoring-semantics-removed' $ignoringSemanticsFile 'flutter' "ignoringSemantics in $ignoringSemanticsCount file(s) is removed in Flutter 3.50; use ExcludeSemantics or SemanticsRole instead"
+        }
+        if ($textScaleFactorCount -gt 0) {
+            & $add 'warn' 'flutter-text-scale-factor-deprecated' $textScaleFactorFile 'flutter' "textScaleFactor/textScaleFactorOf in $textScaleFactorCount file(s) is deprecated; use MediaQuery.textScalerOf(context)"
+        }
+        if ($clampedTextScalingCount -gt 0) {
+            & $add 'warn' 'flutter-clamped-text-scaling' $clampedTextScalingFile 'flutter' "withClampedTextScaling in $clampedTextScalingCount file(s) clamps text scaling; let labels wrap and adapt layout"
+        }
+        if ($willPopScopeCount -gt 0) {
+            & $add 'error' 'flutter-will-pop-scope-removed' $willPopScopeFile 'flutter' "WillPopScope in $willPopScopeCount file(s) is removed; migrate to PopScope(canPop, onPopInvokedWithResult)"
+        }
+        if ($valueOrNullCount -gt 0) {
+            & $add 'error' 'flutter-async-value-or-null-removed' $valueOrNullFile 'flutter' "AsyncValue.valueOrNull in $valueOrNullCount file(s) is removed in Riverpod 3; use .value or exhaustive switch"
+        }
         if ($legacyJsInteropCount -gt 0) {
-            & $add 'warn' 'flutter-legacy-js-interop' $legacyJsInteropFile 'flutter' "deprecated web JS interop (dart:html / dart:js / dart:js_util / package:js) in $legacyJsInteropCount file(s); migrate to dart:js_interop and package:web (--no-deprecated-js-interop)"
+            & $add 'error' 'flutter-legacy-js-interop' $legacyJsInteropFile 'flutter' "deprecated web JS interop (dart:html / dart:js / dart:js_util / package:js) in $legacyJsInteropCount file(s); migrate to dart:js_interop and package:web (--no-deprecated-js-interop)"
         }
     }
     return ,$findings
