@@ -1,7 +1,7 @@
 ---
 id: astro-public-site
 name: Astro Public & SEO Site
-version: 1.0.0
+version: 1.1.0
 app_type: astro-public-site
 
 match_keywords:
@@ -18,7 +18,8 @@ match_keywords:
 
 stack:
   framework: astro
-  version: ">=7.5.2"
+  version: ">=7.5.3"
+  node: "24.x (min 22.22.0; pin explicit major for @astrojs/vercel 12+)"
   hosting: vercel
   package_manager: pnpm
   engine: shipglows-astro-engine
@@ -53,7 +54,7 @@ Surfaces typiques :
 | Couche | Choix |
 |---|---|
 | Framework | Astro 7.5+ (compilateur Rust, Vite 8 / Rolldown, Lightning CSS, Sätteri Markdown) |
-| Hébergement | Vercel (site statique sans adaptateur ; `@astrojs/vercel` uniquement si rendu à la demande requis) |
+| Hébergement | Vercel (site statique sans adaptateur ; `@astrojs/vercel >= 12.0.3` uniquement si rendu à la demande requis, avec `engines.node: "24.x"` explicite pour éviter la dérive `nodejs26.x`, correctif cache `edgeMiddleware` + `cacheVercel()`, et `session: false` si `Astro.session` est inutilisé) |
 | Socle perf & sécurité | `@shipglows/astro-perf` (`defineShipGlowsSite`, `deferSentryClient`, `deferredClerk`, `client:interact`, `vercel/sync`, façade YouTube) |
 | SEO & garde-fous | `@shipglows/astro-seo` (`<SeoHead />`, `schema`, `site-files`, `breadcrumbs`, `legal`, `bio`, `sitemap`, `verify`) |
 | Polices & UI partagée | `@shipglows/astro-ui` (`shipglowsFonts`, `<ShipGlowsFonts />`, `tokens.css`, `a11y.css`, `theme`, `icons`, `components/{SkipLink,Callout,AnnouncementBanner,CtaSection,FaqAccordion}.astro`, `brand`, `base.css`) |
@@ -61,7 +62,7 @@ Surfaces typiques :
 | Mesure d’audience | `@shipglows/astro-analytics` (`<Analytics />`, `<AnalyticsPrivacyNotice />`, `<AnalyticsOptOut />`, `data-sg-checkout`, `shipglowsAnalyticsGate`) — exemptée CNIL, sans cookie |
 | Newsletter & email (optionnel) | `@shipglows/astro-email` (`resolveNewsletterConfig`, `<NewsletterSection />`, `<NewsletterSignup />`, `<NewsletterArchive />`, `cspAllowsNewsletter`, `shipglowsEmailGate`) — centralisé via CommandGlows + Turnstile |
 | Vie produit (optionnel) | `@shipglows/astro-updates` + `@shipglows/astro-roadmap` (`createUpdatesJsonEndpoint`, `createUpdatesFeedEndpoint`, `createRoadmapJsonEndpoint`, `<RoadmapRequestDialog />`, `<RoadmapNotify />` / `<RoadmapComments />` opt-in, `shipglowsProductLifecycleGate`) + `includeUpdatesCors` / `includeRoadmapCors` (`@shipglows/astro-perf/vercel`) |
-| Interactivité | HTML/CSS natif -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
+| Interactivité | HTML/CSS natif (transitions natives inter-documents préférées à `<ClientRouter />` : 0 Ko JS et compatible CSP) -> `<script>` inline -> Web Component -> Vue 3 (`client:interact` / `client:visible`). **Jamais React.** |
 | Monitoring (optionnel) | `@sentry/astro` via `leanSentryOptions()` + `deferSentryClient()` (erreurs uniquement, hors chemin critique) |
 | Auth (optionnelle) | `@clerk/astro` via `deferredClerk()` + `createSelectiveClerkMiddleware()` |
 
@@ -195,6 +196,7 @@ deferSentryClient({
 ### `site/vercel.json` et `site/engine-refs`
 
 - `vercel.json` : `installCommand` exécutant `bash tool/run-provide-engines.sh astro-engine . && pnpm install`, puis synchronisation des en-têtes cache/sécurité via `@shipglows/astro-perf/vercel/sync --write` (préserve les règles CSP propres au site ; `--referrer-policy no-referrer` sur sites sensibles).
+- `site/package.json` : épingler explicitement `"engines": { "node": "24.x" }` (aucune plage ouverte `>=24.0.0` sous `@astrojs/vercel` 12+, qui bascule sinon vers `nodejs26.x`).
 - `engine-refs` : épingle le commit exact `astro-engine <sha>` aligné avant tout push via `pre_push_gate.py engine-refs update`.
 - Serveur local uniquement via `s start -ProjectPath <repo>` (jamais `pnpm dev` ni `astro dev` à la main).
 

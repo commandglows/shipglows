@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.3.0"
+artifact_version: "0.4.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-12-18"
+updated: "2026-12-26"
 status: draft
 source_skill: sg-docs
 scope: external-platform-astro
@@ -15,6 +15,8 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/references/documentation-freshness-gate.md
+  - skills/references/astro-site-playbook.md
+  - skills/references/operator-roles/astro-specialist.md
   - shipglows_data/technical/public-site-and-content-runtime.md
   - shipglows_data/editorial/content-map.md
   - templates/project_platform_usage.md
@@ -28,7 +30,8 @@ evidence:
   - "2026-08-02 recovery-flow incident: an Astro script using define:vars emitted a classic browser script while retaining an ES-module import; a browser console smoke check caught the failure after static checks passed."
   - "Official Astro 7 docs checked on 2026-12-17: upgrade-to/v7, fonts, images, prefetch, caching, server-islands, and integrations-guide/vercel alongside ShipGlows astro-engine harmonization."
   - "Official Astro 7.5.2 docs checked on 2026-12-18: astro.build/blog/astro-750/ (portable build output, @astrojs/image-napi, astro build --timings from 7.4+, experimental.collectionStorageDrivers, experimental.svgOptimizer) alongside deferSentryClient, client:interact, <ShipGlowsFonts />, and astro-public-site blueprint."
-next_review: "2027-06-18"
+  - "Official docs checked on 2026-12-26: astro.build/blog/astro-710/, astro-720/, astro-740/, astro-750/, docs.astro.build configuration-reference, api-reference, view-transitions, testing, markdown-content, @astrojs/vercel 12.0.3 changelog, and npm registry check (astro@7.5.3, @astrojs/vercel@12.0.3, @astrojs/markdown-satteri@0.5.1, @astrojs/sitemap@3.7.8, @astrojs/vue@7.1.7, tailwindcss@4.3.5; local Node 24.22.3)."
+next_review: "2027-06-26"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -53,12 +56,17 @@ Primary sources for Freshness Gate:
 | Upgrade to Astro v6 | https://docs.astro.build/en/guides/upgrade-to/v6/ |
 | Upgrade to Astro v7 | https://docs.astro.build/en/guides/upgrade-to/v7/ |
 | Astro 7.5 release & new primitives | https://astro.build/blog/astro-750/ |
+| Astro 7.1 / 7.2 / 7.4 release notes | https://astro.build/blog/astro-710/ , https://astro.build/blog/astro-720/ , https://astro.build/blog/astro-740/ |
+| Configuration reference (`security.csp`, `allowedDomains`, `session`) | https://docs.astro.build/en/reference/configuration-reference/ |
+| View transitions (`ClientRouter` vs native) | https://docs.astro.build/en/guides/view-transitions/ |
+| Testing (`getViteConfig` / Container API) | https://docs.astro.build/en/guides/testing/ |
 | Custom fonts API | https://docs.astro.build/en/guides/fonts/ |
 | Images & responsive assets | https://docs.astro.build/en/guides/images/ |
 | Built-in prefetch | https://docs.astro.build/en/guides/prefetch/ |
 | Route caching (`cache` / `routeRules`) | https://docs.astro.build/en/guides/caching/ |
 | Server islands (`server:defer`) | https://docs.astro.build/en/guides/server-islands/ |
 | Vercel adapter (`@astrojs/vercel`) | https://docs.astro.build/en/guides/integrations-guide/vercel/ |
+| `@astrojs/vercel` v12 changelog | https://github.com/withastro/astro/blob/main/packages/integrations/vercel/CHANGELOG.md |
 | Current docs entrypoint | https://docs.astro.build/ |
 
 Freshness evidence on 2026-12-17 (Astro 7):
@@ -70,6 +78,13 @@ Freshness evidence on 2026-12-17 (Astro 7):
 - Route Caching (`cache` provider + `@astrojs/vercel/cache` `cacheVercel()` + `routeRules`, with `Astro.cache.set(false)` for personalized requests) and Server Islands (`server:defer` + `ASTRO_KEY`) isolate dynamic regions from static/cached HTML.
 - ShipGlows harmonizes Astro 7 perf/SEO primitives in `shipglows-astro-engine` (`@shipglows/astro-perf` incl. `defineShipGlowsSite`, `deferSentryClient`, `client:interact`, `@shipglows/astro-ui/fonts` incl. `<ShipGlowsFonts />`, `@shipglows/astro-seo/sitemap`, `@shipglows/astro-seo/verify`), scaffolds new sites from `skills/app-blueprints/astro-public-site/blueprint.md`, and enforces baseline checks via `shipglows stack scan -ProjectPath <p> -Checks`.
 - Freshness evidence on 2026-12-18 (Astro 7.4–7.5.2): `astro build --timings` profiles plugin/Markdown/image bottlenecks; Astro 7.5 adds portable `dist/` paths, `@astrojs/image-napi` (Rust image service), custom `serverIslands.routePrefix`, `experimental.collectionStorageDrivers` (to avoid loading multi-thousand-entry collections into RAM), and `experimental.svgOptimizer`.
+- Freshness evidence on 2026-12-26 (Astro 7.1–7.5.3 & `@astrojs/vercel` 12.0.3):
+  - Minimum Node.js raised to `22.22.0` (Astro 7.4+); `@astrojs/vercel` 12.0+ deprecates Node 20 and defaults omitted or open-ended `engines.node` ranges to `nodejs26.x` (pin `"engines": { "node": "24.x" }` on Node 24 hosts).
+  - `@astrojs/vercel` 12.0.2 fixes `edgeMiddleware` + `cacheVercel()` single-cache-entry sharing (#18867); 12.0.3 fixes dynamic imports in edge middleware; 12.0.1 supports `serverIslands.routePrefix`; `VERCEL_SKEW_PROTECTION_ENABLED=1` prevents deploy skew.
+  - `security.csp` (7.1+) supports `script-src-elem`/`script-src-attr`/`style-src-elem`/`style-src-attr` (`kind`), `'strict-dynamic'` via importmap integrity, and `Astro.csp?.insert*`; incompatible with `<ClientRouter />` (prefer browser-native cross-document View Transitions) and Shiki inline styles.
+  - `session: false` (7.2+) tree-shakes session runtime on stateless SSR apps; `security.allowedDomains` gates `X-Forwarded-Host`; `security.actionBodySizeLimit` and `serverIslandBodySizeLimit` default to 1 MB.
+  - Build/scale & runtime: `astro build --timings`, separate `image.service: { build, runtime }`, `notFound()` in `astro/fetch`/`astro/hono`, `getFontProperties()` warnings, `paginate({ format })`, and opt-in experimental flags (`incrementalBuild` + `cacheKey`, `parallelPrerender`, `redirectPage`, `collectionStorageDrivers`, `svgOptimizer`).
+  - Testing: Vitest + `getViteConfig()` + `experimental_AstroContainer` (`astro/container`) for headless `.astro` unit tests.
 
 ## Freshness Gate Use
 
@@ -134,6 +149,9 @@ Use `templates/project_platform_usage.md` as the starter structure.
 - Treat content schemas as security and build-stability boundaries when content comes from external sources or agents.
 - Avoid publishing internal ShipGlows docs through Astro routes unless explicitly intended.
 - Check generated output for accidental private docs, tokens, or internal-only content when public site routes change.
+- Gate `X-Forwarded-Host` with explicit `security.allowedDomains` patterns (never an unreviewed `[{}]` wildcard).
+- Treat `security.csp` as inactive in dev (verify on a cleaned-up local build), avoid `'unsafe-inline'` (suppresses generated hashes), and do not combine `security.csp` with `<ClientRouter />` or Shiki inline styles.
+- Require `@astrojs/vercel >= 12.0.2` whenever `edgeMiddleware` and `cacheVercel()` are combined so CDN cache entries stay isolated per path.
 
 ## Validation
 
@@ -148,6 +166,8 @@ rg -n "Freshness Gate|Source Map|ShipGlows Decision Rules|Client Script Rule|Mai
 - Public content changed -> check editorial corpus plus Astro content schema.
 - Dependency upgrade touches Astro/Vite/Zod -> route to `010-sg-technical migrate` and require build proof.
 - Env var change -> verify server/client exposure and deploy provider configuration.
+- `@astrojs/vercel` or `package.json` update -> verify `engines.node` pins an explicit major (`"24.x"` or `"26.x"`) and `@astrojs/vercel >= 12.0.3` for cache-isolation and edge dynamic-import fixes.
+- CSP or navigation change -> verify `security.csp` compatibility against `<ClientRouter />` and Shiki inline styles.
 
 ## Maintenance Rule
 
