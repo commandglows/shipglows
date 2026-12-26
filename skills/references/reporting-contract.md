@@ -51,22 +51,23 @@ next_step: none
 
 ## Select The Response
 
-Select before leaves; work-report conditions take precedence:
+Work reports first:
 
 - **Simple question:** one missing factual input; no approval.
 - **Record confirmation:** save/dedup supplied internal record; reread, confirm saved/present; never imply future work ran.
-- **Work report:** code/closure work, evidence-dependent status, failed/uncertain writes, mixed execution, material/security/permission decisions, audit, or requested detailed report/handoff.
+- **Work report:** code/closure work, evidence-based status, failed/uncertain writes, mixed execution, material/security/permission decisions, audits or requested detailed reports/handoffs.
 
 Simple replies skip leaves/cards/clock; authorization, format, dedup, fresh-read, privacy and attached-spec tracing still apply. Recording completion is not chantier closure.
 
 ## Purpose And Direct Branches
 
-Select every applicable row; leaves never load other reporting leaves. Missing references block reporting. Metadata checks existence/version/status, not eager reads.
+Apply matching rows. No reporting leaf chaining. Missing references block reports. Metadata checks existence/version/status only.
 
 | Decision now | Required direct reference under `$SHIPGLOWS_ROOT/skills/references/` |
 | --- | --- |
 | Approved substantive chantier is actually starting | `reporting-start.md` |
 | Explicit `report=agent`, `handoff`, `verbose`, or `full-report` | `reporting-agent-handoff.md` |
+| Project audit (all modes) | `audit-pass.md` |
 | Blocked, partial, risky, security-sensitive, audit, or unfinished result | `reporting-blocked-and-audit.md` |
 | Unfinished user result needs operator choices: decision, authority or steering | `strategic-choice-contract.md` |
 | Claim underlying work or a chantier closed, complete, done, resolved, or shipped | `reporting-closure.md`, `documentation-reflection-gate.md`, `editorial-reflection-gate.md` |
@@ -76,7 +77,7 @@ Select every applicable row; leaves never load other reporting leaves. Missing r
 | Maintenance/testing of reporting behavior | `reporting-pressure-scenarios.md` and only the exercised branches |
 | Maintenance/testing of timestamp behavior | `final-report-timestamp.md` |
 
-In `report=agent`, load only agent-handoff for audit/risk detail; start, closure reflections and continuity stay independent and mandatory when triggered.
+In `report=agent`, load only agent-handoff for audit/risk detail. Start, recording, closure reflections and continuity remain mandatory when triggered.
 
 ## Work Report Modes
 

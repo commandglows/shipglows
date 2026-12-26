@@ -86,7 +86,7 @@ For page scope, report locales checked, completeness, quality, technical i18n, o
 
 ## Operational Records
 
-Persist audit/task records only when the user or one unique active chantier explicitly authorizes persistence. Before writing, load the shared operational-record and task-registry contracts, re-read the canonical project-local `shipglows_data/workflow/AUDIT_LOG.md` or `TASKS.md`, and apply the smallest traffic-first update. Never let global workers write; never create duplicate root tracker mirrors unless the project contract explicitly requires a compatibility mirror.
+Use the shared Project audit pass gate for the translation index entry. Persist tasks only when the user or one unique active chantier explicitly authorizes persistence. Before writing, load the shared operational-record and task-registry contracts, re-read the canonical project-local `shipglows_data/workflow/AUDIT_LOG.md` or `TASKS.md`, and apply the smallest traffic-first update. Never let global workers write; never create duplicate root tracker mirrors unless the project contract explicitly requires a compatibility mirror.
 
 ## Stops And Pressure Scenarios
 

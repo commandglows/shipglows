@@ -623,17 +623,41 @@ def record_audit_pass(root_value: str | Path, run_id: str, domain: str, surface:
     row = (f"{prefix}date: {day} | domain: {domain} | scope: {scope} | coverage: partial | "
            f"verification: pending | remaining: {remaining} | overall: unknown | "
            f"issues: unverified | source: blitz")
+    return save_audit_record(root, identifier, row, blitz_prefix=prefix)
+
+
+def save_audit_record(root: Path, identifier: str, row: str, *,
+                      blitz_prefix: str | None = None, resolves: tuple[str, ...] = (),
+                      domain: str = "") -> str:
+    """Serialize direct and Blitz writers. Only a live Blitz can revise its own partial line."""
     path = root / "shipglows_data/workflow/AUDIT_LOG.md"
-    _validate_component_tree(root, path)
-    if not _inside(root, path.resolve()):
-        raise ClaimError("unsafe_log", "Audit log outside project")
-    with _exclusive_lock(_handoff_dir(root) / ".lock"):
-        old = path.read_bytes() if path.exists() else b"# Audit Log\n"
+    # Keep coordination outside the tracked tree, including for direct-only projects.
+    lock = root / ".git" / "shipglows-audit.lock"
+    if not lock.parent.is_dir():
+        lock = _handoff_dir(root) / ".lock"
+    _validate_component_tree(root, lock)
+    if not _inside(root, lock.resolve()):
+        raise ClaimError("unsafe_log", "Audit lock outside project")
+    with _exclusive_lock(lock):
+        # Even a stat outside the lock can race a Windows atomic replacement.
+        _validate_component_tree(root, path)
+        if not _inside(root, path.resolve()):
+            raise ClaimError("unsafe_log", "Audit log outside project")
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                raise ClaimError("unsafe_log", "Expected a regular project audit log")
+            before = path.read_bytes()
+        except FileNotFoundError:
+            before = None
+        old = before if before is not None else b"# Audit Log\n"
         lines = old.decode("utf-8").splitlines(keepends=True)
         matches = [i for i, line in enumerate(lines) if f"| id: {identifier} |" in line]
         if matches:
             i = matches[0]
-            if len(matches) != 1 or not lines[i].startswith(prefix) or "coverage: partial" not in lines[i]:
+            if len(matches) == 1 and lines[i].rstrip("\r\n") == row:
+                return identifier
+            if (len(matches) != 1 or blitz_prefix is None or not lines[i].startswith(blitz_prefix)
+                    or "coverage: partial" not in lines[i]):
                 raise ClaimError("conflict", "Audit identifier already used by another record")
             # Preserve extension fields added by project-specific readers.
             known = {part.partition(":")[0] for part in row.split(" | ")[1:]}
@@ -642,9 +666,17 @@ def record_audit_pass(root_value: str | Path, run_id: str, domain: str, surface:
             lines[i] = " | ".join([row, *extras]) + "\n"
         else:
             lines.append(("" if old.endswith(b"\n") else "\n") + row + "\n")
-        if path.exists() and path.read_bytes() != old:
+        for key in resolves:
+            candidates = [line for line in lines if f"| id: {key} |" in line]
+            if (len(candidates) != 1 or f"| domain: {domain} |" not in candidates[0]
+                    or "| coverage: partial |" not in candidates[0]):
+                raise ClaimError("invalid_resolution", "Expected one pending record in the same domain")
+        if (path.read_bytes() if path.exists() else None) != before:
             raise ClaimError("conflict", "Audit log changed during update")
-        _atomic_write_text(path, "".join(lines))
+        updated = "".join(lines)
+        _atomic_write_text(path, updated)
+        if path.read_bytes() != updated.encode("utf-8"):
+            raise ClaimError("unconfirmed", "Audit log read-back failed")
     return identifier
 
 

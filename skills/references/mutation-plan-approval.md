@@ -45,7 +45,8 @@ The operator's initial imperative is authority when read-only resolution establi
 - resolving implementation details does not require the agent to invent, propose, or select a material product, architecture, data, security, editorial, or operational direction;
 - the action remains proportionate to the request, protects unrelated changes, and has focused proof.
 
-Typical qualifying requests include a targeted file modification, a deterministic micro-bug fix, an ordinary exact-scope commit, an ordinary push to the resolved current upstream, or a small explicit sequence of these. Local versus remote is not an approval classifier. Classification depends on request clarity, enumerable action and target count, and directional discretion.
+Examples: targeted file modification, deterministic micro-fix, ordinary exact-scope commit, ordinary push to the resolved current upstream or short explicit sequences. Local versus remote is not an approval classifier.
+Requested project audits include a local index entry (`audit-pass.md`) unless explicitly read-only or writing is restricted.
 
 This authority covers only the clear bounded request. It does not create or approve a chantier, infer adjacent cleanup, or authorize materially independent work. A clear bounded request never authorizes a chantier. If inspection or execution reveals an unbounded file/action set, multiple material directions, or a need for substantial agent proposal and operator choice, stop before that expansion and present the full plan.
 

@@ -110,7 +110,7 @@ Audit dependencies across ALL projects in the workspace.
    ═══════════════════════════════════════
    ```
 
-5. Update project-local `shipglows_data/workflow/AUDIT_LOG.md` (one traffic-first audit record per project, Deps column) and project-local `shipglows_data/workflow/TASKS.md` (each project's `### Audit: Deps` subsection).
+5. Apply the Project audit pass gate once per project (Deps). Only if separately authorized, update project-local `shipglows_data/workflow/TASKS.md` (each project's `### Audit: Deps` subsection).
 
 6. Ask: **"Which projects should I fix?"** — list projects with scores. Fix only approved projects, one at a time.
 
@@ -322,12 +322,7 @@ After generating the report and applying fixes:
 
 ### Log the audit
 
-Create or update traffic-first audit operational records in the target audit logs:
-
-1. **Project-local `shipglows_data/workflow/AUDIT_LOG.md`**: create or update a traffic-first `audit:` record for the Deps audit.
-2. **Project-local `./AUDIT_LOG.md`**: same project-explicit traffic-first record; keep the required `[project]` token.
-
-Create either file if missing with a short heading and traffic-first audit records per the shared operational record format.
+Use the shared Project audit pass gate once per project with domain `dependencies`. Only the consolidator writes `shipglows_data/workflow/AUDIT_LOG.md`. Keep tasks under separate authorization.
 
 ### Update TASKS.md
 

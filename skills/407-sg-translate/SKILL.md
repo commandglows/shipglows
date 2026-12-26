@@ -54,7 +54,7 @@ After routing, load only the selected playbook. That playbook loads `$SHIPGLOWS_
 Load these shared references only when their gate applies:
 
 - `$SHIPGLOWS_ROOT/skills/references/question-contract.md` before a required project, locale, or business-meaning decision.
-- `$SHIPGLOWS_ROOT/skills/references/operational-record-format.md` before any explicitly authorized project-local audit/task record write; re-read the target immediately before a minimal write.
+- `$SHIPGLOWS_ROOT/skills/references/operational-record-format.md` for the automatic project audit pass and separately authorized tasks. Re-read before writing.
 - `$SHIPGLOWS_ROOT/skills/references/task-registry-routing.md` before persisting follow-up work.
 
 A missing selected playbook or mandatory shared reference is a visible blocked result. Do not fall back to the other mode or a retired identity.
