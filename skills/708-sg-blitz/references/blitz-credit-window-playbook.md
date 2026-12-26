@@ -252,6 +252,19 @@ recorded minimally and skipped to preserve the rest of the credit window.
 
 ## Handoff
 
+### Audit pass
+
+After writing the handoff, the coordinator records one partial audit for each
+actually reviewed theme and surface. Use the existing coordination tool
+`tools/shipglows_blitz_claim.py audit-pass --root <captured-root> --run-id <run-id> --domain <cadence-id> --surface <stable-slug> --scope "<examined journeys>" --remaining "<missing coverage and tests>" --slice <reviewed-slice>`.
+Repeat --slice for supporting work and reuse the same run/surface/domain when
+updating. Use skills/references/audit-cadence-matrix.json (product UX maps to
+experience). Never infer themes from changed filenames. Exclude incidental
+fixes, skips, read-only sessions and projects without write authority. Keep
+scope and remaining concise, public-safe, in the operator language. Reread
+shipglows_data/workflow/AUDIT_LOG.md. Report conflicts without overwriting.
+This records coverage only. Only a subsequent complete audit renews cadence.
+
 Record the full structured portfolio in `.shipglows-blitz/handoffs/<run-id>.json`
 (so post-Blitz `$shipglows verify` can verify and commit slice-by-slice, and expose
 it in full only in explicit `report=agent` / `full-report` mode) grouped as:

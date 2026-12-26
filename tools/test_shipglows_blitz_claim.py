@@ -18,6 +18,7 @@ from tools.shipglows_blitz_claim import (
     main,
     prune_claim,
     record_handoff,
+    record_audit_pass,
     release_claim,
     show_handoff,
 )
@@ -44,6 +45,21 @@ class ShipGlowsAutoClaimTests(unittest.TestCase):
         (root / "work.md").write_text("work\n", encoding="utf-8")
         (root / "src").mkdir()
         return root
+
+    def test_audit_pass_idempotent_and_requires_reviewed_work(self):
+        with tempfile.TemporaryDirectory() as parent:
+            root = self.make_repo(parent)
+            record_handoff(root, "blitz", "work.md", "ux", "audit_only", "sg-experience")
+            record_handoff(root, "blitz", "work.md", "skip", "skipped", "sg-design")
+            args = (root, "blitz", "experience", "app", "Onboarding")
+            with self.assertRaises(ClaimError):
+                record_audit_pass(*args, "Mobile", ["skip"])
+            for gap in ["Mobile", "Keyboard"]:
+                record_audit_pass(*args, gap, ["ux"])
+            text = (root / "shipglows_data/workflow/AUDIT_LOG.md").read_text(encoding="utf-8")
+            self.assertEqual(1, text.count("coverage: partial"))
+            self.assertIn("remaining: Keyboard", text)
+            self.assertNotIn("next_due", text)
 
     def test_same_candidate_race_has_exactly_one_winner(self) -> None:
         root = self.make_repo()

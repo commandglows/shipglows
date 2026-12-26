@@ -128,6 +128,7 @@ Writer skills must:
 - avoid introducing duplicate canonical and legacy representations for the same operational item
 - treat compact display lines that do not match this grammar as display-only output, never source format
 - include `domain` on new audit records when an audit-cadence matrix applies; readers may infer legacy records conservatively, but writers must not rely on title inference
+- Record each reviewed domain separately with stable id, date, scope, coverage (partial or complete), verification (pending, verified or not_applicable), source and remaining checks when partial. A Blitz is partial and pending, overall unknown. Never move next_due for partial work. A later complete audit supersedes older partials. For same-day completion list explicitly resolved partial IDs in resolves, comma-separated. Preserve legacy graded audits.
 - include `next_due` when a project override differs from the shared cadence, and `trigger` when an event made the audit due independently of age
 - emit recurring `rec:` follow-ups passively (`status: todo`, fresh `id`, never copying `order_id`, `run_id`, or `signal_id`) and use `status: waiting` instead of `done` when a linked order or human approval remains pending
 

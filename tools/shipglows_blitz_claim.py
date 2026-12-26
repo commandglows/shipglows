@@ -601,6 +601,53 @@ def show_handoff(root_value: str | Path, run_id: str) -> dict[str, object]:
     return _read_json_object(manifest_path, error_code="invalid_handoff")
 
 
+def record_audit_pass(root_value: str | Path, run_id: str, domain: str, surface: str,
+                      scope: str, remaining: str, slices: list[str]) -> str:
+    """Upsert only an explicitly scoped partial review, never a passing verdict."""
+    root = resolve_git_root(root_value)
+    manifest = show_handoff(root, run_id)
+    matrix = Path(__file__).resolve().parents[1] / "skills/references/audit-cadence-matrix.json"
+    domains = json.loads(matrix.read_text(encoding="utf-8"))["domains"]
+    if domain not in {d["id"] for d in domains} or not SLUG_RE.fullmatch(surface):
+        raise ClaimError("invalid_scope", "Use a cadence domain and a stable surface slug")
+    entries = {e["slice"]: e for e in manifest["entries"] if e["status"] in {"audit_only", "applied_unverified"}}
+    if not slices or set(slices) - entries.keys():
+        raise ClaimError("missing_evidence", "Each reviewed slice must exist and must not be skipped")
+    day = max(_parse_ts(entries[s]["updated_at"]) for s in slices).astimezone().date()
+    for value in (scope, remaining, root.name):
+        _validate_text("audit field", value)
+        if any(c in value for c in r"|\[]"):
+            raise ClaimError("invalid_scope", "Use plain text without record delimiters")
+    identifier = f"{run_id}-{surface}-{domain}"
+    prefix = f"🟡 [{root.name}] audit: Blitz | id: {identifier} | "
+    row = (f"{prefix}date: {day} | domain: {domain} | scope: {scope} | coverage: partial | "
+           f"verification: pending | remaining: {remaining} | overall: unknown | "
+           f"issues: unverified | source: blitz")
+    path = root / "shipglows_data/workflow/AUDIT_LOG.md"
+    _validate_component_tree(root, path)
+    if not _inside(root, path.resolve()):
+        raise ClaimError("unsafe_log", "Audit log outside project")
+    with _exclusive_lock(_handoff_dir(root) / ".lock"):
+        old = path.read_bytes() if path.exists() else b"# Audit Log\n"
+        lines = old.decode("utf-8").splitlines(keepends=True)
+        matches = [i for i, line in enumerate(lines) if f"| id: {identifier} |" in line]
+        if matches:
+            i = matches[0]
+            if len(matches) != 1 or not lines[i].startswith(prefix) or "coverage: partial" not in lines[i]:
+                raise ClaimError("conflict", "Audit identifier already used by another record")
+            # Preserve extension fields added by project-specific readers.
+            known = {part.partition(":")[0] for part in row.split(" | ")[1:]}
+            extras = [part for part in lines[i].rstrip("\r\n").split(" | ")[1:]
+                      if part.partition(":")[0] not in known]
+            lines[i] = " | ".join([row, *extras]) + "\n"
+        else:
+            lines.append(("" if old.endswith(b"\n") else "\n") + row + "\n")
+        if path.exists() and path.read_bytes() != old:
+            raise ClaimError("conflict", "Audit log changed during update")
+        _atomic_write_text(path, "".join(lines))
+    return identifier
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -647,6 +694,11 @@ def _parser() -> argparse.ArgumentParser:
     h_rec.add_argument("--review-status", default="not_applicable", choices=REVIEW_STATUSES)
     h_rec.add_argument("--notes", default="")
 
+    audit = subparsers.add_parser("audit-pass", help="record one reviewed Blitz domain in the project log")
+    for option in ("root", "run-id", "domain", "surface", "scope", "remaining"):
+        audit.add_argument("--" + option, required=True)
+    audit.add_argument("--slice", action="append", required=True)
+
     h_show = subparsers.add_parser("handoff-show", help="read an ignored handoff manifest")
     h_show.add_argument("--root", required=True)
     h_show.add_argument("--run-id", required=True)
@@ -680,6 +732,9 @@ def _dispatch(args: argparse.Namespace) -> dict[str, object]:
                 reason=args.reason,
             ),
         }
+    if args.command == "audit-pass":
+        return {"status": "ok", "id": record_audit_pass(
+            args.root, args.run_id, args.domain, args.surface, args.scope, args.remaining, args.slice)}
     if args.command == "handoff-record":
         return {
             "status": "ok",

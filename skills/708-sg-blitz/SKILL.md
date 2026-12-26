@@ -13,11 +13,8 @@ project root. Do not infer a different project to find more work.
 
 ## Mission
 
-Use a bounded AI-credit window to maximize useful project value delivered per
-wall-clock minute from existing roadmap, planning, specs, backlog,
-architecture, security, or compliance evidence. Continue without avoidable
-operator discussion, skip blocked candidates, and never manufacture work,
-reasoning, agents, or output merely to consume credits.
+Maximize useful project value per wall-clock minute from existing evidence.
+Skip blocked work. Never manufacture work, agents or output to consume credits.
 
 `shipglows blitz` always and implicitly applies the effective `#nolocal` posture
 and `$SHIPGLOWS_ROOT/skills/references/no-local-execution-policy.md`. It cannot
@@ -128,6 +125,8 @@ observable, record `Fast: unknown/not applied` internally and continue.
 - Every applied slice remains `implemented — unverified` and retains deferred
   proof in `.shipglows-blitz/handoffs/<run-id>.json`. Never claim `fixed`,
   `verified`, `secure`, `compliant`, `closed`, or `shipped`.
+- Apply the playbook's **Audit pass** after each thematic wave and at stop.
+  Confirm the project log update or report the gap.
 - Record skipped steps (`skip: <reason>`) and 2-failure premise challenges via
   `$SHIPGLOWS_ROOT/skills/references/long-chantier-execution-fidelity.md`
   (`.shipglows-blitz/decisions/<run-id>.tsv`, static local coordination only under `#nolocal`).

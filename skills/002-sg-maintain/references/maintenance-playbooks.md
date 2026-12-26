@@ -52,7 +52,7 @@ next_step: "/103-sg-verify maintenance-playbooks"
 
 ## Context Discovery
 
-Before triage, inspect only evidence relevant to the selected lanes: current project and git state; documented development mode and package scripts; bug files then the optional bug index; recent tests; local tasks and audit log; active specs; and the applicable docs/governance surfaces (`AGENTS.md`/`CLAUDE.md`, technical/editorial maps, claim register, `SECURITY.md`, `.env.example`). Compare audit-log dates with `skills/references/audit-cadence-matrix.json` through `tools/audit_cadence_status.py`; event-triggered, never-run, and overdue domains are freshness findings, while project governance may declare stricter intervals. Use focused discovery rather than treating an absent optional tracker as negative evidence.
+Before triage, inspect only evidence relevant to the selected lanes: current project and git state; documented development mode and package scripts; bug files then the optional bug index; recent tests; local tasks and audit log; active specs; and the applicable docs/governance surfaces (`AGENTS.md`/`CLAUDE.md`, technical/editorial maps, claim register, `SECURITY.md`, `.env.example`). Compare audit-log dates with `skills/references/audit-cadence-matrix.json` through `tools/audit_cadence_status.py`; complete pending partial checks without renewing full dates. Event-triggered, never-run, and overdue domains are freshness findings, while project governance may declare stricter intervals. Use focused discovery rather than treating an absent optional tracker as negative evidence.
 
 ## Quick Triage
 

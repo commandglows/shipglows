@@ -49,6 +49,27 @@ class AuditCadenceStatusTests(unittest.TestCase):
         audit_log.write_text(body, encoding="utf-8")
         return matrix, audit_log
 
+    def test_partial_pass_cannot_renew_or_erase_a_deadline(self):
+        with TemporaryDirectory() as tmp:
+            matrix, log = self.write_fixture(Path(tmp),
+                "audit: SEO | date: 2026-08-01 | next_due: 2026-08-10 | domain: seo\n"
+                "audit: Blitz | date: 2026-08-12 | domain: seo | coverage: partial | verification: pending | remaining: mobile\n"
+                "audit: Blitz | date: 2026-08-13 | domain: security | coverage: partial\n")
+            def status():
+                return {v["id"]: v for v in calculate_audit_status(matrix, log, date(2026, 8, 15))}
+            result = status()
+            self.assertEqual("2026-08-01", result["seo"]["last_audit"])
+            self.assertEqual("2026-08-12", result["seo"]["last_pass"])
+            self.assertEqual("2026-08-10", result["seo"]["next_due"])
+            self.assertEqual("overdue", result["seo"]["state"])
+            self.assertEqual(["mobile"], result["seo"]["remaining"])
+            self.assertEqual("partial", result["security"]["state"])
+            self.assertIsNone(result["security"]["last_audit"])
+            with log.open("a") as out:
+                out.write("audit: SEO | date: 2026-08-14 | domain: seo | coverage: complete | verification: verified\n")
+            self.assertEqual("current", status()["seo"]["state"])
+            self.assertEqual([], status()["seo"]["remaining"])
+
     def test_recent_and_overdue_records_are_classified(self) -> None:
         with TemporaryDirectory() as tmp:
             matrix, audit_log = self.write_fixture(

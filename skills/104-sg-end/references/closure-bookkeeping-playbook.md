@@ -101,6 +101,12 @@ If proof or ship is not complete, never set `closed`.
 
 ## Step 4: tracker/changelog updates
 
+When authorized to update trackers after Blitz, review the matching audit IDs.
+Update verified checks and outstanding scope in place, keeping the original
+pass date. Do not mark the entire domain complete from passing patch tests.
+Only a conclusive full re-audit adds a complete record with its own date and
+resolves the covered partial IDs. Keep this read-only in summary-only mode.
+
 - Skip this step entirely in `summary-only`.
 - Apply one compact row for the current task entry.
 - For a delivered feature or behavior change, update every applicable record of `Delivery Records` in `documentation-reflection-gate.md` (`CHANGELOG.md` `[Unreleased]`, declared public roadmap, `TASKS.md`; `updates` only after release publication).

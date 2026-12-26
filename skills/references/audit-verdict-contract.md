@@ -65,6 +65,7 @@ JSON object and nothing else:
 - `findingCount`, `blockingCount`: optional non-negative integers;
   `blockingCount` never exceeds `findingCount`.
 - `skillVersion`: optional skill version string.
+- `coverage`: complete or partial. Use partial for any missing scope or deferred check, including Blitz. State outstanding checks in `summary`. A partial verdict cannot be healthy. Only a conclusive complete review resets cadence.
 
 No other key is accepted. An invalid block is ignored by the runner.
 

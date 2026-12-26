@@ -11,10 +11,6 @@ import re
 import unicodedata
 
 
-DATE_RE = re.compile(r"\|\s*date:\s*(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
-DOMAIN_RE = re.compile(r"\|\s*domain:\s*([a-z0-9-]+)", re.IGNORECASE)
-
-
 def _normalize(value: str) -> str:
     value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
@@ -48,31 +44,39 @@ def _match_domain(text: str, lookup: dict[str, str]) -> str | None:
     return max(matches, default=(0, None))[1]
 
 
-def _read_last_audits(
-    audit_log: Path, domains: list[dict[str, object]], as_of: date
-) -> dict[str, date]:
-    if not audit_log.is_file():
-        return {}
-    lines = audit_log.read_text(encoding="utf-8").splitlines()
-    lookup = _domain_lookup(domains)
-    latest: dict[str, date] = {}
+def _day(raw: str) -> date | None:
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return None
 
-    for line in lines:
-        date_match = DATE_RE.search(line)
-        if not date_match or "audit:" not in line.lower():
+
+def _read_passes(audit_log: Path, domains: list[dict[str, object]], as_of: date):
+    records: dict[str, list[tuple[date, dict[str, str]]]] = {}
+    if not audit_log.is_file():
+        return records
+    lines = audit_log.read_text(encoding="utf-8-sig").splitlines()
+    lookup = _domain_lookup(domains)
+    valid = {str(domain["id"]) for domain in domains}
+    seen = set()
+    for line in reversed(lines):
+        head, *parts = re.split(r"(?<!\\)\|", line)
+        if "audit:" not in head.lower():
             continue
-        audit_date = date.fromisoformat(date_match.group(1))
-        if audit_date > as_of:
+        fields = {k.strip().lower(): v.strip() for k, sep, v in
+                  (part.partition(":") for part in parts) if sep}
+        day = _day(fields.get("date", ""))
+        if day is None or day > as_of:
             continue
-        explicit = DOMAIN_RE.search(line)
-        title_match = re.search(r"audit:\s*(.*?)(?:\||$)", line, re.IGNORECASE)
-        domain_id = (
-            explicit.group(1).lower()
-            if explicit
-            else _match_domain(title_match.group(1) if title_match else "", lookup)
-        )
-        if domain_id in {str(domain["id"]) for domain in domains}:
-            latest[domain_id] = max(latest.get(domain_id, audit_date), audit_date)
+        topic = fields.get("domain", "").lower() or _match_domain(
+            re.split("audit:", head, flags=re.I)[-1], lookup)
+        if not topic or topic not in valid:
+            continue
+        key = (topic, fields.get("id"))
+        if key[1] and key in seen:
+            continue
+        seen.add(key)
+        records.setdefault(topic, []).append((day, fields))
 
     header: list[str] | None = None
     for line in lines:
@@ -95,8 +99,15 @@ def _read_last_audits(
                 continue
             domain_id = _match_domain(column, lookup)
             if domain_id:
-                latest[domain_id] = max(latest.get(domain_id, audit_date), audit_date)
-    return latest
+                records.setdefault(domain_id, []).append((audit_date, {}))
+    return records
+
+
+def _complete(fields: dict[str, str]) -> bool:
+    return (fields.get("coverage", "complete") == "complete"
+            and fields.get("verification", "verified") in {"verified", "not_applicable"}
+            and fields.get("overall", "").lower() not in {"unknown", "partial", "blocked", "unverified"}
+            and fields.get("source") != "blitz")
 
 
 def calculate_audit_status(
@@ -109,24 +120,37 @@ def calculate_audit_status(
 
     reference_date = as_of or date.today()
     domains = _load_matrix(matrix_path)
-    latest = _read_last_audits(audit_log_path, domains, reference_date)
+    records = _read_passes(audit_log_path, domains, reference_date)
     triggered = triggered_domains or set()
     result: list[dict[str, object]] = []
 
     for domain in domains:
         domain_id = str(domain["id"])
         max_age = int(domain["max_age_days"])
-        last = latest.get(domain_id)
-        next_due = last + timedelta(days=max_age) if last else None
+        passes = sorted(records.get(domain_id, []), key=lambda row: row[0], reverse=True)
+        complete = next(((day, fields) for day, fields in passes if _complete(fields)), None)
+        last, full = complete or (None, {})
+        last_pass = passes[0][0] if passes else None
+        resolved = {key.strip() for key in full.get("resolves", "").split(",")}
+        pending = [fields for day, fields in passes if (not last or day >= last)
+                   and not _complete(fields) and fields.get("id", "-") not in resolved]
+        remaining = list(dict.fromkeys(f.get("remaining") or f.get("scope") or "À vérifier" for f in pending))
+        next_due = None
+        if last:
+            override = _day(full.get("next_due", ""))
+            next_due = override if override and override >= last else last + timedelta(days=max_age)
         if domain_id in triggered:
             state = "event-triggered"
             overdue_days = 0
-        elif last is None:
+        elif not passes:
             state = "never-run"
             overdue_days = None
         elif next_due and reference_date > next_due:
             state = "overdue"
             overdue_days = (reference_date - next_due).days
+        elif pending:
+            state = "partial"
+            overdue_days = None
         else:
             state = "current"
             overdue_days = 0
@@ -136,6 +160,10 @@ def calculate_audit_status(
                 "label": domain["label"],
                 "priority": int(domain["priority"]),
                 "max_age_days": max_age,
+                "last_pass": last_pass.isoformat() if last_pass else None,
+                "coverage": "partial" if pending else "complete" if last else "none",
+                "remaining": remaining,
+                "action": "complete" if pending and state == "partial" else "wait" if state == "current" else "rerun",
                 "last_audit": last.isoformat() if last else None,
                 "next_due": next_due.isoformat() if next_due else None,
                 "state": state,
@@ -143,7 +171,7 @@ def calculate_audit_status(
             }
         )
 
-    state_order = {"event-triggered": 0, "never-run": 1, "overdue": 2, "current": 3}
+    state_order = {"event-triggered": 0, "partial": 1, "never-run": 2, "overdue": 3, "current": 4}
     result.sort(
         key=lambda item: (
             state_order[str(item["state"])],
@@ -174,7 +202,9 @@ def main() -> int:
         for item in status:
             print(
                 f"{item['state']:15} {item['id']:24} "
-                f"last={item['last_audit'] or 'never'} next={item['next_due'] or 'due-now'}"
+                f"last={item['last_audit'] or 'never'} next={item['next_due'] or 'due-now'} "
+                f"pass={item['last_pass'] or 'never'} action={item['action']} "
+                f"remaining={', '.join(item['remaining'])}"
             )
     return 0
 
