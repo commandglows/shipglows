@@ -163,6 +163,7 @@ operator-owned product truth from skip-only to interactive partnership:
   operator direction, prepare a decision-ready brief and prompt the operator
   via `skills/references/question-contract.md` and
   `skills/references/strategic-choice-contract.md`.
+- **No false choices or obvious defects:** fix clear UX/product defects directly without asking (0-result dead filters, disabled/cluttered controls contradicting user selection, unguarded destructive actions, intrusive tabs/popups, reversible micro-variants). Never offer keeping a broken/cluttered state or duplicating native browser/OS controls, and never bundle two unrelated topics into one prompt; prompt only when 2+ genuinely defensible product, offer, journey, or priority directions exist.
 - Ask **one** integrated T3 Code prompt at a time (never duplicate options in
   chat). Keep it **clear, concise, and briefly educational** for a
   non-developer founder: in 1–2 plain sentences explain customer impact,
@@ -308,4 +309,5 @@ audit findings, releases, or security/compliance claims.
 - `BLITZ-PRODUCT-UX-PRIORITY`: once baseline correctness and safety hold, product impact, customer experience, perceived performance, and software feel/delight outrank purely internal refactoring.
 - `BLITZ-HIGH-YIELD-LANES`: Blitz routes content, product/UX, features/tests, and specs/security focus work through existing métier owners without creating duplicate per-focus modes.
 - `BLITZ-LIVE-KICKOFF-ONLY`: `blitz live` asks brief focus/horizon kickoff prompts only when omitted; silent `blitz` starts immediately without kickoff prompts.
+- `BLITZ-LIVE-NO-FALSE-CHOICE`: in `blitz live`, obvious UX/product defects, reversible micro-variants, and single-answer fixes execute directly without prompting; prompts cover one topic with 2+ genuinely defensible product directions and never offer keeping a broken state or duplicating native browser/OS controls.
 - `BLITZ-USER-CONCISE-HANDOFF`: detailed per-slice diffs, file lists, code snippets, and deferred verification commands live in `.shipglows-blitz/handoffs/<run-id>.json` and `report=agent`, never dumped as developer walls of text into default `report=user` chat or visible coordinated threads.

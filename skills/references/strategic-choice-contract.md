@@ -42,6 +42,8 @@ Operator-facing choices steer business, product, customer promise, risk posture,
 
 Apply it to material choices in mutation plans, user questions, unfinished or blocked chantier reports, and final reports returning a decision. Keep routine reversible micro-decisions proportional; invent no strategy exercise when no business consequence differs.
 
+Never manufacture a choice out of an obvious UX/product defect (0-result dead filters, disabled clutter contradicting user selection, unguarded destructive actions, intrusive tabs/popups), never offer keeping a broken state or duplicating native browser/OS controls, never interrupt for a reversible micro-variant, and never bundle unrelated topics into one prompt.
+
 ## Material Choice Shape
 
 Evaluate the criteria internally. Show only the practical difference and recommendation in one integrated T3 Code prompt per decision. Use chat only when the prompt is unavailable.

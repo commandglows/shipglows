@@ -58,5 +58,14 @@ class StrategicChoiceContractTests(unittest.TestCase):
             self.assertIn(scenario, text)
 
 
+    def test_no_false_choices_in_strategic_choices(self) -> None:
+        for expected in (
+            "obvious UX/product defect",
+            "native browser/OS",
+            "bundle unrelated topics",
+        ):
+            self.assertIn(expected, self.strategic)
+
+
 if __name__ == "__main__":
     unittest.main()

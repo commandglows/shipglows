@@ -61,10 +61,10 @@ stop or exhaustion (never promise exact balance consumption). Keep one global
 mode delegating focus lanes to existing métiers.
 
 `blitz live` (`present`/`présent`/`interactif`): if focus/horizon are omitted,
-run the playbook's brief kickoff first (never in silent Blitz). Keep high-value
-product/UX/scope items instead of skipping: load `question-contract.md` +
-`strategic-choice-contract.md` for concise educational non-dev prompts while
-disjoint safe work continues.
+run the playbook's brief kickoff first (never in silent Blitz). Prompt only on
+genuine product/UX/scope trade-offs (never false choices, obvious defects, or
+bundled topics): load `question-contract.md` + `strategic-choice-contract.md`
+for concise educational non-dev prompts while disjoint safe work continues.
 
 Load `$SHIPGLOWS_ROOT/skills/708-sg-blitz/references/blitz-credit-window-playbook.md`
 before candidate discovery. It owns evidence eligibility, priority order,

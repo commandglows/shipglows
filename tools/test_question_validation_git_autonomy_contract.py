@@ -67,5 +67,15 @@ class QuestionValidationGitAutonomyContractTests(unittest.TestCase):
             self.assertIn(marker, self.lifecycle)
 
 
+    def test_no_false_choices_or_bundled_prompts(self) -> None:
+        for marker in (
+            "Never ask a false choice",
+            "0-result",
+            "native browser/OS",
+            "bundle unrelated topics",
+        ):
+            self.assertIn(marker, self.question)
+
+
 if __name__ == "__main__":
     unittest.main()

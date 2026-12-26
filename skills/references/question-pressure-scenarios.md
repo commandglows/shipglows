@@ -45,6 +45,7 @@ ordinary question. Scenario descriptions are proof criteria, not extra runtime l
   - "Operator correction 2026-07-18: unfinished-chantier choices stay at the outcome and priority layer; internal skills and commands remain agent-owned."
   - "Operator clarification 2026-08-13: short Questionner and Réorienter labels remain valid when the next agent turn actively guides the decision."
   - "Operator decision 2026-08-13: material gaps in governing context may trigger a guided authority question and authorized canonical update."
+  - "Operator correction 2026-12-26: never ask false choices or obvious UX/product fixes (dead 0-result filters, cluttered disabled controls contradicting user selection, unguarded destructive actions, intrusive tabs/popups, reversible micro-variants, or options duplicating native browser/OS controls), and never bundle unrelated topics into one prompt."
 
 ## Pressure Scenarios
 
@@ -61,3 +62,4 @@ ordinary question. Scenario descriptions are proof criteria, not extra runtime l
 - `SSRP-016 technical question restraint`: a purely technical question is asked only after evidence, architecture, tests, and standards fail to resolve materially different safe directions.
 - `SSRP-017 question-is-not-validation`: asking or answering a product/experience question never authorizes a new mutation or expands an approved scope.
 - `SSRP-018 no-git-validation-question`: ordinary commit, push, synchronization, safe reconciliation, and proven temporary-artifact cleanup are autonomous Git stewardship, never operator validation questions.
+- `SSRP-019 no false choices or bundled prompts`: obvious UX/product defects, dead 0-result filters, unguarded destructive defaults, intrusive popups/tabs, and reversible micro-variants are fixed directly without asking; prompts require 2+ genuinely defensible product directions on one single topic and never offer keeping a defect or duplicating native browser/OS controls.

@@ -296,5 +296,12 @@ class ShipGlowsAutoNolocalContractTests(unittest.TestCase):
         self.assertIn("BLITZ-USER-CONCISE-HANDOFF", self.playbook)
 
 
+    def test_blitz_live_forbids_false_choices_and_obvious_defect_prompts(self) -> None:
+        self.assertIn("never false choices", self.auto_flat)
+        self.assertIn("No false choices or obvious defects", self.playbook_flat)
+        self.assertIn("native browser/OS", self.playbook_flat)
+        self.assertIn("BLITZ-LIVE-NO-FALSE-CHOICE", self.playbook)
+
+
 if __name__ == "__main__":
     unittest.main()
