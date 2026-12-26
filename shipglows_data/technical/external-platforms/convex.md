@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-05-24"
-updated: "2026-11-04"
+updated: "2026-12-26"
 status: draft
 source_skill: sg-docs
 scope: external-platform-convex
@@ -25,7 +25,8 @@ depends_on:
 supersedes: []
 evidence:
   - "Fresh external docs checked on 2026-05-24 against Convex production, project configuration, deployment, auth, Clerk, indexes, scheduled functions, and local deployment docs."
-next_review: "2026-06-24"
+  - "2026-12-26 primary-source review: ship.convex.dev/changelog (convex 1.50-1.52.0, @convex-dev/eslint-plugin 6.0.1), standalone signJwt from convex/server, v.function() env vars, non-zero CLI exit code on push failure, MCP production safety flags & allowedTools, local workspace:/link:/portal: bundling fix, 2 GiB Node actions, ai-files disable, and no-time-or-random-in-queries lint rule."
+next_review: "2027-06-26"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -47,7 +48,10 @@ Primary sources for Freshness Gate:
 | Project configuration and CI deploy keys | https://docs.convex.dev/production/project-configuration |
 | Multiple and preview deployments | https://docs.convex.dev/production/multiple-deployments |
 | Deployment dashboard model | https://docs.convex.dev/dashboard/deployments/ |
-| React client and generated API usage | https://docs.convex.dev/client/react/ |
+| HTTP API (Flutter client) | https://docs.convex.dev/http-api/ |
+| Functions & TypeScript clients (`ConvexHttpClient` / `ConvexClient`) | https://docs.convex.dev/functions/ |
+| `convex.json` configuration | https://docs.convex.dev/config/convex.json |
+| Product changelog | https://ship.convex.dev/changelog |
 | Authentication overview | https://docs.convex.dev/auth |
 | Convex with Clerk | https://docs.convex.dev/auth/clerk |
 | Database model | https://docs.convex.dev/database |
@@ -59,9 +63,16 @@ Freshness evidence on 2026-05-24:
 
 - Convex production docs describe one shared production deployment, personal development deployments, and preview deployments for testing before production.
 - Project configuration docs describe `CONVEX_DEPLOYMENT`, client deployment URL variables, `npx convex deploy`, and `CONVEX_DEPLOY_KEY` for CI.
-- Convex Clerk docs require backend auth configuration via `auth.config.ts`/`auth.config.js`, syncing with `npx convex dev` or `npx convex deploy`, and using `useConvexAuth()` when the app needs Convex-authenticated state.
+- Convex Clerk docs require backend auth configuration via `auth.config.ts`/`auth.config.js`, syncing with `npx convex dev` or `npx convex deploy`, and passing verified Clerk JWTs on client requests (no React hooks in ShipGlows; Flutter uses HTTP bearer tokens and Astro uses TypeScript clients).
 - Convex scheduled functions docs state that auth is not propagated to scheduled functions; required user information must be passed explicitly.
 - Local deployments are development-only unless explicitly self-hosting production via the open source backend; local deployment responses/logs can expose development detail.
+
+Freshness evidence on 2026-12-26 (Convex 1.49 -> 1.52.0 & `@convex-dev/eslint-plugin` 6.0.1):
+
+- **Convex 1.52.0 (Dec 17, 2026):** `signJwt` is a standalone export from `convex/server` (works in default-runtime actions, HTTP actions, and mutations; `ctx.auth.signJwt` deprecated); components support `v.function()` in env vars; `npx convex dev` exits non-zero on non-retryable push failures (previously exited 0); version-matched docs ship in `node_modules/convex/docs/`.
+- **Convex 1.51.2 (Dec 9, 2026):** MCP production safety hardened (production `data`, `logs`, and `runOneoffQuery` require `--cautiously-allow-production-pii` or `--dangerously-enable-production-deployments`; `run` and env-var tools require `--dangerously-enable-production-deployments`; `status` reports `allowedTools: "all" | "readOnly" | "metadataOnly"`); `workspace:`, `link:`, and `portal:` dependencies are always bundled locally even when `externalPackages` includes `"*"` (prevents unintended npm substitution); CLI auto-injects an `AGENTS.md`/`CLAUDE.md` snippet unless disabled with `npx convex ai-files disable`.
+- **Convex 1.50–1.51 (Dec 2026):** tightened local CLI credential file permissions; Node.js actions support up to **2 GiB RAM** (`>= 1.51.0`); per-deployment resource limits and schema annotations (Dec 14); Project Recovery (Dec 4); S3 Export (beta, Pro/Business); Node `22+` required since `1.49`.
+- **`@convex-dev/eslint-plugin` 6.0.1:** adds `@convex-dev/no-time-or-random-in-queries` to catch non-deterministic queries (supports ESLint, Oxlint, and Bun).
 
 ## Freshness Gate Use
 
@@ -86,7 +97,10 @@ Use `fresh-docs conflict` when current Convex docs contradict local docs, deploy
 - Scheduled function auth is not implicitly inherited. Pass durable user/account identifiers and re-check authorization where relevant.
 - Schema and index changes must consider existing production data. Do not force schema changes without migration/backfill strategy.
 - Prefer indexed queries for growing tables; avoid broad scans hidden behind reactive queries.
-- Convex >= 1.49 (2026-10-30) needs Node 22+; check local, CI, Docker and Vercel Node versions before upgrading. `npx convex plugins install` installs or upgrades the Convex agent plugin for Claude Code and Codex; `v.function` validates callback args in components. Details: `skills/109-sg-auth-debug/references/convex-tooling.md`.
+- Convex >= 1.49 needs Node 22+; upgrade surfaces below `1.51.2` to `>= 1.52.0` to gain the MCP production guard, local `workspace:`/`link:` bundling fix, and non-zero CLI exit on push failure. Check local, CI, Docker and Vercel Node versions before upgrading.
+- Run `npx convex ai-files disable` when Convex's auto-injected `AGENTS.md`/`CLAUDE.md` snippet conflicts with ShipGlows governance docs.
+- Use standalone `signJwt` from `convex/server` (not deprecated `ctx.auth.signJwt`), use `v.function()` for component callback args and env vars, and enable `@convex-dev/no-time-or-random-in-queries` (`@convex-dev/eslint-plugin >= 6.0.1`).
+- Never adopt Convex Auth 2.0 on suite products — Clerk remains the sole identity provider. `npx convex plugins install` installs or upgrades the Convex agent plugin for Claude Code and Codex. Details: `skills/109-sg-auth-debug/references/convex-tooling.md`.
 
 ## Common Project-Local Fields
 
@@ -109,6 +123,8 @@ Use `templates/project_platform_usage.md` as the starter structure.
 - Treat Convex actions and HTTP endpoints as trust-boundary code.
 - Treat generated API files as build artifacts derived from Convex functions; do not hand-edit them.
 - For auth failures, avoid logging JWTs or full identity payloads. Record redacted issuer, subject category, and deployment target only.
+- Enforce two-account isolation (`templates/two_account_isolation_test_playbook.md`) and explicit `ctx.auth.getUserIdentity()` authorization checks in every protected query, mutation, action, and HTTP route.
+- Respect MCP production gates (`--cautiously-allow-production-pii` / `--dangerously-enable-production-deployments`) and operator read-only vs write authority; check `allowedTools` in MCP `status`.
 
 ## Validation
 
@@ -119,7 +135,7 @@ rg -n "Freshness Gate|Source Map|ShipGlows Decision Rules|Maintenance Rule" ship
 
 ## Reader Checklist
 
-- `convex/`, `CONVEX_DEPLOYMENT`, `ConvexReactClient`, `useQuery`, `useMutation`, or generated API usage found -> check for project-local Convex usage note.
+- `convex/`, `CONVEX_DEPLOYMENT`, `ConvexHttpClient`, `ConvexClient`, Flutter Convex HTTP calls, or generated API usage found -> check for project-local Convex usage note.
 - Clerk + Convex auth issue -> check both Convex and Clerk global notes, then project-local usage notes.
 - Scheduled functions/actions changed -> verify auth, retries, idempotency, and side effects.
 - Schema/index changed -> verify migration/backfill and query performance implications.
