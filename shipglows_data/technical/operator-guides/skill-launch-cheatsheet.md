@@ -85,8 +85,11 @@ executable proof may run.
   value per wall-clock minute — product impact, customer experience, perceived
   performance, and software feel/delight ahead of purely internal refactoring.
   Add `live` (`present`/`présent`/`interactif`) when present to validate
-  product/UX choices via concise educational non-dev prompts in real time while
-  disjoint safe work continues. It freezes the chantier root(s), coordinates
+  product/UX choices via concise educational non-dev prompts in real time (plus
+  a brief focus/horizon kickoff when omitted) while disjoint safe work
+  continues. It stays one global mode mapping four high-yield focus lanes
+  (content/SEO, product/UX/feel, features/tests, specs/security) to existing
+  métiers. It freezes the chantier root(s), coordinates
   atomic claims (auto-excluded via repo-local `.git/info/exclude`, with `list`,
   `release`, and operator-approved `prune`), supports claim-disjoint parallel
   write workers with read-only static adversarial review, and saves

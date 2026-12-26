@@ -73,11 +73,13 @@ which freezes the chantier root(s), prioritizes product impact, customer
 experience, perceived performance, and software feel/delight (within safe
 evidence-backed durable value per wall-clock minute), recommends subagents for
 independent useful missions, and always applies the shared no-local-execution
-policy implicitly. Adding `live` (`present`/`présent`/`interactif`) switches
-operator-owned product/UX/scope decisions to concise educational non-dev prompts
-while disjoint safe work continues. It has no local-execution override, never
-forces reasoning or agents to consume credits, never self-activates Fast, and
-never promises exact credit exhaustion.
+policy implicitly. Adding `live` (`present`/`présent`/`interactif`) switches operator-owned
+product/UX/scope decisions to concise educational non-dev prompts while disjoint
+safe work continues, and runs a brief focus/horizon kickoff only when omitted.
+Blitz stays one global mode mapping four high-yield focus lanes (content/SEO,
+product/UX/feel, features/tests, specs/security) to existing métiers. It has no
+local-execution override, never forces reasoning or agents to consume credits,
+never self-activates Fast, and never promises exact credit exhaustion.
 
 `shipglows auto [focus]` is the public autonomous business-improvement mode.
 The canonical router hands it to internal `709-sg-auto`, which freezes the

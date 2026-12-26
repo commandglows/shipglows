@@ -6,10 +6,12 @@ It ranks safe, evidence-backed project work by durable value per wall-clock
 minute (product impact, customer experience, perceived performance, and software
 feel/delight ahead of purely internal refactoring), runs a multi-facet static
 opportunity sweep when ready specs run dry, and advances candidates continuously
-under the mandatory implicit no-local-execution policy. Adding `live`
-(`shipglows blitz live`) prompts the operator with concise educational
-non-developer product/UX decisions in real time while disjoint safe work
-continues; without `live`, Blitz stays silent and skips blocked items. It
+under the mandatory implicit no-local-execution policy. Adding `live` (`shipglows blitz live`) prompts the operator with concise
+educational non-developer product/UX decisions in real time (plus a brief
+focus/horizon kickoff only when omitted) while disjoint safe work continues;
+without `live`, Blitz stays silent and skips blocked items. It remains one
+global mode mapping four high-yield focus lanes (content/SEO, product/UX/feel,
+features/tests, specs/security) to existing ShipGlows métier owners. It
 freezes the chantier root(s), auto-excludes `.shipglows-blitz/` via repo-local
 `.git/info/exclude`, coordinates atomic claims (with `list`, `release`, and
 operator-approved `prune`), allows claim-disjoint parallel write workers (2–3

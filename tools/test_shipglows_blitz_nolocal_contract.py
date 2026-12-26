@@ -277,6 +277,15 @@ class ShipGlowsAutoNolocalContractTests(unittest.TestCase):
         self.assertLessEqual(len(question.replace("\r\n", "\n")), 6088)
         self.assertLessEqual(len(decision.replace("\r\n", "\n")), 5664)
 
+    def test_blitz_high_yield_lanes_and_live_kickoff(self) -> None:
+        self.assertIn("High-yield focus lanes (mapped to existing métiers)", self.playbook)
+        for owner in ("sg-content", "sg-seo", "sg-marketing", "sg-experience", "sg-design", "sg-development", "sg-engineering", "sg-maintenance", "sg-planning"):
+            self.assertIn(f"`{owner}`", self.playbook)
+        self.assertIn("Live kickoff framing (focus & horizon)", self.playbook)
+        self.assertIn("BLITZ-HIGH-YIELD-LANES", self.playbook)
+        self.assertIn("BLITZ-LIVE-KICKOFF-ONLY", self.playbook)
+        self.assertIn("Never ask kickoff questions", self.playbook.replace("NEVER asks kickoff questions", "Never ask kickoff questions"))
+
 
 if __name__ == "__main__":
     unittest.main()

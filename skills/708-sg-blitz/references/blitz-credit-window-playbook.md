@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-20"
 updated: "2026-12-26"
@@ -101,6 +101,32 @@ token use. Never prefer a more expensive model or effort merely because credits
 expire. Model, effort, and topology must improve the selected outcome enough to
 justify their coordination and latency cost.
 
+### High-yield focus lanes (mapped to existing métiers)
+
+Blitz stays **one global mode** (no separate per-focus sub-modes). It guides
+large credit windows toward four high-yield, high-value lanes mapped directly to
+existing ShipGlows métier owners:
+
+- **Content, SEO & Localization** (`contenu` / `seo`): long-form articles,
+  pillar/sales/comparison copy, email sequences, FAQ, full FR/EN passes
+  (`tools/editorial_slop_probe.py`) -> `sg-content`, `sg-seo`, `sg-marketing`.
+- **Product, UX, Feel & Market** (`produit` / `ux`): end-to-end customer journey
+  audits, 2–3 screen/flow critiques, perceived-performance and delight
+  refinements, competitor/market synthesis -> `sg-experience`, `sg-design`,
+  `sg-planning`.
+- **Product Features & Test Suites** (`code` / `tests`): multi-file feature
+  slices, ergonomics/fluidity polish, unit and property test suites queued for
+  later `#local` proof -> `sg-development`, `sg-bug`.
+- **Specs, Security & Deep Reviews** (`specs` / `securite`): ready specs from
+  backlog/ideas, OWASP static security hardening
+  (`tools/security_pattern_probe.py`), architecture/DRY reuse audits,
+  cross-model adversarial reviews -> `sg-engineering`, `sg-maintenance`,
+  `sg-planning`.
+
+When no focus is given (global default), rotate across all four lanes by
+expected product/UX value per wall-clock minute; passing a focus narrows to that
+lane without creating a new mode.
+
 ## Reasoning and speed
 
 Choose reasoning from mission difficulty rather than a consumption schedule.
@@ -146,6 +172,21 @@ operator-owned product truth from skip-only to interactive partnership:
   locations, or low-risk reversible implementation details.
 - Live answers steer product/UX/scope direction inside the frozen root(s) only.
   `#nolocal` and every excluded authority boundary remain strictly unchanged.
+
+### Live kickoff framing (focus & horizon)
+
+Only in `blitz live`, when the operator did not already state a focus and/or
+horizon, ask a brief kickoff one integrated T3 Code prompt at a time (skipping
+anything already supplied):
+
+1. **Focus:** global mix across all four high-yield lanes (recommended), or one
+   lane in plain language (`contenu`/SEO, `produit`/UX/agréabilité,
+   `code`/tests, `specs`/sécurité).
+2. **Horizon / stopping point:** e.g., short ~30 min sprint, ~1–2 h session, or
+   until quota/safe backlog limit (never promising exact balance exhaustion).
+
+Silent default `shipglows blitz` NEVER asks kickoff questions so unattended runs
+start immediately.
 
 ## Continuous loop
 
@@ -244,3 +285,5 @@ audit findings, releases, or security/compliance claims.
 - `BLITZ-PROVIDER-QUOTA-DISCIPLINE`: Blitz stays on the active provider quota and never silently spills onto an unasked paid relay.
 - `BLITZ-LIVE-PRODUCT-PROMPT`: in `blitz live`, high-value product/UX/scope choices trigger one concise educational non-developer prompt (impact, trade-off, recommendation) instead of silently skipping, while disjoint safe work continues and `#nolocal` holds.
 - `BLITZ-PRODUCT-UX-PRIORITY`: once baseline correctness and safety hold, product impact, customer experience, perceived performance, and software feel/delight outrank purely internal refactoring.
+- `BLITZ-HIGH-YIELD-LANES`: Blitz routes content, product/UX, features/tests, and specs/security focus work through existing métier owners without creating duplicate per-focus modes.
+- `BLITZ-LIVE-KICKOFF-ONLY`: `blitz live` asks brief focus/horizon kickoff prompts only when omitted; silent `blitz` starts immediately without kickoff prompts.

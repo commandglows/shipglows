@@ -59,16 +59,15 @@ verified security or compliance result.
 
 ## Mode contract
 
-Treat remaining arguments as an optional project-local scope or horizon. A
-missing horizon means the current agent run until platform stop, operator
-interruption, or exhaustion of safe actionable candidates; never promise to
-consume an exact balance that the runtime cannot observe.
+Remaining args set an optional focus or horizon; omitted horizon runs until
+stop or exhaustion (never promise exact balance consumption). Keep one global
+mode delegating focus lanes to existing métiers.
 
-`blitz live` (`present`/`présent`/`interactif`) keeps high-value product, UX,
-feel, or scope items needing operator truth instead of skipping them: load
-`question-contract.md` + `strategic-choice-contract.md` for one concise
-educational non-dev prompt at a time while disjoint safe work continues. Without
-`live`, Blitz stays silent and skips blocked items.
+`blitz live` (`present`/`présent`/`interactif`): if focus/horizon are omitted,
+run the playbook's brief kickoff first (never in silent Blitz). Keep high-value
+product/UX/scope items instead of skipping: load `question-contract.md` +
+`strategic-choice-contract.md` for concise educational non-dev prompts while
+disjoint safe work continues.
 
 Load `$SHIPGLOWS_ROOT/skills/708-sg-blitz/references/blitz-credit-window-playbook.md`
 before candidate discovery. It owns evidence eligibility, priority order,
