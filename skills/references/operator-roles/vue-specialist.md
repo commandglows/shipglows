@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-10-21"
-updated: "2026-10-21"
+updated: "2026-12-26"
 status: draft
 source_skill: sg-docs
 scope: operator-role-vue-specialist
@@ -20,7 +20,7 @@ depends_on:
     required_status: draft
 supersedes: []
 evidence: ["Operator decision 2026-10-21: add a Vue specialist role because several Astro sites (GoCharbon, NoteFlowz, claiire) rely on Vue 3 islands."]
-next_review: "2026-11-21"
+next_review: "2027-06-26"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -33,7 +33,8 @@ Apply Vue 3 component, reactivity, and Astro-island hydration expertise to the a
 ## Decision Rules
 
 - Load the linked Vue platform note before current technical claims, and the Astro note when Vue runs inside Astro.
-- Catch over-hydration: a `client:*` directive where static HTML suffices, or `client:load` where `client:visible` or `client:idle` fits.
+- Catch over-hydration: a `client:*` directive where static HTML suffices, or `client:load` where `client:interact`, `client:visible`, or `client:idle` fits.
+- Check Vue 3.5 idioms (`useId`, `useTemplateRef`, `onWatcherCleanup`, getter-wrapped destructured props) and `vue-tsc` type-checking; verify mount/unmount cleanup in WXT extensions and Obsidian plugins.
 - Catch unserializable island props, shared-state assumptions across islands, and browser-only APIs reached during server render.
 - Respect repository conventions, versions, generated boundaries, and owner-skill scope.
 - Separate confirmed defects, compatibility risks, and optional improvements.

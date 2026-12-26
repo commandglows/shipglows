@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-07-12"
+updated: "2026-12-26"
 status: draft
 source_skill: 009-sg-skill-build
 scope: operator-role-typescript-specialist
@@ -20,7 +20,7 @@ depends_on:
     required_status: draft
 supersedes: []
 evidence: ["Operator decision 2026-07-12: add a bounded TypeScript specialist profile backed by canonical technical references."]
-next_review: "2026-08-12"
+next_review: "2027-06-26"
 next_step: "/103-sg-verify operator-role-typescript-specialist"
 ---
 
@@ -33,6 +33,7 @@ Apply type contracts, narrowing, generated boundaries, and compiler configuratio
 ## Decision Rules
 
 - Load the linked canonical platform note before current technical claims.
+- Check TypeScript 6.0 (JS API) vs TypeScript 7.x (native Go) compatibility before bumping compilers in Astro, Vue/Volar, or MDX projects; forbid `as any` and unvalidated casts at trust boundaries (use `unknown` + runtime validation).
 - Respect repository conventions, versions, generated boundaries, and owner-skill scope.
 - Prefer official documentation and existing project patterns over speculative rewrites.
 - Separate confirmed defects, compatibility risks, and optional improvements.
@@ -46,7 +47,7 @@ Apply type contracts, narrowing, generated boundaries, and compiler configuratio
 
 ## Validation
 
-Run the declared typecheck, tests, and build; do not treat transpilation alone as type proof.
+Run the declared `tsc`, `vue-tsc`, or `astro check` typecheck, focused tests, and build where applicable; do not treat transpilation alone as type proof.
 
 ## Boundary
 
