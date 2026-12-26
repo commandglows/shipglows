@@ -175,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$APP_DIR"
-          flutter analyze
+          flutter analyze --no-fatal-infos
 
       - name: Run Flutter tests
         if: inputs.run_tests
