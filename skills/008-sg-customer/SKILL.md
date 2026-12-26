@@ -62,6 +62,7 @@ Load at gate:
 | `authenticated-experience-ui-contract.md` | Design or review sign-in, account menus, private navigation, session loss, or recovery in signed-in UI. |
 | `human-centered-interaction-heuristics.md` | An audit or recommendation explicitly uses cognitive laws, heuristics, checklists, principles, or pattern libraries. |
 | `in-app-guidance-contract.md` | Onboarding tours, coach marks, tips, or their replay are designed, changed, reviewed, or proved. |
+| `user-profiling-and-intake-contract.md` | Onboarding, web pre-qualification, or in-app user profiling / intent discovery with live previews is designed, changed, or audited. |
 | `audit-verdict-contract.md` | Audit runs with a health-dimension scope (`experience: ...`) or verdict request. |
 
 Load `$SHIPGLOWS_ROOT/shipglows_data/technical/product-behavior-intelligence.md` for durable first-success/activation measurement.

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-06"
+updated: "2026-12-26"
 status: active
 source_skill: 008-sg-customer
 scope: onboarding-playbook
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/008-sg-customer/SKILL.md
   - skills/008-sg-customer/references/onboarding-progress-overlay-pattern.md
+  - skills/references/user-profiling-and-intake-contract.md
   - skills/references/pre-gtm-launch-readiness-gate.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -44,6 +45,7 @@ Onboarding is a mode of end-user experience. It should help the user reach value
 Every onboarding recommendation or implementation contract should cover:
 
 - **First success**: the earliest meaningful value moment the user should reach.
+- **User profiling & live preview**: investigate the user's primary problem, role, or goal with 1–3 skippable enriched choice cards paired with a live product preview, then tailor templates/guides and measure anonymously per `$SHIPGLOWS_ROOT/skills/references/user-profiling-and-intake-contract.md`.
 - **Context**: what feature this is, who it helps, and why it matters now.
 - **Why and how**: plain-language benefit plus concrete action, not only labels.
 - **Progressive disclosure**: reveal only what the user needs now; keep advanced detail, secondary setup, and expert shortcuts behind later steps or optional expansion.
@@ -72,6 +74,7 @@ Use this compact structure for read-only or planning output:
 Onboarding Contract: [feature/flow]
 
 Target user:
+User profile & tailoring:
 First success:
 Entry trigger:
 Step size / disclosure:

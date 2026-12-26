@@ -51,6 +51,7 @@ Load these before the matching work:
 - `$SHIPGLOWS_ROOT/skills/references/interactive-animation-runtime-contract.md` when selecting, integrating, migrating, or auditing an animation runtime or export format.
 - `$SHIPGLOWS_ROOT/skills/references/human-centered-interaction-heuristics.md` when an audit uses cognitive laws, usability heuristics, checklists, design principles, or pattern-library examples.
 - `$SHIPGLOWS_ROOT/skills/references/in-app-guidance-contract.md` before designing, implementing, reviewing, or proving onboarding tours, coach marks, tips, or their replay.
+- `$SHIPGLOWS_ROOT/skills/references/user-profiling-and-intake-contract.md` before designing or reviewing onboarding, web pre-qualification, or in-app user-profiling cards with live product previews.
 - `$SHIPGLOWS_ROOT/skills/references/flutter-quality-playbook.md` when designing, implementing, or reviewing Flutter UI (accessibility, adaptive layout, states, motion, design-system structure).
 - `$SHIPGLOWS_ROOT/skills/references/astro-site-playbook.md` when implementing or reviewing an Astro site design (islands, styling, images, i18n).
 - `$SHIPGLOWS_ROOT/skills/references/product-iconography-contract.md` when selecting, creating, replacing, or mapping product icons.

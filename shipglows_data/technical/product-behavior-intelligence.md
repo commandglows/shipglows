@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "0.1.0"
 project: ShipGlows
 created: "2026-07-11"
-updated: "2026-07-11"
+updated: "2026-12-26"
 status: draft
 source_skill: 900-shipglows-core
 scope: product-behavior-intelligence
@@ -22,6 +22,7 @@ linked_systems:
   - skills/100-sg-spec/SKILL.md
   - skills/008-sg-customer/SKILL.md
   - skills/009-sg-marketing/SKILL.md
+  - skills/references/user-profiling-and-intake-contract.md
 depends_on: []
 supersedes: []
 evidence:
@@ -96,6 +97,8 @@ Start by modeling the entities and relationships that describe the product's reu
 Canonical entity families:
 
 - `user`
+- `user_profile_intent`
+  - example: structured choice IDs from onboarding or contextual in-app intake (primary problem, role, goal; never free text or PII, per `skills/references/user-profiling-and-intake-contract.md`)
 - `source_object`
   - example: video, note source, document, product, prompt, feed item
 - `session`
@@ -161,6 +164,7 @@ Useful retention cuts:
 - users with organization vs without organization;
 - users with revisit vs without revisit;
 - users with assistive-feature usage vs without assistive-feature usage;
+- declared profile or primary-problem segment from structured intake choices;
 - segment-by-segment comparison, not only global averages.
 
 ### 4. Feature Impact Model
@@ -333,6 +337,7 @@ Before applying this framework to a project, answer:
 5. Which optional or expensive feature needs impact proof?
 6. What is the first durable value loop for this product?
 7. Which public claims would benefit from measured proof?
+8. Which structured profile or primary-problem choices explain activation and retention differences across segments (without free text or PII)?
 
 If those questions are still fuzzy, exploration should start there before dashboard work.
 
