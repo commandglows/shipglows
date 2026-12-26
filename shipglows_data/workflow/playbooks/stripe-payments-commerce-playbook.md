@@ -1,10 +1,10 @@
 ---
 artifact: playbook
 metadata_schema_version: "1.0"
-artifact_version: "0.1.1"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-09-11"
-updated: "2026-09-28"
+updated: "2026-12-26"
 status: draft
 source_skill: 900-shipglows-core
 scope: stripe-commerce-payments
@@ -19,7 +19,8 @@ depends_on: []
 supersedes: []
 evidence:
   - "Generalized on 2026-09-28 for teams selling digital products with Stripe and a server-side purchase or access authority."
-next_review: "2026-10-11"
+  - "2026-12-26 primary-source review: aligned with Stripe Managed Payments GA changelog through 2026-10-05 (39 countries incl. France, AIaaS tax codes, mobile Checkout origin_context, setup_future_usage, Pay Invoice endpoint, customer_update restrictions)."
+next_review: "2027-06-26"
 next_step: "Instantiate with the project's current Stripe account, offer, and access contracts."
 ---
 
@@ -100,7 +101,8 @@ Do not use this playbook for AppSumo license transitions; follow the AppSumo lic
 
 ## Payments (non-negotiable)
 
-- Every sale goes through **Stripe Managed Payments**: Stripe is the merchant of record (VAT and sales tax, disputes). Never ordinary Stripe Payments, never another provider.
-- Every Checkout Session, one-time (`mode: payment`) and subscription (`mode: subscription`) alike, sets `managed_payments: { enabled: true }`, and a test asserts it. Managed Payments refuses `custom_text`: show the terms on the page before checkout.
+- Every sale goes through **Stripe Managed Payments** (GA in 39 countries including France since April 2026): Stripe is the merchant of record (VAT and sales tax, disputes). Never ordinary Stripe Payments, never another provider.
+- Every Checkout Session, one-time (`mode: payment`) and subscription (`mode: subscription`) alike, sets `managed_payments: { enabled: true }`, and a test asserts it. Managed Payments refuses `custom_text` (show terms on the page before checkout) and disallows `customer_update[address]` / `customer_update[name]`.
+- Useful 2026 capabilities: `origin_context: 'mobile_application'` for Flutter mobile checkout, AIaaS tax codes (`txcd_10105001`–`txcd_10105004`), `setup_future_usage` (Sept 2026), and the Pay Invoice endpoint using the already-attached payment method only (Oct 2026).
 - Every Price is tax-inclusive (`tax_behavior: inclusive`). The Stripe account default is exclusive, so an unspecified Price adds VAT on top of the advertised amount.
 - Reference: `commandglows/shipglows_data/technical/platforms/stripe-managed-payments.md`.

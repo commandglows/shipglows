@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.0.1"
+artifact_version: "2.1.0"
 project: ShipGlows
 created: "2026-08-11"
-updated: "2026-09-25"
+updated: "2026-12-26"
 status: active
 source_skill: sg-docs
 scope: external-platform-stripe-managed-payments
@@ -30,8 +30,9 @@ evidence:
   - "Operator decision on 2026-08-11: use Stripe Managed Payments by default for CommandGlows and future eligible Glows digital products."
   - "Operator decision later on 2026-08-11 superseding provider exceptions: Stripe Managed Payments is the only active direct-payment provider for every current and future suite product."
   - "Operator clarification on 2026-09-25: the common Stripe provider policy uses a separate merchant account for each business."
-next_review: "2026-09-11"
-next_step: "Recheck public-preview status, eligibility, pricing and webhook contracts before each first production integration."
+  - "2026-12-26 primary-source review: docs.stripe.com/payments/managed-payments/changelog through 2026-10-05 and npm stripe@23.4.0 (GA in 39 countries incl. France since 2026-04-22, Payment Links, AIaaS tax codes txcd_10105001-10105004, origin_context mobile_application, setup_future_usage, Pay Invoice endpoint, custom_text and customer_update restrictions, Stripe Sigma managed_payments_enabled)."
+next_review: "2027-06-26"
+next_step: "Recheck eligibility, tax codes, API version, and webhook contracts before each first production integration."
 ---
 
 # Stripe Managed Payments Platform Note
@@ -55,6 +56,13 @@ equivalent: without Managed Payments, the seller remains Merchant of Record.
 | Contract terms | https://stripe.com/gb/legal/ssa-services-terms |
 | Lemon Squeezy product-direction update | https://www.lemonsqueezy.com/blog/2026-update |
 
+## Freshness Evidence (2026-12-26: GA & API Changes)
+
+- **Generally available (2026-04-22):** GA across 39 countries including France; invoices issued as *Sold through Link* with business name and product details; automatic trial confirmation emails; Payment Links, subscription schedules, invoice items, and subscription items supported.
+- **Eligible tax codes (2026-06-02):** AIaaS codes added (`txcd_10105001`–`txcd_10105004`, cloud / cloud+downloaded, personal / business) alongside digital software/SaaS codes.
+- **API capabilities (2026-02 -> 2026-10, `stripe@23.4.0`):** `origin_context: 'mobile_application'` for mobile-optimized Checkout (Flutter); `payment_intent_data.setup_future_usage` / `payment_method_options.{pm}.setup_future_usage` (2026-09-03); Pay Invoice endpoint for Managed Payments invoices using the already-attached payment method only (2026-10-05); Radar for Fraud Teams; `managed_payments_enabled` column in Stripe Sigma.
+- **Strict API restrictions:** Checkout Sessions with Managed Payments **reject `custom_text`** (show terms on page before Checkout) and **disallow `customer_update[address]` / `customer_update[name]`** (Stripe always collects and updates billing name and address for tax calculation).
+
 ## Freshness Gate Use
 
 Before a spec, implementation, migration, or production claim, verify current
@@ -68,6 +76,8 @@ of Record or if local code assumes Lemon Squeezy event/API compatibility.
 ## ShipGlows Decision Rules
 
 - Require Stripe Managed Payments for every current and future suite product.
+- Every Checkout Session (`mode: payment` and `mode: subscription`) MUST set `managed_payments: { enabled: true }` (asserted by an automated test) and omit `custom_text` and `customer_update[address]`/`customer_update[name]`.
+- Every Price MUST be tax-inclusive (`tax_behavior: inclusive`, TTC) — never rely on Stripe's exclusive account default.
 - Use a separate Stripe merchant account for each business. Products within one business may share its account; the common provider policy does not create a suite-wide merchant account.
 - Do not select a fallback provider. If eligibility, geography, capability,
   pricing, availability, migration, platform-store policy, or release risk
