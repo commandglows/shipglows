@@ -1418,6 +1418,9 @@
           ],
           "shared-capabilities-reuse-gate": [
             "skills/references/shared-capabilities-reuse-gate.md"
+          ],
+          "adversarial-code-review": [
+            "skills/references/adversarial-code-review-playbook.md"
           ]
         }
       },

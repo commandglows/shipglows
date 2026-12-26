@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.10.1"
+artifact_version: "1.11.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-23"
+updated: "2026-12-26"
 status: active
 source_skill: 005-sg-ship
 scope: ship-execution
@@ -16,7 +16,9 @@ docs_impact: no
 linked_systems:
   - skills/005-sg-ship/SKILL.md
   - skills/references/git-temporary-artifact-lifecycle.md
+  - skills/references/adversarial-code-review-playbook.md
   - skills/references/zone-memory-and-impact-gate.md
+  - tools/code_antipattern_probe.py
   - tools/zone_memory.py
 depends_on:
   - artifact: "skills/references/git-temporary-artifact-lifecycle.md"
@@ -33,6 +35,7 @@ evidence:
   - "Operator decision 2026-08-21: checkpoint mode commits every coherent validated milestone, while final delivery pushes all owned commits before clean closure."
   - "Operator clarification 2026-08-21: checkpoint mode also pushes every validated milestone so no accepted slice remains only on the local machine."
   - "Operator correction 2026-08-27: temporary-artifact cleanup must reconcile every task-owned managed process through an exact, verified terminal disposition."
+  - "Operator decision 2026-12-26: run bounded read-only adversarial review on uncommitted changes (--base HEAD) by default before committing substantive authored code, skipping IEP-MICRO-EDIT, already-reviewed unchanged diffs, and explicit skip-check or operator bypass."
 next_step: "/103-sg-verify progressive-skill-activation-compaction-wave-2"
 ---
 
@@ -79,7 +82,7 @@ Stop on a required or attempted check failure. The user may then request a disti
 
 ## Stage, Inspect, Commit
 
-Stage explicit paths for bounded scope; use whole-repository staging only for explicit `all-dirty`, `ship-all`, or `tout-dirty`. Inspect the staged diff and staged file list after staging. If an Atlas registry applies, run its staged-path preflight now and stop on `block`. When `shipglows_data/memory/` exists or substantive code files are staged, run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`): stop on `verdict=blocked` unless an explicit human `--override id=reason` is recorded, and review surfaced `attention` dependents or `docs_to_align` before committing.
+Stage explicit paths for bounded scope; use whole-repository staging only for explicit `all-dirty`, `ship-all`, or `tout-dirty`. Inspect the staged diff and staged file list after staging. If an Atlas registry applies, run its staged-path preflight now and stop on `block`. When `shipglows_data/memory/` exists or substantive code files are staged, run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`): stop on `verdict=blocked` unless an explicit human `--override id=reason` is recorded, and review surfaced `attention` dependents or `docs_to_align` before committing. When substantive authored code is staged (excluding branch-free copy/doc `IEP-MICRO-EDIT` edits and explicit `skip-check` or operator bypass), run a bounded read-only pre-commit adversarial review (`skills/references/adversarial-code-review-playbook.md` against `--base HEAD`) by default before committing if not already passed on the exact unchanged diff; fix any `P0 Blocker`/`P1 High` finding before committing, or record explicit operator bypass / risk acceptance.
 
 When changes create, rename, or materially update `skills/*/SKILL.md`, run the canonical `shipglows_sync_skills` check for the affected skill, or the all-skills check for broad visibility changes. Do not repair runtime links inside this skill.
 

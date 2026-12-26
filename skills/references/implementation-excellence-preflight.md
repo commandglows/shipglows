@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.12.0"
+artifact_version: "1.12.1"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-24"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -146,7 +146,7 @@ Re-run every applicable gate against the actual diff, not the initial intention.
 
 Also verify end-to-end user-journey coherence on every interactive frontend change (`IEP-FRONTEND-USER-JOURNEY`).
 
-Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` when security-relevant surfaces change, and `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before completion.
+Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions and every non-pass. A declaration, green lint, or passing build is supporting evidence only. `IEP-FINAL-ENFORCEMENT` forbids a clean verification or completion claim while a material applicable obligation remains unresolved. On substantive authored-code diffs, commits, or commit batches (never `IEP-MICRO-EDIT`), run read-only `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` when security-relevant surfaces change, and `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (or `precommit_impact_check` MCP per `skills/references/zone-memory-and-impact-gate.md`) alongside focused checks, and complete a bounded adversarial review pass (`skills/references/adversarial-code-review-playbook.md`), resolving any `P0 Blocker` / `P1 High` finding or `verdict=blocked` zone invariant (unless explicitly human-overridden via `--override id=reason`) before committing or claiming completion (defaulting to `--base HEAD` on uncommitted task changes before commit, skipping already-reviewed unchanged diffs, unless explicitly bypassed/risk-accepted by the operator).
 
 ## Pressure Scenarios
 

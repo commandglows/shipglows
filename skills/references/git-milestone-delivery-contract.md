@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.2"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-23"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: git-milestone-delivery-contract
@@ -19,6 +19,7 @@ linked_systems:
   - skills/102-sg-start/SKILL.md
   - skills/104-sg-end/SKILL.md
   - skills/005-sg-ship/SKILL.md
+  - skills/references/adversarial-code-review-playbook.md
   - skills/references/zone-memory-and-impact-gate.md
   - tools/zone_memory.py
 depends_on:
@@ -31,6 +32,7 @@ evidence:
   - "Operator decision 2026-08-21: every validated milestone is committed and every completed chantier is committed and pushed to prevent local work loss."
   - "Operator clarification 2026-08-21: every validated milestone is also pushed so development work is never protected only by the local machine."
   - "Operator defect correction 2026-08-21: documentation changes reported as locally ready without commit or push cannot be closed."
+  - "Operator decision 2026-12-26: run bounded read-only adversarial review on uncommitted changes (--base HEAD) by default before committing substantive authored-code milestones, skipping IEP-MICRO-EDIT and honoring explicit operator bypass."
 next_review: "2027-01-22"
 next_step: /103-sg-verify git-milestone-delivery-contract
 ---
@@ -68,6 +70,7 @@ Before crossing a milestone boundary:
 - inspect the staged diff and exclude every unrelated or pre-existing path
 - scan the staged scope for suspected secrets or sensitive data
 - on substantive code milestones (or when `shipglows_data/memory/` exists), run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`) and stop on `verdict=blocked` unless explicitly human-overridden (`--override id=reason`)
+- on substantive authored-code milestones (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only pre-commit adversarial review (`skills/references/adversarial-code-review-playbook.md` against `--base HEAD`) by default before committing if not already passed on the unchanged diff, and fix any `P0 Blocker`/`P1 High` finding before creating the commit unless the operator explicitly requests bypassing or risk-accepting it
 - include any same-commit `CLAUDE.md` `## Failure Log` / scoped `guidance` memory rule or navigation-map lookup row captured during the slice in the milestone commit, and note it in the milestone summary
 - create one non-interactive commit with an accurate project-conventional subject
 - push the current branch to its configured unambiguous upstream without force
@@ -94,7 +97,7 @@ Every intentional mutation, including documentation-only work, follows the same 
 
 ## Stop And Recovery
 
-Stop before commit for ambiguous scope, unrelated staged paths, suspected secrets, failed required proof, protected-surface or `verdict=blocked` zone-memory failure (unless explicitly human-overridden), or an ambiguous repository/branch. Preserve all work unstaged or locally committed as appropriate.
+Stop before commit for ambiguous scope, unrelated staged paths, suspected secrets, failed required proof, protected-surface or `verdict=blocked` zone-memory failure (unless explicitly human-overridden), unresolved pre-commit adversarial `P0 Blocker`/`P1 High` findings (unless explicitly bypassed or risk-accepted by the operator), or an ambiguous repository/branch. Preserve all work unstaged or locally committed as appropriate.
 
 On missing remote, authentication failure, rejection, network failure, branch protection, or other push error, keep the local commits intact, report branch/upstream/status and the actionable error, and leave the chantier `delivery pending`. Never amend, reset, force, merge, switch branches, or widen staging merely to make delivery succeed.
 
@@ -114,3 +117,4 @@ On missing remote, authentication failure, rejection, network failure, branch pr
 - `GMD-NON-GIT`: read-only and non-Git work never invent commits or pushes.
 - `GMD-MUTATED-DOC-NO-LOCAL-CLOSURE`: changed documentation plus `Aucun commit ni push · modifications locales prêtes` cannot produce a completed verdict.
 - `GMD-LOCAL-COMMIT-NO-CLOSURE`: a chantier-owned commit absent from the resolved upstream remains `delivery pending`.
+- `GMD-PRECOMMIT-ADVERSARIAL`: a substantive authored-code milestone runs a bounded read-only adversarial review on uncommitted changes (`--base HEAD`) before committing and repairs `P0 Blocker`/`P1 High` findings prior to commit, skipped only for `IEP-MICRO-EDIT`, an already-reviewed unchanged diff, or explicit operator bypass.

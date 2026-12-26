@@ -126,6 +126,17 @@ class GitMilestoneDeliveryContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, self.contract)
 
+    def test_substantive_code_milestone_requires_precommit_adversarial_review(self) -> None:
+        for marker in (
+            "GMD-PRECOMMIT-ADVERSARIAL",
+            "adversarial-code-review-playbook.md",
+            "--base HEAD",
+            "IEP-MICRO-EDIT",
+            "P0 Blocker",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.contract)
+
 
 if __name__ == "__main__":
     unittest.main()

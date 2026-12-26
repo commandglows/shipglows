@@ -199,6 +199,17 @@ class ShipSkillContractTests(unittest.TestCase):
         ):
             self.assertIn(expected, self.reporting)
 
+    def test_substantive_code_commit_runs_precommit_adversarial_review_by_default(self) -> None:
+        for marker in (
+            "adversarial-code-review-playbook.md",
+            "--base HEAD",
+            "IEP-MICRO-EDIT",
+            "skip-check",
+            "P0 Blocker",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.execution)
+
 
 if __name__ == "__main__":
     unittest.main()

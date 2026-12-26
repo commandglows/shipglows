@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-21"
-updated: "2026-12-05"
+updated: "2026-12-26"
 status: active
 source_skill: 709-sg-auto
 scope: autonomous-business-improvement
@@ -18,6 +18,7 @@ linked_systems:
   - skills/708-sg-blitz/references/blitz-session-coordination.md
   - skills/references/mutation-auto-authority.md
   - skills/references/long-chantier-execution-fidelity.md
+  - skills/references/adversarial-code-review-playbook.md
   - tools/chantier_decision_log.py
 depends_on: []
 supersedes: []
@@ -94,8 +95,7 @@ For each selected candidate:
    check, focused tests, managed dev session through `shipglows-dev`, and
    browser proof when behavior is user-visible. Content-only slices prove by
    schema conformity, locale parity and editorial quality, not by builds.
-5. Fix failures or revert the slice to the last good state. Never leave the
-   checkout broken.
+5. On substantive authored-code slices (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only pre-commit adversarial review (`skills/references/adversarial-code-review-playbook.md` against `--base HEAD`) by default before committing if not already passed on the unchanged diff; fix any `P0 Blocker`/`P1 High` finding or revert the slice to the last good state. Never leave the checkout broken.
 6. Commit the validated milestone with an exact-scope conventional commit on
    the current branch. Leave unrelated changes untouched.
 7. Update the owner's durable record (task status, spec changelog, audit
@@ -129,3 +129,4 @@ every pending question with a recommended answer for each.
 - `AUTO-SWEEP-BEFORE-STOP`: the backlog is empty; the run audits every facet
   before reporting no further safe work.
 - `AUTO-SELF-GUARD`: an auto run never edits its own authority or guardrails.
+- `AUTO-PRECOMMIT-ADVERSARIAL`: a substantive code slice runs a bounded read-only adversarial review on uncommitted changes (`--base HEAD`) before committing; unresolved `P0 Blocker`/`P1 High` findings are fixed or reverted prior to commit (skipped for copy/doc `IEP-MICRO-EDIT` slices).

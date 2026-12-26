@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.9.0"
+artifact_version: "1.10.0"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-24"
+updated: "2026-12-26"
 status: active
 source_skill: 010-sg-technical
 scope: adversarial-code-review-playbook
@@ -17,12 +17,15 @@ linked_systems:
   - skills/010-sg-technical/SKILL.md
   - skills/103-sg-verify/SKILL.md
   - skills/001-sg-build/SKILL.md
+  - skills/005-sg-ship/references/ship-execution-playbook.md
   - skills/102-sg-start/SKILL.md
   - skills/106-sg-fix/SKILL.md
+  - skills/709-sg-auto/references/auto-improvement-loop.md
   - skills/000-shipglows/SKILL.md
   - skills/sg-engineering/SKILL.md
   - skills/references/expert-mode-aliases.md
   - skills/references/entrypoint-routing.md
+  - skills/references/git-milestone-delivery-contract.md
   - skills/references/implementation-excellence-preflight.md
   - skills/references/code-and-test-tidy-playbook.md
   - skills/references/executable-invariants-and-property-testing.md
@@ -51,6 +54,7 @@ evidence:
   - "Hardening 2026-12-06: require fail-closed security probe completeness (--fail-on-incomplete), stale-fingerprint re-triage, and fingerprint-bound [fp:<hash>] / --baseline suppressions."
   - "Operator approval 2026-12-22: add liveness, deadlock-freedom, linearizability, and vacuously-true false-confidence checks to Phase 2 surfaces 1 and 4."
   - "Operator directive 2026-12-24: actively attack UI diffs for visibly broken or self-sabotaging user journeys in Phase 2 and treat them as blocking P1 High / P0 Blocker findings."
+  - "Operator decision 2026-12-26: make bounded read-only adversarial review on uncommitted changes (--base HEAD) the default pre-commit gate on substantive authored-code changes across dev, milestone commits, ship, and auto modes (skipping IEP-MICRO-EDIT and honoring explicit operator bypass)."
 next_review: "2027-06-02"
 next_step: none
 ---
@@ -59,9 +63,9 @@ next_step: none
 
 ## Purpose, Entrypoints And Read-Only Boundary
 
-Run a skeptical, attacker-and-maintainer **adversarial review** against one commit, a commit batch, a PR/branch range, or uncommitted task changes—actively trying to break the diff before closure, merge, or shipping.
+Run a skeptical, attacker-and-maintainer **adversarial review** against one commit, a commit batch, a PR/branch range, or uncommitted task changes—actively trying to break the diff before commit, closure, merge, or shipping.
 
-- **Public entrypoints:** `shipglows review [target]`, `shipglows revue [target]`, `sg-engineering review [target]`, natural-language adversarial review requests (*« revue adversariale »*, *« challenge ces commits »*, *« adversarial review »*), and the end-of-batch dev gate in `001-sg-build`, `102-sg-start`, `106-sg-fix`, and `103-sg-verify`.
+- **Public entrypoints:** `shipglows review [target]`, `shipglows revue [target]`, `sg-engineering review [target]`, natural-language adversarial review requests (*« revue adversariale »*, *« challenge ces commits »*, *« adversarial review »*), and the default pre-commit / end-of-batch dev gate in `001-sg-build`, `102-sg-start`, `106-sg-fix`, `103-sg-verify`, `005-sg-ship` (`ship-execution-playbook.md`), `709-sg-auto` (`auto-improvement-loop.md`), and `git-milestone-delivery-contract.md`.
 - **Boundary with planning:** `sg-planning review` (`011-sg-pilotage`) owns task/backlog reviews; this playbook owns **code, commit, and diff** adversarial reviews via `010-sg-technical audit`.
 - **Execution posture:** read-only by default; this review never edits files, stages, commits, pushes, or installs external tools. Findings never grant fix authority; repairs require an active lifecycle contract or explicit fix authorization.
 
@@ -139,5 +143,5 @@ When invoked with `shipglows review --cross-model` (*« revue croisée »*) or w
 
 ## End-Of-Batch Dev Gate Rules
 
-- Runs automatically in `001-sg-build`, `102-sg-start`, `106-sg-fix`, and `103-sg-verify` on substantive commits or commit batches before closure or shipping; skipped for branch-free copy/doc `IEP-MICRO-EDIT` changes.
-- Any unresolved `P0 Blocker`/`P1 High` finding or `verdict=blocked` zone invariant yields `changes_requested` and blocks clean closure/ship until fixed and re-probed (or explicitly risk-accepted/overridden by the operator).
+- Runs **by default before commit** against uncommitted task changes (`--base HEAD`) — and on commit batches before closure or shipping when reviewing already-committed work — in `001-sg-build`, `102-sg-start`, `106-sg-fix`, `103-sg-verify`, `005-sg-ship` (`ship-execution-playbook.md`), `709-sg-auto` (`auto-improvement-loop.md`), and `git-milestone-delivery-contract.md`; skipped for branch-free copy/doc `IEP-MICRO-EDIT` changes, explicit operator bypass, or when already passed on the exact unchanged diff.
+- Any unresolved `P0 Blocker`/`P1 High` finding or `verdict=blocked` zone invariant yields `changes_requested` and blocks commit, clean closure, or shipping until fixed and re-probed (or explicitly bypassed, risk-accepted, or overridden by the operator).

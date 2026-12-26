@@ -412,6 +412,76 @@ class TechnicalContractTests(unittest.TestCase):
             for marker in markers:
                 self.assertIn(marker, text, f"{rel_path}: missing {marker}")
 
+    def test_precommit_adversarial_review_default_wiring(self) -> None:
+        precommit_markers = {
+            "skills/references/adversarial-code-review-playbook.md": (
+                "by default before commit",
+                "--base HEAD",
+                "IEP-MICRO-EDIT",
+                "explicit operator bypass",
+                "005-sg-ship",
+                "709-sg-auto",
+                "git-milestone-delivery-contract.md",
+            ),
+            "skills/references/git-milestone-delivery-contract.md": (
+                "adversarial-code-review-playbook.md",
+                "--base HEAD",
+                "IEP-MICRO-EDIT",
+                "P0 Blocker",
+                "GMD-PRECOMMIT-ADVERSARIAL",
+                "explicitly bypassed",
+            ),
+            "skills/005-sg-ship/references/ship-execution-playbook.md": (
+                "adversarial-code-review-playbook.md",
+                "--base HEAD",
+                "IEP-MICRO-EDIT",
+                "skip-check",
+                "P0 Blocker",
+                "operator bypass",
+            ),
+            "skills/709-sg-auto/references/auto-improvement-loop.md": (
+                "adversarial-code-review-playbook.md",
+                "--base HEAD",
+                "IEP-MICRO-EDIT",
+                "P0 Blocker",
+                "AUTO-PRECOMMIT-ADVERSARIAL",
+            ),
+            "skills/references/implementation-excellence-preflight.md": (
+                "before committing or claiming completion",
+                "--base HEAD",
+                "explicitly bypassed",
+            ),
+            "skills/001-sg-build/references/build-delivery-route.md": (
+                "before committing substantive code changes",
+                "--base HEAD",
+                "explicitly bypassed",
+            ),
+            "skills/102-sg-start/references/implementation-and-proof.md": (
+                "before committing the milestone or marking the slice ready for verification",
+                "--base HEAD",
+                "explicitly bypassed",
+            ),
+            "skills/106-sg-fix/references/bug-fix-workflow.md": (
+                "before committing",
+                "--base HEAD",
+                "explicitly bypassed",
+                "P0 Blocker",
+                "IEP-MICRO-EDIT",
+            ),
+        }
+        for rel_path, markers in precommit_markers.items():
+            text = (ROOT / rel_path).read_text(encoding="utf-8")
+            for marker in markers:
+                self.assertIn(marker, text, f"{rel_path}: missing {marker}")
+
+        registry = json.loads(
+            (ROOT / "skills" / "references" / "skill-invocation-registry.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            registry["activation_profiles"]["skills"]["709-sg-auto"]["gates"]["adversarial-code-review"],
+            ["skills/references/adversarial-code-review-playbook.md"],
+        )
+
     def test_tech_transfer_05_source_markers_and_depth(self) -> None:
         rows = {
             "401-sg-audit-code": ("audit", "technical-audit-playbook.md"),

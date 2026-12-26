@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.1"
+artifact_version: "1.5.2"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-12-23"
+updated: "2026-12-26"
 status: active
 source_skill: 001-sg-build
 scope: build-delivery-route
@@ -43,5 +43,5 @@ Evaluate `008-sg-customer` when a feature changes setup, first-run/empty state, 
 
 On user-facing product milestones, run a milestone **dogfooding** pass per `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md` (exercising the real value loop end-to-end before advancing to the next milestone or traffic launch), and route first public launches or pricing/payment changes through `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md` before declaring launch readiness.
 
-`BUILD-CONTINUE-THROUGH-SHIP`: on substantive code commit(s) or commit batches (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only adversarial review (`skills/references/adversarial-code-review-playbook.md` + `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, plus `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` on security-relevant diffs) paired with `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`) and route any `P0 Blocker`/`P1 High` finding or `verdict=blocked` zone invariant (unless explicitly operator-overridden) back to repair before closure or shipping. After verification passes, orchestrate `104-sg-end`, then `005-sg-ship` with chantier-bounded staging. Never ship unrelated dirty files or use all-dirty authority implicitly. Do not end with closure/ship as a manual operator command unless a named stop condition blocks automatic continuation.
+`BUILD-CONTINUE-THROUGH-SHIP`: before committing substantive code changes (defaulting to `--base HEAD` on uncommitted diffs, and on commit batches before closure or shipping; skipping branch-free copy/doc `IEP-MICRO-EDIT` changes or already-reviewed unchanged diffs), run a bounded read-only adversarial review (`skills/references/adversarial-code-review-playbook.md` + `tools/code_antipattern_probe.py diff --base <ref> [--head <ref>]`, plus `tools/security_pattern_probe.py diff --base <ref> [--head <ref>]` on security-relevant diffs) paired with `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`skills/references/zone-memory-and-impact-gate.md`) and route any `P0 Blocker`/`P1 High` finding or `verdict=blocked` zone invariant (unless explicitly bypassed, risk-accepted, or operator-overridden) back to repair before commit, closure, or shipping. After verification passes, orchestrate `104-sg-end`, then `005-sg-ship` with chantier-bounded staging. Never ship unrelated dirty files or use all-dirty authority implicitly. Do not end with closure/ship as a manual operator command unless a named stop condition blocks automatic continuation.
 
