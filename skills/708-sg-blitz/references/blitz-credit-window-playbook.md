@@ -120,8 +120,10 @@ existing ShipGlows métier owners:
 - **Specs, Security & Deep Reviews** (`specs` / `securite`): ready specs from
   backlog/ideas, OWASP static security hardening
   (`tools/security_pattern_probe.py`), architecture/DRY reuse audits,
-  cross-model adversarial reviews -> `sg-engineering`, `sg-maintenance`,
-  `sg-planning`.
+  cross-model adversarial reviews (on shared engines, filter to
+  `package_kind=critical_code` via `shipglows capabilities audit --kind critical_code`
+  and skip static `data_bank` and pure `ui_interface` packages) ->
+  `sg-engineering`, `sg-maintenance`, `sg-planning`.
 
 When no focus is given (global default), rotate across all four lanes by
 expected product/UX value per wall-clock minute; passing a focus narrows to that

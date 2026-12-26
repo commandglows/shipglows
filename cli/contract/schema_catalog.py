@@ -808,6 +808,11 @@ COMMAND_SPECS: tuple[CommandSpec, ...] = (
                     "enum": ["deprecation", "reliability", "security", "design", "hygiene"],
                     "description": "Optional quality alert category filter.",
                 },
+                "kind": {
+                    "type": "string",
+                    "enum": ["critical_code", "ui_interface", "data_bank", "contract_tooling"],
+                    "description": "Optional package kind filter (critical_code, ui_interface, data_bank, contract_tooling).",
+                },
             },
         ),
         error_codes=_common_error_codes("CONTRACT_ERROR", "LOCAL_IO_ERROR"),

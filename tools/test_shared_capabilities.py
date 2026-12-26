@@ -759,6 +759,135 @@ class SharedCapabilitiesTests(unittest.TestCase):
             self.assertIn("## Engine Quality Health", md_out)
             self.assertIn("## Archived Engines on Disk", md_out)
 
+    def test_package_kind_classification_and_kind_filter(self) -> None:
+        def max_depth(obj: object, depth: int = 0) -> int:
+            if isinstance(obj, dict):
+                return max((max_depth(v, depth + 1) for v in obj.values()), default=depth)
+            if isinstance(obj, list):
+                return max((max_depth(v, depth + 1) for v in obj), default=depth)
+            return depth
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kws = Path(tmp) / "kws"
+            eng = kws / "shipglows-app-engine"
+            _init_git_repo(eng, "https://github.com/org/app-engine.git")
+
+            def make_dart(rel: str, name: str, desc: str, deps: str = "") -> Path:
+                d = eng / rel
+                d.mkdir(parents=True, exist_ok=True)
+                (d / "lib").mkdir(exist_ok=True)
+                (d / "lib" / "a.dart").write_text("int ok() => 1;\n", encoding="utf-8")
+                (d / "pubspec.yaml").write_text(
+                    f"name: {name}\nversion: 1.0.0\ndescription: {desc}\n{deps}",
+                    encoding="utf-8",
+                )
+                return d
+
+            make_dart("flutter/services/shipglows_clerk_auth", "shipglows_clerk_auth", "Clerk OIDC auth.")
+            make_dart("flutter/desktop/shipglows_overlay", "shipglows_overlay", "Native overlay window.")
+            make_dart("flutter/core/shipglows_storage", "shipglows_storage", "S3 storage client.")
+            make_dart("flutter/foundation/shipglows_theme", "shipglows_theme", "Semantic theme tokens.")
+            make_dart("flutter/components/shipglows_calendar", "shipglows_calendar", "Calendar widget.")
+            make_dart("flutter/core/shipglows_daily_quotes", "shipglows_daily_quotes", "A vetted bank of short daily quotes.")
+            make_dart("flutter/core/shipglows_emojis", "shipglows_emojis", "Shared emoji bank.")
+            make_dart("flutter/core/custom_word_bank", "custom_word_bank", "A static bank of prompts for users.")
+            make_dart("flutter/foundation/shipglows_lints", "shipglows_lints", "Shared analyzer lints.")
+            make_dart("analyzer_plugins/shipglows_a11y_lints", "shipglows_a11y_lints", "A11y lint plugin.")
+            make_dart("gallery", "shipglows_gallery", "Showcase gallery demo.")
+            native_dir = make_dart("flutter/components/custom_native_box", "custom_native_box", "Box with C++ bridge.")
+            (native_dir / "windows").mkdir(exist_ok=True)
+            (native_dir / "windows" / "bridge.cpp").write_text("int x = 0;\n", encoding="utf-8")
+
+            shared_dir = eng / "shared" / "updates"
+            shared_dir.mkdir(parents=True)
+            (shared_dir / "updates.schema.json").write_text('{"title":"Updates"}\n', encoding="utf-8")
+
+            (eng / "shipglows.capabilities.json").write_text(
+                json.dumps({
+                    "schema_version": 1,
+                    "capabilities": [{
+                        "name": "override_bank",
+                        "ecosystem": "dart",
+                        "path": "shared/override",
+                        "description": "Explicitly overridden static bank.",
+                        "package_kind": "data_bank",
+                    }],
+                }),
+                encoding="utf-8",
+            )
+
+            astro = kws / "shipglows-astro-engine"
+            _init_git_repo(astro, "https://github.com/org/astro-engine.git")
+            for sub, pkg, desc in (
+                ("packages/email", "@shipglows/astro-email", "Email signup and CSP."),
+                ("packages/ui", "@shipglows/astro-ui", "Shared Astro UI tokens."),
+            ):
+                pdir = astro / sub
+                (pdir / "src").mkdir(parents=True)
+                (pdir / "src" / "index.ts").write_text("export const ok = true;\n", encoding="utf-8")
+                (pdir / "package.json").write_text(
+                    json.dumps({"name": pkg, "version": "1.0.0", "description": desc}),
+                    encoding="utf-8",
+                )
+
+            reg = sc.scan_workspace(kws)
+            self.assertLessEqual(max_depth(reg), 6)
+            self.assertIsNone(sc._ABS_PATH_RE.search(json.dumps(reg)))
+
+            by_name = {c["name"]: c for c in reg["capabilities"]}
+            for critical_name in (
+                "shipglows_clerk_auth",
+                "shipglows_overlay",
+                "shipglows_storage",
+                "custom_native_box",
+                "@shipglows/astro-email",
+            ):
+                self.assertEqual(by_name[critical_name]["package_kind"], "critical_code", critical_name)
+                self.assertEqual(by_name[critical_name]["audit_profile"], "security_reliability")
+                self.assertTrue(by_name[critical_name]["security_audit_required"])
+
+            for ui_name in ("shipglows_theme", "shipglows_calendar", "@shipglows/astro-ui"):
+                self.assertEqual(by_name[ui_name]["package_kind"], "ui_interface", ui_name)
+                self.assertEqual(by_name[ui_name]["audit_profile"], "ui_quality")
+                self.assertFalse(by_name[ui_name]["security_audit_required"])
+
+            for bank_name in ("shipglows_daily_quotes", "shipglows_emojis", "custom_word_bank", "override_bank"):
+                self.assertEqual(by_name[bank_name]["package_kind"], "data_bank", bank_name)
+                self.assertEqual(by_name[bank_name]["audit_profile"], "content_hygiene")
+                self.assertFalse(by_name[bank_name]["security_audit_required"])
+
+            for tool_name in ("shipglows_lints", "shipglows_a11y_lints", "updates", "shipglows_gallery"):
+                self.assertEqual(by_name[tool_name]["package_kind"], "contract_tooling", tool_name)
+                self.assertEqual(by_name[tool_name]["audit_profile"], "contract_tooling")
+                self.assertFalse(by_name[tool_name]["security_audit_required"])
+
+            orig_pkgs = len(reg["audit"]["package_health"])
+            filtered = sc.build_audit_output(reg, kind="critical_code")
+            self.assertEqual(len(reg["audit"]["package_health"]), orig_pkgs)
+            self.assertTrue(filtered["audit"]["package_health"])
+            self.assertTrue(all(p["package_kind"] == "critical_code" for p in filtered["audit"]["package_health"]))
+            self.assertEqual(filtered["stats"]["data_bank_package_count"], 0)
+            self.assertEqual(filtered["stats"]["ui_interface_package_count"], 0)
+            self.assertEqual(filtered["stats"]["contract_tooling_package_count"], 0)
+            self.assertEqual(filtered["stats"]["critical_code_package_count"], len(filtered["audit"]["package_health"]))
+            self.assertEqual(filtered["audit"]["archived_engines"], [])
+
+            with self.assertRaises(sc.CapabilitiesError):
+                sc.build_audit_output(reg, kind="unknown_kind")
+
+            with self.assertRaises(sc.CapabilitiesError):
+                sc._validate_sidecar(
+                    {
+                        "schema_version": 1,
+                        "capabilities": [{"name": "bad", "package_kind": "bogus"}],
+                    },
+                    "demo-engine",
+                )
+
+            md = sc.render_index_markdown(reg)
+            self.assertIn("Package kinds (non-demo):", md)
+            self.assertIn("| Name | Ecosystem | Layer | Kind | Consumers | Role |", md)
+
 
 if __name__ == "__main__":
     unittest.main()

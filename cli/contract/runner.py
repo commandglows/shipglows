@@ -298,6 +298,8 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
             cli_args.append(f"--severity={args['severity']}")
         if "category" in args:
             cli_args.append(f"--category={args['category']}")
+        if "kind" in args:
+            cli_args.append(f"--kind={args['kind']}")
     elif op == "web.search":
         for q in args["queries"]:
             cli_args.extend(["--query", q])

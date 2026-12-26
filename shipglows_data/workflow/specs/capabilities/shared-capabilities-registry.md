@@ -77,6 +77,15 @@ The `capabilities/` namespace (`registry.json`, `index.md`) SHALL share the stan
 - **THEN** all existing `stats` and `audit` keys remain intact with `schema_version: 1`
 - **AND** `quality_alerts`, `package_health`, and `engine_health` contain only repo-relative POSIX paths, capped file samples (`<= 10`), and filtered counters matching the requested filters
 
+### Requirement: Package kind and audit profile typology
+
+Every capability and `package_health` entry SHALL carry additive `package_kind` (`critical_code`, `ui_interface`, `data_bank`, `contract_tooling`), `audit_profile` (`security_reliability`, `ui_quality`, `content_hygiene`, `contract_tooling`), and `security_audit_required` (boolean, true only for `critical_code`), with optional validated `package_kind` override in `shipglows.capabilities.json` sidecars, engine/global `package_counts_by_kind`, and a `--kind` filter on `shipglows capabilities audit`. Static `data_bank` and `contract_tooling` packages SHALL be exempt from runtime code-security audits; `ui_interface` packages receive UI/accessibility/design review; `critical_code` packages require security/reliability review. Phase-2 follow-up (deferred until the active `shipglows_app` UX Blitz completes): surface `package_kind` filters and shared-engine local `AUDIT_LOG.md` Blitz passes in the `Briques partagées` screen.
+
+#### Scenario: Filtering audit to critical code only
+
+- **WHEN** `shipglows capabilities audit --kind critical_code --format json` runs
+- **THEN** only `critical_code` packages and their alerts are returned with recomputed counters and without mutating the source registry
+
 ### Requirement: Dedicated shared-engines audit cadence outside Cockpit dimensions
 
 `skills/references/audit-cadence-matrix.json` SHALL declare the `shared-engines` domain (`max_age_days: 90` plus stack-playbook, major SDK, package add/remove, and critical mechanical alert triggers), and `skills/references/health-dimensions.json` SHALL list `shared-engines` in `cadence_domains_without_dimension` while preserving the 14 per-product Cockpit dimensions unchanged.
@@ -93,3 +102,4 @@ The `capabilities/` namespace (`registry.json`, `index.md`) SHALL share the stan
 |------|-------------|-----------|-------------|--------|
 | 2026-12-21 | shared-capabilities-registry-and-reuse-gate | ADDED | Auto-generated manifest-backed registry; Build-vs-Reuse and cross-repo impact gates; Standing read-only access with gated writes | Initial Temps 1 delivery. |
 | 2026-12-26 | shared-engines-mechanical-quality-audit-and-cadence | ADDED | Mechanical shared-engine quality audit; Dedicated shared-engines audit cadence outside Cockpit dimensions | Cross-plane quality guardrails, additive health schema, and 90-day cadence. |
+| 2026-12-26 | package-kind-audit-profile-typology | ADDED | Package kind and audit profile typology | Distinguish critical code, UI interfaces, static data banks, and contracts/tooling; defer `shipglows_app` UI filters and engine Blitz-log surfacing until after active UX Blitz. |

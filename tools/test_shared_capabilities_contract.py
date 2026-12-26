@@ -31,6 +31,10 @@ class SharedCapabilitiesContractTests(unittest.TestCase):
             "quality_alerts",
             "shared-engines",
             "Read-Only Domain Batches",
+            "package_kind",
+            "critical_code",
+            "data_bank",
+            "security_audit_required",
         ):
             self.assertIn(needle, gate_text)
 
@@ -102,13 +106,13 @@ class SharedCapabilitiesContractTests(unittest.TestCase):
 
         audit_spec = by_op["capabilities.audit"]
         audit_props = audit_spec.input_schema["properties"]
-        for opt in ("engine", "severity", "category"):
+        for opt in ("engine", "severity", "category", "kind"):
             self.assertIn(opt, audit_props)
 
         runner = (REPO_ROOT / "cli" / "contract" / "runner.py").read_text(encoding="utf-8")
         for op_id in ("capabilities.search", "capabilities.impact", "capabilities.audit"):
             self.assertIn(f'op == "{op_id}"', runner)
-        for flag in ('"--engine=', '"--severity=', '"--category='):
+        for flag in ('"--engine=', '"--severity=', '"--category=', '"--kind='):
             self.assertIn(flag.strip('"'), runner)
 
     def test_codebase_mcp_registers_shared_capabilities_tools(self) -> None:

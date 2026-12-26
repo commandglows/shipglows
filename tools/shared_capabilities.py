@@ -62,6 +62,45 @@ MAX_README_SUMMARY_BYTES = 4096
 
 VALID_ALERT_SEVERITIES = ("error", "warn", "info")
 VALID_ALERT_CATEGORIES = ("deprecation", "reliability", "security", "design", "hygiene")
+VALID_PACKAGE_KINDS = ("critical_code", "ui_interface", "data_bank", "contract_tooling")
+PACKAGE_KIND_TO_AUDIT_PROFILE: Mapping[str, str] = {
+    "critical_code": "security_reliability",
+    "ui_interface": "ui_quality",
+    "data_bank": "content_hygiene",
+    "contract_tooling": "contract_tooling",
+}
+_NATIVE_SOURCE_EXTS = frozenset({".c", ".cc", ".cpp", ".h", ".hpp", ".swift", ".kt", ".java", ".mm", ".m", ".rs"})
+_DATA_BANK_NAMES = frozenset({
+    "daily_quotes", "emojis", "feelings", "reflection_core", "icons", "l10n", "scales",
+})
+_DATA_BANK_DESC_RE = re.compile(
+    r"\b(?:(?:vetted|shared|broad|static)\s+bank\s+of|emoji\s+bank|banque\s+(?:de|statique))\b",
+    re.I,
+)
+_CRITICAL_ASTRO_NAMES = frozenset({
+    "email", "roadmap", "member_access", "perf", "analytics",
+    "video_funnel", "testimonials", "seo", "updates", "content", "onboarding",
+})
+_CRITICAL_NAME_TOKENS = frozenset({
+    "auth", "vault", "lock", "deletion", "credentials", "storage", "xml",
+    "convex", "offline", "sync", "updater", "diagnostics", "ai", "pdf",
+    "ocr", "annotation", "capture", "feedback", "mailbox", "newsletter",
+    "audio", "security", "crypto", "webhook", "payment", "billing",
+})
+_CRITICAL_EXACT_NAMES = frozenset({
+    "updates_core", "analytics_actions_flutter", "email_contracts", "product_lifecycle",
+})
+_CRITICAL_DEP_NAMES = frozenset({
+    "http", "dio", "web_socket_channel", "flutter_secure_storage", "flutter_web_auth_2",
+    "local_auth", "crypto", "encrypt", "sqflite", "sqlite3", "ffi",
+    "auto_updater", "auto_updater_winsparkle", "camera", "pdfx", "pdfrx",
+    "convex", "postmark", "resend",
+})
+_CRITICAL_DEP_PREFIXES = ("@clerk/", "@sentry/")
+_KIND_SKIP_DIRS = frozenset({
+    "node_modules", ".git", ".dart_tool", "build", "dist", "target",
+    "test", "tests", "example", "examples", "__pycache__",
+})
 _SEVERITY_ORDER = {"error": 0, "warn": 1, "info": 2}
 _BOILERPLATE_DESCRIPTIONS = frozenset({
     "a new flutter package project.",
@@ -664,6 +703,65 @@ def _infer_keywords(name: str, layer: str, ecosystem: str, description: str, ext
     return seen
 
 
+def _normalize_short_pkg_name(name: str) -> str:
+    short = name.strip().lower()
+    if short.startswith("@shipglows/"):
+        short = short[len("@shipglows/"):]
+    for prefix in ("shipglows_", "shipglows-", "astro-", "astro_"):
+        if short.startswith(prefix):
+            short = short[len(prefix):]
+    return short.replace("-", "_")
+
+
+def _has_native_code(pkg_dir: Path | None) -> bool:
+    if pkg_dir is None or _is_reparse_link(pkg_dir) or not pkg_dir.is_dir():
+        return False
+    for dp, dns, fns in os.walk(pkg_dir):
+        dns[:] = [d for d in dns if d not in _KIND_SKIP_DIRS and not _is_reparse_link(Path(dp) / d)]
+        for fn in fns:
+            if Path(fn).suffix.lower() in _NATIVE_SOURCE_EXTS:
+                return True
+    return False
+
+
+def _infer_package_kind(
+    name: str,
+    ecosystem: str,
+    layer: str,
+    *,
+    is_demo: bool = False,
+    standalone_app: bool = False,
+    description: str = "",
+    raw_dependencies: Sequence[str] = (),
+    pkg_dir: Path | None = None,
+    explicit_kind: str | None = None,
+) -> str:
+    if explicit_kind is not None:
+        if explicit_kind not in VALID_PACKAGE_KINDS:
+            raise CapabilitiesError(f"invalid package_kind: {explicit_kind}")
+        return explicit_kind
+    if is_demo or ecosystem in {"contract", "analyzer_plugin"} or name.lower() in {"shipglows_lints", "shipglows_test_kit"}:
+        return "contract_tooling"
+    short = _normalize_short_pkg_name(name)
+    tokens = set(short.split("_"))
+    deps_lower = {d.lower() for d in raw_dependencies}
+    has_critical_dep = bool(deps_lower & _CRITICAL_DEP_NAMES) or any(
+        d.startswith(_CRITICAL_DEP_PREFIXES) for d in deps_lower
+    )
+    has_critical_name = bool(tokens & _CRITICAL_NAME_TOKENS) or short in _CRITICAL_EXACT_NAMES
+    if short in _DATA_BANK_NAMES or (
+        bool(_DATA_BANK_DESC_RE.search(description)) and not has_critical_name and not has_critical_dep
+    ):
+        return "data_bank"
+    if standalone_app or layer in {"services", "desktop"}:
+        return "critical_code"
+    if ecosystem == "astro" and short in _CRITICAL_ASTRO_NAMES:
+        return "critical_code"
+    if has_critical_name or has_critical_dep or _has_native_code(pkg_dir):
+        return "critical_code"
+    return "ui_interface"
+
+
 def _validate_sidecar(data: Any, repo_slug: str) -> list[dict[str, Any]]:
     if not isinstance(data, dict) or data.get("schema_version") != 1:
         raise CapabilitiesError(f"{repo_slug}: {SIDECAR_FILENAME} must have schema_version=1")
@@ -689,6 +787,12 @@ def _validate_sidecar(data: Any, repo_slug: str) -> list[dict[str, Any]]:
             raise CapabilitiesError(f"{repo_slug}: sidecar capabilities[{idx}] description must be string")
         if not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords):
             raise CapabilitiesError(f"{repo_slug}: sidecar capabilities[{idx}] keywords must be strings")
+        raw_kind = entry.get("package_kind")
+        explicit_kind: str | None = None
+        if raw_kind is not None:
+            if not isinstance(raw_kind, str) or raw_kind not in VALID_PACKAGE_KINDS:
+                raise CapabilitiesError(f"{repo_slug}: sidecar capabilities[{idx}] invalid package_kind: {raw_kind}")
+            explicit_kind = raw_kind
         validated.append(
             {
                 "name": _sanitize_text(name, f"{repo_slug}:{SIDECAR_FILENAME}[{idx}].name", 120),
@@ -699,6 +803,7 @@ def _validate_sidecar(data: Any, repo_slug: str) -> list[dict[str, Any]]:
                 "description": _sanitize_text(description, f"{repo_slug}:{SIDECAR_FILENAME}[{idx}].description", 400),
                 "keywords": [k.strip().lower() for k in keywords if k.strip()][:24],
                 "is_demo": bool(entry.get("is_demo", False)),
+                **({"package_kind": explicit_kind} if explicit_kind is not None else {}),
                 "depends_on": [str(d).strip() for d in entry.get("depends_on", []) if isinstance(d, str) and d.strip()],
                 "source": "sidecar",
             }
@@ -741,14 +846,28 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
     contract_mirrors: list[dict[str, str]] = []
     seen_ids: set[str] = set()
 
-    def add_cap(item: dict[str, Any]) -> None:
+    def add_cap(item: dict[str, Any], *, pkg_dir: Path | None = None) -> None:
         cap_id = f"{slug}:{item['ecosystem']}:{item['name']}"
         if cap_id in seen_ids:
             return
         seen_ids.add(cap_id)
+        pkg_kind = _infer_package_kind(
+            item["name"],
+            item["ecosystem"],
+            item["layer"],
+            is_demo=bool(item.get("is_demo", False)),
+            standalone_app=bool(item.get("standalone_app", False)),
+            description=str(item.get("description") or ""),
+            raw_dependencies=item.get("raw_dependencies", ()),
+            pkg_dir=pkg_dir,
+            explicit_kind=item.get("package_kind"),
+        )
         item["id"] = cap_id
         item["engine"] = slug
         item["engine_dir"] = repo_dir.name
+        item["package_kind"] = pkg_kind
+        item["audit_profile"] = PACKAGE_KIND_TO_AUDIT_PROFILE[pkg_kind]
+        item["security_audit_required"] = pkg_kind == "critical_code"
         item["keywords"] = _infer_keywords(
             item["name"], item["layer"], item["ecosystem"], item["description"], item.get("keywords", [])
         )
@@ -802,7 +921,8 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                         "_sdk_constraint": parsed.get("sdk_constraint", ""),
                         "depends_on": [],
                         "source": "pubspec.yaml",
-                    }
+                    },
+                    pkg_dir=directory,
                 )
 
         # TypeScript / Astro
@@ -846,7 +966,8 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                             "raw_dependencies": sorted(all_deps.keys()),
                             "depends_on": [],
                             "source": "package.json",
-                        }
+                        },
+                        pkg_dir=directory,
                     )
                     # Record contract mirror files (e.g. packages/updates/contract/*.json)
                     contract_dir = directory / "contract"
@@ -883,7 +1004,8 @@ def _scan_engine(repo_dir: Path, workspace_root: Path) -> tuple[dict[str, Any], 
                         "raw_dependencies": sorted(parsed["dependencies"]),
                         "depends_on": [],
                         "source": "pyproject.toml",
-                    }
+                    },
+                    pkg_dir=directory,
                 )
 
     # 3. Cross-language shared/<name>/ contracts
@@ -1420,6 +1542,7 @@ def _compute_quality_audit(
             "dominant_dart_sdk": dominant_sdk_by_engine.get(slug),
             "dart_sdk_constraints": dict(sorted(sdks_by_engine.get(slug, {}).items())),
             "alert_counts_by_category": {cat: 0 for cat in VALID_ALERT_CATEGORIES},
+            "package_counts_by_kind": {k: 0 for k in VALID_PACKAGE_KINDS},
         }
 
     for arch_dir in sorted(archived_dirs, key=str.lower):
@@ -1459,6 +1582,7 @@ def _compute_quality_audit(
             "dominant_dart_sdk": None,
             "dart_sdk_constraints": {},
             "alert_counts_by_category": {cat: (1 if cat == "hygiene" else 0) for cat in VALID_ALERT_CATEGORIES},
+            "package_counts_by_kind": {k: 0 for k in VALID_PACKAGE_KINDS},
         }
 
     rules_by_code = {r["code"]: r for r in QUALITY_RULES}
@@ -1691,6 +1815,9 @@ def _compute_quality_audit(
         warn_count = sum(1 for a in pkg_alerts if a["severity"] == "warn")
         info_count = sum(1 for a in pkg_alerts if a["severity"] == "info")
         pkg_status = "critical" if err_count > 0 else ("warning" if warn_count > 0 else "healthy")
+        pkg_kind = cap.get("package_kind", "ui_interface")
+        audit_profile = cap.get("audit_profile", PACKAGE_KIND_TO_AUDIT_PROFILE.get(pkg_kind, "ui_quality"))
+        sec_required = bool(cap.get("security_audit_required", pkg_kind == "critical_code"))
 
         package_health.append(
             {
@@ -1699,6 +1826,9 @@ def _compute_quality_audit(
                 "engine": eng_slug,
                 "ecosystem": eco,
                 "layer": layer,
+                "package_kind": pkg_kind,
+                "audit_profile": audit_profile,
+                "security_audit_required": sec_required,
                 "path": rel_pkg,
                 "status": pkg_status,
                 "error_count": err_count,
@@ -1715,6 +1845,8 @@ def _compute_quality_audit(
 
         eh = engine_health_by_key[(False, eng_slug)]
         eh["package_count"] += 1
+        if pkg_kind in eh["package_counts_by_kind"]:
+            eh["package_counts_by_kind"][pkg_kind] += 1
         if pkg_status == "critical":
             eh["critical_package_count"] += 1
         elif pkg_status == "warning":
@@ -1940,6 +2072,8 @@ def scan_workspace(
     quality_warn_count = sum(1 for a in quality_alerts if a["severity"] == "warn")
     quality_info_count = sum(1 for a in quality_alerts if a["severity"] == "info")
     unhealthy_package_count = sum(1 for p in package_health if p["status"] != "healthy")
+    non_demo_caps = [c for c in capabilities if not c.get("is_demo")]
+    kind_counts = {k: sum(1 for c in non_demo_caps if c.get("package_kind") == k) for k in VALID_PACKAGE_KINDS}
 
     payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -1948,7 +2082,12 @@ def scan_workspace(
         "stats": {
             "engine_count": len(engines),
             "capability_count": len(capabilities),
-            "non_demo_capability_count": sum(1 for c in capabilities if not c["is_demo"]),
+            "non_demo_capability_count": len(non_demo_caps),
+            "package_counts_by_kind": kind_counts,
+            "critical_code_package_count": kind_counts["critical_code"],
+            "ui_interface_package_count": kind_counts["ui_interface"],
+            "data_bank_package_count": kind_counts["data_bank"],
+            "contract_tooling_package_count": kind_counts["contract_tooling"],
             "consumer_project_count": sum(1 for p in projects if p["consumed_capabilities"]),
             "scanned_project_count": len(projects),
             "duplicate_count": len(duplicates),
@@ -2000,6 +2139,7 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
         f"- Schema version: `{registry.get('schema_version')}`",
         f"- Generated at: `{registry.get('generated_at')}`",
         f"- Engines: **{stats.get('engine_count', 0)}** · Capabilities: **{stats.get('capability_count', 0)}** ({stats.get('non_demo_capability_count', 0)} non-demo)",
+        f"- Package kinds (non-demo): critical_code **{stats.get('critical_code_package_count', 0)}** · ui_interface **{stats.get('ui_interface_package_count', 0)}** · data_bank **{stats.get('data_bank_package_count', 0)}** · contract_tooling **{stats.get('contract_tooling_package_count', 0)}**",
         f"- Consumer projects: **{stats.get('consumer_project_count', 0)}** / {stats.get('scanned_project_count', 0)} scanned",
         f"- DRY findings: duplicates **{stats.get('duplicate_count', 0)}** · orphan engines **{stats.get('orphan_engine_count', 0)}** · mirror drifts **{stats.get('contract_mirror_drift_count', 0)}** · pin drifts **{stats.get('pin_drift_count', 0)}**",
         "",
@@ -2072,8 +2212,8 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
             [
                 f"### {eng_slug}",
                 "",
-                "| Name | Ecosystem | Layer | Consumers | Role |",
-                "| --- | --- | --- | ---: | --- |",
+                "| Name | Ecosystem | Layer | Kind | Consumers | Role |",
+                "| --- | --- | --- | --- | ---: | --- |",
             ]
         )
         for cap in sorted(by_engine[eng_slug], key=lambda c: (c["layer"], c["name"])):
@@ -2081,7 +2221,7 @@ def render_index_markdown(registry: Mapping[str, Any]) -> str:
             if len(role) > 120:
                 role = role[:117].rstrip() + "..."
             lines.append(
-                f"| `{cap['name']}` | `{cap['ecosystem']}` | `{cap['layer']}` | {len(cap.get('used_by_projects', []))} | {role or '-'} |"
+                f"| `{cap['name']}` | `{cap['ecosystem']}` | `{cap['layer']}` | `{cap.get('package_kind', 'ui_interface')}` | {len(cap.get('used_by_projects', []))} | {role or '-'} |"
             )
         lines.append("")
 
@@ -2516,6 +2656,7 @@ def build_audit_output(
     engine: str | None = None,
     severity: str | None = None,
     category: str | None = None,
+    kind: str | None = None,
 ) -> dict[str, Any]:
     """Return audit payload; preserve registry verbatim when no filters are supplied."""
     raw_stats = dict(registry.get("stats", {}))
@@ -2523,13 +2664,15 @@ def build_audit_output(
     eng_filter = engine.strip() if engine is not None else None
     if eng_filter == "":
         eng_filter = None
-    if eng_filter is None and severity is None and category is None:
+    if eng_filter is None and severity is None and category is None and kind is None:
         return {"stats": raw_stats, "audit": raw_audit}
 
     if severity is not None and severity not in VALID_ALERT_SEVERITIES:
         raise CapabilitiesError(f"invalid severity filter: {severity}")
     if category is not None and category not in VALID_ALERT_CATEGORIES:
         raise CapabilitiesError(f"invalid category filter: {category}")
+    if kind is not None and kind not in VALID_PACKAGE_KINDS:
+        raise CapabilitiesError(f"invalid kind filter: {kind}")
 
     all_engine_health = list(raw_audit.get("engine_health", []))
     repo_dir_by_engine = {eh.get("engine"): eh.get("repo_dir") for eh in all_engine_health}
@@ -2546,13 +2689,26 @@ def build_audit_output(
             or engine_by_repo_dir.get(name) == eng_filter
         )
 
-    filtered_archived = [a for a in raw_audit.get("archived_engines", []) if matches_engine(a)]
+    matched_kind_cap_ids: set[str] | None = None
+    if kind is not None:
+        matched_kind_cap_ids = {
+            str(pkg.get("capability_id"))
+            for pkg in raw_audit.get("package_health", [])
+            if matches_engine(pkg.get("engine")) and pkg.get("package_kind") == kind and pkg.get("capability_id")
+        }
+
+    filtered_archived = (
+        []
+        if kind is not None
+        else [a for a in raw_audit.get("archived_engines", []) if matches_engine(a)]
+    )
     filtered_alerts = [
         dict(a)
         for a in raw_audit.get("quality_alerts", [])
         if matches_engine(a.get("engine"))
         and (severity is None or a.get("severity") == severity)
         and (category is None or a.get("category") == category)
+        and (matched_kind_cap_ids is None or str(a.get("capability_id")) in matched_kind_cap_ids)
     ]
 
     alerts_by_cap: dict[str, list[dict[str, Any]]] = {}
@@ -2567,6 +2723,8 @@ def build_audit_output(
     has_alert_filter = severity is not None or category is not None
     for pkg in raw_audit.get("package_health", []):
         if not matches_engine(pkg.get("engine")):
+            continue
+        if kind is not None and pkg.get("package_kind") != kind:
             continue
         palerts = alerts_by_cap.get(pkg.get("capability_id", ""), [])
         if has_alert_filter and not palerts:
@@ -2592,9 +2750,11 @@ def build_audit_output(
         ename = eh.get("engine", "")
         if not matches_engine(ename):
             continue
+        if kind is not None and eh.get("archived"):
+            continue
         ealerts = alerts_by_eng.get(ename, [])
         epkgs = [p for p in filtered_packages if p.get("engine") == ename]
-        if has_alert_filter and not ealerts and not epkgs:
+        if (has_alert_filter or kind is not None) and not ealerts and not epkgs:
             continue
         err_c = sum(1 for a in ealerts if a.get("severity") == "error")
         warn_c = sum(1 for a in ealerts if a.get("severity") == "warn")
@@ -2604,11 +2764,17 @@ def build_audit_output(
             c = a.get("category")
             if c in cat_counts:
                 cat_counts[c] += 1
+        eng_kind_counts = {k: 0 for k in VALID_PACKAGE_KINDS}
+        for p in epkgs:
+            pk = p.get("package_kind")
+            if pk in eng_kind_counts:
+                eng_kind_counts[pk] += 1
         updated_eh = dict(eh)
         updated_eh.update(
             {
                 "status": "archived" if eh.get("archived") else ("critical" if err_c > 0 else ("warning" if warn_c > 0 else "healthy")),
                 "package_count": len(epkgs),
+                "package_counts_by_kind": eng_kind_counts,
                 "healthy_package_count": sum(1 for p in epkgs if p["status"] == "healthy"),
                 "warning_package_count": sum(1 for p in epkgs if p["status"] == "warning"),
                 "critical_package_count": sum(1 for p in epkgs if p["status"] == "critical"),
@@ -2630,6 +2796,7 @@ def build_audit_output(
     raw_audit["package_health"] = filtered_packages
     raw_audit["engine_health"] = filtered_engines
 
+    filtered_kind_counts = {k: sum(1 for p in filtered_packages if p.get("package_kind") == k) for k in VALID_PACKAGE_KINDS}
     err_total = sum(1 for a in filtered_alerts if a.get("severity") == "error")
     warn_total = sum(1 for a in filtered_alerts if a.get("severity") == "warn")
     info_total = sum(1 for a in filtered_alerts if a.get("severity") == "info")
@@ -2641,11 +2808,20 @@ def build_audit_output(
     raw_stats["warning_quality_alert_count"] = warn_total
     raw_stats["quality_info_count"] = info_total
     raw_stats["unhealthy_package_count"] = sum(1 for p in filtered_packages if p["status"] != "healthy")
+    raw_stats["package_counts_by_kind"] = filtered_kind_counts
+    raw_stats["critical_code_package_count"] = filtered_kind_counts["critical_code"]
+    raw_stats["ui_interface_package_count"] = filtered_kind_counts["ui_interface"]
+    raw_stats["data_bank_package_count"] = filtered_kind_counts["data_bank"]
+    raw_stats["contract_tooling_package_count"] = filtered_kind_counts["contract_tooling"]
     return {"stats": raw_stats, "audit": raw_audit}
 
 
 def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> str:
     quality_alerts = audit.get("quality_alerts", [])
+    kind_summary = ""
+    raw_kinds = stats.get("package_counts_by_kind")
+    if isinstance(raw_kinds, Mapping):
+        kind_summary = " package_kinds=(" + " ".join(f"{k}={raw_kinds.get(k, 0)}" for k in VALID_PACKAGE_KINDS) + ")"
     lines = [
         f"capabilities audit: engines={stats.get('engine_count', 0)} capabilities={stats.get('capability_count', 0)} "
         f"duplicates={len(audit.get('duplicate_capabilities', []))} "
@@ -2658,6 +2834,7 @@ def _format_audit_text(audit: Mapping[str, Any], stats: Mapping[str, Any]) -> st
         f"(error={stats.get('quality_error_count', sum(1 for a in quality_alerts if a.get('severity') == 'error'))}, "
         f"warn={stats.get('quality_warn_count', sum(1 for a in quality_alerts if a.get('severity') == 'warn'))}, "
         f"info={stats.get('quality_info_count', sum(1 for a in quality_alerts if a.get('severity') == 'info'))})"
+        f"{kind_summary}"
     ]
     for arch in audit.get("archived_engines", []):
         lines.append(f"- [archived_engine] {arch}")
@@ -2729,6 +2906,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit_p.add_argument("--engine", default=None, help="Filter quality health and alerts to one engine slug or directory")
     audit_p.add_argument("--severity", choices=VALID_ALERT_SEVERITIES, default=None, help="Filter quality alerts by severity")
     audit_p.add_argument("--category", choices=VALID_ALERT_CATEGORIES, default=None, help="Filter quality alerts by category")
+    audit_p.add_argument("--kind", choices=VALID_PACKAGE_KINDS, default=None, help="Filter package health and alerts by package kind")
     audit_p.add_argument("--format", choices=("text", "json"), default="text")
 
     return parser
@@ -2793,6 +2971,7 @@ def _legacy_main(argv: list[str]) -> int:
                 engine=args.engine,
                 severity=args.severity,
                 category=args.category,
+                kind=args.kind,
             )
             if args.format == "json":
                 print(json.dumps(payload, indent=2, ensure_ascii=False))
