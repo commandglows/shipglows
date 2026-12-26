@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.11.0"
 project: ShipGlows
 created: "2026-08-04"
-updated: "2026-12-10"
+updated: "2026-12-26"
 status: active
 source_skill: 302-sg-help
 scope: help-modes-expert-catalog
@@ -43,6 +43,7 @@ from the named public skill mode.
 `shipglows spec` -> `sg-planning spec` -> `100-sg-spec`
 `shipglows status` -> `sg-planning status` -> `308-sg-status`
 `shipglows resume` -> `sg-planning resume` -> `303-sg-resume`
+`shipglows point` (`catchup`) -> `sg-planning resume` -> `303-sg-resume`
 `shipglows capture` -> `sg-content capture` -> `800-tmux-capture-conversation`
 `shipglows tmux` -> `sg-content capture` -> `800-tmux-capture-conversation`
 `shipglows build` -> `sg-development build` -> `001-sg-build`
@@ -89,7 +90,7 @@ from the named public skill mode.
 `300-sg-docs` — init | file | readme | api | components | auto | audit | update | metadata | migrate | migrate-frontmatter | migrate-layout | technical | editorial | duplicata|duplicates | tidy|ménage | add-project
 `301-sg-context` — default
 `302-sg-help` — mode | modes | expert | default
-`303-sg-resume` — default | court | ultra-court
+`303-sg-resume` — default | court | ultra-court | point | catchup
 `304-sg-changelog` — default | since-tag | since-date | all
 `305-sg-init` — default
 `306-sg-scaffold` — page | component | layout | api | content | hook | util

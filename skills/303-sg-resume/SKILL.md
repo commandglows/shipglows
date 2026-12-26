@@ -1,8 +1,8 @@
 ---
 name: 303-sg-resume
-description: "Summarize session state, task status, and next actions."
+description: "Summarize session state or run a live repo catch-up before continuing or closing."
 disable-model-invocation: false
-argument-hint: [optional: court | ultra-court]
+argument-hint: [optional: court | ultra-court | point | catchup]
 ---
 
 ## Canonical Paths
@@ -28,9 +28,21 @@ When the visible conversation already carries a bounded `Context Capsule` or exa
 
 Give the user a fast closure snapshot of the current conversation only.
 
-## Goal
+## Mode Detection
 
-Give the user a fast closure snapshot of the current conversation only.
+Parse `$ARGUMENTS` before acting:
+
+- `default`, `court`, or `ultra-court` -> instant visible-conversation recap only (apply `Speed Rules` and `Output Format` below; zero commands, zero file reads).
+- `point` or `catchup` (including `shipglows point`, `shipglows catchup`, or natural language such as « faire le point », « fais le point », « catch up », « rattrape-moi ») -> load `$SHIPGLOWS_ROOT/skills/303-sg-resume/references/catchup-playbook.md` and run the read-only live repo/session reality check instead of `Speed Rules`.
+
+## Stop Conditions (Point / Catch-Up Mode)
+
+- Stay strictly read-only during inspection; never rewrite Git history (`fetch`/`pull`/`rebase`/`reset`/force-push) and never mutate trackers or specs.
+- Under `#nolocal`, skip shell, Git, and registry checks transparently and note that live verification was skipped.
+- Never stop processes by port, name, or wildcard (recorded handle/session ID only), never touch user-owned dirty or untracked files, and never settle a thread or stop recorded sessions silently without explicit operator confirmation (or explicit same-prompt opt-in).
+- Hand off confirmed continuation to `706-continue` (or the resolved owner skill).
+
+## Goal
 
 `303-sg-resume` answers one summary question:
 

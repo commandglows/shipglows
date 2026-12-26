@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "2.16.0"
+artifact_version: "2.17.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-10"
+updated: "2026-12-26"
 status: reviewed
 source_skill: 900-shipglows-core
 scope: skill-launch-cheatsheet
@@ -286,6 +286,8 @@ shipglows revue [HEAD~N..HEAD]
 shipglows verify <instruction>
 shipglows status
 shipglows resume <instruction>
+shipglows point
+shipglows catchup
 shipglows ship <instruction>
 ```
 

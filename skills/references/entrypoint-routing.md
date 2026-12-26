@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.20.0"
+artifact_version: "1.21.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-16"
+updated: "2026-12-26"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -248,6 +248,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing audit <gtm|copy|copywriting>`, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |
+| Live thread catch-up against real repo/session state (« faire le point », « fais le point », « catch up », « rattrape-moi », « où en est ce fil par rapport au repo ») | public `sg-planning resume` (`point` mode); internal `303-sg-resume point` with conditional `skills/303-sg-resume/references/catchup-playbook.md` (read-only by default; human-gated cleanup/closure; routes continuation to `706-continue`) |
 | Ambiguous material route | Ask one concise routing question |
 
 ## Ambiguity Rules

@@ -59,7 +59,7 @@ Keep the boundary explicit: `302-sg-help` explains and clarifies. For explanatio
 Route immediately instead of staying in help mode when the operator is no longer asking for explanation:
 
 - continue or advance the current work item -> `706-continue`
-- summarize only this visible thread -> `303-sg-resume`
+- summarize this visible thread or run a live repo catch-up -> `303-sg-resume`
 - do real lifecycle work -> route to the owning lifecycle or specialist skill
 
 ## Core Execution Rules

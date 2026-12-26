@@ -564,6 +564,18 @@
       "runtime_engine": "303-sg-resume",
       "resolution": "direct"
     },
+    "point": {
+      "public_owner": "sg-planning",
+      "owner_mode": "resume",
+      "runtime_engine": "303-sg-resume",
+      "resolution": "direct"
+    },
+    "catchup": {
+      "public_owner": "sg-planning",
+      "owner_mode": "resume",
+      "runtime_engine": "303-sg-resume",
+      "resolution": "direct"
+    },
     "build": {
       "public_owner": "sg-development",
       "owner_mode": "build",
@@ -4364,6 +4376,10 @@
       }
     },
     "302-sg-help": {
+      "kind": "freeform",
+      "min_args": 0
+    },
+    "303-sg-resume": {
       "kind": "freeform",
       "min_args": 0
     },

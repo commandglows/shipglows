@@ -1,12 +1,15 @@
 # 303-sg-resume
 
-> Summarize the current thread fast so you know what was done, what remains, and whether you can close the conversation safely.
+> Summarize the current thread fast, or run a read-only live repo catch-up (`point` / `catchup`) before continuing or closing.
 
 ## What It Does
 
-`303-sg-resume` gives a compact summary of the current conversation only. It lists the main completed, in-progress, or planned items, notes any commits made in the conversation when they are visible, then tells you whether the thread can be closed or whether something important would be lost.
+`303-sg-resume` has two modes:
 
-For solo founders working across many chats, this is the lightweight memory aid that prevents loose ends from disappearing.
+- **Instant recap** (`default`, `court`, `ultra-court`): summarizes the visible conversation only. It lists the main completed, in-progress, or planned items, notes visible commits, and gives a closure verdict.
+- **Live catch-up** (`point`, `catchup`, `shipglows point`, `shipglows catchup`, « faire le point »): cross-checks the thread against real repository state (`main`-first, no worktrees assumed), reports whether the work is still useful or already settled in a 15-second summary, and proposes cleanup/archival only after explicit human confirmation.
+
+For solo founders juggling threads or returning after a pause, this avoids lost loose ends and wasted work on already-solved topics.
 
 ## Who It's For
 
@@ -38,13 +41,16 @@ For solo founders working across many chats, this is the lightweight memory aid 
 /303-sg-resume
 /303-sg-resume court
 /303-sg-resume ultra-court
+/303-sg-resume point
+shipglows point
+shipglows catchup
 ```
 
 ## Limits
 
-- It only uses the visible thread, not external files or repo state.
-- It does not inspect Git history; commit information is reported only when visible in the conversation.
-- It is a memory snapshot, not a verification pass.
+- Default, `court`, and `ultra-court` only use the visible thread, not external files or repo state.
+- `point` / `catchup` runs strictly read-only checks (skipped transparently under `#nolocal`), never rewrites Git history or touches dirty user files, never stops processes by port or name, and never settles a thread or stops recorded sessions without explicit confirmation (or explicit same-prompt opt-in).
+- It is a snapshot and relevance check, not a verification or implementation pass. Confirmed continuation hands off to `706-continue`.
 - If the thread itself is ambiguous, the summary will reflect that uncertainty.
 
 ## Related Skills

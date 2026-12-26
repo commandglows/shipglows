@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-08-05"
-updated: "2026-12-06"
+updated: "2026-12-26"
 status: active
 source_skill: 000-shipglows
 scope: codex-expert-mode-aliases
@@ -44,7 +44,7 @@ Form: `shipglows <alias> <instruction>`, resolved before natural-language/numeri
 | `explore` | `sg-planning` | `explore` | `700-sg-explore` |
 | `spec` | `sg-planning` | `spec` | `100-sg-spec` |
 | `status` | `sg-planning` | `status` | `308-sg-status` |
-| `resume` | `sg-planning` | `resume` | `303-sg-resume` |
+| `resume`, `point`, `catchup` | `sg-planning` | `resume` | `303-sg-resume` |
 | `build` | `sg-development` | `build` | `001-sg-build` |
 | `fix` | `sg-bug` | `fix` | `106-sg-fix` |
 | `verify` | `sg-engineering` by default; specialist when explicit | `verify` or specialist audit mode | `103-sg-verify` or specialist proof engine |
@@ -65,6 +65,8 @@ Form: `shipglows <alias> <instruction>`, resolved before natural-language/numeri
 `shipglows tidy` (`ménage`) cleans current-project docs, Git resting state, Git storage, ShipGlows orphan docs, and code & test suites (`skills/references/code-and-test-tidy-playbook.md`) after one consolidated approval packet (delete, no archive); use `tidy code`, `tidy tests`, `tidy docs`, or `tidy git` for a single focused lane.
 
 `shipglows review` (`revue`) runs read-only adversarial commit/diff review via `skills/references/adversarial-code-review-playbook.md` and `tools/code_antipattern_probe.py diff` (distinct from `sg-planning review`).
+
+`shipglows point` (`catchup`) checks thread relevance against live repo state via `303-sg-resume` (`point` mode) and proposes cleanup/closure or one next step without silent writes.
 
 `verify` keeps specialist ownership for explicit scopes: design, accessibility, UI, or animation (`sg-design`); SEO or search (`sg-seo`); release, deploy, preview, live, or production (`sg-release`); bug, regression, reproduction, or retest (`sg-bug`). Otherwise implementation-quality proof uses `sg-engineering verify`; generic `103-sg-verify` never replaces an applicable specialist audit.
 
