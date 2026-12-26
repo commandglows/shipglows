@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-10-30"
-updated: "2026-12-19"
+updated: "2026-12-26"
 status: active
 source_skill: 300-sg-docs
 scope: project-tree-model
@@ -68,6 +68,8 @@ A second Flutter app is allowed only for a distinct product with its own feature
 - Astro: `astro-site-playbook.md`.
 - Editorial content of a site (articles, taxonomy, URLs, links, graph): `content-tree-model.md`.
 - Flutter: `flutter-engineering-playbook.md`.
+- Convex: `convex-engineering-playbook.md`.
+- Python: `python-engineering-playbook.md`.
 - Browser extensions and Obsidian plugins: `preferred-stacks.md`.
 - Project favicon (master `shipglows_data/branding/assets/logo/favicon.svg` or `app-icon.png` + surface copies, zero stock placeholders): `project-favicon-contract.md`.
 

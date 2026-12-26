@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-12-06"
+updated: "2026-12-26"
 status: active
 source_skill: 001-sg-build
 scope: build-readiness-route
@@ -39,5 +39,6 @@ Product loaders, each only for matching work:
 - For cookie-consent banners, preference panels, or their copy and interactions, load `$SHIPGLOWS_ROOT/skills/references/consent-experience.md` before defining copy, UI, and implementation behavior.
 - For Flutter application code, load `$SHIPGLOWS_ROOT/skills/references/flutter-engineering-playbook.md`; for Flutter UI, tests, accessibility, localization, or release, load `$SHIPGLOWS_ROOT/skills/references/flutter-quality-playbook.md`; for app-wide Flutter web or desktop zoom, load `$SHIPGLOWS_ROOT/skills/references/flutter-app-zoom.md`.
 - For Astro site work, load `$SHIPGLOWS_ROOT/skills/references/astro-site-playbook.md`; for a new or materially changed publishing system, load `$SHIPGLOWS_ROOT/skills/references/blog-and-cms-experience-contract.md`; for account or signed-in UI, load `$SHIPGLOWS_ROOT/skills/references/authenticated-experience-ui-contract.md`.
+- For Convex backend code, load `$SHIPGLOWS_ROOT/skills/references/convex-engineering-playbook.md`; for Python scripts, tools, jobs, or FastAPI services, load `$SHIPGLOWS_ROOT/skills/references/python-engineering-playbook.md`.
 - When recommendations use named heuristics or pattern libraries, load `$SHIPGLOWS_ROOT/skills/references/human-centered-interaction-heuristics.md`.
 - For greenfield builds, new core customer journeys, or commercial landing/conversion surfaces, load `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md` to enforce **real copy** (anti-Lorem) on critical UI surfaces and record the stage-aligned **dogfooding** and security milestone plan in the spec before `102-sg-start`.
