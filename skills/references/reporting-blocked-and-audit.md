@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-16"
+updated: "2026-12-26"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-blocked-and-audit
@@ -34,27 +34,19 @@ next_step: none
 
 ## Failure And Partial Rule
 
-Concise does not mean vague. State the blocking gate, redacted concrete evidence, safest next action, and whether current work can continue or ship. Translate internal gates into user consequences. Never claim completion when required proof is missing.
+Concise is not vague: state the blocker in user terms, redacted proof, safest next step, and whether work can continue or ship. Never claim completion without required proof.
 
 ## Unfinished Chantier Choice
 
-Continue a safely executable authorized unit without asking permission. If an
-operator decision, missing authority or requested steering is needed, ask one plain-language question in the integrated T3 Code prompt, without repeating options in chat. If unavailable, ask in chat. Apply the strategic-choice contract
-already selected by the reporting owner; offer two or three genuine choices and recommend
-the strongest responsible business direction. Choices must never expose skill names,
-slash commands, lifecycle labels, internal owners, or agent topology.
+Continue safe authorized work unasked. When a decision, authority or steering is needed, ask one plain-language question in the integrated T3 Code prompt without repeating options in chat (else in chat). Apply the contract already selected by the reporting owner: offer 2–3 real options recommending the best business direction. Choices must never expose skill names, slash commands, lifecycle labels, internal owners or topology.
 
-An external wait or unavailable proof with no operator choice reports evidence,
-remaining limit and recovery action, never invented alternatives; incomplete work
-stays incomplete; unknown targets and new effects still need resolution before
-execution, and continuation never expands authority.
+External waits or missing proof without a choice report evidence, limits and recovery—never invented options; continuation never expands authority.
 
-Use `Questionner` or `Réorienter` only for requested steering with useful guided
-follow-up, not a generic continuation gate. Completed work receives no unfinished-choice block.
+Use `Questionner`/`Réorienter` only for steering with useful guided follow-up; omit on completed work.
 
 ## Audit Reports
 
-Audit skills report findings first. In user mode include scope, clear/issues/blocked result, the few highest-severity findings, proof gaps, and `Chantier potentiel` when applicable; matrices only when comparison changes the decision. Scoring, commands, assumptions and handoff notes belong to agent mode.
+User-mode audits address a non-developer product founder findings-first in **5–10 lines max** unless detail is requested: scope, status, the 3–5 highest-severity stakes, proof gaps, `Chantier potentiel` if relevant, and one T3 Code prompt for next steps. Never dump exhaustive inventories, code, symbols, `file://` links or backtick clutter; use matrices only if comparison changes the decision. Full inventories, scoring, commands and handoff notes belong to explicit `report=agent`/`full-report`.
 
 When the invocation asks for a `shipglows-verdict` block or names a health dimension scope (`seo: 406-sg-seo audit`), load `$SHIPGLOWS_ROOT/skills/references/audit-verdict-contract.md` and end the final message with exactly one verdict block, after the report, in every report mode.
 

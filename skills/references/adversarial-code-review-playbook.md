@@ -125,11 +125,13 @@ Every candidate alert from `tools/code_antipattern_probe.py`, `tools/security_pa
 - **Hard guard:** never dismiss a verified security, auth/authz, tenant-isolation, billing, data-loss, secret-exposure, or `blocking` zone-invariant defect (`skills/references/bug-validation-gate.md`). Prefer fingerprint-bound `# sg-security-ok: [fp:<hash>] <reason>` or `--baseline` entries over unbounded inline suppressions; any `stale_suppression` or `completeness=partial` event requires re-triage and blocks a clean `pass` verdict.
 - **`report=user` mapping:** summarize dismissed items briefly in plain language under **« Alertes examinées et écartées »** (one-line reason per item) so the operator can overrule any filter without reading code.
 
-Emit one compact gate line at the end:
+Record the structured findings (`symbol`, `file:line-line`), the `Dismissed / Considered & Rejected` ledger, and the compact gate line internally (emit them in full only in explicit `report=agent`, `handoff`, `verbose`, or `full-report` mode, or inside an internal subagent return):
 
 ```text
 Adversarial Review Gate: <scope (commits/base)> · <probe diff summary> · impact=<clear|attention|blocked> · <attack surfaces checked> · blockers=<P0/P1 counts> · dismissed=<N> · <proof limits> · verdict=<pass|pass_with_risks|changes_requested|blocked>
 ```
+
+**User-mode output (`report=user`, default for Diane):** keep the chat reply to **5–10 lines max** in plain product language for a non-developer founder — lead with the verdict, the 1–3 real user, security, or reliability risks (no code blocks, symbol dumps, `file://` links, or machine gate strings), a brief plain-language **« Alertes examinées et écartées »** line when non-empty, and one integrated T3 Code prompt if a decision is needed.
 
 Never report `pass` when the diff is unreadable, probe or impact execution failed, security probe `completeness=partial` or `stale_suppression` remains unresolved, or proof boundaries (auth, hosted, browser, device, production) remain untested; a clean review of a diff still never substitutes for live runtime proof.
 

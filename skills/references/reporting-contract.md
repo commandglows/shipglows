@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.22.0"
 project: ShipGlows
 created: "2026-05-03"
-updated: "2026-12-16"
+updated: "2026-12-26"
 status: active
 source_skill: 001-sg-build
 scope: skill-reporting-contract
@@ -51,13 +51,13 @@ next_step: none
 
 ## Select The Response
 
-Select before loading leaves; work-report conditions take precedence:
+Select before leaves; work-report conditions take precedence:
 
-- **Simple question:** one missing factual input; no approval implied.
-- **Record confirmation:** save or duplicate-check a supplied internal record; reread, then confirm saved/already present. Never imply future work ran or is done.
-- **Work report:** technical work, chantier/spec closure, evidence-dependent status, failed/uncertain writes, mixed execution, material/security/permission decisions, audit, or requested detailed report/handoff.
+- **Simple question:** one missing factual input; no approval.
+- **Record confirmation:** save/dedup supplied internal record; reread, confirm saved/present; never imply future work ran.
+- **Work report:** code/closure work, evidence-dependent status, failed/uncertain writes, mixed execution, material/security/permission decisions, audit, or requested detailed report/handoff.
 
-Simple responses skip reporting leaves, header, clock, status card and next-action search; owner authorization, format, duplicate, fresh-read, privacy and attached-spec tracing still apply. Recording completion is not chantier closure.
+Simple replies skip leaves/cards/clock; authorization, format, dedup, fresh-read, privacy and attached-spec tracing still apply. Recording completion is not chantier closure.
 
 ## Purpose And Direct Branches
 
@@ -84,7 +84,7 @@ Default `report=user`: outcome, current proof, material limits, next action; act
 
 ## User Mode
 
-Default to short plain language at every stage. Lead with impact, useful proof and material limits. Keep technical details internal unless requested or essential. Acknowledge priority reminders briefly. Never invent a next step. Use one integrated T3 Code prompt per decision, without repeating options in chat.
+Default to short plain language at every stage for a non-developer product founder (**5–10 lines max**, no walls or exhaustive dumps). Lead with impact, proof and limits; keep code snippets, symbols, commands, `file://` links and backtick-badge clutter internal unless requested or essential. On audits/open questions, give the 3–5 main stakes first, then one choice. Confirm priorities in one line. Never invent a next step. Use one integrated T3 Code prompt per decision, without repeating options in chat.
 
 All presentation templates here and in other skills apply only to explicitly requested structured reports. Preserve internal checks and approvals.
 
@@ -113,14 +113,14 @@ A report formats existing required evidence; never create checks, research, docs
 
 Only an explicitly requested structured report with a real follow-up contains a `🧭 SUITE` block naming a missing action or proof, never `none`. Use existing evidence. Load next-outcome selection only for requested guidance without a clear next outcome.
 
-An owned, merge-ready pull request remains active in-scope delivery, not a next-step suggestion. Under applicable Git/GitHub authority, attempt reconciliation into the resolved integration branch and proven-integrated temporary-artifact cleanup. Report exact blockers. Never stop merely because the pull request was opened or became green.
+An owned merge-ready PR stays active delivery: under Git/GitHub authority, reconcile into the integration branch and clean proven-integrated temp artifacts; report exact blockers.
 
-Continue authorized, safely agent-runnable work before the final report. Preserve the goal until proven, changed, paused or genuinely blocked. Never expand authority. Stabilize and deliver before suggesting a restart. Only the operator starts it. Length, compaction or a separate outcome alone is insufficient.
+Continue authorized agent-runnable work until proven, changed, paused or blocked; never expand authority. Stabilize and deliver before suggesting a restart (only the operator starts it; length, compaction or a separate outcome alone is insufficient).
 
 ## Persistence And Claim Safety
 
-Commit, push and deployment require separate proof. When delivery is ambiguous, describe actual states in plain language. Only in structured reports show `📦 PERSISTANCE ✅ Local · ✅ Git distant · ➖ Déployé` with actual states, unless `📦 LIVRAISON` explains them. Never describe modified files as “tâche sans mutation”. Include only checks actually run; expose failed, skipped and partial evidence. Never expose secrets, cookies, tokens, private logs, personal data or sensitive screenshots.
+Commit, push and deploy need separate proof; state actual delivery plainly. Structured reports show `📦 PERSISTANCE ✅ Local · ✅ Git distant · ➖ Déployé` unless `📦 LIVRAISON` covers it; never call edited files “tâche sans mutation”. Include only checks actually run (note failed/skipped/partial). Never expose secrets, tokens, cookies, private logs or personal data.
 
-A local repair is not a universal prevention guarantee; stronger claims need an explicit invariant, matching scope and focused mechanical proof. Show `Agents: <count> · <mode>` only when topology affects trust (directly dispatched successful agents). One icon per label, except compact proof/delivery.
+Local fixes are not universal guarantees without an invariant, matching scope and focused mechanical proof. Show `Agents: <count> · <mode>` only when topology affects trust (directly dispatched agents); one icon per label except compact proof/delivery.
 
 Structured reports only: describe the next outcome and reason without internal routing details.

@@ -67,7 +67,29 @@ class ReportingContractTests(unittest.TestCase):
             self.assertLess(text.index("By default"), text.index("Only for an explicitly requested structured report"))
         questions = (REPORTING_CONTRACT.parent / "question-contract.md").read_text(encoding="utf-8")
         self.assertIn("Ask one question at a time", questions)
-        self.assertIn("Never duplicate the options in chat", questions)
+        self.assertIn("never duplicate options in chat", questions.lower())
+
+    def test_user_mode_enforces_non_dev_founder_concision_and_anti_noise(self) -> None:
+        core = REPORTING_CONTRACT.read_text(encoding="utf-8")
+        for marker in (
+            "non-developer product founder",
+            "5–10 lines max",
+            "code snippets",
+            "`file://`",
+            "backtick-badge clutter",
+            "3–5 main stakes",
+        ):
+            self.assertIn(marker, core, marker)
+        audit = REPORTING_BRANCHES[1].read_text(encoding="utf-8")
+        for marker in (
+            "non-developer product founder",
+            "5–10 lines max",
+            "3–5 highest-severity",
+            "`file://`",
+            "backtick clutter",
+            "`report=agent`",
+        ):
+            self.assertIn(marker, audit, marker)
 
     def test_progressive_reporting_branches_are_direct_and_unambiguous(self) -> None:
         core = REPORTING_CONTRACT.read_text(encoding="utf-8")

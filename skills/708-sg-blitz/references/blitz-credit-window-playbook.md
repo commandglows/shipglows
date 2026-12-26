@@ -252,8 +252,9 @@ recorded minimally and skipped to preserve the rest of the credit window.
 
 ## Handoff
 
-Return one compact portfolio backed by `.shipglows-blitz/handoffs/<run-id>.json`
-(so post-Blitz `$shipglows verify` can verify and commit slice-by-slice) grouped as:
+Record the full structured portfolio in `.shipglows-blitz/handoffs/<run-id>.json`
+(so post-Blitz `$shipglows verify` can verify and commit slice-by-slice, and expose
+it in full only in explicit `report=agent` / `full-report` mode) grouped as:
 
 - applied candidates and changed surfaces;
 - skipped candidates and non-sensitive reasons;
@@ -261,6 +262,13 @@ Return one compact portfolio backed by `.shipglows-blitz/handoffs/<run-id>.json`
 - deferred verification commands in dependency order;
 - remaining lifecycle owner for every `implemented — unverified` slice;
 - agent receipt and terminal stop reason.
+
+In default `report=user` for a non-developer founder, summarize only the
+user-visible portfolio outcome in **5–10 lines max** in plain product language
+(what improved, applied/skipped counts, terminal stop reason, and next choice if
+needed) — keep file lists, code snippets, machine gate lines, and deferred
+verification commands in the handoff manifest instead of dumping them into chat
+or visible coordinated threads.
 
 Do not run deferred verification commands. Do not close selected specs, bugs,
 audit findings, releases, or security/compliance claims.
@@ -287,3 +295,4 @@ audit findings, releases, or security/compliance claims.
 - `BLITZ-PRODUCT-UX-PRIORITY`: once baseline correctness and safety hold, product impact, customer experience, perceived performance, and software feel/delight outrank purely internal refactoring.
 - `BLITZ-HIGH-YIELD-LANES`: Blitz routes content, product/UX, features/tests, and specs/security focus work through existing métier owners without creating duplicate per-focus modes.
 - `BLITZ-LIVE-KICKOFF-ONLY`: `blitz live` asks brief focus/horizon kickoff prompts only when omitted; silent `blitz` starts immediately without kickoff prompts.
+- `BLITZ-USER-CONCISE-HANDOFF`: detailed per-slice diffs, file lists, code snippets, and deferred verification commands live in `.shipglows-blitz/handoffs/<run-id>.json` and `report=agent`, never dumped as developer walls of text into default `report=user` chat or visible coordinated threads.

@@ -287,5 +287,14 @@ class ShipGlowsAutoNolocalContractTests(unittest.TestCase):
         self.assertIn("Never ask kickoff questions", self.playbook.replace("NEVER asks kickoff questions", "Never ask kickoff questions"))
 
 
+    def test_blitz_user_report_stays_concise_and_keeps_code_in_handoff_manifest(self) -> None:
+        self.assertIn("5–10 lines max", self.auto_flat)
+        self.assertIn("Never make visible coordinated threads return code snippets in chat", self.auto_flat)
+        self.assertIn("5–10 lines max", self.playbook_flat)
+        self.assertIn("non-developer founder", self.playbook_flat)
+        self.assertIn("visible coordinated threads", self.playbook_flat)
+        self.assertIn("BLITZ-USER-CONCISE-HANDOFF", self.playbook)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -149,9 +149,12 @@ ShipGlows-core chantier.
 ## Reporting
 
 Load `$SHIPGLOWS_ROOT/skills/references/reporting-contract.md` before the final
-response. Report the number and names of candidates applied, skipped, and left
-unverified; changed surfaces; deferred proof owners/commands; the terminal stop
-reason; and the compact agent receipt. Keep skipped sensitive findings redacted.
+response. Keep per-slice details, changed files, and deferred verification
+commands in `.shipglows-blitz/handoffs/<run-id>.json` (full view only in
+`report=agent`/`full-report`). Default `report=user` stays **5–10 lines max** in
+plain product language (user impact, applied/skipped counts, stop reason, real
+risks; zero raw code, file dumps, or unasked commands). Never make visible
+coordinated threads return code snippets in chat. Keep sensitive skips redacted.
 
 The final verdict is `implemented — unverified`, `partial — unverified`, or
 `no safe actionable work`; it is never a closure or ship verdict.

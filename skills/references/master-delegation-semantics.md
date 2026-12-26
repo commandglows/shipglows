@@ -231,6 +231,8 @@ Stop, ask, reroute, or refine the spec when:
 
 User-facing reports stay concise. Executable work includes the compact agent receipt; topology detail appears only when it matters for trust, evidence, or next steps.
 
+**Visible coordinated threads & inter-agent handoffs:** keep agent-to-agent code snippets, diffs, file inventories, and detailed technical audits out of user-visible top-level threads. Prefer internal subagents or internal handoff files (scratch or manifest files) for integration payloads. Never instruct a visible coordinated thread to dump raw code, exhaustive file lists, or developer-only audits into its final user-facing chat reply; every message visible to a non-developer founder defaults to `report=user` (**5–10 lines max**, plain product language, zero unasked code or `file://` links).
+
 Agent or handoff reports may include:
 
 - execution topology

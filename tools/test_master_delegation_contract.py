@@ -168,5 +168,16 @@ class MasterDelegationContractTests(unittest.TestCase):
             self.assertIn(current, corpus)
 
 
+    def test_visible_coordinated_threads_forbid_code_and_dev_dumps(self) -> None:
+        for marker in (
+            "Visible coordinated threads & inter-agent handoffs",
+            "out of user-visible top-level threads",
+            "Never instruct a visible coordinated thread to dump raw code",
+            "5–10 lines max",
+            "`file://`",
+        ):
+            self.assertIn(marker, self.contract, marker)
+
+
 if __name__ == "__main__":
     unittest.main()

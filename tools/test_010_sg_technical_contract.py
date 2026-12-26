@@ -382,6 +382,11 @@ class TechnicalContractTests(unittest.TestCase):
             "user-journey sabotage attack",
             "visibly broken or self-sabotaging user journey",
             "unexercised real user gesture",
+            "User-mode output",
+            "5–10 lines max",
+            "non-developer founder",
+            "no code blocks",
+            "machine gate strings",
         ):
             self.assertIn(marker, playbook, marker)
 
