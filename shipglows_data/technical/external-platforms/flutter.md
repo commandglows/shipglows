@@ -26,7 +26,7 @@ evidence:
   - "Canonical sources: Flutter documentation, breaking changes, and testing guides."
   - "Flutter 3.47.1 dependency checks set the supported Android floors to Gradle 8.14.0, AGP 8.11.1, and KGP 2.2.20 while warning below the AGP 9 transition target."
   - "Flutter issue 189383 and pull request 188716 document the AGP 9 transition and explicitly validate AGP 8.11.1 with Gradle 8.14."
-  - "2026-12-26 primary-source review: Flutter 3.47 (Aug 2026) and Flutter 3.50 (Nov 11, 2026) announcements, breaking changes, material_ui/cupertino_ui migration guide, android-build-tool-minimum-versions, native interop docs, web Wasm/content-hashing docs, Widget Previews, AI tools, and local workstation baseline (Flutter 3.47.7, Dart 3.13.5)."
+  - "2026-12-26 primary-source review: Flutter 3.47 (Aug 2026) and Flutter 3.50 (Nov 11, 2026) announcements, breaking changes, material_ui/cupertino_ui migration guide, android-build-tool-minimum-versions, native interop docs, web Wasm/content-hashing docs, Widget Previews, AI tools, and local workstation baseline (Flutter 3.50.3, Dart 3.14.3)."
 next_review: "2027-03-26"
 next_step: "/300-sg-docs technical audit"
 ---
@@ -58,7 +58,7 @@ Global ShipGlows cheat sheet for Flutter freshness checks, compatibility thresho
 
 ## Freshness Evidence (2026-12-26: Flutter 3.47 -> 3.50 Transition)
 
-- **Workstation baseline vs latest stable:** Local host runs Flutter `3.47.7` / Dart `3.13.5`; latest stable is Flutter `3.50` (Nov 11, 2026) / Dart `3.14`. Keep existing 3.47 apps compatible until an explicit upgrade is planned and proved.
+- **Workstation baseline vs latest stable:** Local host runs Flutter `3.50.3` / Dart `3.14.3` (on the Flutter `3.50` / Dart `3.14` stable line released Nov 11, 2026). Keep existing 3.47 apps compatible until an explicit upgrade is planned and proved.
 - **Android compatibility matrix (3.47 vs 3.50):**
   - Flutter 3.47 floor (inclusive minimum): AGP `8.11.1`, Gradle `8.14.0`, KGP `2.2.20` (warnings toward AGP 9 / Gradle 9.1). Preserve the project pin until AGP 9 migration is explicitly implemented and proved; do not label AGP `8.11.1` + Gradle `8.14` incompatible with Flutter 3.47 without a failing Android build.
   - Flutter 3.50 floor: AGP `9.1.1` (warns `< 9.3.1`, rejects `>= 10.0`), Gradle `9.3.1` (warns `< 9.5.0`), KGP `2.4.10` (warns `< 2.4.20`; skipped when `android.builtInKotlin=true`), Java `17+`. Default SDK variables: `compileSdk`/`targetSdk` API `36`, `minSdk` API `24`. Direct Gradle invocations keep `android.builtInKotlin=false` and `android.newDsl=false` until every plugin supports Built-in Kotlin.

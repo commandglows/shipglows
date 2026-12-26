@@ -1248,10 +1248,10 @@ function Save-SgVerifiedDownload([string]$Url, [string]$Sha256, [string]$Destina
 function Get-SgFlutterBaseline {
     return [pscustomobject]@{
         Schema = 'shipglows.flutter-baseline/v1'
-        ValidatedAt = '2026-10-18'
-        FlutterVersion = '3.47.7'
-        DartVersion = '3.13.5'
-        Commit = 'abaf9c523780a608bd46686fd5e53740a07077f8'
+        ValidatedAt = '2026-12-26'
+        FlutterVersion = '3.50.3'
+        DartVersion = '3.14.3'
+        Commit = '493b58a7f990b9f69491a0116208c713946ece77'
     }
 }
 
