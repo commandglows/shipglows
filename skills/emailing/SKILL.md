@@ -67,7 +67,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - Preserve governed business, product, brand, and GTM claims; do not invent proof, urgency, or conversion data.
 - For launch, offer, or conversion sequences, use only verified urgency levers from `authentic-urgency-doctrine.md` and never use promotional urgency on sensitive health or addiction audiences.
 - Apply `proof-testimonials-and-voc-doctrine.md` for proof, anonymized VoC phrasing, and post-first-success testimonial asks (explicit consent; no intrusive solicitation on sensitive health or addiction audiences).
-- Commercial copy lock: any edit (even 1 word) to user-visible commercial/sales email copy requires Diane's explicit validation prompt showing exact before/after wording first (zero silent rewrites).
+- Commercial copy lock: any edit (even 1 word) to user-visible commercial/sales email copy requires Diane's explicit validation prompt showing an exact before/after table first (zero silent rewrites).
 - Apply `lifecycle-and-conversion-email-sequences-doctrine.md` (3–4 angle follow-up/reactivation with clean sunset outside sensitive domains; zero sales pressure on health/addiction).
 - Use the editorial content map when a sequence is actually a public content, landing-page, FAQ, or repurposing request.
 - When using a source email as inspiration, extract structure, angle, proof pattern, CTA, and sequence role; do not copy distinctive phrasing or unsupported claims.

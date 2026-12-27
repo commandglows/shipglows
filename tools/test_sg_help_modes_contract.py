@@ -53,7 +53,7 @@ class HelpModesContractTests(unittest.TestCase):
         catalog = CATALOG.read_text(encoding="utf-8")
         expected_grammar = (
             "sg-design identity [scope] | interface [scope] | system [scope] | playground [route-path] | "
-            "audit <ui|tokens|components|a11y> [scope] | "
+            "audit <ui|tokens|components|a11y|responsive> [scope] | "
             "animation <audit|design|implement|tune> [scope] | redesign [scope] | migration [scope] | library <add|retry|approve|list|status>",
             "sg-experience <audit|critique|flow|onboarding|recovery> <scope>",
             "sg-engineering <audit|architecture|deps|performance|migrate|github|sync|access|parity|review|verify|test|browser> [target]",
@@ -97,7 +97,7 @@ class HelpModesContractTests(unittest.TestCase):
         self.assertIn("animation", registry["rules"]["006-sg-design"]["modes"])
         self.assertIn("interface", registry["rules"]["006-sg-design"]["modes"])
         self.assertIn("github", registry["rules"]["010-sg-technical"]["modes"])
-        for invocation in ("302-sg-help mode", "302-sg-help modes", "006-sg-design animation audit home", "006-sg-design interface dashboard"):
+        for invocation in ("302-sg-help mode", "302-sg-help modes", "006-sg-design animation audit home", "006-sg-design interface dashboard", "006-sg-design audit responsive homepage"):
             result = subprocess.run(
                 [sys.executable, str(ROOT / "tools" / "skill_invocation_check.py"), invocation],
                 cwd=ROOT,

@@ -1,7 +1,7 @@
 ---
 name: 006-sg-design
 description: "Design systems, brand identity, accessibility, animation, and audits."
-argument-hint: <identity [scope] | interface [scope] | system [scope] | playground [route-path] | audit <ui|tokens|components|a11y> [scope] | animation <audit|design|implement|tune> [scope] | redesign [scope] | migration [scope] | library <add|retry|approve|list|status> ... | assets <social-kit|campaign|stores|video|audit|list> [scope]>
+argument-hint: <identity [scope] | interface [scope] | system [scope] | playground [route-path] | audit <ui|tokens|components|a11y|responsive> [scope] | animation <audit|design|implement|tune> [scope] | redesign [scope] | migration [scope] | library <add|retry|approve|list|status> ... | assets <social-kit|campaign|stores|video|audit|list> [scope]>
 ---
 
 Primary artifact type: `master-workflow`.
@@ -63,7 +63,7 @@ Require spec-first for broad redesigns, whole-page or multi-section animation im
 Use the exact mode grammar and playbook mapping from `design-lifecycle-routing.md`.
 
 - `identity [scope]`, `interface [scope]`, `system [scope]`, `playground [route-path]`, `redesign [scope]`, `migration [scope]`.
-- `audit <ui|tokens|components|a11y> [scope]`. `animation <audit|design|implement|tune> [scope]`. `library <add|retry|approve|list|status>`.
+- `audit <ui|tokens|components|a11y|responsive> [scope]`. `animation <audit|design|implement|tune> [scope]`. `library <add|retry|approve|list|status>`.
 - `assets <social-kit|campaign|stores|video|audit|list> [scope]`.
 Details: `references/design-reference-index.md#route-detail`.
 

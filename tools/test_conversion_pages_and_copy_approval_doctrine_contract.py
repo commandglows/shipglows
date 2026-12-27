@@ -68,6 +68,9 @@ class ConversionPagesAndCopyApprovalDoctrineContractTests(unittest.TestCase):
             "Non-Negotiable Commercial Copy Approval Guardrail",
             "single word",
             "before/after",
+            "Mandatory Before/After Table",
+            "Section / emplacement | Avant | Après | Pourquoi / impact",
+            "raw git diffs",
             "Zero silent rewrites",
             "purely informational editorial prose",
             "First Screen (Hero) — Immediate Clarity",
@@ -99,6 +102,7 @@ class ConversionPagesAndCopyApprovalDoctrineContractTests(unittest.TestCase):
         for rel in APPROVAL_GUARD_CONSUMERS:
             text = _read(rel).lower()
             self.assertIn("before/after", text, rel)
+            self.assertIn("table", text, rel)
             self.assertIn("zero silent rewrites", text, rel) if rel != "skills/references/offer-and-gtm-growth-doctrine.md" else None
 
         offer_text = OFFER_DOCTRINE.read_text(encoding="utf-8")
@@ -107,7 +111,7 @@ class ConversionPagesAndCopyApprovalDoctrineContractTests(unittest.TestCase):
             "conversion-pages-and-copy-approval-doctrine.md",
             "1–3 tiers max",
             "under-price friction relief",
-            "before/after validation prompt",
+            "Before/After table",
         ):
             self.assertIn(marker, offer_body)
         self.assertIsNone(
@@ -120,6 +124,7 @@ class ConversionPagesAndCopyApprovalDoctrineContractTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
             self.assertIn("conversion-pages-and-copy-approval-doctrine.md", text, str(path))
             self.assertIn("even 1 word", text, str(path))
+            self.assertIn("before/after table", text, str(path))
             self.assertIn("zero silent rewrites", text, str(path))
             self.assertLessEqual(len(text), 9000, f"{path} exceeds 9000-char entry cap")
 

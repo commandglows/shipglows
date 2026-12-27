@@ -6,7 +6,7 @@ from tools.skill_invocation_check import check
 class HelpInvocationParityTests(unittest.TestCase):
     def test_design_subcommands_match_public_and_expert(self):
         for prefix in ("sg-design", "006-sg-design"):
-            for tail in ("audit ui", "audit tokens", "audit components", "audit a11y",
+            for tail in ("audit ui", "audit tokens", "audit components", "audit a11y", "audit responsive",
                          "animation audit", "animation design", "animation implement", "animation tune",
                          "library add https://example.com", "library retry example", "library approve example",
                          "library list", "library status",

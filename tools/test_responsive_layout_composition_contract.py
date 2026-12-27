@@ -157,6 +157,36 @@ class ResponsiveLayoutCompositionContractTests(unittest.TestCase):
         text = json.dumps(payload)
         self.assertIn("responsive-layout-composition-playbook.md", text)
 
+    def test_dedicated_audit_responsive_mode_is_registered_and_wired(self) -> None:
+        from tools.skill_invocation_check import check
+
+        audit_playbook = ROOT / "skills/006-sg-design/references/responsive-audit-playbook.md"
+        self.assertTrue(audit_playbook.is_file(), audit_playbook)
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "tools/shipglows_metadata_lint.py"), str(audit_playbook)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+
+        for command in (
+            "sg-design audit responsive",
+            "sg-design audit responsive homepage",
+            "sg-design audit responsive homepage #local",
+            "006-sg-design audit responsive global",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(check(command)["status"], "valid", command)
+
+        expected_grammar = "audit <ui|tokens|components|a11y|responsive> [scope]"
+        self.assertIn(expected_grammar, normalized(ROOT / "skills/006-sg-design/SKILL.md"))
+        self.assertIn(expected_grammar, normalized(ROOT / "skills/302-sg-help/references/help-modes-catalog.md"))
+        self.assertIn("responsive-audit-playbook.md", normalized(ROOT / "skills/006-sg-design/references/design-reference-index.md"))
+        self.assertIn("responsive-audit-playbook.md", normalized(ROOT / "skills/006-sg-design/references/design-lifecycle-routing.md"))
+        self.assertIn("sg-design audit responsive", normalized(ROOT / "skills/references/entrypoint-routing.md"))
+
 
 if __name__ == "__main__":
     unittest.main()

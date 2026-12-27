@@ -35,6 +35,7 @@ Load these before the matching work:
 - `$SHIPGLOWS_ROOT/skills/references/master-delegation-semantics.md` before choosing topology; parallelize independent read-only design evidence by default and require ready write batches for concurrent edits.
 - `$SHIPGLOWS_ROOT/skills/references/design-system-token-contract.md` before any UI, layout, token, theme, or visual-proof work.
 - `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` before designing, implementing, or auditing responsive page/component composition, wrapping, alignment, or multi-viewport layouts.
+- `$SHIPGLOWS_ROOT/skills/006-sg-design/references/responsive-audit-playbook.md` for `audit responsive [scope]`.
 - `$SHIPGLOWS_ROOT/skills/references/interactive-state-transition-contract.md` before designing or changing a stateful, temporal, session-based, continuously interactive, Rive-driven, or 3D-driven interface.
 - `$SHIPGLOWS_ROOT/skills/references/async-feedback-visibility-contract.md` before designing, implementing, or reviewing any noticeable delay: rendering, export, preview, generation, upload, save, or any action that can stay pending.
 - `$SHIPGLOWS_ROOT/skills/006-sg-design/references/design-lifecycle-routing.md` for mode grammar, scope gates, and sequencing.
@@ -75,7 +76,7 @@ Load these before the matching work:
 - `interface` for UI composition or evolution within established product, brand, and design-system direction
 - `system` for design-system creation
 - `playground` for token and route exploration
-- `audit ui|tokens|components|a11y` for bounded audits
+- `audit ui|tokens|components|a11y|responsive` for bounded audits
 - `animation <audit|design|implement|tune> [scope]` for provider-neutral motion work; GSAP is optional after its project-fit and freshness gates
 - `redesign` for lifecycle routing with proof
 - `migration` for token centralization and site consumption

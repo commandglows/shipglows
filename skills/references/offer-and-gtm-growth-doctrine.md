@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-12-06"
 updated: "2026-12-27"
@@ -50,7 +50,7 @@ Never recommend acquisition channels, ad spend, outbound campaigns, or conversio
 4. **Mechanism**: discovery → checkout → first success → delivery → support/recovery.
 5. **Guarantee (Legitimate Risk Reversal)**: address the top objection only with verified policy and operator-approved terms. Never invent guarantees.
 6. **Proof & Pilot Strategy**: ICP-specific case or retention evidence. If absent at launch, propose honest launch-stage replacement proofs or a bounded free or steeply discounted **pilot** for verifiable proof, collect testimonials ethically post-first-success, and reuse anonymized VoC phrasing per `proof-testimonials-and-voc-doctrine.md` (strictly voluntary anonymized stories only on sensitive health or addiction audiences). Never invent social proof.
-7. **ROI-Anchored Pricing**: ground pricing in measurable buyer ROI and honest status-quo anchoring (no fake strikethroughs, 1–3 tiers max, under-price friction relief, calm tone on sensitive health/addiction audiences) per `conversion-pages-and-copy-approval-doctrine.md`, which also requires Diane's explicit before/after validation prompt before even a 1-word edit to visible commercial copy. Preserve `decided`, `implemented`, and `undecided` states. Never invent prices.
+7. **ROI-Anchored Pricing**: ground pricing in measurable buyer ROI and honest status-quo anchoring (no fake strikethroughs, 1–3 tiers max, under-price friction relief, calm tone on sensitive health/addiction audiences) per `conversion-pages-and-copy-approval-doctrine.md`, which also requires Diane's explicit validation prompt with a Before/After table before even a 1-word edit to visible commercial copy. Preserve `decided`, `implemented`, and `undecided` states. Never invent prices.
 
 Genuine offer timing (verifiable cost of inaction, buyer readiness trigger, or a real bounded pilot/dated launch window honored strictly) must live in governed offer truth—never fabricated scarcity, and never promotional urgency on sensitive health or addiction audiences.
 

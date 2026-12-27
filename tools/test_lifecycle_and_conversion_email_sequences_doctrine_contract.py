@@ -64,6 +64,7 @@ class LifecycleAndConversionEmailSequencesDoctrineContractTests(unittest.TestCas
             "authentic-urgency-doctrine.md",
             "proof-testimonials-and-voc-doctrine.md",
             "conversion-pages-and-copy-approval-doctrine.md",
+            "Before/After comparison table",
             "single word",
             "Zero silent rewrites",
             "Sensitive-Domain Strict Rule",

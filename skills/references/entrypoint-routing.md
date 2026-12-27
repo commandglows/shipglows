@@ -217,6 +217,7 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Copy audit, copywriting persuasion audit, or GTM audit (« copy audit », « audit copy », « audit copywriting », « audit GTM », « audit marketing ») | public `sg-marketing audit <copy|copywriting|gtm> <target>` (shorthand `sg-marketing <copy|copywriting|gtm> <target>`); bare « audit marketing » asks which subtype |
 | Brand identity, visual identity system, art direction, logo system, palette, typography, or cross-surface visual expression | public `sg-design identity`; internal `006-sg-design identity` |
 | Marketing, social profile kit (avatars, banners, OG), campaign visuals, store graphics, or video asset packs | public `sg-design assets`; internal `006-sg-design assets` |
+| Responsive layout, multi-viewport, wrapping, alignment, or screen-size audit (« audit responsive », « audite le responsive », « vérifie le responsive ») | public `sg-design audit responsive`; internal `006-sg-design audit responsive` |
 | Audience content, editorial expression, content site strategy, public documentation, or publication lifecycle | `007-sg-content` |
 | Internal documentation, governed business truth, workflow contract, or agent documentation | `300-sg-docs` |
 | Recurring upkeep, dependency posture, docs drift, checks, audits, migrations, project hygiene, security maintenance | `002-sg-maintain` |

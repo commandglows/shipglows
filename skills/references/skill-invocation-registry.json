@@ -4102,6 +4102,9 @@
             },
             "a11y": {
               "min_args": 0
+            },
+            "responsive": {
+              "min_args": 0
             }
           }
         },
