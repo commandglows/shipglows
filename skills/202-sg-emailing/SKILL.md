@@ -39,6 +39,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - `references/newsletter-components-playbook.md` for signup, confirmation, preferences, server proxies or operator preview/approval
 - `skills/references/identity-consent-access-contract.md` for central email integration or consent/identity/product-access boundaries; plain copywriting does not activate it
 - `skills/references/authentic-urgency-doctrine.md` when drafting or auditing launch, offer, pilot, or conversion email sequences where "why act now" timing applies
+- `skills/references/proof-testimonials-and-voc-doctrine.md` when collecting testimonials, weaving proof, or reusing customer VoC phrasing
 
 ## Scope
 
@@ -61,6 +62,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - Keep the sequence structure visible: trigger, audience, objective, cadence, CTA, stop rule.
 - Preserve governed business, product, brand, and GTM claims; do not invent proof, urgency, or conversion data.
 - For launch, offer, or conversion sequences, use only verified urgency levers from `authentic-urgency-doctrine.md` and never use promotional urgency on sensitive health or addiction audiences.
+- Apply `proof-testimonials-and-voc-doctrine.md` for proof, anonymized VoC phrasing, and post-first-success testimonial asks (explicit consent; no intrusive solicitation on sensitive health or addiction audiences).
 - Use the editorial content map when a sequence is actually a public content, landing-page, FAQ, or repurposing request.
 - When using a source email as inspiration, extract structure, angle, proof pattern, CTA, and sequence role; do not copy distinctive phrasing or unsupported claims.
 - When a send targets marketing recipients, a new list, or personal data, surface opt-out, consent, and compliance consequences.

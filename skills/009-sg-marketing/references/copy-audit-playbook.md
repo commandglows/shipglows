@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 009-sg-marketing
 scope: copy-audit
@@ -17,6 +17,7 @@ linked_systems:
   - skills/009-sg-marketing/SKILL.md
   - skills/references/content-quality-rubric.md
   - skills/references/authentic-urgency-doctrine.md
+  - skills/references/proof-testimonials-and-voc-doctrine.md
   - skills/references/task-registry-routing.md
   - skills/references/editorial-anti-slop-contract.md
   - tools/editorial_slop_probe.py
@@ -52,7 +53,7 @@ For a page/file, read the target, shared layout/CTA copy, translations where pre
 
 1. value proposition, job-to-be-done, benefit framing, and product/documentation promise coherence;
 2. clarity/readability, plain-language summary for long pages, jargon, active voice, and audience-appropriate reading level;
-3. credible persuasion, authentic urgency, objections, and risk reversal without fabricated proof — load `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` when auditing urgency, deadlines, scarcity, or conversion CTA timing (verify real levers and strict sensitive-domain posture);
+3. credible persuasion, authentic urgency, objections, and risk reversal without fabricated proof — load `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` when auditing urgency, deadlines, scarcity, or conversion CTA timing (verify real levers and strict sensitive-domain posture), and load `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` when auditing proof credibility, testimonial consent/attribution, launch-stage replacement proofs, or VoC vocabulary clarity;
 4. CTA specificity, next-step truth, hierarchy, mobile visibility, and nearby objection handling;
 5. microcopy for form, error, success, empty, loading, permission, payment, and retry states;
 6. tone, voice, register, terminology, grammar, French typography, and placeholder defects;

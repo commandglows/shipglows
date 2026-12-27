@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 007-sg-content
 scope: content-governance-and-quality
@@ -18,6 +18,7 @@ linked_systems:
   - skills/references/editorial-anti-slop-contract.md
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/authentic-urgency-doctrine.md
+  - skills/references/proof-testimonials-and-voc-doctrine.md
   - tools/editorial_slop_probe.py
 depends_on: []
 supersedes: []
@@ -116,4 +117,4 @@ Block readiness, closure, and delivery for `ARTICLE-LOCALE-MISSING` when a decla
 
 ## Offer Gate And ContentGlows Boundary
 
-Before drafting or enriching conversion, BOFU, or acquisition-campaign content, verify the **Offer-Before-Growth Gate** (`$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md`): report `offer-gate: incomplete (soft-blocked)` if core offer/ICP/proof pillars are unresolved unless exploratory or explicitly operator-overridden. For BOFU and conversion content, apply `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` (verifiable cost of inaction, buyer trigger, or governed kept offer window; zero promotional urgency on sensitive health/addiction domains). Keep repo-governed docs, articles, schemas, and claims in ShipGlows; delegate operational editorial/social multi-format production, Audience Watch, **WIP-3** content experiments, and proven-format lessons to **ContentGlows** (`contentglows` MCP for reads/drafts; human-only activation, verdicts, and publishing in app) without duplicating its tracker in Markdown.
+Before drafting or enriching conversion, BOFU, or acquisition-campaign content, verify the **Offer-Before-Growth Gate** (`$SHIPGLOWS_ROOT/skills/references/offer-and-gtm-growth-doctrine.md`): report `offer-gate: incomplete (soft-blocked)` if core offer/ICP/proof pillars are unresolved unless exploratory or explicitly operator-overridden. For BOFU and conversion content, apply `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` (verifiable cost of inaction, buyer trigger, or governed kept offer window; zero promotional urgency on sensitive health/addiction domains). When structuring proof, testimonial consent, launch-stage replacement proofs, or VoC reinjection, apply `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md`. Keep repo-governed docs, articles, schemas, and claims in ShipGlows; delegate operational editorial/social multi-format production, Audience Watch, **WIP-3** content experiments, and proven-format lessons to **ContentGlows** (`contentglows` MCP for reads/drafts; human-only activation, verdicts, and publishing in app) without duplicating its tracker in Markdown.

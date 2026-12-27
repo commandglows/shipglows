@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-16"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 009-sg-marketing
 scope: market-study
@@ -18,6 +18,7 @@ linked_systems:
   - skills/references/source-intake-classification.md
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/user-profiling-and-intake-contract.md
+  - skills/references/proof-testimonials-and-voc-doctrine.md
   - shipglows_data/technical/product-behavior-intelligence.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -41,7 +42,7 @@ Establish the niche, target geographies, business model, target audience, and de
 
 Use DataForSEO as the primary source where available, then official statistics, research, and cited web sources as appropriate. Warn before paid provider use. Every number, competitor fact, pricing claim, review signal, domain/handle result, and forecast needs a source and date. Never estimate unavailable search volume or market size.
 
-When competitor pages, marketplaces, or external customer feedback materially affect demand, objections, or positioning, load `source-intake-classification.md`. Use at least one customer-feedback surface when available and material, and cross-check observed anonymous user-profile intake distributions per `$SHIPGLOWS_ROOT/skills/references/user-profiling-and-intake-contract.md` when present. When durable usage value matters, load the draft product-behavior reference and state its confidence limitation; do not treat traffic or signups as retention proof.
+When competitor pages, marketplaces, or external customer feedback materially affect demand, objections, or positioning, load `source-intake-classification.md`. Use at least one customer-feedback surface when available and material, and cross-check observed anonymous user-profile intake distributions per `$SHIPGLOWS_ROOT/skills/references/user-profiling-and-intake-contract.md` when present. When structuring Voice of Customer (VoC) phrasing from reviews or communities, load `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` (four buckets: pain phrases, desired outcomes, objections/anxieties, triggers/alternatives; strictly anonymized and separate from verified product facts). When durable usage value matters, load the draft product-behavior reference and state its confidence limitation; do not treat traffic or signups as retention proof.
 
 ## Study Flow
 
