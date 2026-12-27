@@ -41,6 +41,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - `skills/references/authentic-urgency-doctrine.md` when drafting or auditing launch, offer, pilot, or conversion email sequences where "why act now" timing applies
 - `skills/references/proof-testimonials-and-voc-doctrine.md` when collecting testimonials, weaving proof, or reusing customer VoC phrasing
 - `skills/references/conversion-pages-and-copy-approval-doctrine.md` for commercial copy approval rules and offer/pricing/objection alignment
+- `skills/references/lifecycle-and-conversion-email-sequences-doctrine.md` for welcome, trial, gentle follow-up, and reactivation opt-in sequences
 
 ## Scope
 
@@ -65,6 +66,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - For launch, offer, or conversion sequences, use only verified urgency levers from `authentic-urgency-doctrine.md` and never use promotional urgency on sensitive health or addiction audiences.
 - Apply `proof-testimonials-and-voc-doctrine.md` for proof, anonymized VoC phrasing, and post-first-success testimonial asks (explicit consent; no intrusive solicitation on sensitive health or addiction audiences).
 - Commercial copy lock: any edit (even 1 word) to user-visible commercial/sales email copy requires Diane's explicit validation prompt showing exact before/after wording first (zero silent rewrites).
+- Apply `lifecycle-and-conversion-email-sequences-doctrine.md` (3–4 angle follow-up/reactivation with clean sunset outside sensitive domains; zero sales pressure on health/addiction).
 - Use the editorial content map when a sequence is actually a public content, landing-page, FAQ, or repurposing request.
 - When using a source email as inspiration, extract structure, angle, proof pattern, CTA, and sequence role; do not copy distinctive phrasing or unsupported claims.
 - When a send targets marketing recipients, a new list, or personal data, surface opt-out, consent, and compliance consequences.

@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-06-29"
 updated: "2026-12-27"
@@ -19,6 +19,7 @@ linked_systems:
   - skills/references/user-profiling-and-intake-contract.md
   - skills/references/pre-gtm-launch-readiness-gate.md
   - skills/references/proof-testimonials-and-voc-doctrine.md
+  - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.1.0"
@@ -63,6 +64,7 @@ Every onboarding recommendation or implementation contract should cover:
 - **Coherence**: docs, support copy, screenshots, public claims, changelog, and in-app states say the same thing.
 - **Pre-GTM smoke verification**: before a first public or paid launch, link first-success verification to the clean-slate real customer smoke test in `$SHIPGLOWS_ROOT/skills/references/pre-gtm-launch-readiness-gate.md`.
 - **Post-first-success VoC & testimonial moment**: only after an observable first success (never cold, on error/billing states, or during vulnerable moments on health/addiction apps), consider an optional, non-intrusive feedback or testimonial invite with explicit publication/attribution consent and anonymized VoC capture per `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md`.
+- **Opt-in lifecycle email alignment**: coordinate welcome and trial guidance emails around `first success`, separate marketing consent, clean stop rules, and calm health/addiction posture per `$SHIPGLOWS_ROOT/skills/references/lifecycle-and-conversion-email-sequences-doctrine.md`, routing durable sequence drafting to `202-sg-emailing`.
 
 When onboarding is already attached to a concrete feature, route, or shipped change, anchor the guidance to the current product state first. Start from the earliest observable success path, then explain the recovery path if the user gets stuck, and only then expand into optional setup or expert shortcuts.
 

@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-07-16"
 updated: "2026-12-27"
@@ -20,6 +20,7 @@ linked_systems:
   - skills/references/authentic-urgency-doctrine.md
   - skills/references/proof-testimonials-and-voc-doctrine.md
   - skills/references/conversion-pages-and-copy-approval-doctrine.md
+  - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
   - skills/references/design-inspiration-library.md
   - skills/references/content-quality-rubric.md
   - skills/references/editorial-content-corpus.md
@@ -54,6 +55,8 @@ When evaluating or building "why act now" persuasion, launch/pilot windows, or c
 When designing or auditing proof architecture, testimonial collection, launch-stage replacement proofs, or Voice of Customer (VoC) wording reinjection, load `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` (strength hierarchy, objection-to-proof proximity, ethical consent, anonymized PII-free VoC, and strict health/addiction posture allowing only voluntary anonymized stories).
 
 When working on hero clarity, objection-handling FAQs, pricing pages, or proposing edits to user-visible commercial copy, load `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md` (4 immediate-clarity hero questions, 6 purchase-friction FAQ families, honest value-anchored 1–3 tier TTC pricing with under-price friction relief, and Diane's non-negotiable guardrail: even a 1-word edit to visible commercial/selling copy requires an explicit validation prompt showing exact before/after wording first — zero silent rewrites; purely informational prose stays flexible outside commercial CTAs/inserts).
+
+When auditing email journey coherence (welcome, trial, gentle follow-up, reactivation), align criteria with `$SHIPGLOWS_ROOT/skills/references/lifecycle-and-conversion-email-sequences-doctrine.md` while routing durable sequence drafting to `202-sg-emailing`.
 
 Read business and branding contracts and existing persona/customer-journey/strategy artifacts before scoring or persisting strategy. Report their version, status, freshness, and confidence; missing or stale contracts cap confidence and must appear as proof gaps. Public funnel/strategy changes require the editorial and technical-documentation corpus gates, including Editorial, Claim Impact, and Documentation Update Plans. Use `content-quality-rubric.md` for rubric statuses, `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to block generic AI hype and unsupported claims, and `task-registry-routing.md` before follow-up writes.
 

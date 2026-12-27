@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-12-19"
+updated: "2026-12-27"
 status: active
 source_skill: 202-sg-emailing
 scope: cross-skill-email-routing
@@ -23,6 +23,7 @@ linked_systems:
   - skills/107-sg-test/SKILL.md
   - skills/305-sg-init/SKILL.md
   - skills/109-sg-auth-debug/SKILL.md
+  - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
 depends_on: []
 supersedes: []
 evidence:
@@ -52,6 +53,7 @@ All paths resolve from `$SHIPGLOWS_ROOT/skills/202-sg-emailing/references/`.
 
 For central email integration or a task connecting consent, identity and product
 access, also load `$SHIPGLOWS_ROOT/skills/references/identity-consent-access-contract.md`.
+For editorial design or audit of opt-in lifecycle/conversion sequences (welcome, trial, gentle follow-up, reactivation), also load `$SHIPGLOWS_ROOT/skills/references/lifecycle-and-conversion-email-sequences-doctrine.md`.
 The active owner selects these direct leaves independently; none loads a sibling.
 An email address alone or plain copywriting does not activate integration guidance.
 

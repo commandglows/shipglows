@@ -1,10 +1,10 @@
 ---
 artifact: editorial_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-08-07"
+updated: "2026-12-27"
 status: active
 source_skill: 202-sg-emailing
 scope: accessible-email-writing
@@ -17,6 +17,7 @@ linked_systems:
   - skills/202-sg-emailing/SKILL.md
   - skills/202-sg-emailing/references/accessible-email-technical-playbook.md
   - skills/references/email-sequence-storage.md
+  - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
 depends_on: []
 supersedes: []
 evidence:
@@ -47,6 +48,8 @@ Confirm or infer from governed project context:
 
 Do not make an image, color, icon, layout, hover state, or animation the only
 way to understand information or complete the action.
+
+For opt-in lifecycle or conversion sequences (welcome, trial/onboarding, gentle follow-up, reactivation), also load `$SHIPGLOWS_ROOT/skills/references/lifecycle-and-conversion-email-sequences-doctrine.md` (consent separation, clean stop/sunset, sensitive health/addiction protection, and Diane's explicit before/after commercial copy lock).
 
 ## Drafting Contract
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-11"
-updated: "2026-07-11"
+updated: "2026-12-27"
 status: active
 source_skill: 202-sg-emailing
 scope: email-sequence-storage
@@ -19,6 +19,7 @@ linked_systems:
   - skills/references/private-memory-store.md
   - skills/references/repurpose-pack-storage.md
   - shipglows_data/README.md
+  - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
 depends_on:
   - artifact: "skills/references/source-intake-classification.md"
     artifact_version: "1.4.0"
@@ -64,6 +65,7 @@ Write a sequence there when all of these are true:
 - a destination project is confirmed
 - the sequence is intended for reuse, review, iteration, or sending
 - its claims have been checked against that project's business, product, branding, and GTM context
+- its opt-in lifecycle structure, stop/sunset logic, sensitive-domain posture, and commercial copy approval align with `lifecycle-and-conversion-email-sequences-doctrine.md`
 - the source is safe to represent through a derivative rather than copied raw text
 
 Use an ephemeral response when the sequence is only exploratory, the project is unknown, or the source cannot safely enter project history.
