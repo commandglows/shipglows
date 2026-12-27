@@ -1,10 +1,10 @@
 ---
 artifact: skill_playbook
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-07-17"
+updated: "2026-12-27"
 status: active
 source_skill: 205-sg-veille
 scope: veille-triage
@@ -17,6 +17,7 @@ linked_systems:
   - skills/205-sg-veille/SKILL.md
   - skills/references/source-intake-classification.md
   - skills/references/editorial-content-corpus.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
 depends_on:
   - artifact: skills/references/source-intake-classification.md
     artifact_version: "1.4.0"
@@ -54,7 +55,7 @@ Summarize each source in French in three or four lines: what it is, why it may m
 
 | Axe | Signal |
 | --- | --- |
-| Contenu | Inspiration for declared web, social, or education/entertainment content. |
+| Contenu | Inspiration for declared web, social, or education/entertainment content — including controversies, polarizing figures, underground tactics, and discontinued/obsolete tools reframed for decoding, debunking, post-mortem, or healthy alternatives (`controversial-and-underground-topics-doctrine.md`). |
 | Architecture | UX, performance, stack, AI, infrastructure, or technical patterns. |
 | Concurrence & inspiration | Same audience, market, or problem; product, UX, pricing, or positioning learning. |
 | Opportunité collab | Partnership, integration, affiliate, or cross-promotion possibility. |
@@ -69,7 +70,7 @@ If a required surface is absent, say `surface missing: blog` (or the actual surf
 
 ## Decision Loop
 
-Load `question-contract.md` before each decision. Process one source at a time and display its name/source, French summary, conservative project table, evidence limits, and up to four source-specific choices. Choice 1 is always `1. Ignorer`; a competitor receives a benchmark option first among the remaining choices. Explain why the choice changes the owner or destination.
+Load `question-contract.md` before each decision. Process one source at a time and display its name/source, French summary, conservative project table, evidence limits, and up to four source-specific choices. Choice 1 is always `1. Ignorer`; a competitor receives a benchmark option first among the remaining choices. Never default a controversial, manipulative, polarizing, or obsolete source to `1. Ignorer` solely because it conflicts with our own practices — explicitly include an editorial reframing option (décryptage, débunking, post-mortem, alternative saine) per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`, reserving hard discard for unreadable/spam stubs, secrets/PII, actionable harm, or baseless rumors. Explain why the choice changes the owner or destination.
 
 Possible choices are precise handoffs or permitted follow-up types, not a promise to execute another owner:
 

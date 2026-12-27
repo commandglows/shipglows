@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-07-16"
 updated: "2026-12-27"
@@ -19,6 +19,7 @@ linked_systems:
   - skills/references/offer-and-gtm-growth-doctrine.md
   - skills/references/user-profiling-and-intake-contract.md
   - skills/references/proof-testimonials-and-voc-doctrine.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - shipglows_data/technical/product-behavior-intelligence.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -65,5 +66,6 @@ Report the verdict, score basis, evidence coverage, major limits, demand and com
 - Report an evidence limit rather than inventing market data, customer proof, affiliate terms, domain availability, or forecasts.
 - Use conservative projections and state conversion/ARPU assumptions.
 - A negative verdict is valuable; do not force a GO result.
+- **Practice vs. Coverage:** include controversial players, high-risk/scam-prone segments, underground tactics, and discontinued competitors in market studies as valuable decoding, debunking, and post-mortem intelligence (dated public facts + presumption of innocence) per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - Match the report language to the user; French output must retain correct accents.
 - Validate governed output with the metadata linter; preserve the dispatcher contract test and budget audit after playbook edits.

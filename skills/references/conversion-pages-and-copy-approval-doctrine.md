@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-27"
 updated: "2026-12-27"
@@ -52,6 +52,7 @@ Keep boundaries clear with neighboring shared contracts:
 - `authentic-urgency-doctrine.md` owns the three legitimate urgency levers and the sensitive-domain ban on promotional urgency.
 - `portfolio-commercial-catalog-contract.md` owns authoritative plan names, prices, quotas, entitlements, and commercial states (`decided`, `implemented`, `undecided`).
 - `landing-page-experience-coherence.md` owns visual-system harmony and component-family grammar alongside `006-sg-design`.
+- `controversial-and-underground-topics-doctrine.md` confirms these rules govern *our own* commercial pages and copy approvals, never restricting editorial coverage, analysis, or debunking of deceptive sales pages or controversial topics.
 
 ## Activation Gate
 

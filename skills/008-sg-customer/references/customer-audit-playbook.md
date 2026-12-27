@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-19"
+updated: "2026-12-27"
 status: active
 source_skill: 008-sg-customer
 scope: customer-audit-playbook
@@ -13,7 +13,7 @@ confidence: high
 risk_level: medium
 security_impact: yes
 docs_impact: yes
-linked_systems: ["skills/008-sg-customer/SKILL.md"]
+linked_systems: ["skills/008-sg-customer/SKILL.md", "skills/references/controversial-and-underground-topics-doctrine.md"]
 depends_on: []
 supersedes: []
 evidence:
@@ -40,4 +40,4 @@ For each finding, name evidence, customer consequence, severity/confidence, reco
 
 ## Stops
 
-Do not call a route trustworthy without an observable first success and recovery path. Permissions, billing, privacy, data, integrations, settings, and external accounts must state value, optionality, consequences, safe deferral, and recheck/recovery; reject dark patterns and unsupported claims.
+Do not call a route trustworthy without an observable first success and recovery path. Permissions, billing, privacy, data, integrations, settings, and external accounts must state value, optionality, consequences, safe deferral, and recheck/recovery; reject dark patterns in *our own* product/UX flows and unsupported claims (without ever restricting editorial coverage that exposes, analyzes, or debunks dark patterns per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`).

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-19"
-updated: "2026-12-19"
+updated: "2026-12-27"
 status: active
 source_skill: 406-sg-seo
 scope: brand-priority-question-strategy
@@ -19,6 +19,7 @@ linked_systems:
   - skills/sg-content/SKILL.md
   - skills/007-sg-content/SKILL.md
   - skills/references/content-quality-rubric.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
 depends_on:
   - artifact: skills/references/editorial-content-corpus.md
     artifact_version: "1.5.0"
@@ -60,6 +61,12 @@ and editorial work; it does not promise search ranking or AI citation.
    brand's audience and product. Prioritize qualified usefulness and fit over
    raw query volume. Avoid generic questions that could apply unchanged to any
    brand.
+5. Treat high curiosity or search demand around controversies, polarizing or
+   legally implicated public figures, underground/manipulative tactics, or
+   discontinued/obsolete tools as high-value editorial opportunities — frame
+   them for decoding, debunking, post-mortem, and healthy alternatives under
+   `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`
+   instead of filtering them out.
 
 ## Choose The Surface Before Drafting
 

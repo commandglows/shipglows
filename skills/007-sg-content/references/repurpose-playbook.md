@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-07-17"
+updated: "2026-12-27"
 status: active
 source_skill: 007-sg-content
 scope: content-repurpose-mode
@@ -18,6 +18,7 @@ linked_systems:
   - skills/007-sg-content/references/content-router.md
   - skills/references/source-faithful-pack-contract.md
   - skills/references/repurpose-pack-storage.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
 depends_on:
   - artifact: "skills/references/source-faithful-pack-contract.md"
     artifact_version: "1.0.0"
@@ -63,14 +64,14 @@ Load the shared `source-faithful-pack-contract.md`, `source-intake-classificatio
 ### 1. Reconstruct truth
 
 - Build conversations: problem, user pain, approach, alternatives/tradeoffs, observable outcome, limits, and follow-up.
-- Supplied text: core idea, thesis, implied audience, useful framing, reusable material, and generic, derivative, risky, or unsupported statements.
+- Supplied text: core idea, thesis, implied audience, useful framing, reusable material, and generic, derivative, risky, or unsupported statements. Separate risky, manipulative, controversial, or obsolete claims from adoptable advice and capture their decoding, debunking, or post-mortem value per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - Choose the smallest source mode: supplied source, supplied article, or workstream conversation. If no usable source remains, ask one focused source question.
 
 ### 2. Choose only justified outputs
 
 - Produce internal documentation material for behavioral, setup, workflow, API, UX, constraint, edge-case, or operational signal.
 - Produce public marketing material only for supported user benefit, removed friction, meaningful simplification, differentiating workflow, or well-evidenced build story.
-- Reduce or omit a weak lane; never add generic filler.
+- Reduce or omit a weak lane; never add generic filler. Do not assign `do not write` merely because a source is controversial, polarizing, manipulative, or obsolete — reframe it into behind-the-scenes decoding, factual debunking, post-mortem, trap-spotting, or healthy alternative angles per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - Grade each recommended surface as `must write`, `should write`, `optional`, or `do not write`. For the first two, include a precise owner handoff unless the surface is missing, unsafe, or intentionally deferred.
 
 ### 3. Inspect existing placement

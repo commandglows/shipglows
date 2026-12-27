@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-27"
 updated: "2026-12-27"
@@ -54,6 +54,7 @@ Preserve clean boundaries with neighboring shared contracts:
 - `product-feedback-triage.md` owns per-product stored feedback moderation and roadmap triage without printing author identities.
 - `user-profiling-and-intake-contract.md` owns anonymous structured profile distributions (`profileIntakes`).
 - `authentic-urgency-doctrine.md` owns legitimate timing and scarcity levers.
+- `controversial-and-underground-topics-doctrine.md` confirms these proof and testimonial rules govern *our own* offers and claims, never restricting editorial coverage, analysis, or debunking of fabricated proof, manipulative tactics, or controversies.
 
 ## Activation Gate
 

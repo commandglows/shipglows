@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.11.0"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-27"
@@ -21,6 +21,7 @@ linked_systems:
   - skills/references/proof-testimonials-and-voc-doctrine.md
   - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - tools/editorial_slop_probe.py
 depends_on: []
 supersedes: []
@@ -38,6 +39,10 @@ For public content, inspect the project content map and declared surface, page i
 Align title, slug, H1, intro, H2/H3, CTA, and internal links around one honest promise. Improve the real reader job, funnel role, adjacency, and discoverability without outgrowing product truth. Strong unused title variants may become truthful subheads. ShipGlows-led workflows should not be reframed as operator homework; distinguish what the requester supplied from what the skills transform.
 
 Resolve routine structure, cross-links, wording, and promise mismatch autonomously, applying `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to eliminate generic AI hype across FR/EN public prose. Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
+
+## Controversial, Popular, And Underground Coverage
+
+In scoping, drafting, enrichment, and audits across all brands (including sensitive health, violence, and addiction brands), apply `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`: keep a strict split between what we refuse to *practice* and what we freely *cover*, allow sharp viral-capable headlines that honestly deliver, and never censor controversies, active public affairs, manipulative methods, or discontinued tools. Gate only on reader value, factual legal safety (dated public facts + explicit presumption of innocence for non-final cases + zero gratuitous defamation), and physical safety.
 
 ## Optional article quizzes
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-05-26"
-updated: "2026-12-25"
+updated: "2026-12-27"
 status: active
 source_skill: 102-sg-start
 scope: content-quality-rubric
@@ -22,6 +22,7 @@ linked_systems:
   - skills/103-sg-verify/SKILL.md
   - skills/references/functional-excellence-contract.md
   - skills/references/editorial-anti-slop-contract.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - tools/editorial_slop_probe.py
   - shipglows_data/business/business.md
   - shipglows_data/business/product.md
@@ -76,6 +77,14 @@ For every brand we publish, write as an informed advocate for our own products. 
 - On danger or emergency pages, put immediate help first and omit sales pitches. Use discreet attribution only where safe. Safety and privacy take priority if naming the brand would put someone at risk.
 
 During review, check each page individually. Identify the passage that names the brand and gives the reader a concrete reason to value it, then check the next step where relevant. Mark missing or token mentions, unnecessary downplaying of verified strengths and missed relevant offers as `needs revision`. Record any safety exception in review notes. An omitted offer alone never excuses missing attribution.
+
+## Controversial, Popular, And Underground Topics
+
+Apply `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md` uniformly across the portfolio (including sensitive health, mental-health, violence, and addiction brands):
+
+- Separate **Practice** (what we do, sell, or endorse) from **Coverage** (what we analyze, name, decode, and debunk).
+- Never mark a piece `needs revision` or `blocked` solely because it covers a controversial or polarizing topic, a convicted figure, an active legal proceeding, a manipulative/underground tactic, an obsolete/discontinued tool, or uses a sharp, viral-capable headline that honestly matches its content.
+- Gate editorial coverage only on the three real boundaries: (1) genuine reader value (behind-the-scenes decoding, factual debunking, post-mortem, trap-spotting, or healthy alternative), (2) factual legal safety (dated sourced public facts, exact procedural stage with explicit presumption of innocence for non-final cases, zero gratuitous defamation), and (3) physical safety (emergency help first on danger pages, zero actionable harm blueprints, victim/minor anonymity, zero fabricated cure or earnings claims).
 
 ## Functional Content Gate
 
@@ -212,8 +221,8 @@ Interpretation requirements for content about products, workflows, skills, or SE
 - `clarity` includes whether the reader can tell what is manual, what is skill-led, and what outcome is actually promised
 - `structure` includes title/slug/H1/intro/H2/H3 coherence, whether H2/H3 carry real editorial value rather than placeholder labels, and whether strong unused title candidates became truthful subheads when relevant
 - `clarity` and `structure` both require H2/H3 to help the reader scan, want, and understand the article before reading full paragraphs
-- `source_faithfulness` includes preserving requester intent and source truth instead of drifting into a broader or more clickable framing
-- `compliance` includes claim honesty, public-promise alignment, and not implying automation the workflow does not actually provide
+- `source_faithfulness` includes preserving requester intent and source truth instead of drifting into a broader or more clickable framing; strong, direct, or viral-capable titles pass when the piece honestly delivers what the title promises
+- `compliance` includes claim honesty, public-promise alignment, and not implying automation the workflow does not actually provide; analyzing or debunking dark patterns, scams, controversies, or active public affairs (with dated sources and presumption of innocence) is compliant when we never endorse or practice them ourselves
 - `call_to_action` includes promoting the intended ShipGlows skill path when the project surface is meant to market ShipGlows workflows
 
 Project rules can change weights and thresholds, but cannot remove blocked criteria for sensitive claims.
@@ -237,6 +246,8 @@ For editorial runs, treat these as at least `needs revision` and often `blocked`
 - the content makes the requester do routine editorial arbitration the skill should absorb
 - the piece targets search demand at the expense of truthful positioning
 - the CTA or workflow framing drifts from the intended ShipGlows skill path without explicit product reason
+
+Do **not** treat controversial topics, polarizing or legally implicated public figures, underground/manipulative methods being debunked, or discontinued/obsolete tools as blockers; apply the three boundaries in `controversial-and-underground-topics-doctrine.md` instead.
 
 ## Status Contract
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-27"
 status: active
 source_skill: 201-sg-enrich
 scope: enrichment-research
@@ -13,7 +13,7 @@ confidence: high
 risk_level: high
 security_impact: none
 docs_impact: yes
-linked_systems: [skills/201-sg-enrich/SKILL.md]
+linked_systems: [skills/201-sg-enrich/SKILL.md, skills/references/controversial-and-underground-topics-doctrine.md]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the enrichment workflow during Wave 16."]
@@ -23,7 +23,7 @@ next_step: "/103-sg-verify enrichment workflow compaction"
 
 # Enrichment Research
 
-Audit existing claims before adding material. Check statistics, dates, APIs, versions, tools, legal/market statements, comparisons, external recommendations, and words such as “currently” or “recently.” Flag stale numbers and deprecated behavior; preserve still-valid evidence.
+Audit existing claims before adding material. Check statistics, dates, APIs, versions, tools, legal/market statements, comparisons, external recommendations, and words such as “currently” or “recently.” Flag stale numbers and deprecated behavior; preserve still-valid evidence. Never delete or discard a closed/discontinued tool, obsolete tactic, or convicted/implicated public figure during freshness checks: update its dated status (including exact procedural stage and explicit presumption of innocence when proceedings are ongoing) and reframe as post-mortem, debunking, or current alternatives per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 
 Research in the target language and English where technical depth helps. Prefer official documentation, primary studies, public datasets, original repositories, and named verifiable cases. Compare leading coverage to locate genuine omissions, not to copy its framing. Cite each material addition close to the supported claim.
 

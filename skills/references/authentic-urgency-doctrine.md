@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: authentic-urgency-doctrine
@@ -42,7 +42,7 @@ Direct conditional leaf; it chains to no skill-local sibling references.
 
 Help marketing, copywriting, landing pages, GTM offer framing, opt-in email sequences, and BOFU conversion articles answer the buyer's genuine *"Why act now instead of later?"* question without manufacturing pressure.
 
-Keep the boundary explicit with `progressive-clarity-and-agency-contract.md`: sensitive in-product UX journeys (permissions, authentication, errors, trial transitions, paywalls, destructive actions, security warnings, and operator approvals) follow progressive clarity without commercial pressure. This leaf governs commercial offers, landing/sales copy, opt-in launch or offer email sequences, and conversion-oriented editorial work.
+Keep the boundary explicit with `progressive-clarity-and-agency-contract.md`: sensitive in-product UX journeys (permissions, authentication, errors, trial transitions, paywalls, destructive actions, security warnings, and operator approvals) follow progressive clarity without commercial pressure. This leaf governs commercial offers, landing/sales copy, opt-in launch or offer email sequences, and conversion-oriented editorial work. These guardrails govern *our own* commercial practices and offers — they never restrict editorial coverage, analysis, or debunking of manipulative urgency tactics or controversies (`$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`).
 
 ## Activation Gate
 

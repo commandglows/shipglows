@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-09"
-updated: "2026-12-22"
+updated: "2026-12-27"
 status: active
 source_skill: 008-sg-customer
 scope: ux-critique-playbook
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/008-sg-customer/SKILL.md
   - skills/006-sg-design/references/design-audit-playbook.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
 depends_on: []
 supersedes: []
 evidence:
@@ -66,6 +67,6 @@ Close with **one recommended direction**, why it wins for this user and task und
 ## Claims, Stops, And Owner Handoffs
 
 - Never label heuristic or reference-derived alternatives as `user-tested`, `validated`, `proven`, `accessible`, or `best practice`.
-- Preserve `008-sg-customer` consent, permission, optionality, and accessibility boundaries; reject dark patterns and direct layout/brand copying (`must_not_copy`).
+- Preserve `008-sg-customer` consent, permission, optionality, and accessibility boundaries; reject dark patterns in *our own* product/UX flows and direct layout/brand copying (`must_not_copy`), without restricting editorial content that exposes, analyzes, or debunks dark patterns (`$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`).
 - Stop and narrow claims when the target user, primary task, or current state is unknown.
 - Route approved follow-up by owner mode: visual-system/layout implementation -> `006-sg-design interface` or `006-sg-design redesign`; durable journey contract -> `008-sg-customer flow`; periodic practicality scoring -> `008-sg-customer audit`; public wording -> `007-sg-content`; non-trivial implementation -> `100-sg-spec -> 001-sg-build`.

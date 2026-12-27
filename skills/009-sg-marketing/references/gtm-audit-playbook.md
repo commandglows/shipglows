@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.10.0"
+artifact_version: "1.11.0"
 project: ShipGlows
 created: "2026-07-16"
 updated: "2026-12-27"
@@ -25,6 +25,7 @@ linked_systems:
   - skills/references/editorial-pr-and-authority-outreach-playbook.md
   - skills/references/direct-acquisition-communities-and-paid-playbook.md
   - skills/references/user-profiling-and-intake-contract.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - shipglows_data/technical/product-behavior-intelligence.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -74,4 +75,5 @@ Report scope, a `Business metadata versions` section, positioning, funnel, page/
 - Do not invent market evidence, conversion data, revenue, testimonials, or customer proof.
 - For France/EU contexts, assess RGPD, legal notices, CGV, and consent where applicable without giving legal advice.
 - Public recommendation strength must match evidence; missing material context is named, not hidden.
+- **Practice vs. Coverage:** refusing to *use* dark patterns, hype, or deceptive funnels in our GTM never blocks using controversies, underground tactics, or obsolete tools as editorial decoding/debunking angles per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - Preserve focused contract, metadata, and budget checks after playbook changes.

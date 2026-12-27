@@ -1,7 +1,7 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-27"
 updated: "2026-12-27"
@@ -53,6 +53,7 @@ Preserve clear ownership with neighboring shared contracts:
 - `authentic-urgency-doctrine.md` owns the three legitimate urgency levers and real offer-window verification.
 - `proof-testimonials-and-voc-doctrine.md` owns proof strength hierarchy, launch-stage substitutes, testimonial consent, and anonymized VoC phrasing.
 - `conversion-pages-and-copy-approval-doctrine.md` owns pricing-page alignment and Diane's non-negotiable commercial copy approval guardrail.
+- `controversial-and-underground-topics-doctrine.md` confirms these guardrails govern *our own* email practices and offers, never restricting editorial coverage, analysis, or debunking of manipulative email or funnel tactics.
 
 ## Activation Gate
 

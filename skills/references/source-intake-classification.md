@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-07-11"
+updated: "2026-12-27"
 status: active
 source_skill: 000-shipglows
 scope: source-intake-classification
@@ -18,6 +18,7 @@ linked_systems:
   - skills/007-sg-content/SKILL.md
   - skills/202-sg-emailing/SKILL.md
   - skills/references/private-memory-store.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - shipglows_data/editorial/content-map.md
   - shipglows_data/business/business.md
   - shipglows_data/business/product.md
@@ -270,7 +271,7 @@ When the source is an inspiration example, such as an email the operator likes:
 - do not copy distinctive phrasing, private details, testimonials, proprietary claims, or unsupported proof
 - translate the useful pattern into the governed audience, product, brand, and GTM context
 - preserve copyright and source-faithfulness boundaries
-- surface risky tactics instead of normalizing them
+- surface risky tactics instead of normalizing them: **never discard** a manipulative, controversial, high-risk, underground, or obsolete source solely for discomfort or conflict with our own practices — classify it for reframing as behind-the-scenes decoding, factual debunking, post-mortem, trap-spotting, or healthy alternative per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`
 
 For `202-sg-emailing`, this means the source can inspire a sequence pattern, but the output must be rewritten for the operator's audience and business rather than imitating the original substance.
 
@@ -283,6 +284,8 @@ Stop or ask a targeted question when:
 - the source relies on claims, proof, testimonials, pricing, guarantees, scarcity, or compliance assumptions that are not governed locally
 - the requested output would create a new public content surface that is not declared
 - the user asks to copy or closely imitate protected source text instead of adapting the structure
+
+A source being controversial, polarizing, tied to convicted or ongoing public proceedings, manipulative, or obsolete is **not** a stop or discard condition; apply the three-way classification and factual legal safety rules (dated sourced public facts + explicit presumption of innocence when non-final) in `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 
 ## Validation
 

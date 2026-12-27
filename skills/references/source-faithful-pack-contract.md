@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-07-09"
-updated: "2026-07-09"
+updated: "2026-12-27"
 status: active
 source_skill: 009-sg-skill-build
 scope: source-faithful-pack-contract
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/007-sg-content/references/repurpose-playbook.md
   - skills/references/repurpose-pack-storage.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
 depends_on:
   - artifact: "skills/references/repurpose-pack-storage.md"
     artifact_version: "1.0.0"
@@ -248,7 +249,7 @@ Add only when the request or source justifies them.
 
 - `Best Next Actions` comes first and must stay actionable without reading the full pack.
 - `Source-Faithful Pack` is mandatory. It must remain useful even when the downstream surface is unresolved.
-- Keep source facts, reusable wording, justified surfaces, and unsafe claims clearly separated.
+- Keep source facts, reusable wording, justified surfaces, and unsafe claims clearly separated. Do not route controversial, manipulative, underground, or obsolete source material to `Surfaces to avoid` by default: isolate unsafe claims from our own brand promises and preserve them as `debunking`, `behind-the-scenes`, `post-mortem`, or `healthy alternative` angles under `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - `Evidence Ledger` is mandatory whenever the output includes public-facing claims or owner handoffs.
 - `Existing Content Opportunities` should identify where the source improves existing surfaces, not only propose new ones.
 - `Supporting Source Notes` is an appendix, not the default top section.

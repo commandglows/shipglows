@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-16"
+updated: "2026-12-27"
 status: active
 source_skill: 203-sg-research
 scope: research-execution-playbook
@@ -19,6 +19,7 @@ linked_systems:
   - tools/shipglows_search.py
   - tools/shipglows_fetch.py
   - skills/references/web-research-fallback.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
 depends_on: []
 supersedes: []
 evidence:
@@ -68,6 +69,7 @@ Run this before paid queries or heavy page scraping. Commands run under
   - claim coverage.
 - For each source, keep one sentence of what it supports.
 - Mark contradictory sources explicitly and preserve both lines of evidence.
+- Classify controversial, manipulative, high-risk, or obsolete findings using the three-way split from `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`: (1) adoptable practice, (2) reframe as editorial gold (decoding, debunking, post-mortem, trap-spotting, healthy alternative), or (3) hard discard only for spam stubs, corrupted files, secrets/PII, actionable harm, or baseless rumors.
 
 ## Phase 3 — Synthesis
 
@@ -82,6 +84,7 @@ Run this before paid queries or heavy page scraping. Commands run under
 - Add confidence and limits (`high|medium|low`).
 - Never overclaim freshness or adoption.
 - If a claim is for public content, add explicit editorial handoff.
+- For public figures with convictions or ongoing proceedings, record exact dated primary facts, procedural stage, and explicit presumption of innocence when non-final — never censor a public case solely for being controversial or active (`controversial-and-underground-topics-doctrine.md`).
 
 ## Phase 5 — Persist
 

@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: ShipGlows
 created: "2026-07-16"
 updated: "2026-12-27"
@@ -26,6 +26,7 @@ linked_systems:
   - skills/references/editorial-content-corpus.md
   - skills/references/task-registry-routing.md
   - skills/references/editorial-anti-slop-contract.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - tools/editorial_slop_probe.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -98,6 +99,7 @@ Report persona, funnel position and awareness, category grades, strategic recomm
 
 - Do not invent testimonials, proof, conversion results, pricing, guarantees, product capabilities, or business outcomes.
 - Never recommend fake urgency, fake social proof, dark patterns, fear, guilt, or unrealistic promises; vulnerable audiences require heightened empathy and honesty.
+- **Practice vs. Coverage:** refusing to *practice* or *recommend* those tactics in our own funnels never forbids analyzing, naming, or debunking them (or covering controversies and active public affairs with dated sources and presumption of innocence) per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - Keep recommendations strategic; route sentence-level repair or full rewrites to `copy` when that is the actual request.
 - Match output language to the user and preserve correct French accents.
 - Preserve focused contract, metadata, and budget checks after playbook changes.

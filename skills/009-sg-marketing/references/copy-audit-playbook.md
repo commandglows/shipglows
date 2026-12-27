@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-07-16"
 updated: "2026-12-27"
@@ -21,6 +21,7 @@ linked_systems:
   - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/task-registry-routing.md
   - skills/references/editorial-anti-slop-contract.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - tools/editorial_slop_probe.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -74,5 +75,6 @@ Report scope, business metadata versions, grades, priority findings with exact s
 
 - Continue with named limits when business/brand context is missing; block when a required selected reference is missing or a safeguard would be weakened.
 - Never invent guarantees, proof, testimonials, pricing, customer facts, legal claims, or system states.
+- **Practice vs. Coverage:** rejecting manipulative claims inside our own offers never bars sharp, viral-capable copy or editorial debunking of dark patterns, controversies, active public affairs (dated sources + presumption of innocence), or obsolete tools per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md`.
 - A recommendation for a blog/article without a declared surface is `surface missing: blog`, not a fabricated content plan.
 - Preserve focused contract, metadata, and budget checks after playbook changes.

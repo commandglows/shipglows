@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-05"
-updated: "2026-12-05"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: editorial-anti-slop-contract
@@ -18,6 +18,7 @@ linked_systems:
   - tools/test_editorial_slop_probe.py
   - skills/references/content-quality-rubric.md
   - skills/references/functional-excellence-contract.md
+  - skills/references/controversial-and-underground-topics-doctrine.md
   - skills/200-sg-redact/references/redaction-drafting-and-optimization.md
   - skills/201-sg-enrich/references/enrichment-rewrite-and-visibility.md
   - skills/007-sg-content/references/content-governance-and-quality.md
@@ -42,6 +43,7 @@ Eliminate generic AI prose tics, empty hype, and unsubstantiated promotional cla
 
 - Replace filler rather than deleting substance: swap each flagged tic for a verifiable product fact, user boundary, concrete example, or plain-language action.
 - Preserve required qualifications, limitations, security caveats, and French accents/orthography exactness.
+- Target empty AI filler and unsubstantiated promises *of our own brands* — never blunt sharp, direct, viral-capable headlines that honestly match their content, and never strip quoted manipulative claims or hype being analyzed or debunked per `$SHIPGLOWS_ROOT/skills/references/controversial-and-underground-topics-doctrine.md` (exempt quoted lines via `<!-- editorial-anti-slop: allow <concrete reason> -->`).
 
 ## Six Bilingual Slop Classes
 
