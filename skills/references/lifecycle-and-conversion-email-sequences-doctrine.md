@@ -72,7 +72,7 @@ Do not load it for pure transactional/security notifications, DNS/DMARC audits, 
 - **Honest subjects & preview text:** state the specific value clearly with complementary preview text; zero fake `Re:`/`Fwd:`, zero clickbait, and zero decorative emoji spam that disrupts screen readers.
 - **Strict consent & transactional separation:** send lifecycle/conversion marketing sequences only with verified explicit opt-in consent (`identity-consent-access-contract.md`). Never disguise promotional content as transactional email. Keep a clear one-click unsubscribe and preference link visible.
 - **Clean stop & suppression rules:** stop immediately on conversion, unsubscribe, reply requesting opt-out, complaint, hard bounce, or sequence completion.
-- **Mandatory Commercial Copy Approval Lock:** per `conversion-pages-and-copy-approval-doctrine.md`, ANY edit — even changing a `single word` — to user-visible commercial/conversion email copy (subjects, preview text, body, CTAs, pricing mentions) requires an explicit validation prompt to Diane showing exact before/after wording first (**Zero silent rewrites**).
+- **Mandatory Commercial Copy Approval Lock:** per `conversion-pages-and-copy-approval-doctrine.md`, ANY edit — even changing a `single word` — to user-visible commercial/conversion email copy (subjects, preview text, body, CTAs, pricing mentions) requires an explicit validation prompt to Diane showing a Before/After comparison table first (never raw diffs) (**Zero silent rewrites**).
 
 ## 2. Four Core Lifecycle & Conversion Sequence Blueprints
 
@@ -133,7 +133,7 @@ Hard ban on:
 - resetting countdowns or repeated *"last chance"* extensions;
 - guilt-tripping breakup lines (*"Should I close your file?"*, *"On dirait que vous abandonnez..."*);
 - endless re-engagement blasts without an Automatic Sunset;
-- silent edits (even one word) to commercial email copy without Diane's explicit before/after validation prompt;
+- silent edits (even one word) to commercial email copy without Diane's explicit validation prompt with a Before/After table;
 - promotional pressure or indiscreet lock-screen phrasing on sensitive health or addiction brands.
 
 ## Pressure Scenarios
@@ -142,4 +142,4 @@ Hard ban on:
 - **`LCE-002` (Rich gentle follow-up — non-sensitive brand):** Design 3–4 emails with distinct angles (blocker check, proof/demo, main objection, honest open door + clean stop), zero guilt, zero fake urgency, and immediate stop on conversion or unsubscribe.
 - **`LCE-003` (Rich reactivation + Automatic Sunset — non-sensitive brand):** Deliver 3–4 emails combining fresh standalone value, shipped improvements/proof, preference check, and a clear stay-or-leave choice followed by Automatic Sunset if no engagement occurs.
 - **`LCE-004` (Sensitive health/addiction brand such as Claiire or NoCocaine):** Block the 3–4 email commercial arcs, promotional urgency, and guilt; enforce discreet `lock screen` subjects, calm supportive agency, factual trial dates only, and at most one sober preference/unsubscribe check before clean stop.
-- **`LCE-005` (1-word commercial email tweak blocked):** Changing even a `single word` in a commercial email subject, preview, body, or CTA halts for Diane's explicit before/after validation prompt first (**Zero silent rewrites**).
+- **`LCE-005` (1-word commercial email tweak blocked):** Changing even a `single word` in a commercial email subject, preview, body, or CTA halts for Diane's explicit validation prompt with a Before/After comparison table first (**Zero silent rewrites**).

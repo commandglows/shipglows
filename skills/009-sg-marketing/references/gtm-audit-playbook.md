@@ -63,7 +63,7 @@ Return A/B/C/D grades with exact evidence, affected surface, business consequenc
 
 ## Remediation, Tracking, And Reporting
 
-Fix only when explicitly requested or owned by the active chantier; for any user-visible commercial or selling copy edit — even a single word — present an explicit validation prompt to Diane with exact before/after wording first per `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md` (zero silent rewrites). Prioritize broken conversion paths, missing trust signals, missing measurement, legal/compliance gaps, then funnel leaks. Do not recommend building unshipped features as if they existed; separate product decisions from optimization.
+Fix only when explicitly requested or owned by the active chantier; for any user-visible commercial or selling copy edit — even a single word — present an explicit validation prompt to Diane with an exact Before/After comparison table first per `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md` (zero silent rewrites). Prioritize broken conversion paths, missing trust signals, missing measurement, legal/compliance gaps, then funnel leaks. Do not recommend building unshipped features as if they existed; separate product decisions from optimization.
 
 Before an audit/task write, load `operational-record-format.md`, re-read the target immediately before editing, and update only the intended traffic-first record. Record audit findings in applicable project-local audit logs and follow-ups in the correct tracker; stop if the anchor remains ambiguous after one re-read.
 

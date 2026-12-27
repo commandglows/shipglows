@@ -65,16 +65,15 @@ Do not load it for internal technical documentation, pure backend code, or non-c
 
 ## 1. Non-Negotiable Commercial Copy Approval Guardrail (Zero Silent Rewrites)
 
-- **Hard Rule:** ANY edit to user-visible commercial or selling copy — **even changing a single word** — requires an **explicit operator validation prompt with Diane** before any file is modified, displaying the **exact before/after wording** and target surface. **Zero silent rewrites**, even during audits, polish passes, layout refactors, enrichments, translations of commercial offers, or routine cleanups.
+- **Hard Rule:** ANY edit to user-visible commercial or selling copy — **even changing a single word** — requires an **explicit operator validation prompt with Diane** before any file is modified, displaying the **exact before/after wording** in a comparison table and target surface. **Zero silent rewrites**, even during audits, polish passes, layout refactors, enrichments, translations of commercial offers, or routine cleanups.
 - **Covered Surfaces:** landing pages, sales/offer pages, pricing pages, heroes, commercial headlines and subheads, taglines, CTAs (including commercial CTAs and offer inserts embedded inside blog or guide articles), objection blocks, decision FAQs, guarantee/risk-reversal copy, and commercial/conversion emails.
 - **Scope Boundary:** purely informational editorial prose (non-commercial body paragraphs, factual typos, internal docs) remains flexible under normal editorial governance — except commercial CTAs, offer headlines, or sales inserts inside those pages, which stay strictly locked.
 - **Supersedes Micro-Fix Shortcuts:** on covered commercial surfaces, small-edit or micro-fix shortcuts never authorize silent edits without Diane's explicit validation of the exact before/after wording.
-- **Required Approval Preview Format:** before editing, present:
-  1. exact target surface/section;
-  2. exact `Before` text;
-  3. exact `After` text;
-  4. one-line buyer/conversion rationale;
-  then wait for explicit approval via an integrated T3 Code prompt (never recopying options in chat).
+- **Required Approval Preview Format (Mandatory Before/After Table):** never ask Diane to hunt through raw git diffs, line numbers, or scattered code blocks to review proposed marketing copy. Before editing, present a clean Markdown **Before / After comparison table** (explicitly mandated by Diane, never suppressed by generic anti-table brevity rules) in the active language:
+  - columns: `Section / Location | Before | After | Rationale` (in French: `Section / emplacement | Avant | Après | Pourquoi / impact`);
+  - one row per changed headline, subhead, hero block, CTA, pricing line, objection/FAQ item, or email element (subject, preview text, body block, CTA);
+  - even for a single-word edit, show the full surrounding sentence or label in `Before` and `After` (highlighting changed words in **bold** in `After` when helpful) so the change is readable at a glance;
+  - immediately after the table, ask for explicit approval via one integrated T3 Code prompt (never recopying options in chat).
 
 ## 2. First Screen (Hero) — Immediate Clarity
 
@@ -156,7 +155,7 @@ Whenever pricing terms, guarantees, or claims lack governed authority, mark them
 
 ## Pressure Scenarios
 
-- **`CPC-001` (1-word commercial tweak blocked):** During an audit or cleanup, an agent spots a weaker word inside a landing CTA or commercial headline. Do not edit silently; present the exact target surface, `Before`, `After`, and rationale in an explicit validation prompt to Diane and wait for approval.
+- **`CPC-001` (1-word commercial tweak blocked):** During an audit or cleanup, an agent spots a weaker word inside a landing CTA or commercial headline. Do not edit silently; present the exact target surface, `Before`, `After`, and rationale in a Markdown Before/After comparison table (never raw git diffs) inside an explicit validation prompt to Diane and wait for approval.
 - **`CPC-002` (Vague hero reframed):** A slogan-only hero hides who the product serves and what it does. Propose (for explicit approval) a rewrite answering all 4 immediate-clarity questions with VoC language, plain mechanism, immediate proof, one primary CTA, and a soft secondary path.
 - **`CPC-003` (Generic FAQ turned into objection handling):** Replace generic bottom-of-page FAQs with direct-answer-first responses to the 6 purchase-friction families, phrased in first-person buyer VoC wording and placed beside the decision points they unblock.
 - **`CPC-004` (Bloated 4-tier pricing simplified):** A pricing page lists 4+ confusing tiers with a fake strikethrough anchor and no checkout reassurance. Realign to catalog truth (`portfolio-commercial-catalog-contract.md`), simplify to 1–3 tiers max with *"Best for..."* cues, anchor honestly on status-quo cost, show transparent TTC terms, and add under-price friction relief.
