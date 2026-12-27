@@ -51,7 +51,7 @@ Parse `$ARGUMENTS` and choose the smallest safe mode under `$SHIPGLOWS_ROOT/skil
 
 - Preserve deployment evidence, health check, log completeness, redaction, Sentry/PM2, diagnostics/log-copy, Blacksmith, and preview handoff rules.
 - When PM2 evidence reveals a restart failure or crash loop, read the project runtime policy before recommending recovery. A disabled automatic-repair policy requires logs and Codex repair handoff, not automatic `env_start` recovery.
-- Apply the Operator Autonomy Standard: gather safe deploy/build/runtime evidence, diagnostics, logs, health checks, and visible support IDs yourself before asking the operator; ask only for access, secrets, unavailable dashboards, manual/device-only proof, or unsafe external actions.
+- Apply the Operator Autonomy Standard: before asking for a server host/IP or external provider API token, check machine-local SSH config, local pointer memory (`shipglows_private_memory_search`/`list` or `private_memory.py`), and `$SHIPGLOWS_PRIVATE_DATA_DIR/infrastructure/` automatically; gather safe deploy/build/runtime evidence, diagnostics, logs, health checks, and visible support IDs yourself before asking the operator; ask only for access, secrets, unavailable dashboards, manual/device-only proof, or unsafe external actions.
 - Evaluate `Chantier potentiel` for outage, deploy, runtime, rollback, observability, or monitoring follow-up.
 - Never expose secrets, cookies, tokens, private logs, unredacted env values, or unrelated customer data.
 

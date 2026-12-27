@@ -1,10 +1,10 @@
 ---
 artifact: editorial_content_context
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.2.1"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-08-21"
+updated: "2026-12-27"
 status: reviewed
 source_skill: sg-start
 scope: blog-and-article-surface-policy
@@ -17,13 +17,13 @@ content_surfaces:
   - future_blog
   - future_articles
   - public_site
-claim_register: docs/editorial/claim-register.md
-page_intent: docs/editorial/page-intent-map.md
+claim_register: shipglows_data/editorial/claim-register.md
+page_intent: shipglows_data/editorial/page-intent-map.md
 linked_systems:
-  - CONTENT_MAP.md
-  - docs/editorial/public-surface-map.md
-  - site/src/pages/
-  - site/src/content.config.ts
+  - shipglows_data/editorial/content-map.md
+  - shipglows_data/editorial/public-surface-map.md
+  - shipglows_app/site/src/pages/
+  - shipglows_app/site/src/content.config.ts
 depends_on:
   - artifact: "shipglows_data/editorial/content-map.md"
     artifact_version: "0.3.0"
@@ -33,7 +33,8 @@ evidence:
   - "Current site/src/pages inventory includes `/blog` and `/fr/blog` routes."
   - "site/src/content.config.ts declares an `articles` collection."
   - "Operator correction 2026-08-21: every new or materially updated ShipGlows article must include its EN/FR translation."
-next_review: "2026-06-01"
+  - "2026-12-27 Canonicalized docs/editorial/, CONTENT_MAP.md, and shipglows-site build references to shipglows_data/ and shipglows_app/site/."
+next_review: "2027-06-27"
 next_step: "/sg-verify ShipGlows Editorial Content Governance Layer for AI Agents"
 ---
 
@@ -85,9 +86,9 @@ A separate spec or explicit surface decision must define:
 - rendering route and `getCollection()` / `getStaticPaths()` behavior when dynamic pages are used
 - source contracts for claims
 - target audience and page intent
-- publication validation, including `pnpm --dir shipglows-site build`
-- internal link rules from `CONTENT_MAP.md`
-- claim review through `docs/editorial/claim-register.md`
+- publication validation, including `pnpm --dir site build` inside the `shipglows_app` repository when code/schema changes
+- internal link rules from `shipglows_data/editorial/content-map.md`
+- claim review through `shipglows_data/editorial/claim-register.md`
 
 ## Stop Conditions
 

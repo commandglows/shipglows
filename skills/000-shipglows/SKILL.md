@@ -19,8 +19,7 @@ under one public owner here. If sufficiency, authority, freshness, conflict,
 compaction or handoff may change routing, load `context-quality-contract.md`;
 keep its qualified Context Capsule, never memory as truth.
 Project identity (`mes projets`, `mes pitchs`, a project name): read the portfolio index first; detail in `$SHIPGLOWS_ROOT/skills/000-shipglows/references/router-routing.md#portfolio-index`.
-Outside the portfolio index, do not inspect private stores or presume absence; route to
-`sg-private` only after interest.
+Read-only references (`projects/`, `capabilities/`, `infrastructure/`, `seo/`, private-memory pointers) are standing context; writes, secrets and mail stay gated via `sg-private`.
 
 ## Chantier Tracking
 

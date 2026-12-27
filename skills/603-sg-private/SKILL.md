@@ -21,7 +21,7 @@ Load `$SHIPGLOWS_ROOT/skills/references/intent-to-outcome-autonomy.md`. For `mem
 - A remembered pointer grants no new authority to read, modify, move, or delete its target.
 - A supplied value is transient unless the operator explicitly asks to remember, keep, store, or bookmark it.
 - Durable private data is never ambient context: capability status reveals no path, remote, filename, or content; a granted namespace does not authorize another namespace or unapproved writes.
-- Standing portfolio-index exception: reading `$SHIPGLOWS_PRIVATE_DATA_DIR/projects/index.md`, `projects/registry.json` and the per-project pitch files in `projects/` is ambient, read-only context whenever the operator's projects or pitches matter. It needs no named namespace, no `private-data status` and no `capability` run; writes to `projects/` keep the full gate.
+- Standing read-only operational-reference exception: reading `$SHIPGLOWS_PRIVATE_DATA_DIR/projects/` (`index.md`, `registry.json`, per-project pitch files), `capabilities/` (`registry.json`, `index.md`), `infrastructure/`, `seo/`, and machine-local pointer memory (`private_memory.py status|list|search|recall` or `shipglows_private_memory_*`) is ambient, read-only context whenever projects, pitches, shared bricks, servers/endpoints, SEO snapshots, or saved pointers matter. Check them automatically before asking the operator. It needs no named namespace, no `private-data status` and no `capability` run; writes, credentials, Vivaldi writes, and mail/correspondence (`mail-admin`, `mail-intake`, `mail-source`, `source-cache`) keep the full gate.
 
 ## Mutation And Recovery
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.60.0"
+artifact_version: "2.61.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-23"
+updated: "2026-12-27"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -63,11 +63,10 @@ linked_systems:
   - tools/capture_design_inspiration.py
   - tools/vivaldi_bookmarks.py
   - tools/audit_shipglows_skills.py
-  - specs/001-sg-build-autonomous-master-skill.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
   - templates/
-  - docs/technical/
-  - docs/editorial/
+  - shipglows_data/technical/
+  - shipglows_data/editorial/
 depends_on:
   - artifact: "shipglows_data/workflow/playbooks/spec-driven-workflow.md"
     artifact_version: "0.22.0"
@@ -165,7 +164,8 @@ evidence:
   - "2026-08-20: auto was refined to optimize durable value rather than token burn, freeze the launch root, coordinate concurrent claims, recommend useful subagents, and treat Fast as an external pre-existing client state."
   - "2026-08-20: #local, #nolocal, and #ci became position-independent execution posture tags; #ci implies #nolocal, auto implies #nolocal, and shipglows nolocal remains compatibility syntax."
   - "2026-08-21: every explicit coherent validated implementation milestone commits before the next slice, and standard clean chantier closure requires final commit plus ordinary upstream push."
-next_review: "2027-06-05"
+  - "2026-12-27: aligned legacy docs/technical, docs/editorial, and CONTENT_MAP references to canonical shipglows_data/ paths; added 303-sg-resume point/catchup mode, direct audit-pass indexing, zero-checks-on-content-only rule, Blitz v2/live/focus lanes/no-false-choice, and recent Convex/Python, profiling, proof/VoC, conversion-copy, and email-sequence doctrines."
+next_review: "2027-06-27"
 next_step: "/300-sg-docs technical audit skills"
 ---
 
@@ -371,7 +371,7 @@ and audit handoffs; it does not also load the blocked/audit leaf.
 Within helper/pilotage surfaces, keep the first-screen distinction explicit:
 
 - `302-sg-help` explains workflow, doctrine, and skill choice; its default catalogue is public, while `expert` exposes the internal engine list.
-- `303-sg-resume` summarizes the visible conversation only.
+- `303-sg-resume` summarizes the visible conversation only; its `point`/`catchup` mode (`skills/303-sg-resume/references/catchup-playbook.md`) provides a live repo catch-up from current Git and tracker state.
 - `706-continue` advances the currently resolved work item from durable local evidence.
 - `000-shipglows` routes or answers directly at the main entrypoint.
 - `301-sg-context` primes minimum sufficient, qualified context before known work. It uses contextual MCP operations only when callable and otherwise falls back to focused native search, reads, Git, environment, and canonical-source evidence.
@@ -739,6 +739,10 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
 - Multi-step chantiers and `708-sg-blitz`/`709-sg-auto` loops follow `skills/references/long-chantier-execution-fidelity.md` (`tools/chantier_decision_log.py`): explicit `skip: <reason>`, mandatory `premise_challenged` break after 2 consecutive same-hypothesis failures, micro-edits exempt, and zero workload execution under `#nolocal`.
 - Cross-model adversarial review (`--cross-model`) and read-only design arenas (`multi-model-council-and-arena.md`, `tools/council_synthesis.py`) pair distinct provider families when exposed, cap cross-critique/rebuttal at `<= 1` round, report honest fallback status (`cross_provider`, `same_provider_distinct_tier`, or `single_provider_fallback`), preserve `Dissenting Views`, and leave daily coding mono-model.
 - Bilingual editorial anti-slop (`editorial-anti-slop-contract.md`, `tools/editorial_slop_probe.py`) complements `content-quality-rubric.md`, while post-chantier reflection (`post-chantier-zone-reflection.md`, `zone_memory.py reflect-candidates`) remains zero-noise when no durable lesson emerged and requires human confirmation for `blocking` invariants.
+- Direct project audits index one receipt per reviewed domain and surface into `shipglows_data/workflow/AUDIT_LOG.md` via `tools/audit_pass.py` (`skills/references/audit-pass.md`), preserving partial-vs-complete coverage so partial or Blitz passes (`tools/shipglows_blitz_claim.py audit-pass`, `tools/audit_cadence_status.py`) never renew a complete audit deadline.
+- Content-only changes (articles, links, docs, Markdown, copy) trigger zero builds, zero tests, zero lints, and zero technical checks (`9ddfc89f`), including before push.
+- Blitz v2 adds `shipglows blitz live` (`present`/`présent`/`interactif`) for real-time product/UX prompts under the no-false-choice rule (`98263868`) and non-developer product concision (`03f9c487`), 4 high-yield focus lanes (`a34f25db`), auto repo-local `.git/info/exclude` wiring, claim `list`/`release`/`prune`/`handoff-record`/`handoff-show`/`audit-pass`, claim-disjoint parallel writes, and static adversarial review before claim completion (`47cec1e7`).
+- Additional committed domain doctrines and engineering playbooks: `skills/references/convex-engineering-playbook.md` and `skills/references/python-engineering-playbook.md` (`00b632a0`, `008a19ac`), `user-profiling-and-intake-contract.md` (`8b64b4bf`), `proof-testimonials-and-voc-doctrine.md` (`1e294934`), `conversion-pages-and-copy-approval-doctrine.md` (`b1553893`), and `lifecycle-and-conversion-email-sequences-doctrine.md` (`35f08311`).
 
 ## Failure Modes
 
@@ -752,7 +756,7 @@ The source-derived corpus resolves from `${SHIPGLOWS_INSPIRATION_LIBRARY_DIR:-${
   fallback. Missing map coverage or an omitted mapped doc yields `needs review`
   and blocks closure. Editorial impact is classified independently.
 - If public content, README, FAQ, pricing, public docs, skill pages, or claims are affected but missing from an `Editorial Update Plan`, the editorial gate fails.
-- If `001-sg-build` prepares implementation with missing or stale `docs/technical/code-docs-map.md`, applicable `docs/editorial/`, or `CONTENT_MAP.md`, it must route to `300-sg-docs` or record explicit no-impact/no-surface status before proceeding.
+- If `001-sg-build` prepares implementation with missing or stale `shipglows_data/technical/code-docs-map.md`, applicable `shipglows_data/editorial/`, or `shipglows_data/editorial/content-map.md`, it must route to `300-sg-docs` or record explicit no-impact/no-surface status before proceeding.
 - If a master skill patches in the master conversation merely because a file change is small while subagents are available, treat that as workflow drift. Small scope may use a mini-contract, but the execution mode remains delegated sequential for file work.
 - If `001-sg-build agents` touches files, runs validation, prepares closure, or prepares ship without launching a bounded subagent and without explicitly reporting degraded execution, treat that as workflow drift.
 - If the `000-shipglows <instruction>` router nests `001-sg-build`, `002-sg-maintain`, `003-sg-bug`, `004-sg-deploy`, `007-sg-content`, or `900-shipglows-core build` inside a subagent instead of handing off the main thread, treat that as workflow drift.
@@ -793,13 +797,13 @@ Run focused `rg` checks for the affected skill contract and linked references.
 - Resource/playbook discovery or doc patching changed -> run `python3 -m unittest tools.test_markdown_sections tools.test_resource_resolver tools.test_doc_patch`, a bounded live resolver example, metadata lint on the shared reference/spec, and `git diff --check`; do not treat resolver ranking as a replacement for required loaders or owner routing.
 - Playwright MCP usage changed -> check `skills/references/playwright-mcp-runtime.md`
   and `skills/109-sg-auth-debug/references/playwright-auth.md`.
-- Public-content skill changed -> check `editorial-content-corpus.md`, `docs/editorial/`, and workflow docs.
+- Public-content skill changed -> check `editorial-content-corpus.md`, `shipglows_data/editorial/`, and workflow docs.
 - Governance corpus bootstrap or adoption changed -> check `skills/305-sg-init/SKILL.md`, `skills/300-sg-docs/SKILL.md`, `technical-docs-corpus.md`, `editorial-content-corpus.md`, `README.md`, and workflow docs.
-- Content lifecycle changed -> check `CONTENT_MAP.md`, `docs/editorial/`, public skill content, `README.md`, `shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md`, and workflow docs.
+- Content lifecycle changed -> check `shipglows_data/editorial/content-map.md`, `shipglows_data/editorial/`, public skill content, `README.md`, `shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md`, and workflow docs.
 - A lifecycle rule changed -> update `shipglows_data/workflow/playbooks/spec-driven-workflow.md`.
 - Report mode or final-report doctrine changed -> update `skills/references/reporting-contract.md`, `skills/references/chantier-tracking.md`, and affected master/audit skills.
 - A docs gate changed -> update `skills/300-sg-docs/SKILL.md`, `technical-docs-corpus.md`, and `code-docs-map.md`.
-- An editorial gate changed -> update `skills/300-sg-docs/SKILL.md`, `editorial-content-corpus.md`, `docs/editorial/`, and workflow docs.
+- An editorial gate changed -> update `skills/300-sg-docs/SKILL.md`, `editorial-content-corpus.md`, `shipglows_data/editorial/`, and workflow docs.
 
 ## Maintenance Rule
 

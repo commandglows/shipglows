@@ -1,10 +1,10 @@
 ---
 artifact: editorial_content_context
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.4.1"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-08-19"
+updated: "2026-12-27"
 status: reviewed
 source_skill: sg-start
 scope: editorial-governance-index
@@ -38,8 +38,9 @@ evidence:
   - "Ready spec defines shipglows_data/editorial as the public-content governance layer."
   - "shipglows_data/editorial/content-map.md remains the canonical content routing artifact."
   - "The canonical public-surface map was restored from the declared Astro routes and installer/content contracts on 2026-08-19."
-next_review: "2026-06-01"
-next_step: "/sg-verify ShipGlows Editorial Content Governance Layer for AI Agents"
+  - "2026-12-27 Clarified separate shipglows_app/site/ repository boundary and refreshed next_review."
+next_review: "2027-06-27"
+next_step: "/sg-docs editorial audit"
 ---
 
 # Editorial Governance
@@ -89,6 +90,7 @@ Allowed final statuses are `ready`, `needs revision`, `blocked`, and `publishabl
 
 ## Invariants
 
+- Public site surfaces live in the separate `shipglows_app` repository (`shipglows_app/site/`), not inside this `shipglows` DX repository.
 - `shipglows_data/editorial/content-map.md` remains the canonical content surface map.
 - `shipglows_data/editorial/ROADMAP.md` is an operational backlog, not a governance artifact and not a chantier registry.
 - Public content must stay inside `shipglows_data/business/business.md`, `shipglows_data/business/product.md`, `shipglows_data/branding/branding.md`, `shipglows_data/business/gtm.md`, specs, verified behavior, and explicit evidence.

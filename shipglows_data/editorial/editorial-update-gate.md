@@ -1,10 +1,10 @@
 ---
 artifact: editorial_content_context
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-08-14"
+updated: "2026-12-27"
 status: reviewed
 source_skill: sg-start
 scope: editorial-update-gate
@@ -138,3 +138,7 @@ When an editorial score gate is declared, use `skills/references/content-quality
 ## Maintenance Rule
 
 Update this gate when editorial statuses, closure rules, parallelism rules, public claim handling, or content-validation expectations change.
+
+## Controversial And Underground Coverage (2026-12-27)
+
+Never block or suppress content solely because it covers a controversy, a polarizing or legally implicated public figure, a manipulative/underground method, or a discontinued/obsolete tool. Apply the uniform portfolio cash-and-viral regime from `skills/references/controversial-and-underground-topics-doctrine.md`: genuine reader value, factual legal safety (dated sourced public facts + explicit presumption of innocence when non-final + zero gratuitous defamation), and physical safety.

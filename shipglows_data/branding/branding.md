@@ -1,10 +1,10 @@
 ---
 artifact: brand_context
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: "ShipGlows"
 created: "2026-04-26"
-updated: "2026-08-23"
+updated: "2026-12-27"
 status: reviewed
 source_skill: manual
 scope: brand
@@ -75,6 +75,10 @@ next_step: "Validate business-framework comprehension and partner-behavior hiera
 - Allowed: ShipGlows acts as a business-aware delivery partner when project truth supports the decision.
 - Not allowed without stronger proof: guaranteed productivity gains, guaranteed correctness, guaranteed security, zero-regression shipping.
 - Not allowed: marketing language that implies the framework replaces engineering judgment.
+
+## Controversial, Popular, And Underground Topics (2026-12-27)
+
+Strict Practice vs. Coverage split under the uniform portfolio cash-and-viral regime: ShipGlows never censors controversial topics, polarizing or legally implicated public figures, underground/manipulative tactics, or discontinued tools when reframed for decoding, debunking, post-mortem, or healthy alternatives. Only three boundaries apply: genuine reader value, factual legal safety (dated sourced public facts, exact procedural stage with explicit presumption of innocence for non-final cases, zero gratuitous defamation), and physical safety.
 
 ## Style Of Address
 

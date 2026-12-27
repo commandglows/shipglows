@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.22.0"
+artifact_version: "0.23.0"
 project: "shipglows"
 created: "2026-04-25"
-updated: "2026-12-20"
+updated: "2026-12-27"
 status: draft
 source_skill: 102-sg-start
 scope: "context"
@@ -16,7 +16,7 @@ docs_impact: "yes"
 linked_systems: ["cli/shipglows.sh", "cli/lib.sh", "cli/lib/", "cli/config.sh", "cli/install.sh", "cli/windows/", "install-shipglows.ps1", "local/local.sh", "skills/", "skills/900-shipglows-core/", "skills/references/app-blueprints.md", "skills/app-blueprints/", "shipglows_data/workflow/playbooks/spec-driven-workflow.md", "shipglows_data/technical/context-function-tree.md", "shipglows_data/editorial/content-map.md", "shipglows_data/technical/", "shipglows_data/business/project-competitors-and-inspirations.md", "shipglows_data/business/affiliate-programs.md"]
 depends_on: []
 supersedes: []
-evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification.", "2026-12-05 Alignment with codebase-mcp v21 tools, zone memory, graph schema 2.2, doc/resource tools, compaction auditors, adversarial review ledger, and quality/browser guardrails.", "2026-12-06 Alignment with cli/contract/ (agent envelope, error registry, schema exports, thin MCP bridge, resumable workflows, offline evals), security_pattern_probe schema 1.1, and Code & Test Suite Tidy Lane 5.", "2026-12-20 Added check-pins, house-rules, mutation_check (23 security mutations), glows-mcp 4-meta-tool gateway with Windows path confinement, and 3 SHA-pinned reusable workflow_call templates."]
+evidence: ["README.md", "CLAUDE.md", "shipglows_data/editorial/content-map.md", function extraction from core shell scripts, "shipglows_data/technical/* as code-proximate subsystem documentation", "Business registries added for project competitors/inspirations and affiliate programs.", "2026-07-17 DevServer startup/cache implementation: lazy atomic registry, pruned Flox discovery, parent-shell cache APIs.", "2026-08-13 Linux Flox environment-root and launch-path separation with registry and PM2 migration coverage.", "2026-08-19 Linux clone/start separation with uninitialized catalogue entries and first-start Flox initialization.", "Métier-first public hierarchy and autonomous execution specification.", "2026-12-05 Alignment with codebase-mcp v21 tools, zone memory, graph schema 2.2, doc/resource tools, compaction auditors, adversarial review ledger, and quality/browser guardrails.", "2026-12-06 Alignment with cli/contract/ (agent envelope, error registry, schema exports, thin MCP bridge, resumable workflows, offline evals), security_pattern_probe schema 1.1, and Code & Test Suite Tidy Lane 5.", "2026-12-20 Added check-pins, house-rules, mutation_check (23 security mutations), glows-mcp 4-meta-tool gateway with Windows path confinement, and 3 SHA-pinned reusable workflow_call templates.", "2026-12-27 Docs alignment: added audit_pass/audit_cadence_status, package_kind --kind filter, content-only zero-checks rule, 303-sg-resume point/catchup mode, updated shipglows_app/site/ reference, branding link label, and resolution hierarchy."]
 next_step: "/sg-docs update shipglows_data/technical/context.md"
 ---
 
@@ -66,7 +66,9 @@ La frontière de dépôt est explicite : `shipglows` contient le système DX (sk
 - `cli/contract/` et `tools/cli_agent_evals.py`: couche contrat agent stdlib (enveloppe JSON 7 cles opt-in `--envelope`/`-Envelope`, registre de 26 codes d'erreur et `--exit-codes sysexits`, masquage centralise, double guidance `next_actions`/`operator_actions`, catalogue auto-descriptif `schema`, executeur strict `run`, pont MCP stdio `mcp`, passerelle MCP compacte 4 meta-outils `glows-mcp` (`mcp_gateway.py`) + confinement chemins portable/Windows (`path_confinement.py`), moteur de workflows resumables SQLite WAL `workflow` avec verrous OS et verrou d'arret operateur, et evaluations hors ligne), decrite dans `shipglows_data/technical/cli-agent-contract.md` et `skills/references/app-agent-control-contract.md`.
 - `tools/check_pins.py`, `tools/house_rules.py`, `tools/mutation_check.py` et `.github/workflows/reusable-*.yml`: controles supply-chain des 6 moteurs partages (`engine-refs`/lockfiles/wrappers), audit de derive SHA-256 inter-depots (`shipglows-required-gate.yml`, `run-provide-engines.sh`, blocs d'instructions geres), tests de mutation securite zero dependance (23 mutations ciblees avec restauration garantie), et 3 workflows GitHub `workflow_call` epingles par SHA decrits dans `shipglows_data/technical/github-actions.md`.
 - `skills/references/code-and-test-tidy-playbook.md`: voie 5 de `shipglows tidy` (`tidy code` / `tidy tests`), nettoyage de code mort et tri 7 categories des suites de tests avec liste dure de protection.
-- Pour réutiliser une brique ou identifier les produits touchés, consulter `skills/references/shared-capabilities-reuse-gate.md`. `shipglows capabilities` propose `search`, `impact`, `audit` et `sync --check` en lecture seule. Seul un `sync` autorisé régénère le référentiel privé. Les outils MCP `shared_capabilities_search` et `shared_capabilities_impact` couvrent les deux premières opérations.
+- Pour réutiliser une brique ou identifier les produits touchés, consulter `skills/references/shared-capabilities-reuse-gate.md`. `shipglows capabilities` propose `search`, `impact`, `audit` (avec filtre `--kind critical_code|ui_interface|data_bank|contract_tooling`) et `sync --check` en lecture seule. Seul un `sync` autorisé régénère le référentiel privé. Les outils MCP `shared_capabilities_search` et `shared_capabilities_impact` couvrent les deux premières opérations.
+- `tools/audit_pass.py` et `tools/audit_cadence_status.py` : indexation consolidée et verrouillée des audits directs et des passes partielles Blitz dans `shipglows_data/workflow/AUDIT_LOG.md`, sans renouveler une revue complète depuis une passe partielle.
+- Règle contenu pur (`9ddfc89f`) : zéro build, zéro test, zéro lint ni vérification technique sur les changements purement contenu ; mode `point`/`catchup` disponible via `303-sg-resume` (`skills/303-sg-resume/references/catchup-playbook.md`).
 - `tools/code_context_graph.py` et `tools/zone_memory.py`: graphe de contexte AST multi-langages (schema `2.2`) et porte d'impact + memoire par zone (`shipglows_data/memory/`), exposes aussi dans `tools/codebase-mcp/` (24 outils MCP). Pour retrouver une décision par sujet, utiliser `s recall --query "<sujet>"` à la racine du projet ou `memory_search` dans le MCP. Vérifier ensuite les règles applicables aux fichiers concernés.
 - `tools/doc_patch.py`, `tools/markdown_sections.py`, `tools/resource_resolver.py`: lecture/patch atomique par section (`shipglows doc inspect|apply`) et decouverte progressive de references (`shipglows resource`).
 - `tools/skill_budget_audit.py`, `tools/skill_activation_budget.py`, `tools/skill_invocation_check.py`, `tools/resource_dependency_graph.py`, `tools/reference_anchor_lint.py`, `tools/orphan_reference_audit.py`: auditeurs de compaction, graphe d'activation, ancres et references orphelines.
@@ -162,7 +164,7 @@ lib.sh::action_flutter_web
 
 ```text
 shipglows -> public métier owner -> clarification only when material ->
-project -> product -> surface -> feature -> spec or bounded contract ->
+project -> business/brand/product -> outcome -> surface -> work item -> spec or bounded contract ->
 implementation -> proof -> documentation reflection -> closure
 ```
 
@@ -288,7 +290,7 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - Changer l'UI shell (sélecteurs, menus, headers) : `cli/lib.sh` autour des primitives `ui_choose`, `ui_filter_choose`, `ui_text_center`, `ui_list_filter`, `ui_traffic_color`.
 - Changer la decouverte, les frontieres Flox ou les caches DevServer : `cli/lib.sh` autour de `resolve_flox_launch_path_into`, `scan_flox_projects`, `ensure_registry`, `resolve_project_paths_into`, `pm2_data_load`, `environment_index_load` et `invalidate_after_pm2_mutation`.
 - Changer la TUI (dashboard, filtres, tri, statuts) : `tui/src/statusMaps.ts` (mappings partagés), `tui/src/sources/` (lecture/parsing), `tui/src/viewModels/dashboard.ts` (logique de vue), `tui/src/views/dashboardView.ts` (rendu).
-- Changer la cartographie editoriale, les destinations de contenu ou les cocons semantiques : `shipglows_data/editorial/content-map.md`, puis `shipglows-site/src/pages/docs.astro` ou les surfaces concernees.
+- Changer la cartographie editoriale, les destinations de contenu ou les cocons semantiques : `shipglows_data/editorial/content-map.md`, puis `shipglows_app/site/src/pages/docs.astro` (dépôt séparé) ou les surfaces concernees.
 - Changer le positionnement, l'audience ou le scope produit : `shipglows_data/business/business.md`, `shipglows_data/business/product.md`, `shipglows_data/business/gtm.md`, `shipglows_data/branding/branding.md`.
 - Changer les concurrents, alternatives, inspirations marche, anti-patterns ou notes de differenciation par projet : `shipglows_data/business/project-competitors-and-inspirations.md`.
 - Changer les programmes d'affiliation, referral, sponsorship, partner ou disclosure commerciale : `shipglows_data/business/affiliate-programs.md`.
@@ -319,7 +321,7 @@ launcher active uniquement les MCP demandes pour la nouvelle session.
 - [shipglows_data/technical/metadata-migration-guide.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/technical/metadata-migration-guide.md)
 - [business/business.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/business/business.md)
 - [business/product.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/business/product.md)
-- [business/branding.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/branding/branding.md)
+- [branding/branding.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/branding/branding.md)
 - [business/gtm.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/business/gtm.md)
 - [business/project-competitors-and-inspirations.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/business/project-competitors-and-inspirations.md)
 - [business/affiliate-programs.md](${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/shipglows_data/business/affiliate-programs.md)

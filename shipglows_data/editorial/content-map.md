@@ -1,10 +1,10 @@
 ---
 artifact: content_map
 metadata_schema_version: "1.0"
-artifact_version: "0.17.0"
+artifact_version: "0.17.1"
 project: ShipGlows
 created: "2026-04-26"
-updated: "2026-08-30"
+updated: "2026-12-27"
 status: draft
 source_skill: manual
 scope: content-map
@@ -56,6 +56,7 @@ evidence:
   - "Operator decision 2026-08-22 establishes the business framework as category, distinctive identity and impact as ambition, business partnership as behavior, and solid technical execution as a core métier promise."
   - "The 2026-08-24 sg-private addition expands current public discovery to fourteen métier owners plus the ShipGlows router while keeping private operator values outside public surfaces."
   - "The 2026-08-30 Windows toolchain story adds paired EN/FR article drafts and permanent runtime-doc copy while keeping availability claims gated by installed-host and release proof."
+  - "2026-12-27 Governance metadata refresh: updated next_review without altering public positioning or route ownership."
 linked_artifacts:
   - "README.md"
   - "shipglows_data/business/product.md"
@@ -79,7 +80,7 @@ depends_on:
     artifact_version: "1.6.0"
     required_status: "reviewed"
 supersedes: []
-next_review: "2026-09-13"
+next_review: "2027-06-27"
 next_step: "Use live product-adoption evidence to refine the public story without introducing services or premature Cockpit claims"
 ---
 

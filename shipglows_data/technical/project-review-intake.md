@@ -1,3 +1,29 @@
+---
+artifact: technical_module_context
+metadata_schema_version: "1.0"
+artifact_version: "0.1.0"
+project: ShipGlows
+created: "2026-10-01"
+updated: "2026-12-27"
+status: draft
+source_skill: 300-sg-docs
+scope: project-review-intake
+owner: Diane
+confidence: high
+risk_level: high
+security_impact: yes
+docs_impact: yes
+linked_systems:
+  - tools/project_review_intake.py
+  - tools/test_project_review_intake.py
+depends_on: []
+supersedes: []
+evidence:
+  - "Additive frontmatter added 2026-12-27; implementation remains inactive and opt-in on loopback 127.0.0.1:8769."
+next_review: "2027-06-27"
+next_step: "/sg-docs technical audit project-review-intake"
+---
+
 # Private project review intake (inactive local implementation)
 
 `tools/project_review_intake.py` is a separate, opt-in stdlib HTTP service bound

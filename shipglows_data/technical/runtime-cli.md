@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.65.0"
+artifact_version: "1.66.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: reviewed
 source_skill: sg-start
 scope: runtime-cli
@@ -38,7 +38,7 @@ linked_systems:
   - shipglows_data/technical/serpapi-google-serp-cli.md
   - shipglows_data/technical/parallel-web-search-cli.md
   - skills/references/agent-runtime-awareness.md
-  - CONTEXT-FUNCTION-TREE.md
+  - shipglows_data/technical/context-function-tree.md
 depends_on:
   - artifact: "shipglows_data/technical/architecture.md"
     artifact_version: "1.0.0"
@@ -124,7 +124,8 @@ evidence:
   - "GSC CLI ownership and navigation now point to the canonical implementation and its focused usage/security guide."
   - "2026-12-05: hardened cli/lib.sh PM2 ecosystem inspection (static non-executing parser), JSON-serialized generation, and argv/stdin parameter passing across Python/Node/Bash helpers."
   - "2026-12-06: added unified agent CLI contract layer (`cli/contract/`), opt-in `--envelope` / `-Envelope` and `--exit-codes sysexits`, dual-audience hints, self-describing `schema` / `run` / thin `mcp` adapter, SQLite WAL resumable `workflow` engine with OS locks and operator stop-latch, Windows DevServer stderr purity under `-Json`/`-Envelope`, and `tools/cli_agent_evals.py`."
-next_review: "2027-06-05"
+  - "2026-12-27: replaced legacy root `CONTEXT-FUNCTION-TREE.md` and `CONTEXT.md` references with canonical `shipglows_data/technical/` paths."
+next_review: "2027-06-27"
 next_step: "/sg-docs technical audit runtime-cli"
 ---
 
@@ -362,7 +363,7 @@ analytics must not be sent to public research providers.
 | `cli/windows/ShipGlows.DevServer.psm1` | Native Windows project detection, registry with per-target sessions, process lifecycle, ports, and per-launch logs | Execute only in managed PowerShell 7 Core; never evaluate project input as code |
 | `cli/windows/shipglows-devserver.ps1`, `cli/windows/ShipGlows.DevServerCli.ps1` | Native Windows dashboard/menu and one-shot actions: the thin entry answers `s h`/`s x` and the control-plane forwards, then loads the full CLI body in its own scope | Keep menu and one-shot actions aligned; keep the entry free of module-autoloading cmdlets before `s h` and ship both files together |
 | `cli/windows/install-devserver.ps1`, `cli/windows/ShipGlows.McpCatalog.json`, `cli/windows/ShipGlows.ToolCatalog.json` | Installs the Windows launcher, machine CLI toolbox, and selectively activated MCP definitions; MCP package/endpoint identities and machine CLI npm packages for Firebase, Convex, Vercel and Clerk come from the MCP catalog, while the `jdx.mise` WinGet id and Rust/Tauri CLI baselines come from the tool catalog | Install Node LTS, pnpm, uv, Flutter, trusted mise, Google Cloud CLI, exact provider CLIs and the Android path idempotently; isolate machine/project/Tauri mise configs; preserve explicit Android license/UAC confirmations and user-owned authentication |
-| `CONTEXT-FUNCTION-TREE.md` | Navigation aid for large shell files | Update when major functions or flows move |
+| `shipglows_data/technical/context-function-tree.md` | Navigation aid for large shell files | Update when major functions or flows move |
 
 The Windows launcher also owns the profile-independent shortcut paths that
 have a native equivalent: `s d`, `s e`, `s m r`, `s m t`, `s m o`, `s m l`,
@@ -1361,8 +1362,8 @@ Run a focused runtime smoke for the touched behavior when practical, for example
 ## Reader Checklist
 
 - `cli/shipglows.sh`, `cli/lib.sh`, or `cli/config.sh` changed -> review this doc and `code-docs-map.md`.
-- Function structure moved -> update `CONTEXT-FUNCTION-TREE.md`.
-- User-facing CLI behavior changed -> check `README.md` and `CONTEXT.md`.
+- Function structure moved -> update `shipglows_data/technical/context-function-tree.md`.
+- User-facing CLI behavior changed -> check `README.md` and `shipglows_data/technical/context.md`.
 - Publish or secret handling changed -> check security notes and public docs.
 
 ## Maintenance Rule

@@ -1,3 +1,29 @@
+---
+artifact: technical_module_context
+metadata_schema_version: "1.0"
+artifact_version: "0.1.0"
+project: ShipGlows
+created: "2026-11-24"
+updated: "2026-12-27"
+status: draft
+source_skill: 300-sg-docs
+scope: sops-secrets
+owner: Diane
+confidence: high
+risk_level: high
+security_impact: yes
+docs_impact: yes
+linked_systems:
+  - cli/windows/ShipGlows.SecretRun.ps1
+  - cli/windows/ShipGlows.DevServer.psm1
+depends_on: []
+supersedes: []
+evidence:
+  - "Pilot documented 2026-11-24 on claiire/site with SOPS + age encrypted development secrets."
+next_review: "2027-06-27"
+next_step: "/sg-docs technical audit sops-secrets"
+---
+
 # Secrets de développement avec SOPS + age
 
 Statut : pilote démarré le 2026-11-24 sur `claiire/site`. Doppler reste en place

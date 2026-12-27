@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "1.24.0"
+artifact_version: "1.25.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-17"
+updated: "2026-12-27"
 status: reviewed
 source_skill: sg-start
 scope: technical-docs-index
@@ -46,7 +46,8 @@ evidence:
   - "2026-12-05 Index completed for all 14 remaining shipglows_data/technical/*.md subsystem docs, AST graph schema 2.2 / zone memory, and 21 codebase-mcp tools."
   - "2026-12-06 Indexed cli-agent-contract.md, refreshed runtime-cli.md entry summary, and added all 18 external-platforms/*.md notes missing from the master technical table."
   - "2026-12-09 Added seo-aeo-audit-cli.md for deterministic free-plan-compatible technical SEO & AEO audits (tools/shipglows_seo_audit.py)."
-next_review: "2027-06-06"
+  - "2026-12-27 Updated codebase-mcp tool count to 24 and indexed flutter-performance.md and external-platforms/tauri.md."
+next_review: "2027-06-27"
 next_step: "/sg-docs technical audit"
 ---
 
@@ -100,7 +101,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `language-agnostic-benchmark-harness.md` | Uniform command benchmark suites, JSONL sample and summary records, schema versioning, and cross-language aggregation |
 | `agent-clarity-pass-playbook.md` | Future agent-clarity hardening passes across overlapping skills, batching rules, and first-screen boundary method |
 | `artifact-metadata-and-linter.md` | `templates/`, `tools/shipglows_metadata_lint.py`, frontmatter contracts |
-| `codebase-mcp.md` | `tools/codebase-mcp/` (21 local MCP tools including `zone_memory_lookup` and `precommit_impact_check` backed by schema `2.2`) |
+| `codebase-mcp.md` | `tools/codebase-mcp/` (24 local MCP tools including `memory_search`, `zone_memory_lookup`, `precommit_impact_check`, `shared_capabilities_search`, and `shared_capabilities_impact` backed by schema `2.2`) |
 | `public-site-and-content-runtime.md` | `site/`, `shipglows_data/editorial/content-map.md`, public/private doc boundaries |
 | `installer-and-user-scope.md` | `install.sh`, root/user setup, aliases, skill links, MCP config |
 | `latest-build-artifact-access.md` | Latest successful local/CI Windows packages and Android APKs, private cache/state, command access, GitHub artifact synchronization, and platform limits |
@@ -116,6 +117,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `context-function-tree.md` | Function index for core procedural shell scripts (`cli/shipglows.sh`, `cli/lib.sh`, `local/*.sh`) |
 | `extension-lifecycle-lab.md` | `tools/extension_lab.mjs`, `tools/test_extension_lab.mjs`, Chromium extension lifecycle diagnostics and proof |
 | `flutter-configured-launch.md` | `cli/windows/ShipGlows.FlutterConfiguration.ps1`, launch recipes, auth boundaries, and multi-target session reuse |
+| `flutter-performance.md` | `tools/flutter_perf_loop.py`, `tools/measure_flutter_windows.ps1`, `tools/flutter_profile_probe.dart`, `tools/shipglows_flutter_audit.py`, managed Flutter profile sampling, portfolio radar, and startup markers |
 | `metadata-migration-guide.md` | Frontmatter normalization and migration playbook for legacy project docs |
 | `project-lifecycle-read-model.md` | Read-model specification for cross-project lifecycle visibility across CLI, TUI, and SaaS surfaces |
 | `project-review-intake.md` | Private project review intake reference (inactive local implementation marker preserved) |
@@ -156,6 +158,7 @@ It does not share canonical ownership with random root notes. When a root techni
 | `external-platforms/readwise-reader.md` | Readwise Reader MCP, CLI, API, newsletter ingestion, highlights, tags, and freshness checks |
 | `external-platforms/stripe-managed-payments.md` | Stripe Managed Payments canonical direct-payment provider selection, APIs, webhooks, and proof boundaries |
 | `external-platforms/tanstack-start.md` | TanStack Start full-stack React routing, server functions, rendering, and data loading |
+| `external-platforms/tauri.md` | Tauri v2 rare desktop-exception guidance (IPC capabilities, permissions, scopes, WebView CSP/isolation, Rust/NDK baseline) |
 | `external-platforms/turso.md` | Turso Cloud, embedded Turso/libSQL, CLI authentication, schema proof, replicas, and MCP access |
 | `external-platforms/typescript.md` | TypeScript compiler, strictness settings, tsconfig behavior, and freshness checks |
 | `external-platforms/vue.md` | Vue 3 runtime behavior, SFC reactivity, Astro Vue islands, and freshness checks |

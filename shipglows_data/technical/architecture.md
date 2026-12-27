@@ -1,10 +1,10 @@
 ---
 artifact: architecture_context
 metadata_schema_version: "1.0"
-artifact_version: "1.24.0"
+artifact_version: "1.25.0"
 project: "shipglows"
 created: "2026-04-26"
-updated: "2026-12-17"
+updated: "2026-12-27"
 status: reviewed
 source_skill: manual
 scope: architecture
@@ -69,12 +69,13 @@ evidence:
   - "Operator decision 2026-08-26 preserves Mail Intelligence as an inactive fallback and selects Readwise Reader as the first adapter pilot behind a provider-neutral source boundary."
   - "2026-12-17 operator decision retires the former second Hetzner host (`sg-workspaces-01`), leaving `sg-runtime-01` as the single active ShipGlows-owned Hetzner compute role."
   - "2026-12-06 added unified agent CLI contract layer (`cli/contract/`), opt-in 7-key envelope, schema exports, thin subprocess MCP adapter, resumable SQLite WAL workflow engine, and offline evals."
+  - "2026-12-27 Updated public-site repo boundary (`shipglows_app/site/`) and clarified Git history as the sole archive (no active `workflow/archives/` directory)."
 depends_on:
   - artifact: "shipglows_data/technical/guidelines.md"
     artifact_version: "1.0.0"
     required_status: "reviewed"
 supersedes: []
-next_review: "2027-06-06"
+next_review: "2027-06-27"
 next_step: "/sg-docs audit shipglows_data/technical/architecture.md"
 ---
 
@@ -196,11 +197,11 @@ The separate Windows Tauri adapter owns bounded `acquire_mise` and `install_rust
   - `shipglows_data/technical/architecture.md`, `shipglows_data/technical/guidelines.md`, `shipglows_data/technical/context.md`, `AGENT.md`: global doctrine and topology contracts.
   - `shipglows_data/technical/design-system-authority.md`: project UI authority for canonical token/theme/component/layout/motion sources.
   - `shipglows_data/technical/` and `shipglows_data/workflow/specs/`: subsystem technical contracts and durable workflow contracts.
-  - Editorial/public pages under `shipglows_data/editorial/` and `shipglows-site/`: public messaging, onboarding surfaces, and operator guides.
+  - Editorial/public pages under `shipglows_data/editorial/` and `shipglows_app/site/` (separate repo): public messaging, onboarding surfaces, and operator guides.
 
 - Project root Markdown is intentionally narrow. `README.md`, `AGENT.md`, `AGENTS.md` as a compatibility symlink, optional `CLAUDE.md`, and optional public `CHANGELOG.md` may stay at the root. Bug dossiers, bug triage, QA logs, specs, research, reviews, audits, verification reports, conversations, explorations, and operator guides belong under their canonical `shipglows_data/` families.
 
-- Useful inactive history belongs under `shipglows_data/workflow/archives/` and is never active doctrine. Root `archive/`, `bugs/`, `docs/`, `specs/`, and `research/` are migration sources.
+- Git history is the canonical archive for retired workflow documents (no active `shipglows_data/workflow/archives/` folder); distill durable decisions into canonical docs before removal. Root `archive/`, `bugs/`, `docs/`, `specs/`, and `research/` are migration sources.
 
 - Legacy root files such as `BUSINESS.md`, `CONTENT_MAP.md`, `CONTEXT.md`, `GUIDELINES.md`, `TASKS.md`, or `AUDIT_LOG.md` are migration sources only. They are not compliant final locations once the project adopts the `shipglows_data/` corpus.
 

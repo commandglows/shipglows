@@ -1,10 +1,10 @@
 ---
 artifact: documentation
 metadata_schema_version: "1.0"
-artifact_version: "0.37.0"
+artifact_version: "0.38.0"
 project: "ShipGlows"
 created: "2026-04-25"
-updated: "2026-12-13"
+updated: "2026-12-27"
 status: draft
 source_skill: 300-sg-docs
 scope: readme
@@ -35,11 +35,9 @@ linked_systems:
   - skills/references/execution-posture-tags.md
   - skills/references/app-blueprints.md
   - skills/references/design-inspiration-library.md
-  - shipglows-site/src/content/skills/shipglows.md
   - shipglows_data/technical
   - shipglows_data/editorial
   - shipglows_data/technical/codex-plugin-packaging.md
-  - shipglows-site
   - /home/claude/plugins/shipglows/
 depends_on: []
 supersedes: []
@@ -82,6 +80,7 @@ evidence:
   - "Operator decision 2026-08-20: normal installers offer the official Codex plugin, while source contributors use shipglows skills link for live clone-backed skills without a release loop."
   - "Operator decision 2026-08-22: ShipGlows is a business framework shared by humans and AI agents; identity and impact are ambitions, partnership is behavior, and technical execution remains a core strength."
   - "2026-12-05 Aligned repository layout (`memory/`, `marketing/`), CLI/tool summary (`doc`, `resource`, `review`), AST graph `2.2`, zone memory, and 21 codebase-mcp tools."
+  - "2026-12-27 Docs alignment: fixed `shipglows_sync_skills.ps1 -Catalog public` example (`public` and `expert` are mutually exclusive), updated `codebase-mcp` to 24 tools, clarified `shipglows_app/site/` boundary, aligned resolution hierarchy, and added `shared_capabilities.py`, `audit_pass.py`, `check_pins.py`, `house_rules.py`, and `mutation_check.py` summaries."
 next_step: "Test whether the business-framework category is understood without implying a code library, AI-only tool, or human service"
 ---
 
@@ -719,7 +718,7 @@ The current repository is split by ownership, not only by technology:
 - `tui/` is the optional terminal cockpit. It is a visibility layer, not a second workflow engine.
 - `skills/` contains the ShipGlows execution system and shared references.
 - `shipglows_data/` is the canonical internal governance corpus for technical, editorial, business, and workflow artifacts.
-- `shipglows-site/` is the public site runtime.
+- the public Astro site runtime lives separately in `shipglows_app/site/` (not in this repository).
 - `shipglows_data/technical/operator-guides/` holds repo-visible public or operator-facing Markdown references.
 
 If a root document duplicates a `shipglows_data/` artifact, the `shipglows_data/` artifact wins and the root file should be reduced to a compatibility facade or removed after preservation.
@@ -900,11 +899,11 @@ removes source skills or unrelated/non-link entries. It also accepts
 `-CodexEntrypoint linked|plugin` and refuses an enabled plugin together with a
 linked developer router.
 
-On native Windows, use the PowerShell helper. It creates directory junctions, which do not require Windows symbolic-link privileges:
+On native Windows, use the PowerShell helper. It creates directory junctions, which do not require Windows symbolic-link privileges (`public` and `expert` are mutually exclusive):
 
 ```powershell
-.\tools\shipglows_sync_skills.ps1 -Mode repair -All -Runtime codex -Catalog all
-.\tools\shipglows_sync_skills.ps1 -Mode check -All -Runtime codex -Catalog all
+.\tools\shipglows_sync_skills.ps1 -Mode repair -All -Runtime codex -Catalog public
+.\tools\shipglows_sync_skills.ps1 -Mode check -All -Runtime codex -Catalog public
 ```
 
 The native Windows public installer keeps the runtime-only path by default.
@@ -1000,7 +999,7 @@ not native shell arguments; an unquoted `#` starts a comment in Bash.
 ShipGlows resolves work in this order:
 
 ```text
-project -> product -> surface -> feature
+project -> business/brand/product -> outcome -> surface -> work item
 ```
 
 This matters in multi-product projects: it does not assume the repository has
@@ -1436,7 +1435,6 @@ shipglows/
 ├── CLAUDE.md
 ├── CHANGELOG.md
 ├── shipglows_data/workflow/playbooks/spec-driven-workflow.md
-├── shipglows-site/
 ├── tui/
 ├── shipglows_data/
 │   ├── business/
@@ -1468,12 +1466,13 @@ shipglows/
 - `shipglows readwise` / `shipglows-readwise` — official Readwise/Reader commands with ShipGlows browser OAuth on a dynamic loopback port; [setup, commands and verification limits](shipglows_data/technical/readwise-cli.md)
 - `install-shipglows.sh` — remote/bootstrap install helper
 - `install-shipglows.ps1` — native Windows bootstrap helper (plus `cli/windows/` DevServer managing declared plain Node servers via `.shipglows.node.json` `server` recipes)
-- `shipglows-site/` — Astro public website deployed to `https://shipglows.com`
+- `shipglows_app/site/` (separate repository) — Astro public website deployed to `https://shipglows.com`
 - `shipglows_data/technical/operator-guides/` — public or semi-public Markdown references such as the skill launch cheatsheet
 - `tui/` — optional read-only terminal dashboard for ShipGlows operators
 - `skills/` — ShipGlows skill library
 - `local/` — local machine tunnel scripts and setup docs
-- `tools/codebase-mcp/` — optional MCP server (21 local tools including zone memory and pre-commit impact checks) for token-efficient codebase work
+- `tools/codebase-mcp/` — optional MCP server (24 local tools including `memory_search`, zone memory, pre-commit impact checks, and shared capabilities search/impact) for token-efficient codebase work
+- `tools/shared_capabilities.py`, `tools/audit_pass.py`, `tools/check_pins.py`, `tools/house_rules.py`, `tools/mutation_check.py` — shared capabilities registry (`shipglows capabilities search|impact|audit|sync`, `package_kind` classification), consolidated direct-audit indexing into `AUDIT_LOG.md`, shared-engine pin checks, cross-repo drift auditing, and targeted zero-dependency security mutation checks
 - `shipglows doc` / `shipglows resource` — CLI helpers (`tools/doc_patch.py`, `tools/resource_resolver.py`) for precondition-checked section/frontmatter edits and progressive reference discovery
 - `shipglows schema` / `shipglows workflow` / `shipglows run` / `shipglows mcp` — stdlib-only agent CLI contract layer (`cli/contract/`) providing opt-in 7-key JSON envelopes (`--envelope` / `-Envelope`), registered error/sysexit semantics, dual-audience hints, schema exports (`native`/`openai-tools`/`anthropic-tools`/`mcp-tools`), thin subprocess MCP stdio bridge, SQLite WAL resumable workflows with OS locks and stop-latch, and fixture-first agent evals (`tools/cli_agent_evals.py`)
 - `tools/code_context_graph.py`, `tools/zone_memory.py`, `tools/code_antipattern_probe.py` — local AST/import graph (`schema 2.2`), zone-scoped memory & impact gate (including `reflect-candidates`), and CRAP/anti-pattern probes supporting `shipglows review`

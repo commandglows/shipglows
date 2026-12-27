@@ -97,12 +97,15 @@ fail closed. A capability grant is limited to that namespace and operation; it
 does not grant access to other private data or authorize writes outside the
 ordinary mutation gate.
 
-One standing exception: the `projects/` portfolio index (`index.md`,
-`registry.json` and per-project pitch files) and the generated `capabilities/`
-shared capabilities registry (`registry.json`, `index.md`) are ambient
-read-only context for any route whenever the operator's projects, pitches, or
-shared reusable bricks matter, without a named namespace or capability run.
-Writes to `projects/` or `capabilities/` keep the full gate.
+One standing exception: `projects/` (`index.md`, `registry.json` and per-project
+pitch files), generated `capabilities/` (`registry.json`, `index.md`),
+`infrastructure/` (provider inventories without credentials), `seo/` snapshots,
+and read-only machine-local pointer memory (`private_memory.py status|list|search|recall`
+or `shipglows_private_memory_*`) are ambient read-only context for any route whenever
+projects, pitches, shared bricks, servers/endpoints, SEO snapshots, or saved pointers
+matter, without a named namespace or capability run. Check them automatically before
+asking the operator. Writes, secrets, and mail/correspondence (`mail-admin`,
+`mail-intake`, `mail-source`, `source-cache`) keep the full gate.
 
 Use the control plane explicitly:
 
