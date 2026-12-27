@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-07-16"
 updated: "2026-12-27"
@@ -18,6 +18,7 @@ linked_systems:
   - skills/references/content-quality-rubric.md
   - skills/references/authentic-urgency-doctrine.md
   - skills/references/proof-testimonials-and-voc-doctrine.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/task-registry-routing.md
   - skills/references/editorial-anti-slop-contract.md
   - tools/editorial_slop_probe.py
@@ -54,7 +55,7 @@ For a page/file, read the target, shared layout/CTA copy, translations where pre
 1. value proposition, job-to-be-done, benefit framing, and product/documentation promise coherence;
 2. clarity/readability, plain-language summary for long pages, jargon, active voice, and audience-appropriate reading level;
 3. credible persuasion, authentic urgency, objections, and risk reversal without fabricated proof — load `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` when auditing urgency, deadlines, scarcity, or conversion CTA timing (verify real levers and strict sensitive-domain posture), and load `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` when auditing proof credibility, testimonial consent/attribution, launch-stage replacement proofs, or VoC vocabulary clarity;
-4. CTA specificity, next-step truth, hierarchy, mobile visibility, and nearby objection handling;
+4. CTA specificity, next-step truth, hierarchy, mobile visibility, and nearby objection handling — load `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md` when reviewing hero clarity, decision FAQs, pricing pages, or proposing any change to user-visible commercial copy;
 5. microcopy for form, error, success, empty, loading, permission, payment, and retry states;
 6. tone, voice, register, terminology, grammar, French typography, and placeholder defects;
 7. AI-voice, trust, answer-engine, and conversion-copy smells only when they materially reduce credibility or discoverability, using `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) for deterministic FR/EN filler checks.
@@ -63,7 +64,7 @@ For a project/global scope, inventory voice and messaging hierarchy, scan repres
 
 ## Remediation, Tracking, And Report
 
-Rewrite only when the user asks or an active chantier owns remediation. Preserve author voice, direct quotes, testimonials, UI constraints, factual limits, and French accents. Do not embellish unsupported product, security, privacy, compliance, AI, availability, savings, pricing, or outcome claims; classify them as proof gaps, claim mismatch, needs-proof, or blocked.
+Rewrite only when the user asks or an active chantier owns remediation. **Non-negotiable commercial copy lock:** per `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md`, any edit — even a single word — to user-visible commercial or selling copy (landing, hero, commercial headlines/subheads, pricing, CTAs including offer inserts in articles, objections, commercial emails) requires an explicit validation prompt to Diane showing exact before/after wording before modifying files (zero silent rewrites; purely informational prose stays flexible outside commercial CTAs/inserts). Preserve author voice, direct quotes, testimonials, UI constraints, factual limits, and French accents. Do not embellish unsupported product, security, privacy, compliance, AI, availability, savings, pricing, or outcome claims; classify them as proof gaps, claim mismatch, needs-proof, or blocked.
 
 Before tracker writes, load `operational-record-format.md`, re-read the target immediately before mutation, and update only the intended traffic-first record. If an anchor is still ambiguous after one re-read, stop rather than rewriting shared state.
 

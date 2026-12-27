@@ -1,7 +1,7 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "1.2.0"
+artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-07-17"
 updated: "2026-12-27"
@@ -22,6 +22,7 @@ linked_systems:
   - skills/references/editorial-content-corpus.md
   - skills/references/authentic-urgency-doctrine.md
   - skills/references/proof-testimonials-and-voc-doctrine.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
 depends_on:
   - artifact: skills/references/skill-instruction-layering.md
     artifact_version: "1.1.0"
@@ -161,6 +162,7 @@ Treat a cosmetic paraphrase as duplication, not progress. Retain a later occurre
 - Risk reversal follows verified policy and evidence. Never manufacture guarantees, scarcity, deadlines, urgency, or social proof.
 - Ground legitimate "why act now" persuasion in cost of status quo, a real buyer trigger, or a governed, kept offer window (zero promotional urgency on sensitive health/addiction audiences).
 - Apply `proof-testimonials-and-voc-doctrine.md` for proof hierarchy, launch-stage replacement proofs when reviews do not yet exist, explicit testimonial consent, PII-free VoC wording, and strict sensitive-domain posture (voluntary anonymized stories only on health/addiction brands).
+- Apply `conversion-pages-and-copy-approval-doctrine.md` for immediate hero clarity, buyer-friction FAQ design, honest 1–3 tier TTC pricing with under-price friction relief, and Diane's non-negotiable guardrail: even a 1-word edit to user-visible commercial/selling copy requires an explicit validation prompt showing exact before/after wording before any rewrite (zero silent rewrites).
 - Long pages may repeat a CTA when the Repetition Ledger names a distinct CTA function or real decision point; repeated buttons do not justify repeated promises.
 
 ## Landing Sequence Plan
@@ -207,6 +209,7 @@ The output must also show the selected framework path, the argument spine, proof
 - `decision-quality-contract.md` owns the excellence, structure-replacement, and anti-shortcut bar.
 - `authentic-urgency-doctrine.md` owns the three legitimate urgency levers, verification of real offer/pilot windows, and the strict sensitive-domain ban on promotional urgency.
 - `proof-testimonials-and-voc-doctrine.md` owns proof strength hierarchy, ethical testimonial collection and consent, launch-stage replacement proofs, anonymized VoC capture/reinjection, and sensitive-domain testimonial limits.
+- `conversion-pages-and-copy-approval-doctrine.md` owns hero immediate clarity, objection-handling FAQs, pricing-page copywriting, sensitive-domain calm offer posture, and the non-negotiable 1-word explicit before/after commercial copy approval guardrail.
 
 Do not reproduce those contracts here. Load them only when their existing gates apply.
 

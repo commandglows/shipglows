@@ -1,7 +1,7 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
 updated: "2026-12-27"
@@ -13,7 +13,7 @@ confidence: high
 risk_level: medium
 security_impact: none
 docs_impact: yes
-linked_systems: [skills/201-sg-enrich/SKILL.md, skills/references/editorial-anti-slop-contract.md, skills/references/authentic-urgency-doctrine.md, skills/references/proof-testimonials-and-voc-doctrine.md, tools/editorial_slop_probe.py]
+linked_systems: [skills/201-sg-enrich/SKILL.md, skills/references/editorial-anti-slop-contract.md, skills/references/authentic-urgency-doctrine.md, skills/references/proof-testimonials-and-voc-doctrine.md, skills/references/conversion-pages-and-copy-approval-doctrine.md, tools/editorial_slop_probe.py]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the enrichment workflow during Wave 16."]
@@ -25,7 +25,7 @@ next_step: "/103-sg-verify enrichment workflow compaction"
 
 Preserve the author's personality while making the piece clearer, more accurate, more scannable, and more actionable. Lead with the answer or outcome, use informative headings, short focused paragraphs, useful lists/tables, concrete examples, limitations, and a specific next step. Do not erase sound existing material merely to make the edit look substantial.
 
-Add quick answers, takeaways, code, diagrams, screenshots, comparisons, FAQs, internal links, or interactive elements only when they improve the target and the runtime supports them. Verify code and destinations. Internal links must point to real relevant pages; CTAs must fit the reader journey and declared offer without converting neutral content into unsupported promotion. When strengthening BOFU or conversion passages, apply `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` rather than artificial urgency, keeping calm agency on sensitive health/addiction domains, and apply `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` for proof hierarchy, launch-stage substitutes, and PII-free VoC wording.
+Add quick answers, takeaways, code, diagrams, screenshots, comparisons, FAQs, internal links, or interactive elements only when they improve the target and the runtime supports them. Verify code and destinations. Internal links must point to real relevant pages; CTAs must fit the reader journey and declared offer without converting neutral content into unsupported promotion. When strengthening BOFU or conversion passages, apply `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` rather than artificial urgency, keeping calm agency on sensitive health/addiction domains, and apply `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` for proof hierarchy, launch-stage substitutes, and PII-free VoC wording. Per `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md`, any edit (even 1 word) to user-visible commercial copy, CTAs, or offer inserts requires Diane's explicit before/after validation prompt first (zero silent rewrites; purely informational prose stays flexible).
 
 For AI visibility, keep atomic semantic sections, answer-first lead sentences, self-contained factual passages, named entities, and claim-source proximity. Add JSON-LD only when visible content and project implementation satisfy the selected schema. Never fabricate author credentials, first-person experience, review status, ratings, methodology, screenshots, or before/after results.
 
