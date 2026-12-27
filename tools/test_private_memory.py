@@ -146,6 +146,16 @@ class PrivateMemoryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["count"], 1)
 
+    def test_envelope_mode_emits_valid_contract_envelope(self):
+        self.remember("alpha server", "https://alpha.example.test", 0)
+        result = self.run_tool("--envelope", "search", "alpha")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        envelope = json.loads(result.stdout)
+        self.assertTrue(envelope["ok"])
+        self.assertEqual(envelope["command"], "private_memory.search")
+        self.assertEqual(envelope["data"]["count"], 1)
+        self.assertEqual(envelope["data"]["items"][0]["alias"], "alpha server")
+
 
 if __name__ == "__main__":
     unittest.main()

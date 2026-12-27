@@ -25,6 +25,10 @@ class ArgumentValidationError(ValueError):
     """Raised when call arguments fail schema validation before spawning a subprocess."""
 
 
+class _SpawnError(OSError):
+    """Raised when subprocess creation fails before any child process starts."""
+
+
 def _validate_value(value: Any, schema: Mapping[str, Any], path: str) -> None:
     expected_type = schema.get("type")
     if expected_type == "string":
@@ -167,126 +171,147 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
     cli_args = list(subcmd)
     if op == "schema.read":
         if "format" in args:
-            cli_args.extend(["--format", args["format"]])
+            cli_args.append(f"--format={args['format']}")
         if "group" in args:
-            cli_args.extend(["--group", args["group"]])
+            cli_args.append(f"--group={args['group']}")
         if "operation" in args:
-            cli_args.extend(["--operation", args["operation"]])
+            cli_args.append(f"--operation={args['operation']}")
         if "platform" in args:
-            cli_args.extend(["--platform", args["platform"]])
+            cli_args.append(f"--platform={args['platform']}")
     elif op == "workflow.list":
         if "status" in args:
-            cli_args.extend(["--status", args["status"]])
+            cli_args.append(f"--status={args['status']}")
         if "limit" in args:
-            cli_args.extend(["--limit", str(args["limit"])])
+            cli_args.append(f"--limit={args['limit']}")
     elif op == "workflow.start":
-        cli_args.append(args["goal"])
         if "inputs" in args:
-            cli_args.extend(["--input-json", json.dumps(args["inputs"], ensure_ascii=False)])
+            cli_args.append(f"--input-json={json.dumps(args['inputs'], ensure_ascii=False)}")
         if "max_steps" in args:
-            cli_args.extend(["--max-steps", str(args["max_steps"])])
+            cli_args.append(f"--max-steps={args['max_steps']}")
         if "max_retries" in args:
-            cli_args.extend(["--max-retries", str(args["max_retries"])])
+            cli_args.append(f"--max-retries={args['max_retries']}")
         if "max_seconds" in args:
-            cli_args.extend(["--max-seconds", str(args["max_seconds"])])
+            cli_args.append(f"--max-seconds={args['max_seconds']}")
         if args.get("dry_run"):
             cli_args.append("--dry-run")
+        cli_args.extend(["--", args["goal"]])
     elif op == "workflow.status":
-        cli_args.append(args["run_id"])
+        cli_args.extend(["--", args["run_id"]])
     elif op == "workflow.resume":
-        cli_args.append(args["run_id"])
         if args.get("confirm_resume"):
             cli_args.append("--confirm-resume")
         if "max_seconds" in args:
-            cli_args.extend(["--max-seconds", str(args["max_seconds"])])
+            cli_args.append(f"--max-seconds={args['max_seconds']}")
+        cli_args.extend(["--", args["run_id"]])
     elif op == "workflow.stop":
-        cli_args.append(args["run_id"])
         if "reason" in args:
-            cli_args.extend(["--reason", args["reason"]])
+            cli_args.append(f"--reason={args['reason']}")
+        cli_args.extend(["--", args["run_id"]])
     elif op.startswith("env."):
         if "project" in args:
-            cli_args.extend(["--project", args["project"]])
+            cli_args.append(f"--project={args['project']}")
         if "plan_digest" in args:
-            cli_args.extend(["--plan-digest", args["plan_digest"]])
+            cli_args.append(f"--plan-digest={args['plan_digest']}")
         if args.get("offline"):
             cli_args.append("--offline")
     elif op == "private_data.capability":
-        cli_args.extend([args["namespace"], args["operation"]])
+        cli_args.extend(["--", args["namespace"], args["operation"]])
+    elif op == "private_data.search":
+        if "namespace" in args:
+            cli_args.append(f"--namespace={args['namespace']}")
+        if "limit" in args:
+            cli_args.append(f"--limit={args['limit']}")
+        cli_args.extend(["--", args["query"]])
+    elif op == "private_data.read":
+        if "max_chars" in args:
+            cli_args.append(f"--max-chars={args['max_chars']}")
+        cli_args.extend(["--", args["namespace"], args["path"]])
+    elif op == "private_memory.list":
+        if "limit" in args:
+            cli_args = ["--format", "json", f"--limit={args['limit']}", "list"]
+    elif op == "private_memory.search":
+        cli_args = ["--format", "json"]
+        if "limit" in args:
+            cli_args.append(f"--limit={args['limit']}")
+        cli_args.extend(["search", "--", args["query"]])
+    elif op == "private_memory.recall":
+        cli_args.extend(["--", args["alias"]])
     elif op == "resource.resolve":
         if "skill" in args:
-            cli_args.extend(["--skill", args["skill"]])
+            cli_args.append(f"--skill={args['skill']}")
         if "expand" in args:
-            cli_args.extend(["--expand", args["expand"]])
+            cli_args.append(f"--expand={args['expand']}")
         if "mode" in args:
-            cli_args.extend(["--mode", args["mode"]])
+            cli_args.append(f"--mode={args['mode']}")
         if "intent" in args:
-            cli_args.extend(["--intent", args["intent"]])
+            cli_args.append(f"--intent={args['intent']}")
         if "limit" in args:
-            cli_args.extend(["--limit", str(args["limit"])])
+            cli_args.append(f"--limit={args['limit']}")
         if "max_tokens" in args:
-            cli_args.extend(["--max-tokens", str(args["max_tokens"])])
+            cli_args.append(f"--max-tokens={args['max_tokens']}")
         if args.get("include_inactive"):
             cli_args.append("--include-inactive")
     elif op == "resource.get":
-        cli_args.extend(["--get", args["resource_id"]])
+        cli_args.append(f"--get={args['resource_id']}")
         if args.get("outline"):
             cli_args.append("--outline")
         for sec in args.get("sections") or ():
-            cli_args.extend(["--section", sec])
+            cli_args.append(f"--section={sec}")
         if args.get("include_inactive"):
             cli_args.append("--include-inactive")
     elif op == "doc.inspect":
-        cli_args.append(args["file"])
         for sec in args.get("sections") or ():
-            cli_args.extend(["--section", sec])
+            cli_args.append(f"--section={sec}")
+        cli_args.extend(["--", args["file"]])
     elif op == "doc.apply":
-        cli_args.extend([args["file"], "--base-sha256", args["base_sha256"], "--ops", args["ops_file"]])
+        cli_args.extend([f"--base-sha256={args['base_sha256']}", f"--ops={args['ops_file']}"])
         if args.get("check"):
             cli_args.append("--check")
+        cli_args.extend(["--", args["file"]])
     elif op == "supply_chain.check_pins":
         if "repo" in args:
-            cli_args.extend(["--repo", args["repo"]])
+            cli_args.append(f"--repo={args['repo']}")
         if "workspace" in args:
-            cli_args.extend(["--workspace", args["workspace"]])
+            cli_args.append(f"--workspace={args['workspace']}")
         if "engines_root" in args:
-            cli_args.extend(["--engines-root", args["engines_root"]])
+            cli_args.append(f"--engines-root={args['engines_root']}")
         if "default_branch" in args:
-            cli_args.extend(["--default-branch", args["default_branch"]])
+            cli_args.append(f"--default-branch={args['default_branch']}")
         if args.get("offline"):
             cli_args.append("--offline")
     elif op == "supply_chain.house_rules":
         if "repo" in args:
-            cli_args.extend(["--repo", args["repo"]])
+            cli_args.append(f"--repo={args['repo']}")
         if "workspace" in args:
-            cli_args.extend(["--workspace", args["workspace"]])
+            cli_args.append(f"--workspace={args['workspace']}")
         if args.get("include_user_home"):
             cli_args.append("--include-user-home")
         if "user_home" in args:
-            cli_args.extend(["--user-home", args["user_home"]])
+            cli_args.append(f"--user-home={args['user_home']}")
     elif op == "capabilities.search":
-        cli_args.extend(["--query", args["query"]])
+        cli_args.append(f"--query={args['query']}")
         if "ecosystem" in args:
-            cli_args.extend(["--ecosystem", args["ecosystem"]])
+            cli_args.append(f"--ecosystem={args['ecosystem']}")
         if "engine" in args:
-            cli_args.extend(["--engine", args["engine"]])
+            cli_args.append(f"--engine={args['engine']}")
         if "limit" in args:
-            cli_args.extend(["--limit", str(args["limit"])])
+            cli_args.append(f"--limit={args['limit']}")
         if args.get("include_demos"):
             cli_args.append("--include-demos")
         if args.get("lexical_only"):
             cli_args.append("--lexical-only")
         if "registry" in args:
-            cli_args.extend(["--registry", args["registry"]])
+            cli_args.append(f"--registry={args['registry']}")
         if "workspace" in args:
-            cli_args.extend(["--workspace", args["workspace"]])
+            cli_args.append(f"--workspace={args['workspace']}")
     elif op == "capabilities.impact":
-        cli_args.extend(["--capability", args["capability"]])
+        cli_args.append(f"--capability={args['capability']}")
         if "engine" in args:
-            cli_args.extend(["--engine", args["engine"]])
+            cli_args.append(f"--engine={args['engine']}")
         if "registry" in args:
-            cli_args.extend(["--registry", args["registry"]])
+            cli_args.append(f"--registry={args['registry']}")
         if "workspace" in args:
-            cli_args.extend(["--workspace", args["workspace"]])
+            cli_args.append(f"--workspace={args['workspace']}")
     elif op == "capabilities.audit":
         if "registry" in args:
             cli_args.append(f"--registry={args['registry']}")
@@ -302,103 +327,107 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
             cli_args.append(f"--kind={args['kind']}")
     elif op == "web.search":
         for q in args["queries"]:
-            cli_args.extend(["--query", q])
+            cli_args.append(f"--query={q}")
         if "objective" in args:
-            cli_args.extend(["--objective", args["objective"]])
+            cli_args.append(f"--objective={args['objective']}")
         if "provider" in args:
-            cli_args.extend(["--provider", args["provider"]])
+            cli_args.append(f"--provider={args['provider']}")
         for dom in args.get("include_domains") or ():
-            cli_args.extend(["--include-domain", dom])
+            cli_args.append(f"--include-domain={dom}")
         for dom in args.get("exclude_domains") or ():
-            cli_args.extend(["--exclude-domain", dom])
+            cli_args.append(f"--exclude-domain={dom}")
         if "after_date" in args:
-            cli_args.extend(["--after-date", args["after_date"]])
+            cli_args.append(f"--after-date={args['after_date']}")
         if "location" in args:
-            cli_args.extend(["--location", args["location"]])
+            cli_args.append(f"--location={args['location']}")
         if "max_results" in args:
-            cli_args.extend(["--max-results", str(args["max_results"])])
+            cli_args.append(f"--max-results={args['max_results']}")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
     elif op == "web.fetch":
         if "provider" in args:
-            cli_args.extend(["--provider", args["provider"]])
+            cli_args.append(f"--provider={args['provider']}")
         if args.get("full"):
             cli_args.append("--full")
         if "query" in args:
-            cli_args.extend(["--query", args["query"]])
+            cli_args.append(f"--query={args['query']}")
         if "max_chars" in args:
-            cli_args.extend(["--max-chars", str(args["max_chars"])])
+            cli_args.append(f"--max-chars={args['max_chars']}")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
         cli_args.append("--")
         cli_args.extend(args["urls"])
     elif op == "web.alexandria_find":
         for url in args.get("urls") or ():
-            cli_args.extend(["--url", url])
+            cli_args.append(f"--url={url}")
         if "query" in args:
-            cli_args.extend(["--query", args["query"]])
+            cli_args.append(f"--query={args['query']}")
         for prov in args.get("providers") or ():
-            cli_args.extend(["--provider", prov])
+            cli_args.append(f"--provider={prov}")
         if "limit" in args:
-            cli_args.extend(["--limit", str(args["limit"])])
+            cli_args.append(f"--limit={args['limit']}")
         if args.get("detail"):
             cli_args.append("--detail")
     elif op == "web.alexandria_run":
-        cli_args.extend([args["provider"], args["capability"]])
         if "options" in args:
-            cli_args.extend(["--options", json.dumps(args["options"], ensure_ascii=False)])
+            cli_args.append(f"--options={json.dumps(args['options'], ensure_ascii=False)}")
         if "max_credits" in args:
-            cli_args.extend(["--max-credits", str(args["max_credits"])])
+            cli_args.append(f"--max-credits={args['max_credits']}")
         if args.get("raw"):
             cli_args.append("--raw")
+        cli_args.extend(["--", args["provider"], args["capability"]])
     elif op == "web.serp_search":
-        cli_args.extend(["--query", args["query"]])
+        cli_args.append(f"--query={args['query']}")
         if "country" in args:
-            cli_args.extend(["--country", args["country"]])
+            cli_args.append(f"--country={args['country']}")
         if "language" in args:
-            cli_args.extend(["--language", args["language"]])
+            cli_args.append(f"--language={args['language']}")
         if "device" in args:
-            cli_args.extend(["--device", args["device"]])
+            cli_args.append(f"--device={args['device']}")
         if "location" in args:
-            cli_args.extend(["--location", args["location"]])
+            cli_args.append(f"--location={args['location']}")
         if "domain" in args:
-            cli_args.extend(["--domain", args["domain"]])
+            cli_args.append(f"--domain={args['domain']}")
     elif op == "web.gsc_sites":
         if "profile" in args:
-            cli_args = ["--profile", args["profile"], *cli_args]
+            cli_args = [f"--profile={args['profile']}", *cli_args]
     elif op == "web.gsc_performance":
         if "profile" in args:
-            cli_args = ["--profile", args["profile"], *cli_args]
-        cli_args.extend(["--site", args["site"], "--start-date", args["start_date"], "--end-date", args["end_date"]])
+            cli_args = [f"--profile={args['profile']}", *cli_args]
+        cli_args.extend([
+            f"--site={args['site']}",
+            f"--start-date={args['start_date']}",
+            f"--end-date={args['end_date']}",
+        ])
         for dim in args.get("dimensions") or ():
-            cli_args.extend(["--dimension", dim])
+            cli_args.append(f"--dimension={dim}")
         if "search_type" in args:
-            cli_args.extend(["--search-type", args["search_type"]])
+            cli_args.append(f"--search-type={args['search_type']}")
         if "row_limit" in args:
-            cli_args.extend(["--row-limit", str(args["row_limit"])])
+            cli_args.append(f"--row-limit={args['row_limit']}")
     elif op == "web.seo_audit_page":
         if "browser" in args:
-            cli_args.extend(["--browser", args["browser"]])
+            cli_args.append(f"--browser={args['browser']}")
         if args.get("allow_local"):
             cli_args.append("--allow-local")
         if args.get("skip_site_files"):
             cli_args.append("--skip-site-files")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
         cli_args.extend(["--", args["url"]])
     elif op == "web.seo_audit_site":
         if "max_urls" in args:
-            cli_args.extend(["--max-urls", str(args["max_urls"])])
+            cli_args.append(f"--max-urls={args['max_urls']}")
         if "browser" in args:
-            cli_args.extend(["--browser", args["browser"]])
+            cli_args.append(f"--browser={args['browser']}")
         if args.get("allow_local"):
             cli_args.append("--allow-local")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
         if "max_seconds" in args:
-            cli_args.extend(["--max-seconds", str(args["max_seconds"])])
+            cli_args.append(f"--max-seconds={args['max_seconds']}")
         if "concurrency" in args:
-            cli_args.extend(["--concurrency", str(args["concurrency"])])
+            cli_args.append(f"--concurrency={args['concurrency']}")
         cli_args.extend(["--", args["url"]])
     elif op == "web.seo_audit_authority":
         mode = args.get("mode", "lookup")
@@ -413,28 +442,28 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
         if args.get("cache_only"):
             cli_args.append("--cache-only")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
         domains = args.get("domains")
         if domains:
             cli_args.append("--")
             cli_args.extend(str(d) for d in domains)
     elif op == "web.seo_audit_perf":
         if "device" in args:
-            cli_args.extend(["--device", args["device"]])
+            cli_args.append(f"--device={args['device']}")
         if "runs" in args:
-            cli_args.extend(["--runs", str(args["runs"])])
+            cli_args.append(f"--runs={args['runs']}")
         if args.get("throttle") is False:
             cli_args.append("--no-throttle")
         if args.get("allow_local"):
             cli_args.append("--allow-local")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
         cli_args.extend(["--", args["url"]])
     elif op == "web.seo_audit_portfolio":
         if "device" in args:
-            cli_args.extend(["--device", args["device"]])
+            cli_args.append(f"--device={args['device']}")
         if "runs" in args:
-            cli_args.extend(["--runs", str(args["runs"])])
+            cli_args.append(f"--runs={args['runs']}")
         if args.get("throttle") is False:
             cli_args.append("--no-throttle")
         if args.get("include_seo") is False:
@@ -442,7 +471,7 @@ def _build_python_args(spec: CommandSpec, args: dict[str, Any]) -> tuple[list[st
         if args.get("allow_local"):
             cli_args.append("--allow-local")
         if "timeout" in args:
-            cli_args.extend(["--timeout", str(args["timeout"])])
+            cli_args.append(f"--timeout={args['timeout']}")
         cli_args.append("--")
         cli_args.extend(str(u) for u in args["urls"])
     return cli_args, None
@@ -500,20 +529,50 @@ def _run_with_timeout(
     else:
         popen_kwargs["start_new_session"] = True
 
-    proc = subprocess.Popen(command, **popen_kwargs)
+    try:
+        proc = subprocess.Popen(command, **popen_kwargs)
+    except OSError as exc:
+        raise _SpawnError(exc.errno, str(exc)) from exc
     try:
         stdout, stderr = proc.communicate(input=stdin_text, timeout=timeout)
         return proc.returncode or 0, stdout, stderr
     except subprocess.TimeoutExpired:
         try:
-            if os.name == "nt":
-                proc.send_signal(signal.CTRL_BREAK_EVENT)
-            else:
-                os.killpg(proc.pid, signal.SIGINT)
-            proc.communicate(timeout=2)
-        except Exception:
-            proc.kill()
-            proc.communicate()
+            try:
+                if os.name == "nt":
+                    proc.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    os.killpg(proc.pid, signal.SIGINT)
+                proc.communicate(timeout=2)
+            except Exception:
+                try:
+                    if os.name == "nt":
+                        subprocess.run(
+                            ["taskkill.exe", "/F", "/T", "/PID", str(proc.pid)],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=5,
+                            check=False,
+                        )
+                    else:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                except Exception:
+                    pass
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                try:
+                    proc.communicate(timeout=2)
+                except Exception:
+                    pass
+        finally:
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
         raise
 
 
@@ -598,6 +657,13 @@ def invoke_operation(
         ps_args, custom_cwd = _build_windows_ps_args(spec, clean_args)
         if custom_cwd:
             work_dir = Path(custom_cwd)
+            if not work_dir.exists() or not work_dir.is_dir():
+                env = build_error_envelope(
+                    spec.operation_id,
+                    "INVALID_PARAM",
+                    f"Working directory does not exist: {custom_cwd}",
+                )
+                return env, resolve_exit_code(False, "INVALID_PARAM", mode=exit_codes_mode)
         if target_kind == "devserver":
             command = [
                 pwsh, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -613,6 +679,24 @@ def invoke_operation(
         rc, stdout_text, stderr_text = _run_with_timeout(
             command, cwd=work_dir, env=child_env, stdin_text=stdin_text, timeout=timeout,
         )
+    except _SpawnError as exc:
+        env = build_error_envelope(
+            spec.operation_id,
+            "UNAVAILABLE",
+            f"Failed to launch {spec.operation_id}: {exc}",
+            replay_safe=spec.replay_safe,
+            outcome_unknown=False,
+        )
+        return env, resolve_exit_code(False, "UNAVAILABLE", mode=exit_codes_mode)
+    except OSError as exc:
+        env = build_error_envelope(
+            spec.operation_id,
+            "UNAVAILABLE",
+            f"Failed during execution of {spec.operation_id}: {exc}",
+            replay_safe=spec.replay_safe,
+            outcome_unknown=not spec.replay_safe,
+        )
+        return env, resolve_exit_code(False, "UNAVAILABLE", mode=exit_codes_mode)
     except subprocess.TimeoutExpired:
         outcome_unknown = not spec.replay_safe
         operator_actions = (

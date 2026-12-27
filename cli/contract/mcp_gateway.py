@@ -21,6 +21,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from cli.contract.envelope import build_error_envelope, build_success_envelope  # noqa: E402
+from cli.contract.path_confinement import is_reparse_or_symlink  # noqa: E402
 from cli.contract.redaction import PrivatePathError, atomic_write_private_json  # noqa: E402
 from cli.contract.runner import DEFAULT_TIMEOUT, invoke_operation  # noqa: E402
 from cli.contract.schema_catalog import (  # noqa: E402
@@ -37,6 +38,8 @@ REGISTRY_SCHEMA_VERSION = 1
 APP_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 FORBIDDEN_REGISTRY_KEY_RE = re.compile(r"(?:token|secret|password|private_key)", re.IGNORECASE)
 DEFAULT_LAZY_START_TIMEOUT = 15.0
+MAX_CONNECTION_FILE_BYTES = 64 * 1024
+MAX_HTTP_RESPONSE_BYTES = 10 * 1024 * 1024
 
 GATEWAY_TOOLS: tuple[dict[str, Any], ...] = (
     {
@@ -207,7 +210,7 @@ def _builtin_shipglows_entry(enabled: bool = True) -> AppEntry:
 
 def load_registry(path: Path | None = None) -> dict[str, AppEntry]:
     reg_path = (path or default_registry_path())
-    if reg_path.is_symlink():
+    if is_reparse_or_symlink(reg_path):
         raise RegistryError(f"Symbolic links are refused for registry: {reg_path}")
     entries: dict[str, AppEntry] = {BUILTIN_APP_ID: _builtin_shipglows_entry(True)}
     if not reg_path.exists():
@@ -261,12 +264,16 @@ def save_registry(entries: Mapping[str, AppEntry], path: Path | None = None) -> 
 
 
 def read_connection_file(conn_path: Path) -> dict[str, Any]:
-    if conn_path.is_symlink():
+    if is_reparse_or_symlink(conn_path):
         raise ConnectionFileError(f"Symbolic links are refused for connection file: {conn_path}")
     if not conn_path.is_file():
         raise ConnectionFileError(f"Connection file not found: {conn_path}")
     try:
+        if conn_path.stat().st_size > MAX_CONNECTION_FILE_BYTES:
+            raise ConnectionFileError(f"Connection file exceeds {MAX_CONNECTION_FILE_BYTES} bytes limit: {conn_path}")
         data = json.loads(conn_path.read_text(encoding="utf-8"))
+    except ConnectionFileError:
+        raise
     except (OSError, json.JSONDecodeError) as exc:
         raise ConnectionFileError(f"Cannot read connection file {conn_path}: {exc}") from exc
     if not isinstance(data, Mapping):
@@ -316,7 +323,10 @@ class LocalHttpAppClient:
         try:
             conn.request(method, path, body=payload, headers=headers)
             resp = conn.getresponse()
-            raw = resp.read().decode("utf-8", errors="replace")
+            raw_bytes = resp.read(MAX_HTTP_RESPONSE_BYTES + 1)
+            if len(raw_bytes) > MAX_HTTP_RESPONSE_BYTES:
+                raise RuntimeError(f"App response exceeded {MAX_HTTP_RESPONSE_BYTES} bytes limit")
+            raw = raw_bytes.decode("utf-8", errors="replace")
             status = resp.status
         finally:
             conn.close()
@@ -638,7 +648,23 @@ def _op_call_tool(
     extra_secrets = (token,)
     tools = _app_tools(entry, platform_filter=platform_filter, timeout=timeout)
     tool_meta = next((t for t in tools if t.get("name") == tool_name), None)
-    if tool_meta is not None:
+    if tool_meta is None:
+        if tools:
+            return build_error_envelope(
+                "glows_mcp.call_tool",
+                "NOT_FOUND",
+                f"Unknown tool {tool_name!r} in app {app_id!r}.",
+                extra_secrets=extra_secrets,
+            )
+        if not confirm_destructive:
+            return build_error_envelope(
+                "glows_mcp.call_tool",
+                "APPROVAL_REQUIRED",
+                f"Tool {tool_name!r} on app {app_id!r} could not be verified as non-destructive; confirm_destructive=true is required.",
+                operator_actions=[f"Verify tool safety and re-call {app_id}.{tool_name} with confirm_destructive=true only after explicit operator approval."],
+                extra_secrets=extra_secrets,
+            )
+    else:
         _, destructive, approval_required = _tool_flags(tool_meta)
         if (destructive or approval_required) and not confirm_destructive:
             return build_error_envelope(

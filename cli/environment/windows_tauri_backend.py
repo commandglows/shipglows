@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +65,20 @@ def _fallback_managed_powershell() -> str:
     return str(_managed_powershell_root() / str(version) / str(platform_value) / "pwsh.exe")
 
 
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        if path.is_symlink():
+            return True
+        if hasattr(path, "is_junction") and path.is_junction():
+            return True
+        if os.name == "nt":
+            st = os.lstat(path)
+            return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+    except OSError:
+        return False
+    return False
+
+
 def resolve_managed_powershell(explicit: str | None = None) -> str:
     candidates = (explicit, os.environ.get("SHIPGLOWS_MANAGED_PWSH"), _registry_managed_powershell(), _fallback_managed_powershell())
     root = _managed_powershell_root()
@@ -71,9 +86,12 @@ def resolve_managed_powershell(explicit: str | None = None) -> str:
         if not raw:
             continue
         try:
-            candidate = Path(raw).expanduser().resolve(strict=False)
+            raw_path = Path(raw).expanduser()
+            if _is_reparse_or_symlink(raw_path):
+                continue
+            candidate = raw_path.resolve(strict=False)
             candidate.relative_to(root)
-            if candidate.name.lower() != "pwsh.exe" or candidate.is_symlink() or not candidate.is_file() or candidate.stat().st_size <= 0:
+            if candidate.name.lower() != "pwsh.exe" or _is_reparse_or_symlink(candidate) or not candidate.is_file() or candidate.stat().st_size <= 0:
                 continue
             return str(candidate)
         except (OSError, ValueError):
@@ -148,12 +166,13 @@ class WindowsEnvironmentRunner:
     def __init__(self, legacy_runner, executor: ProviderExecutor | None = None, provider_path: Path | None = None, powershell_path: str | None = None):
         self.legacy_runner = legacy_runner
         self.executor = executor or SubprocessProviderExecutor()
-        self.provider_path = (provider_path or Path(__file__).resolve().parents[1] / "windows" / "shipglows-environment-provider.ps1").resolve()
+        self._raw_provider_path = Path(provider_path) if provider_path is not None else (Path(__file__).resolve().parents[1] / "windows" / "shipglows-environment-provider.ps1")
+        self.provider_path = self._raw_provider_path.resolve()
         self.powershell_path = resolve_managed_powershell(powershell_path)
 
     @staticmethod
     def _file_sha256(path: Path) -> str:
-        if path.is_symlink() or not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > 512 * 1024 * 1024:
+        if _is_reparse_or_symlink(path) or not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > 512 * 1024 * 1024:
             raise WindowsTauriError("trusted provider dependency identity is invalid")
         digest = hashlib.sha256()
         with path.open("rb") as handle:
@@ -171,17 +190,22 @@ class WindowsEnvironmentRunner:
         return self.legacy_runner.run(request)
 
     def _identity(self) -> Dict[str, str]:
+        if _is_reparse_or_symlink(self._raw_provider_path):
+            raise WindowsTauriError("trusted Windows environment provider cannot be a symlink or junction")
         powershell = Path(self.powershell_path)
-        module = self.provider_path.parent / "ShipGlows.MobileToolchain.psm1"
+        module_raw = self.provider_path.parent / "ShipGlows.MobileToolchain.psm1"
+        if _is_reparse_or_symlink(module_raw):
+            raise WindowsTauriError("trusted Windows environment module cannot be a symlink or junction")
+        module = module_raw.resolve()
         if not self.provider_path.is_file() or not powershell.is_file() or not powershell.is_absolute() or not module.is_file():
             raise WindowsTauriError("trusted Windows environment provider is unavailable")
         return {
             "path": str(self.provider_path),
-            "sha256": self._file_sha256(self.provider_path),
+            "sha256": self._file_sha256(self._raw_provider_path),
             "powershell_path": str(powershell.resolve()),
             "powershell_sha256": self._file_sha256(powershell),
-            "module_path": str(module.resolve()),
-            "module_sha256": self._file_sha256(module),
+            "module_path": str(module),
+            "module_sha256": self._file_sha256(module_raw),
         }
 
     def _invoke(self, action: str, project_root: Path, scope: str) -> Dict[str, Any]:

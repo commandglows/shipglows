@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
+from .path_confinement import is_reparse_or_symlink
+
 REDACTED = "[REDACTED]"
 MAX_REDACTION_DEPTH = 64
 MAX_INPUT_DEPTH = 200
@@ -56,11 +58,42 @@ _SENSITIVE_KEY_PART_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CREDENTIAL_URI_SCHEMES = frozenset({
+    "http",
+    "https",
+    "ws",
+    "wss",
+    "ftp",
+    "ftps",
+    "sftp",
+    "postgres",
+    "postgresql",
+    "mysql",
+    "mariadb",
+    "mongodb",
+    "mongodb+srv",
+    "redis",
+    "rediss",
+    "amqp",
+    "amqps",
+    "libsql",
+    "mssql",
+    "sqlserver",
+    "ldap",
+    "ldaps",
+    "smtp",
+    "smtps",
+    "imap",
+    "imaps",
+})
+
 _CREDENTIAL_VALUE_RE = re.compile(
     r"^(?:(?:Bearer|Basic|Token|Digest)\s+\S+"
+    r"|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*"
     r"|gh[pousr]_[A-Za-z0-9]{16,}"
     r"|github_pat_[A-Za-z0-9_]{16,}"
     r"|sk-[A-Za-z0-9_-]{16,}"
+    r"|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_]{10,}"
     r"|AIza[A-Za-z0-9_-]{16,}"
     r"|opr_live_[A-Za-z0-9_-]{8,}"
     r"|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}"
@@ -72,12 +105,20 @@ _CREDENTIAL_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_HTTP_URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_URI_RE = re.compile(
+    r"\b(?:https?|wss?|ftps?|sftp|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|"
+    r"rediss?|amqps?|libsql|mssql|sqlserver|ldaps?|smtps?|imaps?)://[^\s<>\"']+",
+    re.IGNORECASE,
+)
 _TEXT_VALUE_TERMINATORS = r"\s,;，。、；：（）「」『』【】《》！？…—"
 _ASCII_KEY_BOUNDARY = r"(?:(?<![A-Za-z0-9])|(?-i:(?<=[a-z])(?=[A-Z])))"
 _QUOTED_OR_ATOM = rf'(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^{_TEXT_VALUE_TERMINATORS}]+)'
 
 _TEXT_PATTERNS = (
+    (
+        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)"),
+        REDACTED,
+    ),
     (
         re.compile(
             rf"{_ASCII_KEY_BOUNDARY}(?P<prefix>(?:[A-Za-z0-9_-]*[_-])?cookie(?P<quote>[\"']?)\s*[:=]\s*)"
@@ -118,6 +159,7 @@ _TEXT_PATTERNS = (
             r"gh[pousr]_[A-Za-z0-9]{16,}"
             r"|github_pat_[A-Za-z0-9_]{16,}"
             r"|sk-[A-Za-z0-9_-]{16,}"
+            r"|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_]{10,}"
             r"|AIza[A-Za-z0-9_-]{16,}"
             r"|opr_live_[A-Za-z0-9_-]{8,}"
             r"|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}"
@@ -156,16 +198,18 @@ def _contains_credential(component: str) -> bool:
 
 
 def redact_url(value: str) -> str:
-    """Mask URL userinfo and sensitive query/path/fragment tokens while keeping safe structure."""
+    """Mask URI userinfo and sensitive query/path/fragment tokens while keeping safe structure."""
     try:
         parts = urlsplit(value)
     except ValueError:
         return REDACTED
-    if parts.scheme.lower() not in ("http", "https"):
+    if parts.scheme.lower() not in _CREDENTIAL_URI_SCHEMES:
         return value
     netloc = parts.netloc
     if parts.username is not None or parts.password is not None:
         host = parts.hostname or "redacted.invalid"
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
         try:
             port = parts.port
         except ValueError:
@@ -202,7 +246,7 @@ def redact_text(value: str, *, extra_secrets: tuple[str, ...] = ()) -> str:
         redacted_urls.append(redact_url(match.group(0)))
         return marker
 
-    result = _HTTP_URL_RE.sub(hold_url, result)
+    result = _URI_RE.sub(hold_url, result)
     for pattern, replacement in _TEXT_PATTERNS:
         result = pattern.sub(replacement, result)
     for index, safe_url in enumerate(redacted_urls):
@@ -322,7 +366,7 @@ def _current_windows_sid() -> str:
 
 def protect_private_path(path: Path, *, is_dir: bool = False) -> None:
     """Restrict a private file or directory to the current user across POSIX and Windows."""
-    if path.is_symlink():
+    if is_reparse_or_symlink(path):
         raise PrivatePathError(f"symbolic links are refused for private path: {path}")
     if os.name == "nt":
         sid = _current_windows_sid()
@@ -340,8 +384,8 @@ def protect_private_path(path: Path, *, is_dir: bool = False) -> None:
 
 
 def ensure_private_dir(path: Path) -> Path:
-    """Create a user-only private directory without following symlinks."""
-    if path.is_symlink():
+    """Create a user-only private directory without following symlinks or junctions."""
+    if is_reparse_or_symlink(path):
         raise PrivatePathError(f"symbolic links are refused for private directory: {path}")
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     protect_private_path(path, is_dir=True)
@@ -351,21 +395,31 @@ def ensure_private_dir(path: Path) -> Path:
 def atomic_write_private_json(path: Path, payload: Any) -> None:
     """Atomically write strict JSON to a private path with user-only permissions."""
     ensure_storable_json(payload, path="payload")
+    if is_reparse_or_symlink(path.parent):
+        raise PrivatePathError(f"symbolic links are refused for private directory: {path.parent}")
     ensure_private_dir(path.parent)
-    if path.is_symlink():
+    if is_reparse_or_symlink(path):
         raise PrivatePathError(f"symbolic links are refused for private file: {path}")
     descriptor, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent, text=True)
     temp_path = Path(temp_name)
+    handed_off = False
     try:
         if os.name != "nt":
             os.chmod(temp_path, 0o600)
+        handed_off = True
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
+        if os.name == "nt":
+            protect_private_path(temp_path, is_dir=False)
+        if is_reparse_or_symlink(path):
+            raise PrivatePathError(f"symbolic links are refused for private file: {path}")
         os.replace(temp_path, path)
         protect_private_path(path, is_dir=False)
     finally:
+        if not handed_off:
+            os.close(descriptor)
         if temp_path.exists():
             temp_path.unlink()

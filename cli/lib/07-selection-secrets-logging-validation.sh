@@ -123,15 +123,37 @@ save_secret() {
         return 1
     fi
 
+    case "$value" in
+        *$'\n'*|*$'\r'*)
+            log ERROR "Invalid secret value for $key (control characters)"
+            return 1
+            ;;
+    esac
+
+    if [ -L "$SHIPGLOWS_SECRETS_DIR" ] || [ -L "$SHIPGLOWS_SECRETS_FILE" ]; then
+        log ERROR "Refusing symlinked secrets path"
+        return 1
+    fi
+
+    local old_umask
+    old_umask=$(umask)
+    umask 077
+
     # Create directory with restricted permissions
     if [ ! -d "$SHIPGLOWS_SECRETS_DIR" ]; then
-        mkdir -p "$SHIPGLOWS_SECRETS_DIR"
+        if ! mkdir -p "$SHIPGLOWS_SECRETS_DIR"; then
+            umask "$old_umask"
+            return 1
+        fi
         chmod 700 "$SHIPGLOWS_SECRETS_DIR"
     fi
 
     # Create or update secrets file
     if [ ! -f "$SHIPGLOWS_SECRETS_FILE" ]; then
-        touch "$SHIPGLOWS_SECRETS_FILE"
+        if ! touch "$SHIPGLOWS_SECRETS_FILE"; then
+            umask "$old_umask"
+            return 1
+        fi
         chmod 600 "$SHIPGLOWS_SECRETS_FILE"
     else
         # Ensure permissions are correct
@@ -139,11 +161,18 @@ save_secret() {
     fi
 
     local tmp_file
-    tmp_file=$(mktemp "${SHIPGLOWS_SECRETS_FILE}.tmp.XXXXXX") || return 1
+    if ! tmp_file=$(mktemp "${SHIPGLOWS_SECRETS_FILE}.tmp.XXXXXX"); then
+        umask "$old_umask"
+        return 1
+    fi
     chmod 600 "$tmp_file"
 
-    if ! awk -v key="$key" -v value="$value" '
-        BEGIN { found = 0 }
+    if ! SHIPGLOWS_SECRET_KEY="$key" SHIPGLOWS_SECRET_VALUE="$value" awk '
+        BEGIN {
+            key = ENVIRON["SHIPGLOWS_SECRET_KEY"]
+            value = ENVIRON["SHIPGLOWS_SECRET_VALUE"]
+            found = 0
+        }
         index($0, key "=") == 1 {
             print key "=" value
             found = 1
@@ -157,11 +186,20 @@ save_secret() {
         }
     ' "$SHIPGLOWS_SECRETS_FILE" > "$tmp_file"; then
         rm -f "$tmp_file"
+        umask "$old_umask"
+        return 1
+    fi
+
+    if [ -L "$SHIPGLOWS_SECRETS_FILE" ]; then
+        rm -f "$tmp_file"
+        umask "$old_umask"
+        log ERROR "Refusing symlinked secrets path"
         return 1
     fi
 
     mv "$tmp_file" "$SHIPGLOWS_SECRETS_FILE"
     chmod 600 "$SHIPGLOWS_SECRETS_FILE"
+    umask "$old_umask"
 
     log INFO "Secret saved: $key (value hidden)"
 }
@@ -182,19 +220,25 @@ save_secret() {
 load_secret() {
     local key="$1"
 
-    if [ ! -f "$SHIPGLOWS_SECRETS_FILE" ]; then
+    if [[ ! "$key" =~ ^[A-Z0-9_]+$ ]]; then
         return 1
     fi
 
-    local value
-    value=$(grep "^${key}=" "$SHIPGLOWS_SECRETS_FILE" 2>/dev/null | head -1 | cut -d'=' -f2-)
-
-    if [ -z "$value" ]; then
+    if [ -L "$SHIPGLOWS_SECRETS_DIR" ] || [ -L "$SHIPGLOWS_SECRETS_FILE" ] || [ ! -f "$SHIPGLOWS_SECRETS_FILE" ]; then
         return 1
     fi
 
-    echo "$value"
-    return 0
+    local line=""
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "${key}="*)
+                printf '%s\n' "${line#*=}"
+                return 0
+                ;;
+        esac
+    done < "$SHIPGLOWS_SECRETS_FILE"
+
+    return 1
 }
 
 # ============================================================================

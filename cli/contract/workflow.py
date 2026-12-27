@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .envelope import build_error_envelope, build_success_envelope
+from .path_confinement import WINDOWS_RESERVED_DEVICE_NAMES, is_reparse_or_symlink
 from .redaction import ensure_private_dir, ensure_storable_json, protect_private_path, redact
 from .runner import DEFAULT_TIMEOUT, ArgumentValidationError, _validate_object, invoke_operation
 from .workflow_catalog import WORKFLOW_GOALS, get_workflow_catalog
@@ -29,6 +31,31 @@ DEFAULT_MAX_STEPS = 20
 DEFAULT_MAX_RETRIES = 1
 DEFAULT_MAX_SECONDS = 300.0
 HUMAN_HANDOFF_CODES = frozenset({"AUTH_REQUIRED", "APPROVAL_REQUIRED", "PERMISSION_DENIED"})
+RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
+_RUN_UPDATE_COLUMNS = frozenset({
+    "status",
+    "current_step_index",
+    "steps_executed",
+    "stop_requested",
+    "stopped_by",
+    "stop_reason",
+    "last_error_code",
+    "last_error_message",
+    "outcome_unknown",
+    "updated_at",
+    "finished_at",
+    "elapsed_seconds",
+})
+_STEP_UPDATE_COLUMNS = frozenset({
+    "status",
+    "attempts",
+    "input_json",
+    "output_json",
+    "error_code",
+    "error_message",
+    "started_at",
+    "finished_at",
+})
 
 
 class WorkflowError(RuntimeError):
@@ -70,14 +97,20 @@ def resolve_state_dir(state_dir: Path | None = None) -> Path:
 @contextmanager
 def workflow_execution_lock(state_dir: Path, run_id: str):
     """Acquire a non-blocking OS advisory lock for one run_id; auto-released on process exit/crash."""
-    if not run_id or "/" in run_id or "\\" in run_id or ".." in run_id:
+    if (
+        not isinstance(run_id, str)
+        or not RUN_ID_RE.fullmatch(run_id)
+        or run_id.lower() in WINDOWS_RESERVED_DEVICE_NAMES
+    ):
         raise WorkflowError("INVALID_PARAM", f"Invalid workflow run_id: {run_id!r}")
     locks_dir = ensure_private_dir(state_dir / "locks")
     lock_path = locks_dir / f"{run_id}.lock"
-    if lock_path.is_symlink():
+    if is_reparse_or_symlink(lock_path):
         raise WorkflowError("LOCAL_IO_ERROR", f"Lock path must not be a symlink: {lock_path}")
 
     flags = os.O_CREAT | os.O_RDWR
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
     fd = os.open(str(lock_path), flags, 0o600)
     acquired = False
     try:
@@ -128,8 +161,9 @@ class WorkflowStore:
         self.state_dir = resolve_state_dir(state_dir)
         ensure_private_dir(self.state_dir)
         self.db_path = self.state_dir / "workflows.db"
-        if self.db_path.is_symlink():
-            raise WorkflowError("LOCAL_IO_ERROR", f"Workflow database path must not be a symlink: {self.db_path}")
+        for candidate in (self.db_path, Path(f"{self.db_path}-wal"), Path(f"{self.db_path}-shm")):
+            if is_reparse_or_symlink(candidate):
+                raise WorkflowError("LOCAL_IO_ERROR", f"Workflow database path must not be a symlink: {candidate}")
         self._init_schema()
         protect_private_path(self.db_path, is_dir=False)
 
@@ -322,6 +356,12 @@ class WorkflowStore:
     def update_run(self, run_id: str, **fields: Any) -> None:
         if not fields:
             return
+        unknown = set(fields) - _RUN_UPDATE_COLUMNS
+        if unknown:
+            raise WorkflowError("INTERNAL_ERROR", f"Unsupported workflow_runs columns: {sorted(unknown)}")
+        for text_col in ("last_error_message", "stop_reason"):
+            if isinstance(fields.get(text_col), str):
+                fields[text_col] = redact(fields[text_col])
         fields["updated_at"] = _utc_now()
         assignments = ", ".join(f"{key} = ?" for key in fields)
         values = [*fields.values(), run_id]
@@ -331,6 +371,11 @@ class WorkflowStore:
     def update_step(self, run_id: str, step_index: int, **fields: Any) -> None:
         if not fields:
             return
+        unknown = set(fields) - _STEP_UPDATE_COLUMNS
+        if unknown:
+            raise WorkflowError("INTERNAL_ERROR", f"Unsupported workflow_steps columns: {sorted(unknown)}")
+        if isinstance(fields.get("error_message"), str):
+            fields["error_message"] = redact(fields["error_message"])
         if "output_json" in fields and not isinstance(fields["output_json"], str) and fields["output_json"] is not None:
             fields["output_json"] = json.dumps(redact(fields["output_json"]), ensure_ascii=False, allow_nan=False)
         if "input_json" in fields and not isinstance(fields["input_json"], str):

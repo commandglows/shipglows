@@ -14,6 +14,18 @@ const { pathToFileURL } = require('node:url');
 const MAX_BODY_BYTES = 1024 * 1024;
 const PUBLIC_NAME_PATTERN = /^[A-Z][A-Z0-9_]{0,95}$/;
 const HANDLER_EXTENSIONS = ['.js', '.cjs', '.mjs'];
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const WINDOWS_RESERVED_DEVICE_NAMES = new Set([
+  'con', 'prn', 'aux', 'nul', 'conin$', 'conout$',
+  'com0', 'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9',
+  'lpt0', 'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9',
+]);
+const FORBIDDEN_PUBLIC_ENV_NAMES = new Set([
+  'NODE_OPTIONS', 'NODE_EXTRA_CA_CERTS', 'NODE_TLS_REJECT_UNAUTHORIZED',
+  'PATH', 'PATHEXT', 'COMSPEC', 'LD_PRELOAD', 'LD_LIBRARY_PATH',
+  'DYLD_INSERT_LIBRARIES', 'OPENSSL_CONF', 'HTTP_PROXY', 'HTTPS_PROXY',
+  'ALL_PROXY', 'NO_PROXY',
+]);
 
 let logFile = null;
 
@@ -51,13 +63,47 @@ function applyPublicEnvironment() {
   const raw = process.env.SHIPGLOWS_API_PUBLIC_ENV;
   delete process.env.SHIPGLOWS_API_PUBLIC_ENV;
   if (!raw) return 0;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid SHIPGLOWS_API_PUBLIC_ENV JSON: ${error.message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('SHIPGLOWS_API_PUBLIC_ENV must be a plain JSON object');
+  }
   let applied = 0;
-  for (const [name, value] of Object.entries(JSON.parse(raw))) {
+  for (const [name, value] of Object.entries(parsed)) {
     if (!PUBLIC_NAME_PATTERN.test(name) || typeof value !== 'string') continue;
+    if (FORBIDDEN_PUBLIC_ENV_NAMES.has(name)) continue;
     process.env[name] = value;
     applied += 1;
   }
   return applied;
+}
+
+function isInsideRoot(candidatePath, rootDir) {
+  try {
+    const resolved = fs.realpathSync(candidatePath);
+    const rootResolved = fs.realpathSync(rootDir);
+    const cmpCandidate = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    const cmpRoot = process.platform === 'win32' ? rootResolved.toLowerCase() : rootResolved;
+    const rootWithSep = cmpRoot.endsWith(path.sep) ? cmpRoot : cmpRoot + path.sep;
+    return cmpCandidate.startsWith(rootWithSep);
+  } catch {
+    return false;
+  }
+}
+
+function parseRequestUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/') || /^\/[\\/]/.test(rawUrl) || /[\x00-\x1f\x7f]/.test(rawUrl)) {
+    return null;
+  }
+  try {
+    return new URL(rawUrl, 'http://127.0.0.1');
+  } catch {
+    return null;
+  }
 }
 
 function isFile(candidate) {
@@ -139,8 +185,10 @@ async function loadHandler(file, root) {
   if (isEsmFile(file)) {
     loaded = await import(`${pathToFileURL(file).href}?v=${fs.statSync(file).mtimeMs}`);
   } else {
+    const rootPrefix = process.platform === 'win32' ? (root + path.sep).toLowerCase() : (root + path.sep);
     for (const key of Object.keys(require.cache)) {
-      if (key.startsWith(root + path.sep)) delete require.cache[key];
+      const cmpKey = process.platform === 'win32' ? key.toLowerCase() : key;
+      if (cmpKey.startsWith(rootPrefix)) delete require.cache[key];
     }
     loaded = require(file);
   }
@@ -157,23 +205,29 @@ function sendJson(res, status, body) {
 
 // Vercel's Node runtime helpers: req.query, req.cookies, req.body and res.status/json/send/redirect.
 function parseCookies(header) {
-  const cookies = {};
+  const cookies = Object.create(null);
   for (const pair of (header || '').split(';')) {
     const separator = pair.indexOf('=');
     if (separator < 1) continue;
     const name = pair.slice(0, separator).trim();
+    if (!name || FORBIDDEN_KEYS.has(name)) continue;
     try { cookies[name] = decodeURIComponent(pair.slice(separator + 1).trim()); } catch { cookies[name] = pair.slice(separator + 1).trim(); }
   }
   return cookies;
 }
 
 function buildQuery(searchParams, routeParams) {
-  const query = {};
+  const query = Object.create(null);
   for (const key of new Set(searchParams.keys())) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
     const values = searchParams.getAll(key);
     query[key] = values.length > 1 ? values : values[0];
   }
-  return { ...query, ...routeParams };
+  for (const [key, value] of Object.entries(routeParams)) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
+    query[key] = value;
+  }
+  return query;
 }
 
 function parseBody(req, buffer) {
@@ -190,17 +244,28 @@ function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let settled = false;
     req.on('data', (chunk) => {
+      if (settled) return;
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        req.destroy();
+        settled = true;
+        req.pause();
         reject(Object.assign(new Error('Request body too large'), { status: 413 }));
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    });
   });
 }
 
@@ -223,8 +288,12 @@ function augmentResponse(res) {
   };
   res.redirect = (statusOrLocation, location) => {
     const status = typeof statusOrLocation === 'number' ? statusOrLocation : 307;
+    const target = typeof statusOrLocation === 'number' ? location : statusOrLocation;
+    if (typeof target !== 'string' || /[\r\n]/.test(target)) {
+      throw new Error('Invalid redirect location header');
+    }
     res.statusCode = status;
-    res.setHeader('location', typeof statusOrLocation === 'number' ? location : statusOrLocation);
+    res.setHeader('location', target);
     res.end();
     return res;
   };
@@ -239,10 +308,22 @@ async function handleApiRequest(req, res, url, root) {
   } catch {
     return sendJson(res, 400, { error: 'BAD_REQUEST', message: 'Malformed URL path.' });
   }
-  if (segments.some((segment) => segment === '.' || segment === '..' || /[\\\0/]/.test(segment))) {
+  if (
+    segments.some((segment) => (
+      segment === '.'
+      || segment === '..'
+      || /[\\\0/:]/.test(segment)
+      || /[\x00-\x1f\x7f]/.test(segment)
+      || /[. ]$/.test(segment)
+      || WINDOWS_RESERVED_DEVICE_NAMES.has(segment.replace(/[. ]+$/, '').split('.')[0].toLowerCase())
+    ))
+  ) {
     return sendJson(res, 400, { error: 'BAD_REQUEST', message: 'Invalid URL path.' });
   }
   const match = matchRoute(root, segments, {});
+  if (match && !isInsideRoot(match.file, root)) {
+    return sendJson(res, 403, { error: 'FORBIDDEN', message: 'Handler path escapes API root.' });
+  }
   const handler = match ? await loadHandler(match.file, root) : null;
   if (!handler) {
     sendJson(res, 404, { error: 'NOT_FOUND', message: 'No API handler for this path.' });
@@ -253,6 +334,7 @@ async function handleApiRequest(req, res, url, root) {
   try {
     buffer = await readBody(req);
   } catch (error) {
+    if (error.status === 413 && !res.headersSent) res.setHeader('connection', 'close');
     return sendJson(res, error.status || 400, { error: 'BAD_REQUEST', message: error.message });
   }
   try {
@@ -288,11 +370,21 @@ function forwardHttp(req, res, flutter) {
 }
 
 function forwardUpgrade(req, socket, head, flutter) {
-  const upstream = net.connect(flutter.port, flutter.host, () => {
-    const headerLines = [];
-    for (let index = 0; index < req.rawHeaders.length; index += 2) {
-      headerLines.push(`${req.rawHeaders[index]}: ${req.rawHeaders[index + 1]}`);
+  if (/[\r\n]/.test(String(req.method || '')) || /[\r\n]/.test(String(req.url || ''))) {
+    socket.destroy();
+    return;
+  }
+  const headerLines = [];
+  for (let index = 0; index < req.rawHeaders.length; index += 2) {
+    const key = String(req.rawHeaders[index] || '');
+    const value = String(req.rawHeaders[index + 1] || '');
+    if (/[\r\n]/.test(key) || /[\r\n]/.test(value)) {
+      socket.destroy();
+      return;
     }
+    headerLines.push(`${key}: ${value}`);
+  }
+  const upstream = net.connect(flutter.port, flutter.host, () => {
     upstream.write(`${req.method} ${req.url} HTTP/${req.httpVersion}\r\n${headerLines.join('\r\n')}\r\n\r\n`);
     if (head && head.length > 0) upstream.write(head);
     socket.pipe(upstream).pipe(socket);
@@ -316,7 +408,11 @@ function main() {
   const publicCount = applyPublicEnvironment();
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
+    const url = parseRequestUrl(req.url);
+    if (!url) {
+      sendJson(res, 400, { error: 'BAD_REQUEST', message: 'Malformed request URL.' });
+      return;
+    }
     if (isApiPath(url.pathname)) {
       handleApiRequest(req, res, url, root).catch((error) => {
         report(`[api] ${req.method} ${url.pathname} proxy error: ${error.message}`);
@@ -328,8 +424,8 @@ function main() {
   });
 
   server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    if (isApiPath(url.pathname)) {
+    const url = parseRequestUrl(req.url);
+    if (!url || isApiPath(url.pathname)) {
       socket.destroy();
       return;
     }

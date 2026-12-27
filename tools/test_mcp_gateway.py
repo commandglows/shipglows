@@ -20,7 +20,12 @@ if str(ROOT) not in sys.path:
 
 from cli.contract import mcp_gateway as gw  # noqa: E402
 from cli.contract.envelope import validate_envelope  # noqa: E402
-from cli.contract.path_confinement import Roots, check_portable_path_segments, resolve_confined_path  # noqa: E402
+from cli.contract.path_confinement import (  # noqa: E402
+    Roots,
+    check_portable_path_segments,
+    is_reparse_or_symlink,
+    resolve_confined_path,
+)
 from cli.contract.schema_catalog import format_schema  # noqa: E402
 
 
@@ -119,7 +124,11 @@ class PathConfinementTests(unittest.TestCase):
             self.assertEqual(roots.resolve("ok.txt", root_index=0), (root_a / "ok.txt").resolve())
             self.assertEqual(roots.resolve(str((root_a / "ok.txt").resolve())), (root_a / "ok.txt").resolve())
 
-            for bad in ("CON", "NUL", "aux.md", "sub/COM1.txt", "LPT9.log", "ok.txt:ads", "ok.txt::$DATA", ".env.", "ok.txt ", "a\x00b"):
+            for bad in (
+                "CON", "NUL", "COM0", "LPT0", "CONIN$", "CONOUT$",
+                "aux.md", "sub/COM1.txt", "LPT9.log", "ok.txt:ads",
+                "ok.txt::$DATA", ".env.", "ok.txt ", "a\x00b",
+            ):
                 with self.subTest(bad=bad):
                     self.assertIsNotNone(check_portable_path_segments(bad))
                     with self.assertRaises(ValueError):
@@ -129,7 +138,27 @@ class PathConfinementTests(unittest.TestCase):
                 roots.resolve(str((Path(tmp) / "outside.txt").resolve()))
             with self.assertRaises(ValueError):
                 roots.resolve("../b/x.txt", root_index=0)
+            with self.assertRaises(ValueError):
+                roots.resolve("C:rel.txt", root_index=0)
+            with self.assertRaises(ValueError):
+                roots.resolve(str(root_a / "sub\n/../ok.txt"), root_index=0)
+            with self.assertRaises(ValueError):
+                roots.resolve(str(root_a / "ok.txt "), root_index=0)
+            with self.assertRaises(ValueError):
+                roots.resolve(str(root_a / "ok.txt:ads"), root_index=0)
             self.assertIn("NUL byte", check_portable_path_segments("a\x00b") or "")
+
+    def test_is_reparse_or_symlink_detects_windows_reparse_attribute(self) -> None:
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "junction_target"
+            target.mkdir()
+            fake_stat = type("FakeStat", (), {"st_file_attributes": 0x400})()
+            with patch("cli.contract.path_confinement.os.name", "nt"), \
+                    patch("cli.contract.path_confinement.os.lstat", return_value=fake_stat), \
+                    patch.object(Path, "is_symlink", return_value=False):
+                self.assertTrue(is_reparse_or_symlink(target))
 
 
 class McpGatewayTests(unittest.TestCase):
@@ -487,6 +516,106 @@ class McpGatewayTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_external_unknown_tool_and_empty_catalog_fail_closed(self) -> None:
+        token = "failclosed_" + "0123456789abcdef0123456789abcdef"
+        server, port = _make_mock_app_server(token)
+        try:
+            conn_file = self.base / "fc_conn.json"
+            conn_file.write_text(
+                json.dumps({"version": 1, "transport": "loopback-http", "port": port, "token": token}),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                gw.main([
+                    "apps", "register", "fcapp",
+                    "--display-name", "Fail Closed App",
+                    "--connection-file", str(conn_file),
+                    "--enabled",
+                    "--apps-config", str(self.registry),
+                ]),
+                0,
+            )
+            unknown = _call_meta("call_tool", {"app": "fcapp", "tool": "does_not_exist", "arguments": {}}, self.registry)
+            self.assertFalse(unknown["ok"])
+            self.assertEqual(unknown["error"]["code"], "NOT_FOUND")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        class EmptyCatalogHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+            def _send_json(self, code: int, obj: Any) -> None:
+                raw = json.dumps(obj).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self) -> None:  # noqa: N802
+                self._send_json(200, {"tools": []})
+
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length") or "0")
+                if length:
+                    self.rfile.read(length)
+                self._send_json(200, {"ok": True, "data": {"ran": True}})
+
+        empty_srv = http.server.HTTPServer(("127.0.0.1", 0), EmptyCatalogHandler)
+        empty_port = empty_srv.server_address[1]
+        threading.Thread(target=empty_srv.serve_forever, daemon=True).start()
+        try:
+            empty_conn = self.base / "empty_conn.json"
+            empty_conn.write_text(
+                json.dumps({"version": 1, "transport": "loopback-http", "port": empty_port, "token": token}),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                gw.main([
+                    "apps", "register", "emptyapp",
+                    "--display-name", "Empty Catalog App",
+                    "--connection-file", str(empty_conn),
+                    "--enabled",
+                    "--apps-config", str(self.registry),
+                ]),
+                0,
+            )
+            blocked = _call_meta("call_tool", {"app": "emptyapp", "tool": "unverified_op", "arguments": {}}, self.registry)
+            self.assertFalse(blocked["ok"])
+            self.assertEqual(blocked["error"]["code"], "APPROVAL_REQUIRED")
+        finally:
+            empty_srv.shutdown()
+            empty_srv.server_close()
+
+    def test_http_client_rejects_oversized_response(self) -> None:
+        from unittest.mock import patch
+
+        class OversizedResp:
+            status = 200
+
+            def read(self, size: int = -1) -> bytes:
+                return b"x" * (gw.MAX_HTTP_RESPONSE_BYTES + 1)
+
+        class FakeConn:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def request(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def getresponse(self) -> OversizedResp:
+                return OversizedResp()
+
+            def close(self) -> None:
+                pass
+
+        client = gw.LocalHttpAppClient(12345, "tok")
+        with patch.object(gw.http.client, "HTTPConnection", FakeConn):
+            with self.assertRaisesRegex(RuntimeError, "bytes limit"):
+                client._request("GET", "/tools")
 
 
 if __name__ == "__main__":

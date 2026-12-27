@@ -147,9 +147,39 @@ class OAuthTests(unittest.TestCase):
         self.assertFalse(result[4]["config"]["readonly"])
 
     def test_provider_endpoints_reject_http_and_foreign_hosts(self):
-        for url in ("http://readwise.io/token", "https://readwise.io.attacker.test/token", "https://readwise.io@attacker.test/token", "file:///tmp/token", "https://readwise.io:evil/token", "https://readwise.io:8080/token", "https://[broken/token"):
+        for url in ("http://readwise.io/token", "https://readwise.io.attacker.test/token", "https://readwise.io@attacker.test/token", "https://user:@readwise.io/token", "https://readwise.io/token\n", "file:///tmp/token", "https://readwise.io:evil/token", "https://readwise.io:8080/token", "https://[broken/token"):
             with self.subTest(url=url), self.assertRaises(oauth.OAuthError):
                 oauth.endpoint(url)
+
+    def test_callback_rejects_foreign_host_header(self):
+        import urllib.request
+
+        def action(config, send, uri, state):
+            req = urllib.request.Request(uri + "?" + urlencode({"state": state, "code": "fixture"}), headers={"Host": "evil.example:80"})
+            with self.assertRaises(HTTPError) as caught:
+                urllib.request.urlopen(req, timeout=2)
+            self.assertEqual(caught.exception.code, 403)
+            caught.exception.close()
+            send(uri, state=state, code="valid")
+            return True
+
+        result = self.run_login(browser_action=action)
+        self.assertIsNone(result[-1])
+        self.assertEqual(parse_qs(result[0][2][1]["body"].decode())["code"], ["valid"])
+
+    def test_save_config_refuses_symlinks(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as directory:
+            real_target = Path(directory) / "real.json"
+            real_target.write_text("{}", encoding="utf-8")
+            link = Path(directory) / "config.json"
+            try:
+                os.symlink(real_target, link)
+            except OSError as exc:
+                self.skipTest(f"OS does not permit symlinks without elevation: {exc}")
+            with self.assertRaises(oauth.OAuthError):
+                oauth.save_config(link, {"access_token": "x"})
 
 
 if __name__ == "__main__":

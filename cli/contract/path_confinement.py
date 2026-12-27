@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Iterable
 
@@ -10,9 +12,39 @@ WINDOWS_RESERVED_DEVICE_NAMES: frozenset[str] = frozenset({
     "prn",
     "aux",
     "nul",
-    *(f"com{i}" for i in range(1, 10)),
-    *(f"lpt{i}" for i in range(1, 10)),
+    "conin$",
+    "conout$",
+    *(f"com{i}" for i in range(0, 10)),
+    *(f"lpt{i}" for i in range(0, 10)),
 })
+
+
+def is_reparse_or_symlink(path: Path) -> bool:
+    """Return True if path is a POSIX symlink, Windows NTFS junction, or other reparse point."""
+    try:
+        if path.is_symlink():
+            return True
+        if hasattr(path, "is_junction") and path.is_junction():
+            return True
+        if os.name == "nt":
+            st = os.lstat(path)
+            reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+            return bool(getattr(st, "st_file_attributes", 0) & reparse_flag)
+    except OSError:
+        return False
+    return False
+
+
+def has_reparse_component(root: Path, relative_posix: str) -> bool:
+    """Walk from resolved root downward and return True if any existing component is a symlink/junction."""
+    current = root.resolve()
+    for part in relative_posix.replace("\\", "/").split("/"):
+        if not part or part in (".", ".."):
+            continue
+        current = current / part
+        if is_reparse_or_symlink(current):
+            return True
+    return False
 
 
 def check_portable_path_segments(raw_path: str) -> str | None:
@@ -96,10 +128,25 @@ class Roots:
         raw = raw_path.strip()
         if not raw or "\x00" in raw_path:
             raise ValueError("Empty path or NUL byte is not allowed.")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw_path):
+            raise ValueError("Control characters are not allowed in path.")
+        win_path = PureWindowsPath(raw)
+        if win_path.drive and not win_path.is_absolute():
+            raise ValueError(f"Drive-relative Windows path is not allowed: {raw_path}")
         target_root = self._roots[root_index]
         # Absolute paths are allowed only when explicitly inside one of the configured roots
         # and still free of ADS / reserved device names / control chars.
-        if Path(raw).is_absolute() or PureWindowsPath(raw).drive:
+        if Path(raw).is_absolute() or win_path.is_absolute():
+            abs_raw = raw_path.lstrip()
+            win_abs = PureWindowsPath(abs_raw)
+            if win_abs.drive or "\\" in abs_raw:
+                tail_parts = win_abs.parts[1:]
+            else:
+                tail_parts = PurePosixPath(abs_raw).parts[1:]
+            if tail_parts:
+                segment_err = check_portable_path_segments("/".join(tail_parts))
+                if segment_err is not None:
+                    raise ValueError(segment_err)
             candidate = Path(raw)
             if not self.contains(candidate):
                 raise ValueError(f"Absolute path escapes configured roots: {raw_path}")

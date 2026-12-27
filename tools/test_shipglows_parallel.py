@@ -317,6 +317,23 @@ class ParallelCliTests(unittest.TestCase):
                 request_search(main_args(["search", "--query", "rgpd ia"]), opener=opener)
         self.assertEqual(calls, [])
 
+    def test_normalize_public_url_blocks_ssrf_bypasses(self):
+        for bad_url in (
+            "http://localhost./",
+            "http://sub.localhost./",
+            "http://127.1/",
+            "http://2130706433/",
+            "http://0x7f000001/",
+            "http://0177.0.0.1/",
+            "http://[::ffff:127.0.0.1]/",
+            "https://@example.com/",
+            "https://example.com/\r\nX-Injected: 1",
+        ):
+            with self.subTest(url=bad_url):
+                with self.assertRaises(argparse.ArgumentTypeError):
+                    parallel.normalize_public_url(bad_url)
+        self.assertEqual(parallel.normalize_public_url("https://example.com/path"), "https://example.com/path")
+
 
 def main_args(argv):
     """Build the argument namespace the cascades pass to the Parallel library functions."""

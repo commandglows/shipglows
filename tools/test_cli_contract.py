@@ -185,6 +185,29 @@ class RedactionContractTests(unittest.TestCase):
         ):
             self.assertIn(entity_id, serialized)
 
+    def test_uri_and_key_redaction_preserves_non_secret_ids(self) -> None:
+        fake_sk_live = "sk_live_" + "1234567890abcdef"
+        fake_rk_live = "rk_live_" + "abcdef1234567890"
+        fake_pk_live = "pk_live_" + "1234567890abcdef"
+        fake_pem = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----"
+        payload = {
+            "pg": "postgresql://appuser:supersecret@db.internal:5432/prod?sslmode=require&token=tok123",
+            "redis": "redis://:redissecret@cache.internal:6379/0",
+            "wss": "wss://svc:wssecret@stream.example.test/ws",
+            "ipv6": "http://admin:v6secret@[::1]:8080/api?page=2",
+            "stripe_sk": f"key={fake_sk_live}",
+            "stripe_rk": f"key={fake_rk_live}",
+            "stripe_pk": fake_pk_live,
+            "pem": fake_pem,
+        }
+        cleaned = redact(payload)
+        serialized = json.dumps(cleaned)
+        for secret in ("supersecret", "tok123", "redissecret", "wssecret", "v6secret", fake_sk_live, fake_rk_live, "MIIEowIBAAKCAQEA"):
+            self.assertNotIn(secret, serialized)
+        self.assertIn("[::1]:8080", cleaned["ipv6"])
+        self.assertIn("page=2", cleaned["ipv6"])
+        self.assertIn(fake_pk_live, cleaned["stripe_pk"])
+
     def test_protect_private_path_refuses_symlinks(self) -> None:
         import os
         from cli.contract.redaction import PrivatePathError, protect_private_path
@@ -449,6 +472,42 @@ class WorkflowEngineTests(unittest.TestCase):
             )
             self.assertEqual(resumed["status"], "completed")
 
+    def test_workflow_lock_rejects_reserved_and_traversal_run_ids(self) -> None:
+        from cli.contract.workflow import workflow_execution_lock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = Path(tmp) / "state"
+            for bad_id in ("CON", "NUL", "../bad", "a:ads", "bad/id", "bad\\id", ""):
+                with self.subTest(run_id=bad_id):
+                    with self.assertRaises(WorkflowError) as ctx:
+                        with workflow_execution_lock(state_dir, bad_id):
+                            pass
+                    self.assertEqual(ctx.exception.code, "INVALID_PARAM")
+
+    def test_workflow_store_enforces_column_allowlist_and_redacts_messages(self) -> None:
+        from cli.contract.workflow import WorkflowStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = Path(tmp) / "state"
+            store = WorkflowStore(state_dir)
+            run_id = store.create_run(
+                "project_health_check",
+                {},
+                {"max_steps": 5, "max_retries": 0, "max_seconds": 60},
+                [{"step_id": "s1", "operation_id": "env.inspect", "arguments": {}}],
+            )
+            with self.assertRaises(WorkflowError):
+                store.update_run(run_id, bogus_col="x")
+            with self.assertRaises(WorkflowError):
+                store.update_step(run_id, 0, bogus_col="x")
+            secret = "sk_live_" + "9988776655443322"
+            store.update_run(run_id, last_error_message=f"failed with {secret}", stop_reason=f"bearer {secret}")
+            store.update_step(run_id, 0, error_message=f"postgres://u:{secret}@db/x")
+            loaded = store.get_run(run_id)
+            serialized = json.dumps(loaded)
+            self.assertNotIn(secret, serialized)
+            self.assertIn("[REDACTED]", serialized)
+
 
 class McpStdioSubprocessTests(unittest.TestCase):
     def test_live_mcp_stdio_roundtrip(self) -> None:
@@ -474,6 +533,16 @@ class McpStdioSubprocessTests(unittest.TestCase):
         replies = [json.loads(line) for line in proc.stdout.strip().splitlines() if line.strip()]
         self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4, 5])
         self.assertEqual(replies[2]["result"]["tools"], format_schema("mcp-tools"))
+        tool_names = {tool["name"] for tool in replies[2]["result"]["tools"]}
+        for expected in (
+            "shipglows_private_memory_status",
+            "shipglows_private_memory_list",
+            "shipglows_private_memory_search",
+            "shipglows_private_memory_recall",
+            "shipglows_private_data_search",
+            "shipglows_private_data_read",
+        ):
+            self.assertIn(expected, tool_names)
         self.assertFalse(replies[3]["result"]["isError"])
         self.assertTrue(replies[3]["result"]["structuredContent"]["ok"])
         self.assertTrue(replies[4]["result"]["isError"])

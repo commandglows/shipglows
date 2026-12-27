@@ -10,6 +10,7 @@ import os
 import re
 import json
 import asyncio
+import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from datetime import datetime, timezone
 import sys as _sys
@@ -20,7 +21,7 @@ for _extra_path in (_PARENT_TOOLS, _REPO_ROOT):
     if _extra_path not in _sys.path:
         _sys.path.append(_extra_path)
 
-from cli.contract.path_confinement import check_portable_path_segments  # noqa: E402
+from cli.contract.path_confinement import check_portable_path_segments, is_reparse_or_symlink  # noqa: E402
 
 try:
     from zone_memory import load_zone_memory, match_zone_memory, run_precommit_check
@@ -172,14 +173,45 @@ def _normalize_rel_key(root: Path, file_path: str) -> str:
         return PurePosixPath(str(file_path).replace("\\", "/")).as_posix()
 
 
-def walk_files(root: Path, exts: set = None) -> list:
+def _atomic_write_mcp_file(data_dir: Path, target: Path, content: str) -> None:
+    """Atomically write MCP state inside data_dir while refusing symlinks and junctions."""
+    if is_reparse_or_symlink(data_dir):
+        raise ValueError(f"Refusing to write inside symlink or junction directory: {data_dir}")
+    if is_reparse_or_symlink(target):
+        raise ValueError(f"Refusing to overwrite symlink or junction file: {target}")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=data_dir)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+            handle.flush()
+        if is_reparse_or_symlink(target):
+            raise ValueError(f"Refusing to overwrite symlink or junction file: {target}")
+        os.replace(tmp_path, target)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+
+
+def _walk_contained(root: Path, start_dir: Path | None = None, exts: set | None = None) -> list:
     root_resolved = root.resolve()
+    if start_dir is None:
+        start_resolved = root_resolved
+    else:
+        if is_reparse_or_symlink(start_dir):
+            return []
+        start_resolved = start_dir.resolve()
+        if not start_resolved.is_relative_to(root_resolved):
+            return []
+        if start_resolved != root_resolved and _is_sensitive_path(start_resolved.relative_to(root_resolved).as_posix()):
+            return []
     skip_dirs = IGNORE_DIRS | SENSITIVE_DIRS
     results = []
-    for dirpath, dirnames, filenames in os.walk(root_resolved):
+    for dirpath, dirnames, filenames in os.walk(start_resolved, followlinks=False):
         dirnames[:] = [
             d for d in dirnames
-            if d not in skip_dirs and not (Path(dirpath) / d).is_symlink()
+            if d not in skip_dirs and not is_reparse_or_symlink(Path(dirpath) / d)
         ]
         for f in filenames:
             if check_portable_path_segments(f) is not None:
@@ -196,6 +228,10 @@ def walk_files(root: Path, exts: set = None) -> list:
                 continue
             results.append(p)
     return results
+
+
+def walk_files(root: Path, exts: set = None) -> list:
+    return _walk_contained(root, None, exts=exts)
 
 
 def rel(path: Path, root: Path) -> str:
@@ -257,18 +293,17 @@ class TokenCounter:
         self.session_log = []  # list of {desc, input, output, model, cost, ts}
 
     def _load_log(self) -> list:
-        if not self.log_file.exists():
+        if not self.log_file.exists() or is_reparse_or_symlink(self.log_file):
             return []
         try:
-            return json.loads(self.log_file.read_text())
+            return json.loads(self.log_file.read_text(encoding="utf-8"))
         except Exception:
             return []
 
     def _save_log(self, entries: list):
-        self.data_dir.mkdir(parents=True, exist_ok=True)
         # Keep last 500 entries
         entries = entries[-500:]
-        self.log_file.write_text(json.dumps(entries, indent=2))
+        _atomic_write_mcp_file(self.data_dir, self.log_file, json.dumps(entries, indent=2))
 
     def count(self, text: str) -> dict:
         tokens = est_tokens(text)
@@ -489,7 +524,7 @@ class SessionState:
         self.turn_retrieved_files = []
 
     def load_action_graph(self) -> dict:
-        if not self.action_file.exists():
+        if not self.action_file.exists() or is_reparse_or_symlink(self.action_file):
             return {"files": {}, "actions": [], "decisions": []}
         try:
             return json.loads(self.action_file.read_text(encoding="utf-8"))
@@ -497,8 +532,7 @@ class SessionState:
             return {"files": {}, "actions": [], "decisions": []}
 
     def save_action_graph(self, g: dict):
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.action_file.write_text(json.dumps(g, indent=2), encoding="utf-8")
+        _atomic_write_mcp_file(self.data_dir, self.action_file, json.dumps(g, indent=2))
 
     def record_action(self, kind: str, payload: dict):
         g = self.load_action_graph()
@@ -567,12 +601,12 @@ class SessionState:
             + ["", "## Next steps"]
             + next_lines
         )
-        self.summary_file.write_text("\n".join(lines), encoding="utf-8")
+        _atomic_write_mcp_file(self.data_dir, self.summary_file, "\n".join(lines))
         return f"Summary saved to {rel(self.summary_file, self.root)}"
 
     def read_summary(self) -> str:
         """Read session summary for auto-compact recovery."""
-        if not self.summary_file.exists():
+        if not self.summary_file.exists() or is_reparse_or_symlink(self.summary_file):
             return ""
         try:
             return self.summary_file.read_text(encoding="utf-8")
@@ -597,7 +631,7 @@ class FileIndex:
         for f in walk_files(self.root, TEXT_EXTS):
             rp = rel(f, self.root)
             try:
-                content = f.read_text(errors="ignore")
+                content = f.read_text(encoding="utf-8", errors="ignore")
             except Exception:
                 continue
             words = set()
@@ -653,7 +687,7 @@ def tool_get_structure(root: Path, framework: str) -> str:
     for d in dirs:
         dpath = root / d
         if dpath.exists():
-            count = sum(1 for f in dpath.rglob("*") if f.is_file() and f.parent.name not in IGNORE_DIRS)
+            count = len(_walk_contained(root, dpath))
             lines.append(f"  {d}/  ({count} files)")
     return "\n".join(lines)
 
@@ -667,7 +701,7 @@ def tool_find_usages(root: Path, component: str) -> str:
     results, pattern = [], re.compile(re.escape(component), re.IGNORECASE)
     for f in walk_files(root, TEXT_EXTS):
         try:
-            content = f.read_text(errors="ignore")
+            content = f.read_text(encoding="utf-8", errors="ignore")
             if pattern.search(content):
                 hits = [f"    L{i}: {l.strip()[:120]}" for i, l in enumerate(content.splitlines(), 1) if pattern.search(l)]
                 if hits:
@@ -705,21 +739,21 @@ def tool_list_pages(root: Path, framework: str) -> str:
     if framework == "astro":
         d = root / "src" / "pages"
         if d.exists():
-            candidates = [rel(f, root) for f in d.rglob("*") if f.is_file() and f.suffix in {".astro",".md",".mdx",".ts",".js"}]
+            candidates = [rel(f, root) for f in _walk_contained(root, d, exts={".astro", ".md", ".mdx", ".ts", ".js"})]
     elif framework == "nextjs":
-        for base in ["src/app","app","src/pages","pages"]:
+        for base in ["src/app", "app", "src/pages", "pages"]:
             d = root / base
             if d.exists():
-                candidates += [rel(f, root) for f in d.rglob("*") if f.is_file() and f.name in {"page.tsx","page.jsx","page.ts","page.js","index.tsx","index.jsx"}]
+                candidates += [rel(f, root) for f in _walk_contained(root, d) if f.name in {"page.tsx", "page.jsx", "page.ts", "page.js", "index.tsx", "index.jsx"}]
     return f"{len(candidates)} pages:\n" + "\n".join(sorted(candidates)) if candidates else "No pages found"
 
 
 def tool_list_components(root: Path) -> str:
     components = []
-    for cd in ["src/components","components","src/ui","ui","src/layouts","layouts"]:
+    for cd in ["src/components", "components", "src/ui", "ui", "src/layouts", "layouts"]:
         d = root / cd
         if d.exists():
-            components += [rel(f, root) for f in d.rglob("*") if f.is_file() and f.suffix in {".astro",".vue",".tsx",".jsx"}]
+            components += [rel(f, root) for f in _walk_contained(root, d, exts={".astro", ".vue", ".tsx", ".jsx"})]
     return f"{len(components)} components:\n" + "\n".join(sorted(components)) if components else "No components found"
 
 
@@ -727,11 +761,11 @@ def tool_list_content(root: Path) -> str:
     content_dir = root / "src" / "content"
     if not content_dir.exists():
         return "No content directory found"
+    content_dir_resolved = content_dir.resolve()
     collections = {}
-    for f in content_dir.rglob("*"):
-        if f.is_file():
-            col = f.parent.name if f.parent != content_dir else "_root"
-            collections.setdefault(col, []).append(f.name)
+    for f in _walk_contained(root, content_dir):
+        col = f.parent.name if f.parent != content_dir_resolved else "_root"
+        collections.setdefault(col, []).append(f.name)
     lines = [f"Content collections ({rel(content_dir, root)}):"]
     for col, files in sorted(collections.items()):
         lines.append(f"\n  {col}/  ({len(files)} files)")
@@ -749,17 +783,16 @@ def tool_search_content(root: Path, query: str) -> str:
     for sd in search_dirs:
         if not sd.exists():
             continue
-        for f in sd.rglob("*"):
-            if f.is_file() and f.suffix in {".md",".mdx",".astro"}:
-                try:
-                    content = f.read_text(errors="ignore")
-                    if pattern.search(content):
-                        for i, line in enumerate(content.splitlines(), 1):
-                            if pattern.search(line):
-                                results.append(f"{rel(f,root)}  L{i}: {line.strip()[:100]}")
-                                break
-                except Exception:
-                    pass
+        for f in _walk_contained(root, sd, exts={".md", ".mdx", ".astro"}):
+            try:
+                content = f.read_text(encoding="utf-8", errors="ignore")
+                if pattern.search(content):
+                    for i, line in enumerate(content.splitlines(), 1):
+                        if pattern.search(line):
+                            results.append(f"{rel(f,root)}  L{i}: {line.strip()[:100]}")
+                            break
+            except Exception:
+                pass
     return f"{len(results)} matches for '{query}':\n" + "\n".join(results[:50]) if results else f"No results for '{query}'"
 
 
@@ -834,7 +867,10 @@ def tool_context_retrieve(index: FileIndex, session: SessionState, query: str, l
 
 def tool_context_read(root: Path, session: SessionState, sym_index: SymbolIndex,
                       file_ref: str, query: str, max_chars: int) -> str:
-    max_chars = min(max_chars or HARD_MAX_READ_CHARS, HARD_MAX_READ_CHARS)
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars <= 0:
+        max_chars = HARD_MAX_READ_CHARS
+    else:
+        max_chars = min(max_chars, HARD_MAX_READ_CHARS)
     terms = query_terms(query)
 
     # ② SYMBOL NOTATION: file::symbol
@@ -888,7 +924,7 @@ def tool_context_read(root: Path, session: SessionState, sym_index: SymbolIndex,
             # Symbol not found — list available symbols
             available = sym_index.list_symbols(norm_rel)
             return f"Symbol '{symbol}' not found in {norm_rel}.\n\n{available}"
-        text = excerpt
+        text = excerpt[:granted]
         mode = f"symbol:{symbol} (L{line_start}-{line_end})"
     elif len(text) > granted:
         text = excerpt_by_terms(text, terms, granted) if terms else text[:granted]

@@ -355,6 +355,94 @@ class CodebaseMcpSecurityTests(unittest.TestCase):
             else:
                 os.environ["SHIPGLOWS_PRIVATE_DATA_DIR"] = old_env
 
+    def test_rglob_tools_skip_sensitive_and_escaping_entries(self):
+        (self.root / "src" / "content").mkdir(parents=True)
+        (self.root / "src" / "content" / "post.md").write_text("hello public marker\n", encoding="utf-8")
+        (self.root / "src" / "content" / "secrets").mkdir()
+        (self.root / "src" / "content" / "secrets" / "leak.md").write_text("hello secret marker\n", encoding="utf-8")
+        (self.root / "src" / "pages").mkdir(parents=True)
+        (self.root / "src" / "pages" / "index.astro").write_text("<h1>Home</h1>\n", encoding="utf-8")
+        (self.root / "src" / "pages" / "secrets").mkdir()
+        (self.root / "src" / "pages" / "secrets" / "admin.astro").write_text("<h1>Secret</h1>\n", encoding="utf-8")
+        (self.root / "src" / "components").mkdir(parents=True)
+        (self.root / "src" / "components" / "Card.astro").write_text("<div/>\n", encoding="utf-8")
+        (self.root / "src" / "components" / ".env").write_text("SECRET=1\n", encoding="utf-8")
+
+        try:
+            os.symlink(self.outside, self.root / "src" / "content" / "escape.md")
+            os.symlink(self.outside, self.root / "src" / "pages" / "escape.astro")
+            os.symlink(self.outside, self.root / "src" / "components" / "Escape.astro")
+        except OSError:
+            pass
+
+        search_out = srv.tool_search_content(self.root, "marker")
+        self.assertIn("post.md", search_out)
+        self.assertNotIn("leak.md", search_out)
+        self.assertNotIn("escape.md", search_out)
+
+        pages_out = srv.tool_list_pages(self.root, "astro")
+        self.assertIn("index.astro", pages_out)
+        self.assertNotIn("admin.astro", pages_out)
+        self.assertNotIn("escape.astro", pages_out)
+
+        comp_out = srv.tool_list_components(self.root)
+        self.assertIn("Card.astro", comp_out)
+        self.assertNotIn(".env", comp_out)
+        self.assertNotIn("Escape.astro", comp_out)
+
+        content_out = srv.tool_list_content(self.root)
+        self.assertIn("post.md", content_out)
+        self.assertNotIn("leak.md", content_out)
+        self.assertNotIn("escape.md", content_out)
+
+        struct_out = srv.tool_get_structure(self.root, "astro")
+        self.assertIn("src/pages/  (1 files)", struct_out)
+        self.assertIn("src/components/  (1 files)", struct_out)
+        self.assertIn("src/content/  (1 files)", struct_out)
+
+    def test_walk_files_skips_windows_junctions(self):
+        from unittest.mock import patch
+
+        junction_dir = self.root / "src" / "junction_dir"
+        junction_dir.mkdir(parents=True)
+        (junction_dir / "hidden.py").write_text("SECRET = 1\n", encoding="utf-8")
+
+        orig_check = srv.is_reparse_or_symlink
+
+        def fake_reparse(path):
+            if Path(path) == junction_dir.resolve():
+                return True
+            return orig_check(path)
+
+        with patch.object(srv, "is_reparse_or_symlink", side_effect=fake_reparse):
+            walked = {srv.rel(p, self.root) for p in srv.walk_files(self.root)}
+        self.assertNotIn("src/junction_dir/hidden.py", walked)
+
+    def test_context_read_clamps_non_positive_max_chars(self):
+        big_file = self.root / "src" / "big.py"
+        big_file.write_text("x" * (srv.HARD_MAX_READ_CHARS + 500), encoding="utf-8")
+        for bad_max in (-10, 0):
+            with self.subTest(max_chars=bad_max):
+                out = srv.tool_context_read(self.root, self.session, self.sym_index, "src/big.py", "", bad_max)
+                body = out.split("\n\n", 1)[1]
+                self.assertLessEqual(len(body), srv.HARD_MAX_READ_CHARS)
+                self.assertGreater(len(body), 0)
+
+    def test_mcp_state_writers_refuse_symlink_targets(self):
+        self.session.data_dir.mkdir(parents=True, exist_ok=True)
+        counter = srv.TokenCounter(self.session.data_dir)
+        try:
+            os.symlink(self.outside, self.session.action_file)
+            os.symlink(self.outside, counter.log_file)
+        except OSError as exc:
+            self.skipTest(f"OS does not permit symlinks without elevation: {exc}")
+
+        with self.assertRaises(ValueError):
+            self.session.save_action_graph({"files": {}, "actions": [], "decisions": []})
+        with self.assertRaises(ValueError):
+            counter._save_log([{"ts": 1}])
+        self.assertEqual(self.outside.read_text(encoding="utf-8"), "TOP_SECRET_OUTSIDE")
+
 
 if __name__ == "__main__":
     unittest.main()

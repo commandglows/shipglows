@@ -97,7 +97,8 @@ function Get-SgRawLinkTarget([System.IO.FileSystemInfo]$Item) {
     $rawTarget = @($Item.Target)[0]
     if (-not $rawTarget) { return $null }
     if (-not [System.IO.Path]::IsPathRooted($rawTarget)) {
-        $rawTarget = Join-Path $Item.Parent.FullName $rawTarget
+        $baseDir = if ($Item.PSIsContainer) { $Item.Parent.FullName } else { $Item.Directory.FullName }
+        $rawTarget = Join-Path $baseDir $rawTarget
     }
     return [IO.Path]::GetFullPath($rawTarget).TrimEnd('\')
 }
@@ -321,6 +322,14 @@ function Sync-SgGeminiSkillsManifest([object[]]$Pairs) {
         return
     }
 
+    foreach ($candidate in @($configDir, $manifestPath)) {
+        if (Test-Path -LiteralPath $candidate) {
+            $item = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+            if ($item -and (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {
+                throw "Refusing to update Gemini skills manifest through a symlink or junction: $candidate"
+            }
+        }
+    }
     New-Item -ItemType Directory -Path $configDir -Force | Out-Null
     $newEntry = [ordered]@{
         path         = $desiredPathValue
@@ -337,7 +346,17 @@ function Sync-SgGeminiSkillsManifest([object[]]$Pairs) {
     $outputObj['entries'] = @($allEntries)
 
     $json = ($outputObj | ConvertTo-Json -Depth 10) + "`n"
-    [IO.File]::WriteAllText($manifestPath, $json, [Text.UTF8Encoding]::new($false))
+    $tempManifest = "$manifestPath.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [IO.File]::WriteAllText($tempManifest, $json, [Text.UTF8Encoding]::new($false))
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            [IO.File]::Replace($tempManifest, $manifestPath, [NullString]::Value)
+        } else {
+            Move-Item -LiteralPath $tempManifest -Destination $manifestPath
+        }
+    } finally {
+        if (Test-Path -LiteralPath $tempManifest) { Remove-Item -LiteralPath $tempManifest -Force }
+    }
     $script:Repaired++
     Write-Output "repaired runtime=gemini skill=skills.json target=$manifestPath reason=updated-manifest"
 }

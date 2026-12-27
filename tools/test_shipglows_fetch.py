@@ -372,5 +372,36 @@ class HtmlConversionTests(unittest.TestCase):
         self.assertEqual(shipglows_html.filter_by_query(markdown, "prix"), "## Tarifs\n\nLe prix démarre à 9 €.")
 
 
+class RedirectSecurityTests(unittest.TestCase):
+    def test_safe_public_redirect_handler_blocks_private_targets_and_strips_sensitive_headers(self):
+        from urllib.error import URLError
+        from urllib.request import Request
+
+        handler = fetch._SafePublicRedirectHandler()
+        req = Request(
+            "https://public.example/start",
+            headers={
+                "Authorization": "Bearer secret-tok",
+                "Cookie": "sid=abc",
+                "Proxy-Authorization": "Basic xyz",
+                "User-Agent": "ShipGlows-fetch/1.0",
+            },
+        )
+        for bad_target in (
+            "http://127.0.0.1/admin",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://localhost./secret",
+            "file:///etc/passwd",
+        ):
+            with self.subTest(target=bad_target):
+                with self.assertRaises(URLError):
+                    handler.redirect_request(req, None, 302, "Found", {}, bad_target)
+
+        redirected = handler.redirect_request(req, None, 302, "Found", {}, "https://other.example/next")
+        self.assertIsNotNone(redirected)
+        for header_name in ("Authorization", "Cookie", "Proxy-authorization"):
+            self.assertFalse(redirected.has_header(header_name), header_name)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -157,14 +157,70 @@ class PrivateDataCapabilityTests(unittest.TestCase):
             self.assertEqual(json.loads(applied.stdout)["compatibility"], "migration_required")
             self.assertTrue((root / "config" / "private-data.env").is_file())
 
+    def test_search_and_read_respect_standing_namespaces_and_redact(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data = self.init_repo(
+                root,
+                {
+                    "schema_version": 1,
+                    "namespaces": {
+                        "projects": {"path": "projects", "retention": "durable", "operations": ["read"]},
+                        "infrastructure": {"path": "infrastructure", "retention": "durable", "operations": ["read"]},
+                        "mail-intake": {"path": "mail-intake", "retention": "90 days", "operations": ["read"]},
+                    },
+                },
+            )
+            fake_secret = "sk_live_" + "1234567890abcdef"
+            (data / "infrastructure" / "inventory.md").write_text(
+                f"Primary node synthetic-host-01 key={fake_secret}\n", encoding="utf-8"
+            )
+            (data / "mail-intake" / "private.md").write_text(
+                "Confidential mail synthetic-host-01\n", encoding="utf-8"
+            )
+            found = self.run_tool(root, "search", "synthetic-host-01")
+            self.assertEqual(found.returncode, 0, found.stderr)
+            payload = json.loads(found.stdout)
+            self.assertEqual(payload["namespaces"], ["projects", "infrastructure"])
+            self.assertEqual(payload["count"], 1)
+            self.assertEqual(payload["matches"][0]["namespace"], "infrastructure")
+            self.assertEqual(payload["matches"][0]["path"], "inventory.md")
+            self.assertNotIn(str(root), found.stdout)
+            self.assertNotIn(fake_secret, found.stdout)
+            self.assertIn("[REDACTED]", found.stdout)
+
+            doc = self.run_tool(root, "read", "infrastructure", "inventory.md")
+            self.assertEqual(doc.returncode, 0, doc.stderr)
+            doc_payload = json.loads(doc.stdout)
+            self.assertEqual(doc_payload["path"], "inventory.md")
+            self.assertNotIn(fake_secret, doc_payload["content"])
+            self.assertIn("[REDACTED]", doc_payload["content"])
+
+            traversal = self.run_tool(root, "read", "infrastructure", "../mail-intake/private.md")
+            self.assertEqual(traversal.returncode, 2)
+
+            undeclared = self.run_tool(root, "read", "missing-ns", "a.md")
+            self.assertEqual(undeclared.returncode, 2)
+
     def test_windows_portability_rules_are_platform_independent(self) -> None:
         sys.path.insert(0, str(ROOT / "cli"))
         try:
-            from private_data import is_windows_compatible_git_path
+            from private_data import PrivateDataError, is_windows_compatible_git_path, validate_manifest, validate_repository_url
 
             self.assertTrue(is_windows_compatible_git_path("mail-source/new/message,U=1_2,S"))
             self.assertFalse(is_windows_compatible_git_path("mail-source/new/message,U=1:2,S"))
             self.assertFalse(is_windows_compatible_git_path("reports/CON.txt"))
+            with self.assertRaises(PrivateDataError):
+                validate_repository_url("git@user:pass@github.com:org/repo.git")
+            for bad_ns_path in ("C:rel", "CON", "ns:ads", "dir\\..\\escape"):
+                with self.subTest(path=bad_ns_path):
+                    with self.assertRaises(PrivateDataError):
+                        validate_manifest({
+                            "schema_version": 1,
+                            "namespaces": {
+                                "demo": {"path": bad_ns_path, "retention": "durable", "operations": ["read"]},
+                            },
+                        })
         finally:
             sys.path.pop(0)
 

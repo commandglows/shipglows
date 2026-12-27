@@ -61,6 +61,7 @@ from spec_delta_merge import validate_capability_text  # noqa: E402
 SCHEMA_VERSION = "shipglows.doc-patch.v1"
 MAX_OPERATIONS = 50
 MAX_FILE_BYTES = 512_000
+MAX_OPS_BYTES = 2 * 1024 * 1024
 UTF8_BOM = b"\xef\xbb\xbf"
 SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
 FIELD_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -124,11 +125,25 @@ def _invalid(message: str, index: int | None = None) -> PatchRefused:
 # ---------------------------------------------------------------- files and encoding
 
 
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        if path.is_symlink():
+            return True
+        if hasattr(path, "is_junction") and path.is_junction():
+            return True
+        if os.name == "nt":
+            st = os.lstat(path)
+            return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+    except OSError:
+        return False
+    return False
+
+
 def _target_path(raw: str | os.PathLike[str]) -> Path:
     path = Path(os.path.abspath(os.fspath(raw)))
     if path.suffix.lower() != ".md":
         raise DocPatchUsageError("usage", f"not a Markdown (.md) file: {path}")
-    if os.path.islink(path):
+    if _is_reparse_or_symlink(path) or _is_reparse_or_symlink(path.parent):
         raise DocPatchUsageError("usage", f"symbolic links are refused: {path}")
     if not path.is_file():
         raise DocPatchUsageError("usage", f"file not found: {path}")
@@ -649,6 +664,8 @@ def _atomic_replace(target: Path, data: bytes, base_sha256: str) -> None:
                 f"{target.name} changed after it was checked; re-read it and retry",
                 currentSha256=current,
             )
+        if _is_reparse_or_symlink(target):
+            raise DocPatchUsageError("usage", f"symbolic links are refused: {target}")
         os.replace(temp, target)
         replaced = True
     except OSError as error:
@@ -746,13 +763,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _load_operations(source: str) -> Any:
     if source == "-":
-        data = sys.stdin.buffer.read()
+        data = sys.stdin.buffer.read(MAX_OPS_BYTES + 1)
+        if len(data) > MAX_OPS_BYTES:
+            raise DocPatchUsageError("usage", f"operations input exceeds {MAX_OPS_BYTES} bytes")
     else:
         path = Path(source)
+        if _is_reparse_or_symlink(path):
+            raise DocPatchUsageError("usage", f"symbolic links are refused: {source}")
         if not path.is_file():
             raise DocPatchUsageError("io", f"operations file not found: {source}")
         try:
+            if path.stat().st_size > MAX_OPS_BYTES:
+                raise DocPatchUsageError("usage", f"operations file exceeds {MAX_OPS_BYTES} bytes: {source}")
             data = path.read_bytes()
+        except DocPatchUsageError:
+            raise
         except OSError as error:
             raise DocPatchUsageError("io", f"cannot read operations file: {error}") from error
     try:

@@ -58,13 +58,67 @@ function Format-SgBytes([long]$Bytes) {
 # Sums file sizes without following junctions or symlinks (pnpm and WSL use them).
 function Get-SgDirectoryBytes([string]$Path) {
     if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Container)) { return [long]0 }
-    $options = [IO.EnumerationOptions]::new()
-    $options.RecurseSubdirectories = $true
-    $options.IgnoreInaccessible = $true
-    $options.AttributesToSkip = [IO.FileAttributes]::ReparsePoint
+    $rootItem = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if (-not $rootItem -or ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return [long]0 }
     $total = [long]0
-    try { foreach ($file in [IO.DirectoryInfo]::new($Path).EnumerateFiles('*', $options)) { $total += $file.Length } } catch { }
+    if ('System.IO.EnumerationOptions' -as [type]) {
+        $options = [IO.EnumerationOptions]::new()
+        $options.RecurseSubdirectories = $true
+        $options.IgnoreInaccessible = $true
+        $options.AttributesToSkip = [IO.FileAttributes]::ReparsePoint
+        try { foreach ($file in [IO.DirectoryInfo]::new($Path).EnumerateFiles('*', $options)) { $total += $file.Length } } catch { }
+        return $total
+    }
+    # Windows PowerShell 5.1 (.NET Framework 4.x) lacks EnumerationOptions.
+    $stack = New-Object Collections.Generic.Stack[IO.DirectoryInfo]
+    $stack.Push([IO.DirectoryInfo]::new($Path))
+    while ($stack.Count -gt 0) {
+        $dir = $stack.Pop()
+        try {
+            foreach ($entry in $dir.EnumerateFileSystemInfos()) {
+                if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                if ($entry -is [IO.DirectoryInfo]) { $stack.Push($entry) }
+                elseif ($entry -is [IO.FileInfo]) { $total += $entry.Length }
+            }
+        } catch { }
+    }
     return $total
+}
+
+function Test-SgHasReparseAncestor([string]$RootPath, [string]$CandidatePath) {
+    $root = [IO.Path]::GetFullPath($RootPath).TrimEnd('\')
+    $full = [IO.Path]::GetFullPath($CandidatePath).TrimEnd('\')
+    $cursor = $full
+    while ($cursor) {
+        if (Test-Path -LiteralPath $cursor) {
+            $item = Get-Item -LiteralPath $cursor -Force -ErrorAction SilentlyContinue
+            if ($item -and (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { return $true }
+        }
+        if ($cursor.Equals($root, [StringComparison]::OrdinalIgnoreCase)) { break }
+        $parent = Split-Path -Parent $cursor
+        if (-not $parent -or $parent -eq $cursor) { break }
+        $cursor = $parent
+    }
+    return $false
+}
+
+function Remove-SgSafeDirectoryTree([string]$Directory) {
+    $dirInfo = [IO.DirectoryInfo]::new($Directory)
+    if (($dirInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "Refusing to recurse into a junction or symbolic link: $Directory"
+    }
+    foreach ($entry in @($dirInfo.EnumerateFileSystemInfos())) {
+        if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            if ($entry -is [IO.DirectoryInfo]) { [IO.Directory]::Delete($entry.FullName, $false) }
+            else { [IO.File]::Delete($entry.FullName) }
+        } elseif ($entry -is [IO.DirectoryInfo]) {
+            Remove-SgSafeDirectoryTree $entry.FullName
+        } else {
+            $entry.Attributes = [IO.FileAttributes]::Normal
+            [IO.File]::Delete($entry.FullName)
+        }
+    }
+    [IO.Directory]::Delete($Directory, $false)
 }
 
 function Get-SgFileBytes([string]$Path) {
@@ -99,8 +153,12 @@ function Get-SgPinnedGradleVersions([object[]]$Entries) {
         foreach ($relative in @('android\gradle\wrapper\gradle-wrapper.properties','gradle\wrapper\gradle-wrapper.properties','src-tauri\gen\android\gradle\wrapper\gradle-wrapper.properties')) {
             $file = Join-Path $root $relative
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
-            $match = [regex]::Match([IO.File]::ReadAllText($file), 'gradle-([0-9][0-9A-Za-z.\-]*?)-(bin|all)\.zip')
-            if ($match.Success) { [void]$versions.Add($match.Groups[1].Value) }
+            $fileItem = Get-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+            if (-not $fileItem -or (($fileItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { continue }
+            try {
+                $match = [regex]::Match([IO.File]::ReadAllText($file), 'gradle-([0-9][0-9A-Za-z.\-]*?)-(bin|all)\.zip')
+                if ($match.Success) { [void]$versions.Add($match.Groups[1].Value) }
+            } catch { continue }
         }
     }
     return [string[]]@($versions)
@@ -216,8 +274,7 @@ function Get-SgStaleBuildOutputs([object[]]$Entries, [object]$Policy) {
         foreach ($relative in $script:SgBuildOutputDirectories) {
             $candidate = Join-Path $surface $relative
             if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { continue }
-            $item = Get-Item -LiteralPath $candidate -Force
-            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if (Test-SgHasReparseAncestor $surface $candidate) { continue }
             if (-not (Test-SgGitIgnoredPath $surface $candidate)) { continue }
             $result.Add([pscustomobject]@{ Name=[string]$entry.name; Path=$candidate; Relative=$relative; LastActivityUtc=$last })
         }
@@ -305,23 +362,28 @@ function Get-SgDiskHygienePlan([object[]]$Entries, [object]$Policy = (Get-SgDisk
         Caches = $caches.ToArray()
         VirtualDisks = $disks
         Plan = $plan.ToArray()
-        ReclaimableBytes = [long]($plan | Measure-Object -Property Bytes -Sum).Sum
+        ReclaimableBytes = $(if ($plan.Count -gt 0) { $measured = $plan | Measure-Object -Property Bytes -Sum; if ($null -ne $measured.Sum) { [long]$measured.Sum } else { [long]0 } } else { [long]0 })
     }
 }
 
 function Remove-SgDiskHygienePath([string]$Path, [string[]]$AllowedRoots) {
+    if (-not $Path -or -not [IO.Path]::IsPathRooted($Path) -or $Path.StartsWith('\\') -or $Path.StartsWith('//')) {
+        throw "Refusing disk cleanup on non-local or unrooted path: $Path"
+    }
     $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
-    $inside = $false
+    $matchedRoot = $null
     foreach ($root in @($AllowedRoots)) {
         if (-not $root) { continue }
-        $prefix = [IO.Path]::GetFullPath($root).TrimEnd('\') + '\'
-        if ($full.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $inside = $true; break }
+        $normalizedRoot = [IO.Path]::GetFullPath($root).TrimEnd('\')
+        $prefix = $normalizedRoot + '\'
+        if ($full.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $matchedRoot = $normalizedRoot; break }
     }
-    if (-not $inside) { throw "Refusing disk cleanup outside the managed roots: $full" }
+    if (-not $matchedRoot) { throw "Refusing disk cleanup outside the managed roots: $full" }
     if (-not (Test-Path -LiteralPath $full)) { return }
+    if (Test-SgHasReparseAncestor $matchedRoot $full) { throw "Refusing to remove a junction, symbolic link, or path traversing a reparse point: $full" }
     $item = Get-Item -LiteralPath $full -Force
-    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Refusing to remove a junction or symbolic link: $full" }
-    Remove-Item -LiteralPath $full -Recurse -Force
+    if ($item.PSIsContainer) { Remove-SgSafeDirectoryTree $full }
+    else { [IO.File]::Delete($full) }
 }
 
 # Applies the plan. StopSession is a scriptblock (path, target) supplied by the

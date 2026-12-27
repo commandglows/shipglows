@@ -222,6 +222,39 @@ class ChantierDecisionLogTests(unittest.TestCase):
             self.assertEqual(1, code)
             self.assertEqual("path_escape", err.get("error_code"))
 
+            # Non-HTTP URI credentials and webhook secrets rejected.
+            for secret_sample in (
+                "postgresql://app:s3cr3tpass@db.internal:5432/prod",
+                "whsec_" + "1234567890abcdef1234",
+            ):
+                code, err = self._run_cli(
+                    project,
+                    "append",
+                    "--mode",
+                    "blitz",
+                    "--run-id",
+                    "sec-check",
+                    "--phase",
+                    "fix",
+                    "--step-id",
+                    "S2",
+                    "--action",
+                    f"Check {secret_sample}",
+                    "--status",
+                    "planned",
+                )
+                self.assertEqual(1, code)
+                self.assertEqual("secret_detected", err.get("error_code"))
+
+            # Reparse-point/junction target is rejected via helper check.
+            from unittest.mock import patch
+
+            fake_stat = type("FakeStat", (), {"st_file_attributes": 0x400})()
+            with patch.object(cdl.os, "name", "nt"), \
+                    patch.object(cdl.os, "lstat", return_value=fake_stat), \
+                    patch.object(Path, "is_symlink", return_value=False):
+                self.assertTrue(cdl._is_reparse_or_symlink(project / ".shipglows-blitz"))
+
     def test_two_failure_premise_loop_detection_and_reset(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)

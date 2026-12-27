@@ -12,7 +12,20 @@ public static class ShipGlowsNativeFile {
 }
 
 function ConvertTo-SgTomlString([string]$Value) {
+    if ($Value -match '[\x00-\x1f\x7f]') { throw 'TOML string value cannot contain control characters.' }
     return '"' + $Value.Replace('\', '\\').Replace('"', '\"') + '"'
+}
+
+function Assert-SgNotReparsePoint([string]$Path) {
+    $parent = Split-Path -Parent $Path
+    foreach ($candidate in @($parent, $Path)) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+            $item = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+            if ($item -and (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {
+                throw "Refusing to modify Codex config through a symlink or junction: $candidate"
+            }
+        }
+    }
 }
 
 function Remove-SgPlaywrightMcpBlocks([string]$Content) {
@@ -51,7 +64,9 @@ function Set-SgCodexPlaywrightMcpConfig([string]$ConfigPath, [string]$NpxPath, [
     if ($PlaywrightVersion -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') { throw 'Windows Playwright MCP requires an exact resolved package version.' }
     if (-not (Test-Path -LiteralPath $ChromiumPath -PathType Leaf)) { throw "Playwright Chromium was not proven: $ChromiumPath" }
     $directory = Split-Path -Parent $ConfigPath
+    Assert-SgNotReparsePoint $ConfigPath
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    Assert-SgNotReparsePoint $ConfigPath
     $existing = if (Test-Path -LiteralPath $ConfigPath -PathType Leaf) { [IO.File]::ReadAllText($ConfigPath) } else { '' }
     $remainder = Remove-SgPlaywrightMcpBlocks $existing
     $block = Get-SgPlaywrightMcpBlock $NpxPath $PlaywrightVersion
@@ -80,7 +95,7 @@ function Get-SgCodexPlaywrightMcpConfig([string]$ConfigPath) {
     $argsMatch = [regex]::Match($body, '(?m)^args\s*=\s*\[(?<value>[^]]*)\]\s*$')
     $enabledMatch = [regex]::Match($body, '(?m)^enabled\s*=\s*(?<value>true|false)\s*$')
     if (-not $commandMatch.Success -or -not $argsMatch.Success -or -not $enabledMatch.Success) { return $null }
-    $decode = { param([string]$value) $value.Replace('\\', '\').Replace('\"', '"') }
+    $decode = { param([string]$value) [regex]::Replace($value, '\\([\\"])', '$1') }
     $args = @([regex]::Matches($argsMatch.Groups['value'].Value, '"(?<value>(?:\\.|[^"])*)"') | ForEach-Object { & $decode $_.Groups['value'].Value })
     return [pscustomobject]@{
         Command = & $decode $commandMatch.Groups['value'].Value
@@ -116,7 +131,9 @@ function Get-SgCodexPlaywrightPrerequisiteStatus([string]$CodexPath, [string]$No
 function Set-SgCodexTuiDefaults([string]$ConfigPath) {
     $statusLine = 'status_line = ["model-with-reasoning", "current-dir", "context-remaining", "five-hour-limit", "weekly-limit"]'
     $terminalTitle = 'terminal_title = ["activity", "thread-title", "project-name"]'
+    Assert-SgNotReparsePoint $ConfigPath
     New-Item -ItemType Directory -Path (Split-Path -Parent $ConfigPath) -Force | Out-Null
+    Assert-SgNotReparsePoint $ConfigPath
     $existing = if (Test-Path -LiteralPath $ConfigPath -PathType Leaf) { [IO.File]::ReadAllText($ConfigPath) } else { '' }
     $cleaned = [regex]::Replace($existing, '(?ms)^# >>> shipglows codex tui >>>\r?\n.*?^# <<< shipglows codex tui <<<\r?\n?', '')
     $lines = @($cleaned -split '\r?\n')

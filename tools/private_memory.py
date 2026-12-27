@@ -42,7 +42,7 @@ def runtime_root() -> Path:
     return state.expanduser().resolve(strict=False)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store", type=Path, default=default_store_path())
     parser.add_argument("--format", choices=("json", "markdown"), default="markdown")
@@ -66,7 +66,7 @@ def parse_args() -> argparse.Namespace:
     restore = commands.add_parser("restore")
     restore.add_argument("alias")
     add_write_guards(restore)
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def add_write_guards(parser: argparse.ArgumentParser) -> None:
@@ -339,17 +339,83 @@ def render(payload: dict[str, Any], fmt: str) -> None:
             print(f"- Dry run: {'yes' if payload['dry_run'] else 'no'}")
 
 
-def main() -> int:
+def _load_cli_bridge():
+    repo_root = str(Path(__file__).resolve().parents[1])
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    try:
+        from cli.contract.cli_bridge import run_wrapped_main
+        return run_wrapped_main
+    except ImportError:
+        return None
+
+
+def _resolve_private_memory_command(argv: list[str]) -> str:
+    skip_next = False
+    for token in argv:
+        if skip_next:
+            skip_next = False
+            continue
+        if token in {"--store", "--format", "--limit"}:
+            skip_next = True
+            continue
+        if token.startswith(("--store=", "--format=", "--limit=")):
+            continue
+        if not token.startswith("-"):
+            return f"private_memory.{token}"
+    return "private_memory"
+
+
+def _classify_private_memory_error(
+    exit_code: int, message: str, stdout_data: Any, native_code: str | None
+) -> dict[str, Any]:
+    del exit_code, stdout_data, native_code
+    lowered = message.lower()
+    if "not found" in lowered or "unavailable" in lowered:
+        return {"code": "UNAVAILABLE", "message": message}
+    if "stale" in lowered or "already exists" in lowered or "ambiguous" in lowered:
+        return {"code": "REFUSED", "message": message}
+    return {"code": "INVALID_PARAM", "message": message}
+
+
+def _legacy_main(argv: list[str] | None = None, *, default_format: str | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     try:
-        args = parse_args()
-        render(run(args), args.format)
+        args = parse_args(argv)
+        output_format = default_format or args.format
+        payload = run(args)
+        if output_format == "json":
+            try:
+                repo_root = str(Path(__file__).resolve().parents[1])
+                if repo_root not in sys.path:
+                    sys.path.insert(0, repo_root)
+                from cli.contract.redaction import redact
+
+                payload = redact(payload)
+            except ImportError:
+                pass
+        render(payload, output_format)
     except MemoryError as error:
         print(f"ShipGlows private memory: {error}", file=sys.stderr)
         return 2
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    run_wrapped_main = _load_cli_bridge()
+    if run_wrapped_main is not None:
+        wrapped = run_wrapped_main(
+            "private_memory",
+            lambda clean: _legacy_main(clean, default_format="json"),
+            list(sys.argv[1:] if argv is None else argv),
+            command_resolver=_resolve_private_memory_command,
+            error_classifier=_classify_private_memory_error,
+        )
+        if wrapped is not None:
+            return wrapped
+    return _legacy_main(argv)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,8 @@ import subprocess
 import sys
 import uuid
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import urljoin
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -93,10 +94,35 @@ def require_markdown(provider: str, markdown: object) -> str:
     return markdown
 
 
+_SENSITIVE_REDIRECT_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
+
+
+class _SafePublicRedirectHandler(HTTPRedirectHandler):
+    """Block redirects to non-public targets and strip sensitive headers across hops."""
+
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urljoin(req.full_url, newurl)
+        try:
+            normalize_public_url(target)
+        except argparse.ArgumentTypeError as error:
+            raise URLError(f"redirect to non-public URL blocked: {error}") from None
+        redirected = super().redirect_request(req, fp, code, msg, headers, target)
+        if redirected is not None:
+            for mapping in (redirected.headers, redirected.unredirected_hdrs):
+                for header_name in [key for key in mapping if key.lower() in _SENSITIVE_REDIRECT_HEADERS]:
+                    mapping.pop(header_name, None)
+        return redirected
+
+
+_SAFE_HTTP_OPENER = build_opener(_SafePublicRedirectHandler())
+
+
 def _read_http_body(url: str, timeout: float, opener=None) -> tuple[str, str]:
     request = Request(url, headers={"User-Agent": HTTP_USER_AGENT, "Accept": HTTP_ACCEPT})
     try:
-        with (opener or urlopen)(request, timeout=min(timeout, HTTP_MAX_TIMEOUT)) as response:
+        with (opener or _SAFE_HTTP_OPENER.open)(request, timeout=min(timeout, HTTP_MAX_TIMEOUT)) as response:
             headers = getattr(response, "headers", None)
             content_type = headers.get("Content-Type", "") if headers is not None else "text/html"
             charset = headers.get_content_charset() if headers is not None and hasattr(headers, "get_content_charset") else None

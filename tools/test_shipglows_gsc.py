@@ -169,6 +169,55 @@ class GscTests(unittest.TestCase):
         self.assertEqual(filtered["summary"]["total_sites"], 1)
         self.assertEqual(filtered["missing_sites"], ["sc-domain:missing.test"])
 
+    def test_security_hardening_profile_redirect_size_and_symlinks(self):
+        import io
+        from urllib.error import HTTPError
+
+        for bad_profile in ("CON", "NUL", "a" * 65, "../bad"):
+            with self.subTest(profile=bad_profile):
+                with self.assertRaises(gsc.GscError):
+                    gsc.token_path(bad_profile)
+
+        self.assertIsNone(gsc._NoRedirectHandler().redirect_request(None, None, 302, "Found", {}, "https://evil.test/"))
+
+        class OversizedResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                return None
+
+            def read(self, size=-1):
+                return b"x" * (gsc.MAX_GSC_RESPONSE_BYTES + 1)
+
+        with self.assertRaisesRegex(gsc.GscError, "size limit"):
+            gsc.request_json("https://www.googleapis.com/webmasters/v3/sites", opener=lambda _r, timeout: OversizedResp())
+
+        def raise_http_error(_r, timeout):
+            raise HTTPError(
+                "https://www.googleapis.com/webmasters/v3/sites",
+                401,
+                "Unauthorized",
+                {},
+                io.BytesIO(json.dumps({"error": {"message": "bad token supersecret123"}}).encode("utf-8")),
+            )
+
+        with self.assertRaises(gsc.GscError) as ctx:
+            gsc.request_json("https://www.googleapis.com/webmasters/v3/sites", token="supersecret123", opener=raise_http_error)
+        self.assertNotIn("supersecret123", str(ctx.exception))
+        self.assertIn("[REDACTED]", str(ctx.exception))
+
+        with tempfile.TemporaryDirectory() as directory:
+            real_file = Path(directory) / "real.json"
+            real_file.write_text("{}", encoding="utf-8")
+            link = Path(directory) / "profile.json"
+            try:
+                os.symlink(real_file, link)
+            except OSError:
+                return
+            with self.assertRaises(gsc.GscError):
+                gsc.write_private_json(link, {"refresh_token": "x"})
+
 
 if __name__ == "__main__":
     unittest.main()

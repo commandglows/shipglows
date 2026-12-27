@@ -9,6 +9,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import threading
 import time
@@ -100,11 +101,52 @@ STATE_FIELDS = {
     "attestation",
 }
 SECRET_KEY = re.compile(r"(?:token|secret|password|passwd|api[_-]?key|authorization|cookie|credential)", re.I)
+_CREDENTIAL_URI_SCHEMES = frozenset({
+    "http", "https", "ws", "wss", "ftp", "ftps", "sftp", "postgres", "postgresql",
+    "mysql", "mariadb", "mongodb", "mongodb+srv", "redis", "rediss", "amqp", "amqps",
+    "libsql", "mssql", "sqlserver",
+})
+_WINDOWS_RESERVED_DEVICE_NAMES = frozenset({
+    "con", "prn", "aux", "nul", "conin$", "conout$",
+    *(f"com{i}" for i in range(0, 10)),
+    *(f"lpt{i}" for i in range(0, 10)),
+})
 CREDENTIAL_VALUE = re.compile(
-    r"^(?:(?:Bearer|Basic)\s+\S+|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|xox[baprs]-\S+)$",
+    r"^(?:(?:Bearer|Basic)\s+\S+"
+    r"|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*"
+    r"|gh[pousr]_[A-Za-z0-9]{20,}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|sk-[A-Za-z0-9_-]{16,}"
+    r"|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_]{10,}"
+    r"|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}"
+    r"|whsec_[A-Za-z0-9]{16,}"
+    r"|(?-i:AKIA[0-9A-Z]{16})"
+    r"|AIza[A-Za-z0-9_-]{20,}"
+    r"|xox[baprs]-\S+)$",
     re.I,
 )
-HTTP_URL = re.compile(r"https?://[^\s<>\"']+", re.I)
+HTTP_URL = re.compile(
+    r"\b(?:https?|wss?|ftps?|sftp|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|libsql|mssql|sqlserver)://[^\s<>\"']+",
+    re.I,
+)
+PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)")
+KNOWN_TOKEN_LITERAL = re.compile(
+    r"\b(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9_]{10,}|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}|whsec_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16})\b"
+)
+
+
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        if path.is_symlink():
+            return True
+        if hasattr(path, "is_junction") and path.is_junction():
+            return True
+        if os.name == "nt":
+            st = os.lstat(path)
+            return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+    except OSError:
+        return False
+    return False
 QUOTED_OR_ATOM = r'(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s,;]+)'
 AUTHORIZATION_CREDENTIAL = re.compile(
     r"\b(authorization\s*(?::|=)?\s*(?:bearer|basic)\s+)" + QUOTED_OR_ATOM,
@@ -243,8 +285,16 @@ def _require_nonempty_string(value: Any, context: str) -> str:
 def resolve_project_reference(project_root: Path, reference: str) -> Path:
     root = project_root.resolve()
     normalized_reference = _require_nonempty_string(reference, "project reference")
-    if any(ord(character) < 32 for character in normalized_reference):
+    if any(ord(character) < 32 or ord(character) == 127 for character in normalized_reference):
         raise ContractError("invalid project reference: control characters are not allowed")
+    for segment in normalized_reference.replace("\\", "/").split("/"):
+        if not segment or segment in (".", ".."):
+            continue
+        if ":" in segment:
+            raise ContractError("invalid project reference: NTFS alternate data streams are not allowed")
+        stem = segment.rstrip(". ").split(".", 1)[0].lower()
+        if stem in _WINDOWS_RESERVED_DEVICE_NAMES:
+            raise ContractError("invalid project reference: Windows reserved device name is not allowed")
     try:
         candidate = (root / normalized_reference).resolve(strict=False)
     except (OSError, RuntimeError, ValueError) as exc:
@@ -608,14 +658,14 @@ def _bounded_native_files(root: Path) -> List[Path]:
             for name in directories
             if name not in DISCOVERY_IGNORED_DIRECTORIES
             and not name.startswith(".")
-            and not (current_path / name).is_symlink()
+            and not _is_reparse_or_symlink(current_path / name)
             and depth < DISCOVERY_MAX_DEPTH
         )
         for name in sorted(files):
             if name not in ("package.json", "Cargo.toml", "tauri.conf.json"):
                 continue
             candidate = current_path / name
-            if not candidate.is_symlink():
+            if not _is_reparse_or_symlink(candidate):
                 found.append(candidate)
     return sorted(found, key=lambda item: item.relative_to(root).as_posix().casefold())
 
@@ -917,11 +967,13 @@ def _redact_url(value: str) -> str:
         parts = urlsplit(value)
     except ValueError:
         return "[REDACTED]"
-    if parts.scheme not in ("http", "https"):
+    if parts.scheme.lower() not in _CREDENTIAL_URI_SCHEMES:
         return value
     netloc = parts.netloc
     if parts.username is not None or parts.password is not None:
         host = parts.hostname or "redacted.invalid"
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
         try:
             port = parts.port
         except ValueError:
@@ -972,11 +1024,13 @@ def _redact_text(value: str) -> str:
         return marker
 
     result = HTTP_URL.sub(hold_url, value)
+    result = PRIVATE_KEY_BLOCK.sub("[REDACTED]", result)
     result = AUTHORIZATION_CREDENTIAL.sub(r"\1[REDACTED]", result)
     result = BEARER_CREDENTIAL.sub(r"\1[REDACTED]", result)
     result = AUTHORIZATION_ASSIGNMENT.sub(r"\1[REDACTED]", result)
     result = SECRET_ASSIGNMENT.sub(r"\1[REDACTED]", result)
     result = SECRET_QUOTED_VALUE.sub(r"\1[REDACTED]", result)
+    result = KNOWN_TOKEN_LITERAL.sub("[REDACTED]", result)
     for index, safe_url in enumerate(redacted_urls):
         result = result.replace(f"\x00SGURL{index}\x00", safe_url)
     return result

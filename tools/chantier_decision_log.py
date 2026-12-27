@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 from collections import Counter
@@ -41,15 +42,29 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 # Keep aligned with tools/zone_memory.py SECRET_RE so credentials never enter decision logs.
 SECRET_RE = re.compile(
     r"(?:"
-    r"\b(?:(?:sk_live_|sk_test_)[A-Za-z0-9_]{10,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|"
+    r"\b(?:(?:sk_live_|sk_test_|rk_live_|rk_test_)[A-Za-z0-9_]{10,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|"
     r"github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z-]{10,}|"
-    r"AIza[0-9A-Za-z_-]{30,})\b"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"AIza[0-9A-Za-z_-]{30,}|sg_(?:live|test|hook|pat|sec)_[A-Za-z0-9_-]{16,}|whsec_[A-Za-z0-9]{16,})\b"
+    r"|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
     r"|\b(?:password|passwd|api[_-]?key|secret|bearer|token)\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{8,}"
-    r"|https?://[^:@/\s]+:[^@/\s]+@[^\s]+"
+    r"|(?:https?|wss?|ftps?|sftp|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|libsql|mssql|sqlserver|ldaps?|smtps?|imaps?)://[^:@/\s]*:[^@/\s]+@[^\s]+"
     r")",
     re.IGNORECASE,
 )
+
+
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        if path.is_symlink():
+            return True
+        if hasattr(path, "is_junction") and path.is_junction():
+            return True
+        if os.name == "nt":
+            st = os.lstat(path)
+            return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+    except OSError:
+        return False
+    return False
 
 
 class DecisionLogError(ValueError):
@@ -103,7 +118,7 @@ def resolve_contained_path(root: Path, raw_path: str, *, allow_missing: bool = F
     current = root
     for part in rel.split("/"):
         current = current / part
-        if current.is_symlink():
+        if _is_reparse_or_symlink(current):
             raise DecisionLogError("symlink_rejected", f"Symlink path is not allowed: {rel}")
     resolved = current.resolve()
     try:
@@ -185,6 +200,8 @@ def _atomic_write_text(target: Path, content: str) -> None:
         ) as handle:
             tmp_path = Path(handle.name)
             handle.write(content)
+        if _is_reparse_or_symlink(target):
+            raise DecisionLogError("symlink_rejected", f"Symlink file rejected: {target}")
         os.replace(tmp_path, target)
     except Exception:
         if tmp_path is not None and tmp_path.exists():
@@ -193,7 +210,7 @@ def _atomic_write_text(target: Path, content: str) -> None:
 
 
 def _read_and_parse_log(path: Path, rel_label: str) -> tuple[str, list[LogRow]]:
-    if path.is_symlink():
+    if _is_reparse_or_symlink(path):
         raise DecisionLogError("symlink_rejected", f"Symlink file rejected: {rel_label}")
     size = path.stat().st_size
     if size > MAX_FILE_BYTES:

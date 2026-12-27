@@ -644,6 +644,19 @@ class CliTests(FixtureMixin, unittest.TestCase):
         result = self.run_cli("inspect", str(path), "-s", "Setup")
         self.assertEqual(result.returncode, 2)
 
+    def test_load_operations_rejects_oversized_and_symlinked_file(self):
+        oversized = self.make("big.json", " " * (doc_patch.MAX_OPS_BYTES + 1), folder="ops")
+        with self.assertRaises(doc_patch.DocPatchUsageError):
+            doc_patch._load_operations(str(oversized))
+        real_ops = self.make("real.json", json.dumps(ops_doc({"op": "removeSection", "section": "Setup"})), folder="ops")
+        link = real_ops.parent / "link.json"
+        try:
+            os.symlink(real_ops, link)
+        except OSError as exc:
+            self.skipTest(f"OS does not permit symlinks without elevation: {exc}")
+        with self.assertRaises(doc_patch.DocPatchUsageError):
+            doc_patch._load_operations(str(link))
+
 
 if __name__ == "__main__":
     unittest.main()

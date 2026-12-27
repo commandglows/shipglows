@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import secrets
+import stat
 import tempfile
 import threading
 import time
@@ -31,8 +32,43 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        if path.is_symlink():
+            return True
+        if hasattr(path, "is_junction") and path.is_junction():
+            return True
+        if os.name == "nt":
+            st = os.lstat(path)
+            return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+    except OSError:
+        return False
+    return False
+
+
+def _protect_private_file(path: Path) -> None:
+    try:
+        from cli.contract.redaction import protect_private_path
+    except ImportError:
+        repo_root = Path(__file__).resolve().parents[1]
+        if (repo_root / "cli" / "contract" / "redaction.py").is_file():
+            import sys
+            if str(repo_root) not in sys.path:
+                sys.path.insert(0, str(repo_root))
+            from cli.contract.redaction import protect_private_path
+        elif os.name != "nt":
+            os.chmod(path, 0o600)
+            return
+        else:
+            raise OAuthError("Impossible de sécuriser les permissions locales sous Windows.") from None
+    try:
+        protect_private_path(path, is_dir=False)
+    except Exception as exc:
+        raise OAuthError("Impossible de sécuriser les permissions locales du fichier de session.") from exc
+
+
 def endpoint(value: object) -> str:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         raise OAuthError("Métadonnées OAuth Readwise invalides.")
     try:
         parsed = urlsplit(value)
@@ -40,7 +76,14 @@ def endpoint(value: object) -> str:
     except ValueError:
         raise OAuthError("Adresse OAuth Readwise invalide.") from None
     host = parsed.hostname or ""
-    if parsed.scheme != "https" or port not in (None, 443) or not (host == "readwise.io" or host.endswith(".readwise.io")) or parsed.username or parsed.password or parsed.fragment:
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or not (host == "readwise.io" or host.endswith(".readwise.io"))
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+    ):
         raise OAuthError("Adresse OAuth Readwise non autorisée.")
     return value
 
@@ -65,6 +108,8 @@ def request_json(url: str, *, body: bytes | None = None, headers: dict | None = 
 
 
 def load_config(path: Path) -> dict:
+    if _is_reparse_or_symlink(path):
+        raise OAuthError("Chemin de configuration Readwise non sûr ; aucun changement effectué.")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -78,16 +123,23 @@ def load_config(path: Path) -> dict:
 
 def save_config(path: Path, config: dict) -> None:
     # Replace only after complete authentication. A failed write keeps the old file.
+    if _is_reparse_or_symlink(path.parent) or _is_reparse_or_symlink(path):
+        raise OAuthError("Chemin de configuration Readwise non sûr ; aucun changement effectué.")
     temporary = None
     try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         descriptor, temporary = tempfile.mkstemp(prefix=".readwise-oauth-", dir=path.parent)
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             json.dump(config, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(temporary, 0o600)
+        _protect_private_file(Path(temporary))
+        if _is_reparse_or_symlink(path):
+            raise OAuthError("Chemin de configuration Readwise non sûr ; aucun changement effectué.")
         os.replace(temporary, path)
+    except OAuthError:
+        raise
     except OSError:
         raise OAuthError("Connexion effectuée mais sauvegarde locale impossible.") from None
     finally:
@@ -115,13 +167,21 @@ def login(*, config_path: Path | None = None, browser=None, request=None, timeou
             if len(self.path) > 8192:
                 self.send_error(414)
                 return
+            host_header = self.headers.get("Host")
+            if host_header is not None:
+                expected_hosts = {"127.0.0.1", f"127.0.0.1:{self.server.server_port}"}
+                if host_header.strip().lower() not in expected_hosts:
+                    self.send_error(403, "Invalid host")
+                    return
             parsed = urlsplit(self.path)
             params = parse_qs(parsed.query)
             if parsed.path != "/callback":
                 self.send_error(404)
                 return
             with callback_lock:
-                if params.get("state") != [state] or received.is_set():
+                got_state = params.get("state", [])
+                state_ok = len(got_state) == 1 and secrets.compare_digest(got_state[0], state)
+                if not state_ok or received.is_set():
                     self.send_error(400, "Invalid callback")
                     return
                 code = params.get("code", [])

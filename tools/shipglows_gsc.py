@@ -6,27 +6,62 @@ import calendar
 from datetime import date, timedelta
 import json
 import os
+import re
 import secrets
+import stat
 import sys
+import tempfile
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, urlopen, build_opener
 
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from shipglows_http import classify_provider_error, load_contract_bridge, secure_private_path  # noqa: E402
+try:
+    from cli.contract.path_confinement import WINDOWS_RESERVED_DEVICE_NAMES, is_reparse_or_symlink
+except ImportError:
+    WINDOWS_RESERVED_DEVICE_NAMES = frozenset({
+        "con", "prn", "aux", "nul", "conin$", "conout$",
+        *(f"com{i}" for i in range(0, 10)),
+        *(f"lpt{i}" for i in range(0, 10)),
+    })
+
+    def is_reparse_or_symlink(path: Path) -> bool:
+        try:
+            if path.is_symlink():
+                return True
+            if hasattr(path, "is_junction") and path.is_junction():
+                return True
+            if os.name == "nt":
+                st = os.lstat(path)
+                return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+        except OSError:
+            return False
+        return False
+
+from shipglows_http import classify_provider_error, load_contract_bridge, safe_message, secure_private_path  # noqa: E402
 
 READONLY_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 WEBMASTERS_URL = "https://www.googleapis.com/webmasters/v3"
 INSPECTION_URL = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect"
+MAX_GSC_RESPONSE_BYTES = 16 * 1024 * 1024
+_PROFILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_GSC_OPENER = build_opener(_NoRedirectHandler())
 
 
 class GscError(RuntimeError):
@@ -38,20 +73,40 @@ def config_dir() -> Path:
 
 
 def token_path(profile: str) -> Path:
-    if not profile.replace("-", "").replace("_", "").isalnum():
+    if not _PROFILE_RE.fullmatch(profile) or profile.lower() in WINDOWS_RESERVED_DEVICE_NAMES:
         raise GscError("Invalid profile name. Use letters, numbers, '-' or '_'.")
     return config_dir() / f"{profile}.json"
 
 
 def write_private_json(path: Path, value: dict) -> None:
+    if is_reparse_or_symlink(path.parent):
+        raise GscError("Refusing to write credentials under a symlink or junction directory.")
+    if is_reparse_or_symlink(path):
+        raise GscError("Refusing to overwrite a symlink or junction credential file.")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     secure_private_path(path.parent, is_dir=True)
-    temp = path.with_suffix(".tmp")
-    with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as handle:
-        json.dump(value, handle)
-        handle.write("\n")
-    os.replace(temp, path)
-    secure_private_path(path, is_dir=False)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temp = Path(temp_name)
+    handed_off = False
+    try:
+        if os.name != "nt":
+            os.chmod(temp, 0o600)
+        handed_off = True
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(value, handle)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        secure_private_path(temp, is_dir=False)
+        if is_reparse_or_symlink(path):
+            raise GscError("Refusing to overwrite a symlink or junction credential file.")
+        os.replace(temp, path)
+        secure_private_path(path, is_dir=False)
+    finally:
+        if not handed_off:
+            os.close(fd)
+        if temp.exists():
+            temp.unlink(missing_ok=True)
 
 
 def read_json(path: Path) -> dict:
@@ -73,7 +128,7 @@ def load_client(path: Path) -> dict:
         raise GscError("Expected a Google OAuth Desktop client-secret JSON containing an 'installed' object.") from error
 
 
-def request_json(url: str, method="GET", data=None, token=None, opener=urlopen) -> dict:
+def request_json(url: str, method="GET", data=None, token=None, opener=None) -> dict:
     headers = {"Accept": "application/json"}
     payload = None
     if data is not None:
@@ -82,29 +137,41 @@ def request_json(url: str, method="GET", data=None, token=None, opener=urlopen) 
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(url, data=payload, headers=headers, method=method)
+    active_opener = opener or _GSC_OPENER.open
     try:
-        with opener(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
+        with active_opener(request, timeout=30) as response:
+            raw = response.read(MAX_GSC_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_GSC_RESPONSE_BYTES:
+                raise GscError("Google API response exceeded the safety size limit.")
+            return json.loads(raw.decode("utf-8"))
     except HTTPError as error:
-        body = error.read().decode("utf-8", "replace")
+        try:
+            body = error.read(MAX_GSC_RESPONSE_BYTES).decode("utf-8", "replace")
+        finally:
+            error.close()
         try:
             detail = json.loads(body).get("error", {}).get("message", "Google API request failed")
         except json.JSONDecodeError:
             detail = "Google API request failed"
+        detail = safe_message(detail, token or "")
         raise GscError(f"Google API error ({error.code}): {detail}") from error
     except (URLError, TimeoutError) as error:
         raise GscError("Google API request failed: network unavailable or timed out.") from error
 
 
-def refresh_token(profile: str, opener=urlopen) -> str:
+def refresh_token(profile: str, opener=None) -> str:
     credentials = read_json(token_path(profile))
     if not credentials.get("refresh_token"):
         raise GscError("Profile has no refresh token. Run auth login again.")
     form = urlencode({"client_id": credentials["client_id"], "client_secret": credentials["client_secret"], "refresh_token": credentials["refresh_token"], "grant_type": "refresh_token"}).encode()
     request = Request(TOKEN_URL, data=form, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    active_opener = opener or _GSC_OPENER.open
     try:
-        with opener(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))["access_token"]
+        with active_opener(request, timeout=30) as response:
+            raw = response.read(MAX_GSC_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_GSC_RESPONSE_BYTES:
+                raise GscError("Google OAuth response exceeded the safety size limit.")
+            return json.loads(raw.decode("utf-8"))["access_token"]
     except (HTTPError, KeyError, json.JSONDecodeError, URLError) as error:
         raise GscError("Authorization expired or was revoked. Run auth login again.") from error
 
@@ -374,24 +441,43 @@ def command_login(args):
     client = load_client(Path(args.client_secrets))
     state = secrets.token_urlsafe(24)
     server = HTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
-    server.socket.settimeout(180)
-    redirect_uri = f"http://127.0.0.1:{server.server_port}/callback"
-    query = urlencode({"client_id": client["client_id"], "redirect_uri": redirect_uri, "response_type": "code", "scope": READONLY_SCOPE, "access_type": "offline", "prompt": "consent", "state": state})
-    webbrowser.open(f"{AUTH_URL}?{query}")
-    server.timeout = 180
+    request = None
     try:
-        request = server.get_request()[0]
-    except OSError as error:
+        server.socket.settimeout(180)
+        redirect_uri = f"http://127.0.0.1:{server.server_port}/callback"
+        query = urlencode({"client_id": client["client_id"], "redirect_uri": redirect_uri, "response_type": "code", "scope": READONLY_SCOPE, "access_type": "offline", "prompt": "consent", "state": state})
+        webbrowser.open(f"{AUTH_URL}?{query}")
+        server.timeout = 180
+        try:
+            request = server.get_request()[0]
+        except OSError as error:
+            raise GscError("OAuth callback timed out or could not be received; no credentials were saved.") from error
+        raw = request.recv(8192).decode("utf-8", "replace")
+        request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\n\r\nShipGlows authorization received. You may close this tab.")
+    finally:
+        if request is not None:
+            request.close()
         server.server_close()
-        raise GscError("OAuth callback timed out or could not be received; no credentials were saved.") from error
-    raw = request.recv(8192).decode("utf-8", "replace")
-    request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nShipGlows authorization received. You may close this tab.")
-    request.close(); server.server_close()
-    values = parse_qs(urlparse(raw.split(" ")[1]).query)
-    if values.get("state", [""])[0] != state or not values.get("code"):
+    request_line = raw.splitlines()[0] if raw else ""
+    parts = request_line.split(" ")
+    if len(parts) < 2:
+        raise GscError("OAuth callback was invalid or cancelled; no credentials were saved.")
+    parsed_cb = urlparse(parts[1])
+    if parsed_cb.path != "/callback":
+        raise GscError("OAuth callback was invalid or cancelled; no credentials were saved.")
+    values = parse_qs(parsed_cb.query)
+    if not secrets.compare_digest(values.get("state", [""])[0], state) or not values.get("code"):
         raise GscError("OAuth callback was invalid or cancelled; no credentials were saved.")
     form = urlencode({"code": values["code"][0], "client_id": client["client_id"], "client_secret": client["client_secret"], "redirect_uri": redirect_uri, "grant_type": "authorization_code"}).encode()
-    response = request_json(TOKEN_URL, method="POST", data=None, opener=lambda req, timeout: urlopen(Request(TOKEN_URL, data=form, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST"), timeout=timeout))
+    response = request_json(
+        TOKEN_URL,
+        method="POST",
+        data=None,
+        opener=lambda req, timeout: _GSC_OPENER.open(
+            Request(TOKEN_URL, data=form, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST"),
+            timeout=timeout,
+        ),
+    )
     if not response.get("refresh_token"):
         raise GscError("Google did not return a refresh token. Retry auth login and approve consent.")
     write_private_json(token_path(args.profile), {"client_id": client["client_id"], "client_secret": client["client_secret"], "refresh_token": response["refresh_token"], "created_at": int(time.time()), "scope": READONLY_SCOPE})

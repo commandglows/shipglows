@@ -214,20 +214,42 @@ def request_search(args: argparse.Namespace, opener=None) -> dict:
     }
 
 
+_NUMERIC_IPV4_LABEL_RE = re.compile(r"^(?:0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*)$", re.IGNORECASE)
+
+
 def normalize_public_url(value: str) -> str:
     url = value.strip()
     try:
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in url):
+            raise ValueError
         parsed = urlsplit(url)
         hostname = parsed.hostname
-        if (parsed.scheme not in ("http", "https") or not hostname or parsed.username or parsed.password
-                or hostname.lower() == "localhost" or hostname.lower().endswith(".localhost")):
+        if not hostname:
+            raise ValueError
+        host_norm = hostname.rstrip(".").lower()
+        if (
+            parsed.scheme not in ("http", "https")
+            or not host_norm
+            or parsed.username is not None
+            or parsed.password is not None
+            or host_norm == "localhost"
+            or host_norm.endswith(".localhost")
+        ):
             raise ValueError
         try:
-            address = ipaddress.ip_address(hostname)
+            address = ipaddress.ip_address(host_norm)
         except ValueError:
             address = None
-        if address is not None and not address.is_global:
-            raise ValueError
+        if address is not None:
+            if not address.is_global:
+                raise ValueError
+            if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+                if not address.ipv4_mapped.is_global:
+                    raise ValueError
+        else:
+            labels = host_norm.split(".")
+            if labels and all(_NUMERIC_IPV4_LABEL_RE.fullmatch(label) for label in labels):
+                raise ValueError
         return url
     except ValueError:
         raise argparse.ArgumentTypeError("URL must be an HTTP(S) public page URL without embedded credentials") from None
