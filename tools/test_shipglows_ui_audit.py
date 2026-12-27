@@ -551,6 +551,167 @@ console.log('OK');
             self.assertEqual(len(stock_report["favicon"]["stock_placeholders"]), 1)
             self.assertTrue(any("Icône par défaut Flutter/Vite" in i for i in stock_report["priority_issues"]))
 
+    def test_responsive_sweep_scoring_markdown_and_legacy_fallback(self) -> None:
+        base_report = {
+            "name": "resp-demo",
+            "brand": {"primary_colors": [], "font_heading": "Inter", "font_body": "Inter"},
+            "governance": {
+                "has_design_system_authority": True,
+                "has_brand_sheet": True,
+                "has_visual_identity": True,
+            },
+            "static_a11y": {},
+            "drift": {"defects": 0},
+            "favicon": {"has_real_favicon": True, "stock_placeholders": [], "status": "ok", "master_path": "favicon.svg"},
+        }
+        base_live = {
+            "ok": True,
+            "light": {"contrastFailed": 0},
+            "dark": {"contrastFailed": 0},
+            "smallTargets24": 0,
+            "smallTargets44": 0,
+            "mobileOverflowPx": 0,
+            "hasSkipLink": True,
+            "imagesMissingAlt": 0,
+            "unlabeledControls": 0,
+            "googleFontsDetected": False,
+            "hasReducedMotionCss": True,
+            "focusChecked": 3,
+            "focusVisible": 3,
+        }
+
+        clean_report = {
+            **base_report,
+            "live": {
+                **base_live,
+                "responsiveSweep": [
+                    {"key": "reflow320", "width": 320, "height": 640, "overflowPx": 0, "clippedCount": 0, "navWrapped": False},
+                    {"key": "mobile", "width": 390, "height": 844, "overflowPx": 0, "clippedCount": 0, "navWrapped": False},
+                    {"key": "tablet", "width": 768, "height": 1024, "overflowPx": 0, "clippedCount": 0, "navWrapped": False},
+                    {"key": "laptop", "width": 1024, "height": 768, "overflowPx": 0, "clippedCount": 0, "navWrapped": False},
+                    {"key": "desktop", "width": 1366, "height": 900, "overflowPx": 0, "clippedCount": 0, "navWrapped": False},
+                ],
+                "desktopNavWrapped": False,
+            },
+        }
+        clean_score, _, clean_issues, clean_insight = ui_audit._score_and_insight(clean_report)
+        self.assertEqual(clean_score, 100)
+        self.assertEqual(clean_issues, [])
+        clean_report.update({"health_score": clean_score, "is_priority": False, "priority_issues": clean_issues, "insight": clean_insight})
+        self.assertIn("- Responsive (320/390/768/1024/1366px) : propre", ui_audit._render_markdown_site(clean_report))
+
+        broken_report = {
+            **base_report,
+            "live": {
+                **base_live,
+                "responsiveSweep": [
+                    {"key": "reflow320", "width": 320, "height": 640, "overflowPx": 48, "clippedCount": 2, "navWrapped": False},
+                    {"key": "mobile", "width": 390, "height": 844, "overflowPx": 0, "clippedCount": 1, "navWrapped": False},
+                    {"key": "tablet", "width": 768, "height": 1024, "overflowPx": 22, "clippedCount": 0, "navWrapped": False},
+                    {"key": "laptop", "width": 1024, "height": 768, "overflowPx": 0, "clippedCount": 0, "navWrapped": True},
+                    {"key": "desktop", "width": 1366, "height": 900, "overflowPx": 0, "clippedCount": 0, "navWrapped": False},
+                ],
+                "desktopNavWrapped": True,
+            },
+        }
+        broken_score, _, broken_issues, broken_insight = ui_audit._score_and_insight(broken_report)
+        # 100 - 14 (multi-width overflow) - min(10, 4 + 3*2) (clipped=3) - 4 (nav wrap) = 72
+        self.assertEqual(broken_score, 72)
+        self.assertTrue(any("Débordement horizontal (320px, 768px, max 48px)" in i for i in broken_issues))
+        self.assertTrue(any("3 élément(s) coupé(s)" in i for i in broken_issues))
+        self.assertTrue(any("Navigation d’en-tête sur plusieurs lignes" in i for i in broken_issues))
+        broken_report.update({"health_score": broken_score, "is_priority": True, "priority_issues": broken_issues, "insight": broken_insight})
+        md = ui_audit._render_markdown_site(broken_report)
+        self.assertIn("- Responsive (320/390/768/1024/1366px) :", md)
+        self.assertIn("débordement (320px, 768px)", md)
+        self.assertIn("3 élément(s) coupé(s)", md)
+        self.assertIn("en-tête sur plusieurs lignes", md)
+
+        legacy_report = {
+            **base_report,
+            "live": {**base_live, "mobileOverflowPx": 18},
+        }
+        legacy_score, _, legacy_issues, legacy_insight = ui_audit._score_and_insight(legacy_report)
+        self.assertEqual(legacy_score, 90)
+        self.assertIn("Débordement horizontal mobile (18px)", legacy_issues)
+        legacy_report.update({"health_score": legacy_score, "is_priority": False, "priority_issues": legacy_issues, "insight": legacy_insight})
+        self.assertNotIn("Responsive (320/390/768/1024/1366px)", ui_audit._render_markdown_site(legacy_report))
+
+    def test_playwright_responsive_sweep_clean_and_masked_overflow(self) -> None:
+        js_path = Path(__file__).resolve().parent / "shipglows_ui_audit_playwright.js"
+        try:
+            node_path, pkg_json = ui_audit._discover_node_playwright_runtime()
+        except ui_audit.UiAuditError:
+            return
+
+        def run_probe(html_doc: str) -> dict | None:
+            proc = subprocess.run(
+                [str(node_path), str(js_path), str(pkg_json)],
+                input=json.dumps({"url": html_doc, "timeoutMs": 15000}),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+            if proc.returncode != 0:
+                payload = json.loads(proc.stdout) if proc.stdout.strip().startswith("{") else {}
+                if payload.get("code") == "playwright_browser_unavailable":
+                    return None
+                self.fail(f"Playwright probe failed: {proc.stdout} {proc.stderr}")
+            return json.loads(proc.stdout)
+
+        from urllib.parse import quote
+
+        clean_doc = (
+            "<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<style>"
+            "body{margin:0;font-family:sans-serif;background:#fff;color:#111}"
+            "header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px}"
+            "nav{display:flex;flex-wrap:wrap;gap:12px}"
+            "main{padding:16px;max-width:960px;margin:0 auto}"
+            ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}"
+            ".card{padding:16px;border:1px solid #ddd}"
+            "</style></head>"
+            "<body><header><strong>Marque</strong><nav>"
+            "<a href='#a'>Offre</a><a href='#b'>Tarifs</a><a href='#c'>Guides</a>"
+            "</nav></header><main><h1>Accueil</h1>"
+            "<div class='grid'><article class='card'><h2>Un</h2></article>"
+            "<article class='card'><h2>Deux</h2></article></div></main></body></html>"
+        )
+        clean_payload = run_probe("data:text/html;charset=utf-8," + quote(clean_doc, safe=""))
+        if clean_payload is None:
+            return
+        self.assertTrue(clean_payload["ok"])
+        self.assertTrue(clean_payload["landmarks"]["header"])
+        self.assertTrue(clean_payload["landmarks"]["main"])
+        sweep = clean_payload["responsiveSweep"]
+        self.assertEqual([v["width"] for v in sweep], [320, 390, 768, 1024, 1366])
+        self.assertEqual(clean_payload["responsiveOverflowViewports"], [])
+        self.assertEqual(clean_payload["responsiveClippedCount"], 0)
+        self.assertFalse(clean_payload["desktopNavWrapped"])
+
+        masked_doc = (
+            "<!doctype html><html lang='fr' style='overflow-x:hidden'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<style>html,body{margin:0;overflow-x:hidden;background:#fff;color:#111}"
+            "#wide-cta{display:block;width:520px;height:48px}</style></head>"
+            "<body><main><button id='wide-cta'>Action beaucoup trop large</button></main></body></html>"
+        )
+        masked_payload = run_probe("data:text/html;charset=utf-8," + quote(masked_doc, safe=""))
+        self.assertIsNotNone(masked_payload)
+        assert masked_payload is not None
+        self.assertTrue(masked_payload["landmarks"]["main"])
+        by_width = {v["width"]: v for v in masked_payload["responsiveSweep"]}
+        self.assertEqual(by_width[320]["overflowPx"], 0)
+        self.assertEqual(by_width[390]["overflowPx"], 0)
+        self.assertGreaterEqual(by_width[320]["clippedCount"], 1)
+        self.assertGreaterEqual(by_width[390]["clippedCount"], 1)
+        self.assertEqual(by_width[768]["clippedCount"], 0)
+        self.assertEqual(by_width[1024]["clippedCount"], 0)
+        self.assertEqual(by_width[1366]["clippedCount"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

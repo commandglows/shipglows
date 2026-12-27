@@ -39,6 +39,7 @@ Load a gate's reference when it applies; full list: `references/design-reference
 - `$SHIPGLOWS_ROOT/skills/600-sg-local-cloud-sync/references/sync-guidance-overlay-ui.md` for sync UI.
 - `$SHIPGLOWS_ROOT/skills/references/web-image-performance-contract.md` when creating, selecting, transforming, or auditing raster or SVG delivery assets.
 - `$SHIPGLOWS_ROOT/skills/references/web-typography-contract.md` when selecting, implementing, migrating, or auditing typography and font delivery.
+- `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` when designing, composing, refactoring, or auditing responsive layouts across screen sizes.
 - `$SHIPGLOWS_ROOT/skills/references/ux-reference-intelligence.md` when a material journey, navigation model, common interaction, or visual direction needs cross-source convention evidence; load the shared `$SHIPGLOWS_ROOT/skills/references/ux-reference-connectors.md` only before selecting or using an external connector.
 
 ## Explicit Invocation Preflight

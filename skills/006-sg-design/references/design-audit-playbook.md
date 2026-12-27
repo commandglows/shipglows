@@ -82,7 +82,7 @@ Score the domains that apply:
 
 Treat unexplained visual literals, component-local styling bypasses, and first-paint/theme inconsistencies as design-system findings. Screenshots alone never prove accessibility. For rendered web UI, when `mcp__hoverify__*` is discoverable, load `$SHIPGLOWS_ROOT/skills/references/hoverify-mcp.md` for optional `inspect_element`/`get_fonts`/`get_colors`/`capture_devices` evidence.
 
-On ShipGlows web/Astro surfaces, run `shipglows-ui-audit site <path> --live` (or `shipglows-ui-audit portfolio --live` in `global` mode) as the first free local evidence pass for resolved light/dark palettes, WCAG 2.2 AA contrast failures, mobile touch targets, design-system drift counts, and `@shipglows/astro-ui` adoption alongside visual review and optional Hoverify inspection.
+On ShipGlows web/Astro surfaces, run `shipglows-ui-audit site <path> --live` (or `shipglows-ui-audit portfolio --live` in `global` mode) as the first free local evidence pass for resolved light/dark palettes, WCAG 2.2 AA contrast failures, mobile touch targets, 5-width responsive sweep (`320/390/768/1024/1366px`, masked clipping, desktop header wrapping), design-system drift counts, and `@shipglows/astro-ui` adoption alongside visual review and optional Hoverify inspection.
 
 ## Mandatory Checks
 
@@ -103,8 +103,11 @@ On ShipGlows web/Astro surfaces, run `shipglows-ui-audit site <path> --live` (or
 
 ### Responsive And Interaction Quality
 
-- reflow and content priority at narrow widths
-- stable layouts under zoom, long text, localization, and dynamic type
+Apply `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md`:
+
+- reflow and content priority across the five-band matrix (`320/390/768/1024/1366px` web; compact/medium/expanded Flutter)
+- intrinsic wrapping, sibling alignment, zero orphan columns, single-row `1024px+` desktop header, and no `overflow-x: hidden` masking
+- stable layouts under zoom, long text, localization (French +25–30% expansion), and dynamic type
 - platform-safe keyboard/IME and safe-area behavior
 - visible focus, meaningful target size, disabled/loading/empty/error/success states
 - native/headless primitives preferred when custom behavior creates accessibility or maintenance risk

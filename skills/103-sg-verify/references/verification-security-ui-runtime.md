@@ -37,7 +37,7 @@ Map the actual internet-facing or privileged surface to relevant OWASP Top 10:20
 
 ## UI And Design System
 
-Confirm UI, IME, keyboard, overlay, responsive, spacing, typography, color, motion, target size, layout, and components use the canonical token/theme/component/measurement authority. Any literal must be named, scoped, platform-bound, and proven. Run the changed-file drift check or accept equivalent specialist evidence; unresolved drift prevents clean verification.
+Confirm UI, IME, keyboard, overlay, responsive, spacing, typography, color, motion, target size, layout, and components use the canonical token/theme/component/measurement authority. Any literal must be named, scoped, platform-bound, and proven. Run the changed-file drift check or accept equivalent specialist evidence; unresolved drift prevents clean verification. For responsive UI changes, verify against `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` with multi-viewport evidence (`320/390/768/1024/1366px` on web; compact/medium/expanded resize on Flutter) confirming zero horizontal overflow, zero masked clipping, clean wrapping, single-row `1024px+` desktop headers, and aligned sibling cards without orphan columns.
 
 Visual success requires rendered human evidence when the contract demands it. Static checks, HTTP success, or source inspection cannot prove visual resolution.
 

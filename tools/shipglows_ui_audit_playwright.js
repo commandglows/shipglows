@@ -470,6 +470,129 @@ async function checkFocusIndicators(page) {
   return { checked, visible };
 }
 
+async function collectResponsiveViewport(page, key, width, height) {
+  const cur = page.viewportSize();
+  if (!cur || cur.width !== width || cur.height !== height) {
+    await page.setViewportSize({ width, height });
+  }
+  await page.waitForTimeout(100).catch(() => {});
+  const metrics = await page.evaluate((vw) => {
+    function isVisible(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.getAttribute("aria-hidden") === "true") return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) <= 0.05) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width >= 1 && rect.height >= 1;
+    }
+
+    function isVisuallyHidden(cs, rect) {
+      return (
+        (rect.width <= 1 && rect.height <= 1) ||
+        cs.clip === "rect(0px, 0px, 0px, 0px)" ||
+        cs.clipPath === "inset(50%)"
+      );
+    }
+
+    function shortSelector(el) {
+      const tag = el.tagName.toLowerCase();
+      if (el.id) return `${tag}#${el.id}`.slice(0, 48);
+      const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".") : "";
+      return (cls ? `${tag}.${cls}` : tag).slice(0, 48);
+    }
+
+    function inHorizontalScroller(el) {
+      let cur = el.parentElement;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const pcs = getComputedStyle(cur);
+        if (pcs.overflowX === "auto" || pcs.overflowX === "scroll") return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
+    const overflowPx = Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth));
+    const leafTags = new Set(["H1", "H2", "H3", "BUTTON", "A"]);
+    const candidates = document.querySelectorAll(
+      "header, nav, main section, article, h1, h2, h3, button, a[href], input:not([type='hidden']), [role='button']",
+    );
+    let clippedCount = 0;
+    const clippedSamples = [];
+    const seen = new Set();
+
+    for (const el of candidates) {
+      if (!isVisible(el)) continue;
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      if (isVisuallyHidden(cs, rect)) continue;
+      if (inHorizontalScroller(el)) continue;
+
+      const edgeBleed = Math.max(rect.right - window.innerWidth, -rect.left);
+      const isLeaf = leafTags.has(el.tagName) || el.getAttribute("role") === "button";
+      const internalClip =
+        isLeaf &&
+        (cs.overflowX === "hidden" || cs.overflowX === "clip") &&
+        cs.textOverflow !== "ellipsis" &&
+        el.clientWidth > 0 &&
+        el.scrollWidth - el.clientWidth > 4;
+
+      if (edgeBleed > 3 || internalClip) {
+        const sel = shortSelector(el);
+        if (seen.has(sel)) continue;
+        seen.add(sel);
+        clippedCount += 1;
+        if (clippedSamples.length < 5) {
+          clippedSamples.push({
+            selector: sel,
+            text: (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 48),
+            reason: edgeBleed > 3 ? "viewport_bleed" : "internal_clip",
+            overflowPx: Math.round(edgeBleed > 3 ? edgeBleed : el.scrollWidth - el.clientWidth),
+          });
+        }
+      }
+    }
+
+    let headerHeightPx = null;
+    let navWrapped = false;
+    const header = document.querySelector("header");
+    if (header && isVisible(header)) {
+      headerHeightPx = Math.round(header.getBoundingClientRect().height);
+      if (vw >= 1024) {
+        const links = Array.from(header.querySelectorAll("nav a[href]")).filter((el) => {
+          if (!isVisible(el)) return false;
+          const cs = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return !isVisuallyHidden(cs, rect);
+        });
+        if (links.length >= 3) {
+          let minTop = Infinity;
+          let maxTop = -Infinity;
+          const rows = new Set();
+          for (const a of links) {
+            const top = a.getBoundingClientRect().top;
+            if (top < minTop) minTop = top;
+            if (top > maxTop) maxTop = top;
+            rows.add(Math.round(top / 8));
+          }
+          if (rows.size >= 2 && maxTop - minTop >= 18) {
+            navWrapped = true;
+          }
+        }
+      }
+    }
+
+    return {
+      overflowPx,
+      clippedCount,
+      clippedSamples,
+      headerHeightPx,
+      navWrapped,
+    };
+  }, width);
+
+  return { key, width, height, ...metrics };
+}
+
 async function runUiAudit(browser, url, timeoutMs) {
   let mobileContext;
   let desktopContext;
@@ -495,11 +618,15 @@ async function runUiAudit(browser, url, timeoutMs) {
 
     const light = await collectModeMetrics(mPage, "light");
     const mobileA11y = await collectAccessibilityAndMobile(mPage);
+    const sweepMobile = await collectResponsiveViewport(mPage, "mobile", 390, 844);
     const focus = await checkFocusIndicators(mPage);
 
     await mPage.emulateMedia({ colorScheme: "dark" });
     await mPage.waitForTimeout(150).catch(() => {});
     const dark = await collectModeMetrics(mPage, "dark");
+
+    await mPage.emulateMedia({ colorScheme: "light" });
+    const sweepReflow320 = await collectResponsiveViewport(mPage, "reflow320", 320, 640);
 
     desktopContext = await browser.newContext({
       viewport: { width: 1366, height: 900 },
@@ -515,6 +642,14 @@ async function runUiAudit(browser, url, timeoutMs) {
     const desktopOverflowPx = await dPage.evaluate(() =>
       Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)),
     );
+    const sweepDesktop = await collectResponsiveViewport(dPage, "desktop", 1366, 900);
+    const sweepLaptop = await collectResponsiveViewport(dPage, "laptop", 1024, 768);
+    const sweepTablet = await collectResponsiveViewport(dPage, "tablet", 768, 1024);
+
+    const responsiveSweep = [sweepReflow320, sweepMobile, sweepTablet, sweepLaptop, sweepDesktop];
+    const responsiveOverflowViewports = responsiveSweep.filter((v) => v.overflowPx > 2).map((v) => v.width);
+    const responsiveClippedCount = responsiveSweep.reduce((sum, v) => sum + v.clippedCount, 0);
+    const desktopNavWrapped = responsiveSweep.some((v) => v.width >= 1024 && v.navWrapped);
 
     const hasDarkShift =
       dark.surface !== light.surface || dark.text !== light.text;
@@ -528,6 +663,10 @@ async function runUiAudit(browser, url, timeoutMs) {
       dark,
       hasDarkShift,
       desktopOverflowPx,
+      responsiveSweep,
+      responsiveOverflowViewports,
+      responsiveClippedCount,
+      desktopNavWrapped,
       focusChecked: focus.checked,
       focusVisible: focus.visible,
       ...mobileA11y,

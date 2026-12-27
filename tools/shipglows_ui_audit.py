@@ -741,7 +741,23 @@ def _score_and_insight(report: dict[str, Any]) -> tuple[int, bool, list[str], st
             score -= min(10, small_44)
             issues.append(f"{small_44} cible(s) mobile(s) < 44px")
 
-        if int(live.get("mobileOverflowPx") or 0) > 2:
+        sweep = live.get("responsiveSweep")
+        if isinstance(sweep, list) and sweep:
+            ov_entries = [v for v in sweep if isinstance(v, dict) and int(v.get("overflowPx") or 0) > 2]
+            if ov_entries:
+                ov_widths = [int(v.get("width") or 0) for v in ov_entries]
+                max_ov = max(int(v.get("overflowPx") or 0) for v in ov_entries)
+                score -= 10 if len(ov_widths) == 1 else 14
+                widths_label = ", ".join(f"{w}px" for w in ov_widths)
+                issues.append(f"Débordement horizontal ({widths_label}, max {max_ov}px)")
+            clipped_total = sum(int(v.get("clippedCount") or 0) for v in sweep if isinstance(v, dict))
+            if clipped_total > 0:
+                score -= min(10, 4 + clipped_total * 2)
+                issues.append(f"{clipped_total} élément(s) coupé(s) sur le balayage multi-tailles")
+            if live.get("desktopNavWrapped"):
+                score -= 4
+                issues.append("Navigation d’en-tête sur plusieurs lignes sur écran large")
+        elif int(live.get("mobileOverflowPx") or 0) > 2:
             score -= 10
             issues.append(f"Débordement horizontal mobile ({live['mobileOverflowPx']}px)")
         if not live.get("hasSkipLink"):
@@ -1257,6 +1273,24 @@ def _render_markdown_site(report: dict[str, Any]) -> str:
         f"- Dérive hors tokens : {report['drift']['defects']} défaut(s)",
         f"- Insight : {report['insight']}",
     ]
+    live = report.get("live")
+    if isinstance(live, dict) and live.get("ok") and isinstance(live.get("responsiveSweep"), list) and live["responsiveSweep"]:
+        sweep = [v for v in live["responsiveSweep"] if isinstance(v, dict)]
+        ov_widths = [f"{int(v.get('width') or 0)}px" for v in sweep if int(v.get("overflowPx") or 0) > 2]
+        clipped_total = sum(int(v.get("clippedCount") or 0) for v in sweep)
+        nav_wrap = bool(live.get("desktopNavWrapped"))
+        if not ov_widths and clipped_total == 0 and not nav_wrap:
+            resp_summary = "propre"
+        else:
+            parts: list[str] = []
+            if ov_widths:
+                parts.append(f"débordement ({', '.join(ov_widths)})")
+            if clipped_total > 0:
+                parts.append(f"{clipped_total} élément(s) coupé(s)")
+            if nav_wrap:
+                parts.append("en-tête sur plusieurs lignes")
+            resp_summary = " ; ".join(parts)
+        lines.append(f"- Responsive (320/390/768/1024/1366px) : {resp_summary}")
     if report["priority_issues"]:
         lines.append("")
         lines.append("## Points à traiter")

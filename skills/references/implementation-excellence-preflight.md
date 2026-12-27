@@ -20,6 +20,7 @@ linked_systems:
   - skills/106-sg-fix/SKILL.md
   - skills/references/reporting-contract.md
   - skills/references/design-system-token-contract.md
+  - skills/references/responsive-layout-composition-playbook.md
   - skills/references/clean-code-quality-contract.md
   - skills/references/code-antipattern-audit-playbook.md
   - skills/references/code-and-test-tidy-playbook.md
@@ -89,6 +90,7 @@ For any UI, layout, component, theme, motion, interaction, responsive, or visual
 - inspect and reuse maintained shared components, variants, utilities, and native/headless primitives before creating a new control
 - keep behavior and semantics in maintained primitives while project wrappers own composition and tokenized visuals
 - prove keyboard/focus behavior, accessible names/states, contrast, target sizes, reduced motion, responsive/adaptive behavior, text scaling, and supported themes when applicable
+- load `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` for every UI, layout, component, or responsive change: default to intrinsic-first composition (`flex-wrap: wrap` / `minmax(min(100%, X), 1fr)` / `@container` / Flutter `Wrap` + `LayoutBuilder`), protect `min-width: 0` / `minmax(0, 1fr)`, align sibling cards without orphan columns, handle French/long-copy wrapping, ban `overflow-x: hidden` page-wrapper masking and `100vw`/`100vh` traps, and verify across `320/390/768/1024/1366px` (web) or compact/medium/expanded resize (Flutter)
 - walk through and preserve the complete end-to-end user journey (`trigger -> immediate readiness -> primary action -> observable feedback/recovery -> clean exit`) before inheriting any container, component, or platform default; block any visibly broken or self-sabotaging flow—including prompted inputs/modals/overlays that fail to focus their primary control on open, broken `Enter` completion or `Escape`/back exit without restoring focus and context, timers or transitions that discard or auto-dismiss active user input, dead-end handoffs, trapped focus/scroll, or avoidable extra steps forced solely by an existing technical wrapper
 - keep essential content and primary actions present in the initial semantic document; JavaScript, observers, hydration, transitions, and animation may enhance presentation but must not be required to reveal or unlock them
 - use semantic HTML and native CSS by default for structure, layout, responsive behavior, visual states, themes, transitions, and decorative motion; add JavaScript only for a concrete need involving state, data, complex interaction, coordination, or runtime measurement that HTML/CSS cannot express robustly
@@ -151,6 +153,7 @@ Use `pass`, `partial`, `fail`, or `not applicable`, with evidence for exceptions
 ## Pressure Scenarios
 
 - `IEP-FRONTEND-TOKENS`: raw visual values outside the canonical design authority fail or require the existing narrow exception proof.
+- `IEP-FRONTEND-RESPONSIVE-COMPOSITION`: a responsive UI change fails the frontend gate when dynamic horizontal groups lack wrapping, flex/grid items lack `min-width: 0`/`minmax(0, 1fr)` or `minmax(min(100%, X), 1fr)`, `overflow-x: hidden` on page wrappers masks clipping or breaks sticky, `100vw`/`100vh` traps remain, sibling cards misalign or leave orphans, French labels clip or wrap desktop headers at `1024px+`, or intermediate widths (`320/768/1024px`) are unverified.
 - `IEP-FRONTEND-PRIMITIVE`: a bespoke control that duplicates a maintained shared or accessible primitive fails until reused or explicitly justified and proven.
 - `IEP-FRONTEND-CONTENT-AVAILABILITY`: essential content or primary actions hidden until JavaScript, observers, hydration, or animation initializes fail the frontend gate until the initial semantic document and failure-path proof preserve access.
 - `IEP-FRONTEND-CSS-FIRST`: presentation-layer JavaScript without a recorded functional need that HTML/CSS cannot robustly meet fails the frontend gate; retain the smallest justified behavior over a JavaScript-free dogma when state, data, complex interaction, coordination, or runtime measurement is genuinely required.

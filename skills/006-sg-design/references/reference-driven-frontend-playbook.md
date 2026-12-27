@@ -58,9 +58,9 @@ Do not imitate protected source code or proprietary assets merely because a visu
 
 ## Responsive Implementation
 
-Derive responsive behavior from content priority and the project's canonical breakpoints rather than shrinking a desktop screenshot mechanically. Define what reflows, stacks, wraps, scrolls, condenses, changes order, or disappears, and preserve readable hierarchy, focus order, touch targets, safe areas, zoom, dynamic type, and localization.
+Derive responsive behavior from content priority, intrinsic composition, container queries, wrapping/alignment defaults, and the project's canonical breakpoints per `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` rather than shrinking a desktop screenshot mechanically. Define what reflows, stacks, wraps, scrolls, condenses, changes order, or disappears, and preserve readable hierarchy, focus order, touch targets, safe areas, zoom, dynamic type, and localization.
 
-Use the smallest representative viewport matrix supported by the evidence and product contract. Desktop and mobile are the default minimum when both surfaces are in scope; add intermediate widths only where layout behavior changes materially.
+Use the five-band representative viewport matrix (`320/390/768/1024/1366px` on web, explicitly checking intermediate `768px` tablet and `1024px` laptop widths; compact/medium/expanded on Flutter) whenever multi-surface layout behavior is in scope.
 
 ## Iterative Rendered Proof
 

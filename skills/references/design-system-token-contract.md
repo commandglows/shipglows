@@ -22,6 +22,7 @@ linked_systems:
   - skills/106-sg-fix/SKILL.md
   - skills/references/decision-quality-contract.md
   - skills/references/functional-excellence-contract.md
+  - skills/references/responsive-layout-composition-playbook.md
   - tools/design_system_drift_check.py
   - tools/test_industrial_excellence_contract.py
 depends_on:
@@ -182,6 +183,7 @@ Mobile app UI must preserve professional app standards:
 - touch targets meet WCAG 2.2 AA minimums and platform recommendations; primary mobile targets should generally be at least 44px/44dp unless the platform pattern justifies otherwise
 - dense operational apps still use tokenized density scales instead of screen-local compression
 - dark mode, high contrast, reduced motion, and dynamic type/text scaling must be preserved where the project supports them
+- load `skills/references/responsive-layout-composition-playbook.md` for responsive geometry, wrapping, alignment, and multi-viewport proof across web and Flutter
 
 ## Literal Exception Policy
 

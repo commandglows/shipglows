@@ -17,6 +17,7 @@ linked_systems:
   - skills/references/preferred-stacks.md
   - skills/references/web-image-performance-contract.md
   - skills/references/web-typography-contract.md
+  - skills/references/responsive-layout-composition-playbook.md
   - skills/references/blog-and-cms-experience-contract.md
   - skills/references/landing-page-experience-coherence.md
   - skills/references/editorial-content-corpus.md
@@ -74,6 +75,7 @@ This playbook owns Astro structure, configuration, rendering mode, islands, cont
 - performance budgets, Core Web Vitals and phase checklists: `skills/010-sg-technical/references/performance-audit-playbook.md` (Phase 2 Astro);
 - image pipeline and proof: `skills/references/web-image-performance-contract.md`;
 - font pipeline, fallback and proof: `skills/references/web-typography-contract.md`;
+- responsive layout, intrinsic composition, wrapping, alignment and 5-width proof: `skills/references/responsive-layout-composition-playbook.md`;
 - SEO audits, remediation and indexation decisions: `skills/406-sg-seo/SKILL.md` and its references;
 - blog/CMS product experience: `skills/references/blog-and-cms-experience-contract.md`;
 - landing-page coherence and copy sequence: `skills/references/landing-page-experience-coherence.md`;
@@ -227,7 +229,7 @@ Other rules:
 - Tailwind CSS v4 through the official `@tailwindcss/vite` plugin is an accepted existing practice (observed `dianedefores/site`). New use requires the project's token file to remain the source of truth; utility classes must not bypass tokens.
 - No full CSS framework imported whole. No icon font. Icons come from the project icon source as inline SVG or a sprite, with `aria-hidden` on decorative icons.
 - Dark mode uses tokens with a declared `color-scheme`. Do not depend on `prefers-color-scheme` alone without a manual override where the product has one.
-- Layout: a single container width and one spacing scale per site. The whole-page harmony rules in `landing-page-experience-coherence.md` apply to every landing page.
+- Layout: a single container width and one spacing scale per site. Apply `skills/references/responsive-layout-composition-playbook.md` (intrinsic-first Flexbox/Grid/Subgrid/`@container`, `flex-wrap: wrap`, `min-width: 0`, `minmax(min(100%, X), 1fr)`, no `overflow-x: hidden` page-wrapper masking or `100vw`/`100vh` traps, and 5-width `shipglows-ui-audit --live` verification). The whole-page harmony rules in `landing-page-experience-coherence.md` apply to every landing page.
 
 ## Images And Fonts
 
@@ -253,7 +255,7 @@ UI, Accessibility And Branding (shared `@shipglows/astro-ui`):
 - Reuse `@shipglows/astro-ui/tokens.css` (zero-specificity `:where()` semantic roles aligned 1:1 with Flutter `ShipglowsTheme` and `ShipglowsScale`) and `@shipglows/astro-ui/a11y.css` (`.sg-sr-only`, `.sg-skip-link`, `:focus-visible`, `prefers-reduced-motion`, `forced-colors`) instead of redefining base token or focus/motion rules per site.
 - Reuse zero-JS, zero-specificity primitives from `@shipglows/astro-ui/components/` (`SkipLink.astro`, `Callout.astro`, `AnnouncementBanner.astro`, `CtaSection.astro`, `FaqAccordion.astro`), plus `@shipglows/astro-ui/theme` and `@shipglows/astro-ui/icons`, before authoring per-site equivalents.
 - Generate standalone print-ready Brand Sheets with `@shipglows/astro-ui/brand` (`renderBrandSheetHtml()`, `auditBrandContrast()`) or `shipglows-ui-audit brand-sheet <repo> --out shipglows_data/branding/assets/planche-marque.html`; build production-gated `/design-system` routes on `@shipglows/astro-ui/brand/DesignPlayground.astro` and `checkPlaygroundAccess()`.
-- Audit rendered light/dark contrast, mobile touch targets (`<24px` / `<44px`), 390px overflow, skip-link/landmarks, design-system drift, and `@shipglows/astro-ui` adoption locally and free with `shipglows-ui-audit site <repo> --live` (or `portfolio --live`) alongside `shipglows stack scan -ProjectPath <repo> -Checks`.
+- Audit rendered light/dark contrast, mobile touch targets (`<24px` / `<44px`), 5-width responsive sweep (`320/390/768/1024/1366px`, masked clipping, desktop header wrapping), skip-link/landmarks, design-system drift, and `@shipglows/astro-ui` adoption locally and free with `shipglows-ui-audit site <repo> --live` (or `portfolio --live`) alongside `shipglows stack scan -ProjectPath <repo> -Checks`.
 
 ## Data: Convex At Build Time Versus Runtime
 

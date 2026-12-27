@@ -18,6 +18,7 @@ linked_systems:
   - skills/010-sg-technical/references/performance-audit-playbook.md
   - skills/references/product-entitlements-playbook.md
   - skills/references/design-system-token-contract.md
+  - skills/references/responsive-layout-composition-playbook.md
   - skills/references/managed-project-ci-policy.md
   - skills/references/preferred-stacks.md
   - skills/references/flutter-app-zoom.md
@@ -181,7 +182,7 @@ Authored into each widget as it is written. No lint enforces it, so review and w
 - One shared window-size-class enum, in logical pixels: compact below 600; medium 600 to 839; expanded 840 to 1199; large 1200 to 1599; extra-large from 1600.
 - Navigation chrome is chosen by width in one shell: `NavigationBar`, then `NavigationRail`, then `NavigationDrawer`. Screens stay chrome-agnostic.
 - List-detail: one pane on compact (the list navigates to detail); two panes on expanded, with the selection held in a Notifier that both panes read.
-- Readable prose is capped near 720 logical pixels. Top-level regions use `Expanded`, `Flexible` or `FractionallySizedBox`, never fixed widths.
+- Readable prose is capped near 720 logical pixels. Top-level regions use `Expanded`, `Flexible` or `FractionallySizedBox`, never fixed widths. Apply `skills/references/responsive-layout-composition-playbook.md` for composition: `Wrap` over `Row` for dynamic controls, `Flexible`/`Expanded` around every variable `Text` in a `Row`, `SliverGridDelegateWithMaxCrossAxisExtent` for intrinsic grids, one single `Center` + `ConstrainedBox` cap, `PageStorageKey` across resize, never `LayoutBuilder` inside `IntrinsicHeight`/`IntrinsicWidth`, and no proportional `flutter_screenutil`-style device scaling.
 - `SafeArea` wraps edge content (Flutter 3.50+ also handles mobile-browser notches and home indicators when `viewport-fit=cover` is set). The keyboard inset comes from `MediaQuery.viewInsetsOf`. Never lock orientation (Android 17 ignores orientation and resizability locks on large screens since Flutter 3.44).
 - Foldables: read `MediaQuery.displayFeaturesOf` and split around a vertical hinge when one is present.
 - Zoom: where a Web or desktop app needs app-wide Ctrl or Command with wheel zoom, wrap it in `FlutterZoomViewport` from `skills/references/flutter-app-zoom.md`. Do not copy its implementation. The adaptive proof then includes a zoomed state.
