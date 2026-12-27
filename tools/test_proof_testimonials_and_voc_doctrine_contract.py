@@ -100,6 +100,10 @@ class ProofTestimonialsAndVocDoctrineContractTests(unittest.TestCase):
             "offer-and-gtm-growth-doctrine body must not chain",
         )
 
+    def test_entrypoint_routing_wires_doctrine(self) -> None:
+        router = _read("skills/references/entrypoint-routing.md")
+        self.assertIn("proof-testimonials-and-voc-doctrine.md", router)
+
     def test_email_entrypoints_stay_aligned_and_within_budget(self) -> None:
         for path in EMAIL_ENTRYPOINTS:
             text = path.read_text(encoding="utf-8").replace("\r\n", "\n")

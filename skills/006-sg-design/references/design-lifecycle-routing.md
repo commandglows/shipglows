@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-06-29"
-updated: "2026-12-16"
+updated: "2026-12-27"
 status: active
 source_skill: 006-sg-design
 scope: design-lifecycle-routing
@@ -20,6 +20,7 @@ linked_systems:
   - skills/109-sg-auth-debug/SKILL.md
   - skills/006-sg-design/references/animation-playbook.md
   - skills/references/pre-build-prototype-and-dogfooding-gate.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.2.0"
@@ -171,7 +172,7 @@ Typical flow for whole-page animation:
 006-sg-design animation audit|design -> 100-sg-spec -> 101-sg-ready -> 102-sg-start -> 105-sg-check -> 108-sg-browser -> 103-sg-verify -> 104-sg-end -> 005-sg-ship
 ```
 
-For design work that changes public wording, claims, docs screenshots, page promises, or content surfaces, run the editorial/docs gates from `001-sg-build` or route to `300-sg-docs`/`007-sg-content` as needed before closure.
+For design work that changes public wording, claims, docs screenshots, page promises, or content surfaces, run the editorial/docs gates from `001-sg-build` or route to `300-sg-docs`/`007-sg-content` as needed before closure. For any change — even a single word — to user-visible commercial or selling copy (landing pages, heroes, pricing, CTAs, objections, commercial emails), enforce `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md`: present a Markdown Before/After comparison table (never raw diffs) and obtain Diane's explicit validation prompt before editing (zero silent rewrites).
 
 ## Security And Safety
 

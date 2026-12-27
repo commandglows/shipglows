@@ -119,6 +119,22 @@ class ConversionPagesAndCopyApprovalDoctrineContractTests(unittest.TestCase):
             "offer-and-gtm-growth-doctrine body must not chain",
         )
 
+    def test_cross_domain_consumers_wire_doctrine_and_before_after_table(self) -> None:
+        table_consumers = (
+            "skills/006-sg-design/references/design-lifecycle-routing.md",
+            "skills/references/landing-page-experience-coherence.md",
+            "skills/references/astro-site-playbook.md",
+            "skills/407-sg-translate/references/sync-playbook.md",
+        )
+        for rel in table_consumers:
+            text = _read(rel)
+            self.assertIn("conversion-pages-and-copy-approval-doctrine.md", text, rel)
+            lower = text.lower()
+            self.assertIn("before/after", lower, rel)
+            self.assertIn("table", lower, rel)
+        router = _read("skills/references/entrypoint-routing.md")
+        self.assertIn("conversion-pages-and-copy-approval-doctrine.md", router)
+
     def test_email_entrypoints_stay_aligned_and_within_budget(self) -> None:
         for path in EMAIL_ENTRYPOINTS:
             text = path.read_text(encoding="utf-8").replace("\r\n", "\n")

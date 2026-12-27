@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.21.0"
+artifact_version: "1.22.0"
 project: ShipGlows
 created: "2026-05-04"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 009-sg-skill-build
 scope: entrypoint-routing
@@ -38,6 +38,9 @@ linked_systems:
   - skills/references/pre-build-prototype-and-dogfooding-gate.md
   - skills/references/editorial-pr-and-authority-outreach-playbook.md
   - skills/references/direct-acquisition-communities-and-paid-playbook.md
+  - skills/references/proof-testimonials-and-voc-doctrine.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
+  - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
   - shipglows_data/technical/operator-guides/skill-launch-cheatsheet.md
   - README.md
   - shipglows_data/workflow/playbooks/spec-driven-workflow.md
@@ -246,6 +249,8 @@ The public owner labels are `sg-development`, `sg-design`, `sg-experience`, `sg-
 | Growth channel arbitration, micro-creators outreach, SEO/AEO free-tool assets, WIP-3 experiments, or Kill / Improve / Keep | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/offer-and-gtm-growth-doctrine.md`, bridging to `contentglows` MCP) or `011-sg-pilotage review` for periodic Kill / Improve / Keep reviews |
 | Listicle outreach, reactive PR (Press Ranger Pro MCP), podcasts, directories, on-site alternative pages, newsletters, or EN/FR newswire guardrails | `009-sg-marketing gtm` / `406-sg-seo` (`skills/references/editorial-pr-and-authority-outreach-playbook.md`; draft-only, human-sent) |
 | Ethical 1-to-1 DM/email prospecting, community launches/seeding, referral/affiliate loops, or paid test cards & landing readiness | `009-sg-marketing gtm` (`skills/references/direct-acquisition-communities-and-paid-playbook.md`; draft-only, human send/spend) |
+| Proof architecture, testimonial collection, launch proofs, VoC, hero/FAQ/pricing pages, or commercial copy approval (Before/After table lock) | `009-sg-marketing` (`proof-testimonials-and-voc-doctrine.md`, `conversion-pages-and-copy-approval-doctrine.md`) |
+| Opt-in lifecycle & conversion email sequences (welcome, trial, follow-up, reactivation/sunset) | `202-sg-emailing` (`lifecycle-and-conversion-email-sequences-doctrine.md`) |
 | One obvious audit domain only | that métier's audit mode (`sg-design audit`, `sg-content` audit, `sg-marketing audit <gtm|copy|copywriting>`, `sg-seo audit`, `sg-engineering audit`, `sg-experience audit`); audit is a mode, never a family |
 | Broad cross-domain audit | internal `400-sg-audit` |
 | One obvious focused lane: checks, docs, browser proof, auth diagnosis, manual QA, dependency posture, migration, final ship | focused owner skill |

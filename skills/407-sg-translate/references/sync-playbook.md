@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-03"
-updated: "2026-08-03"
+updated: "2026-12-27"
 status: active
 source_skill: 407-sg-translate
 scope: translation-sync
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/407-sg-translate/SKILL.md
   - skills/407-sg-translate/references/translation-quality-reference.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.2.0"
@@ -59,6 +60,8 @@ Ambiguous, business-sensitive, terminology-conflicting, placeholder-unsafe, cult
 - extracting unrelated hardcoded strings or repairing markup discovered during sync
 - expanding from the selected path/scope to the whole project
 - hiding conflicts by copying source-language text into a target locale as if translated
+
+For localized user-visible commercial or selling copy (landing pages, heroes, pricing, CTAs, objections, commercial emails), apply `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md`: never edit or replace visible commercial copy silently (even 1 word) — present a Markdown Before/After comparison table and obtain Diane's explicit validation prompt first.
 
 Route persuasion to `009-sg-marketing`, SEO strategy/repairs to `406-sg-seo`, substantive drafting to `007-sg-content` or `200-sg-redact`, and documentation changes to `300-sg-docs`.
 

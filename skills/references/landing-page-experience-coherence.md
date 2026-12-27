@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-05"
-updated: "2026-08-05"
+updated: "2026-12-27"
 status: active
 source_skill: 006-sg-design
 scope: landing-page-experience-coherence
@@ -19,6 +19,7 @@ linked_systems:
   - skills/009-sg-marketing/references/copywriting-audit-playbook.md
   - skills/references/landing-page-copywriting-framework.md
   - skills/references/design-system-token-contract.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/responsive-layout-composition-playbook.md
 depends_on:
   - artifact: skills/references/landing-page-copywriting-framework.md
@@ -52,7 +53,7 @@ The shared outcome is one coherent page, not two independent audit reports. A se
 5. Establish family grammars and one whole-page harmony contract.
 6. Define justified exceptions, motion end behavior, and proportional rendered proof.
 
-Do not rewrite accepted copy merely because its container is inconsistent. Do not preserve a repeated idea merely because its container is visually distinctive.
+Do not rewrite accepted copy merely because its container is inconsistent. Per `conversion-pages-and-copy-approval-doctrine.md`, any edit (even a single word) to user-visible commercial/selling copy requires a Markdown Before/After comparison table (never raw diffs) and Diane's explicit validation prompt before writing (zero silent rewrites). Do not preserve a repeated idea merely because its container is visually distinctive.
 
 ## Semantic Duplication Behind Visual Variation
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.7.0"
+artifact_version: "1.8.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -20,6 +20,7 @@ linked_systems:
   - skills/references/responsive-layout-composition-playbook.md
   - skills/references/blog-and-cms-experience-contract.md
   - skills/references/landing-page-experience-coherence.md
+  - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/editorial-content-corpus.md
   - skills/references/deploy-target-matrix.md
   - skills/010-sg-technical/references/performance-audit-playbook.md
@@ -79,6 +80,7 @@ This playbook owns Astro structure, configuration, rendering mode, islands, cont
 - SEO audits, remediation and indexation decisions: `skills/406-sg-seo/SKILL.md` and its references;
 - blog/CMS product experience: `skills/references/blog-and-cms-experience-contract.md`;
 - landing-page coherence and copy sequence: `skills/references/landing-page-experience-coherence.md`;
+- conversion pages (hero, objection FAQs, pricing) and Diane's strict commercial copy lock (Before/After comparison table + explicit validation prompt before even a 1-word edit to visible commercial copy/CTAs; zero silent rewrites): `skills/references/conversion-pages-and-copy-approval-doctrine.md`;
 - editorial truth, claims and content map: `skills/references/editorial-content-corpus.md`;
 - translation audit and sync: `skills/407-sg-translate/SKILL.md`;
 - Clerk on Astro: `skills/109-sg-auth-debug/references/astro-clerk.md`;
