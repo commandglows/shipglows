@@ -29,7 +29,7 @@ Default to `report=user`: concise, sequence-first, and in the user's active lang
 - `shipglows_data/editorial/content-map.md`
 - `skills/references/source-intake-classification.md`
 - `skills/references/email-sequence-storage.md` when a sequence should be retained in a project repository
-- `skills/references/email-work-routing.md` when the task crosses writing, template, delivery, provider, agent, test, or release layers
+- `skills/references/email-work-routing.md` when the task crosses writing, template, delivery, provider, agent, test, or release layers (incl. newsletters, RGPD segmentation, subjects, 2026 hygiene)
 - `skills/202-sg-emailing/references/postmark-first-platform-standard.md` when selecting or changing the email platform or routing product email; resolve current project/provider truth before assuming a migration.
 - `references/accessible-email-writing-playbook.md` before drafting or auditing email content
 - `references/accessible-email-technical-playbook.md` when work touches templates, markup, provider setup, rendering, or technical QA

@@ -24,6 +24,10 @@ linked_systems:
   - skills/305-sg-init/SKILL.md
   - skills/109-sg-auth-debug/SKILL.md
   - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
+  - skills/202-sg-emailing/references/editorial-newsletters-and-cadences-playbook.md
+  - skills/202-sg-emailing/references/segmentation-lead-magnets-and-rgpd-optin-playbook.md
+  - skills/202-sg-emailing/references/subjects-preheaders-and-ethical-copy-playbook.md
+  - skills/202-sg-emailing/references/deliverability-operations-and-hygiene-2026-playbook.md
 depends_on: []
 supersedes: []
 evidence:
@@ -50,6 +54,10 @@ All paths resolve from `$SHIPGLOWS_ROOT/skills/202-sg-emailing/references/`.
 | Postmark setup, API adapter, streams, webhooks, sandbox, migration or sends | `postmark-agent-integration-playbook.md` plus the task-specific reference above |
 | Legacy Resend plugin, MCP, CLI, API, contacts, broadcasts or templates, inventory or migration only | `resend-agent-integration-playbook.md` plus the task-specific reference above |
 | Newsletter signup, public archive, confirmation, preferences, CSP3/Turnstile gating, server proxy or operator preview/approval | `newsletter-components-playbook.md` |
+| Editorial newsletters, recurring formats, publishing cadences, reader retention | `editorial-newsletters-and-cadences-playbook.md` |
+| Audience segmentation, lead magnets, double opt-in, RGPD consent proof, sunset rules | `segmentation-lead-magnets-and-rgpd-optin-playbook.md` |
+| Subject lines, preheaders, ethical open/click copy, A/B testing without dark patterns | `subjects-preheaders-and-ethical-copy-playbook.md` |
+| 2026 deliverability operations, list hygiene, warm-up, bounce/complaint thresholds, monitoring | `deliverability-operations-and-hygiene-2026-playbook.md` |
 
 For central email integration or a task connecting consent, identity and product
 access, also load `$SHIPGLOWS_ROOT/skills/references/identity-consent-access-contract.md`.

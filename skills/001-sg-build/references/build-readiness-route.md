@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: shipglows
 created: "2026-08-12"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 001-sg-build
 scope: build-readiness-route
@@ -16,6 +16,11 @@ docs_impact: yes
 linked_systems:
   - skills/001-sg-build/SKILL.md
   - skills/references/pre-build-prototype-and-dogfooding-gate.md
+  - skills/references/clean-architecture-refactoring-git-playbook.md
+  - skills/references/web-craft-js-ts-css-performance-playbook.md
+  - skills/references/python-fastapi-backend-resilience-playbook.md
+  - skills/references/chrome-extensions-mv3-and-vue3-playbook.md
+  - skills/references/ai-llm-agent-engineering-playbook.md
 depends_on: []
 supersedes: []
 evidence:
@@ -40,6 +45,6 @@ Product loaders, each only for matching work:
 - For Flutter application code, load `$SHIPGLOWS_ROOT/skills/references/flutter-engineering-playbook.md`; for Flutter UI, tests, accessibility, localization, or release, load `$SHIPGLOWS_ROOT/skills/references/flutter-quality-playbook.md`; for app-wide Flutter web or desktop zoom, load `$SHIPGLOWS_ROOT/skills/references/flutter-app-zoom.md`.
 - For any web or Flutter UI, layout, component, or responsive surface, load `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` before defining layout geometry, wrapping, alignment, or viewport proof.
 - For Astro site work, load `$SHIPGLOWS_ROOT/skills/references/astro-site-playbook.md`; for a new or materially changed publishing system, load `$SHIPGLOWS_ROOT/skills/references/blog-and-cms-experience-contract.md`; for account or signed-in UI, load `$SHIPGLOWS_ROOT/skills/references/authenticated-experience-ui-contract.md`.
-- For Convex backend code, load `$SHIPGLOWS_ROOT/skills/references/convex-engineering-playbook.md`; for Python scripts, tools, jobs, or FastAPI services, load `$SHIPGLOWS_ROOT/skills/references/python-engineering-playbook.md`.
+- For Convex backend code, load `$SHIPGLOWS_ROOT/skills/references/convex-engineering-playbook.md`; for Python scripts, tools, jobs, or FastAPI services, load `$SHIPGLOWS_ROOT/skills/references/python-engineering-playbook.md` (and `python-fastapi-backend-resilience-playbook.md` for FastAPI resilience/async depth); for MV3/Vue3 extensions, `chrome-extensions-mv3-and-vue3-playbook.md`; for JS/TS/CSS craft & web perf, `web-craft-js-ts-css-performance-playbook.md`; for refactors/ADTs/DSA, `clean-architecture-refactoring-git-playbook.md`; for AI/LLM/agents, `ai-llm-agent-engineering-playbook.md`.
 - When recommendations use named heuristics or pattern libraries, load `$SHIPGLOWS_ROOT/skills/references/human-centered-interaction-heuristics.md`.
 - For greenfield builds, new core customer journeys, or commercial landing/conversion surfaces, load `$SHIPGLOWS_ROOT/skills/references/pre-build-prototype-and-dogfooding-gate.md` to enforce **real copy** (anti-Lorem) on critical UI surfaces and record the stage-aligned **dogfooding** and security milestone plan in the spec before `102-sg-start`.

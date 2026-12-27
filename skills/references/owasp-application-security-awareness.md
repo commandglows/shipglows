@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-07"
-updated: "2026-12-07"
+updated: "2026-12-27"
 status: active
 source_skill: 010-sg-technical
 scope: owasp-application-security-awareness
@@ -24,6 +24,11 @@ linked_systems:
   - skills/400-sg-audit/SKILL.md
   - skills/references/owasp-stack-vulnerability-class-checklist.md
   - skills/references/adversarial-code-review-playbook.md
+  - skills/references/threat-modeling-and-resilience-playbook.md
+  - skills/references/auth-rls-sessions-isolation-playbook.md
+  - skills/references/web-defense-and-extensions-playbook.md
+  - skills/references/secrets-crypto-windows-audit-playbook.md
+  - skills/references/ai-llm-agent-engineering-playbook.md
   - skills/002-sg-maintain/references/maintenance-playbooks.md
   - tools/security_pattern_probe.py
 depends_on:
@@ -51,7 +56,7 @@ Use OWASP Top 10:2025 as the shared awareness taxonomy for web application risk.
 
 Use OWASP ASVS v5.0.0 for selected, verifiable application-security requirements. When a report cites an ASVS requirement, retain its versioned form (`v5.0.0-<chapter>.<section>.<requirement>`). Do not claim that all of OWASP or all of ASVS is covered unless the evidence actually supports that statement.
 
-For AI/LLM-specific application risk, load the appropriate current OWASP AI/LLM verification standard in addition to this reference; the web Top 10 does not replace it.
+For AI/LLM-specific application risk, load `skills/references/ai-llm-agent-engineering-playbook.md` (OWASP LLM Top 10:2025, trust separation, EU AI Act & ZDR/router privacy) in addition to this reference; the web Top 10 does not replace it. For deep security reviews, load only the matching shared leaf: `threat-modeling-and-resilience-playbook.md`, `auth-rls-sessions-isolation-playbook.md`, `web-defense-and-extensions-playbook.md`, or `secrets-crypto-windows-audit-playbook.md`.
 
 ## Top 10:2025 Risk Lens
 

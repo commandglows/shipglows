@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-08"
-updated: "2026-12-16"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: editorial-pr-and-authority-outreach-playbook
@@ -24,6 +24,7 @@ linked_systems:
   - skills/references/pre-gtm-launch-readiness-gate.md
   - skills/references/public-author-and-social-identity-contract.md
   - skills/references/editorial-anti-slop-contract.md
+  - skills/references/launches-organic-and-partnerships-playbook.md
   - shipglows_data/business/affiliate-programs.md
   - tools/shipglows_openpagerank.py
 depends_on: []
@@ -77,7 +78,7 @@ Sources: HARO, Featured, SOS (Source of Sources), X (`#journorequest` / `#PRrequ
 
 - **Curated directories & comparators**: submit only to high-signal, ICP-relevant directories and SaaS/app comparators (no mass-directory spam); keep product labels, prices, and entitlements aligned with `shipglows_data/business/commercial-offer-catalog.md`.
 - **On-site alternative & comparison pages** (`Alternative to X`, `Product vs X`): produce factual, dated BOFU SEO/AEO pages with honest trade-offs, verifiable competitor pricing/feature dates, valid structured data, locale parity where multi-locale applies, and anti-slop prose.
-- **Niche newsletter partnerships**: target newsletters trusted by the exact ICP for tool spotlights, cross-promotions, or bounded sponsorships; verify audience fit first, track every placement via dedicated UTM/short links, and record commercial terms plus mandatory public disclosure in `shipglows_data/business/affiliate-programs.md` (never storing secrets).
+- **Niche newsletter partnerships**: target newsletters trusted by the exact ICP for tool spotlights, cross-promotions, or bounded sponsorships; verify audience fit first, track every placement via dedicated UTM/short links, and record commercial terms plus mandatory public disclosure in `shipglows_data/business/affiliate-programs.md` (never storing secrets). For coordinated organic launches and partner playbooks, load `$SHIPGLOWS_ROOT/skills/references/launches-organic-and-partnerships-playbook.md`.
 
 ## 5. Press Release & Newswire Guardrails
 

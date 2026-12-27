@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-10"
-updated: "2026-12-21"
+updated: "2026-12-27"
 status: active
 source_skill: 406-sg-seo
 scope: seo-gsc-evidence-workflow
@@ -18,6 +18,7 @@ linked_systems:
   - cli/shipglows-gsc.sh
   - tools/shipglows_gsc.py
   - shipglows_data/technical/google-search-console-cli.md
+  - skills/references/seo-content-refresh-and-decay-playbook.md
 depends_on: []
 supersedes: []
 evidence:
@@ -32,7 +33,7 @@ next_step: "/103-sg-verify google-search-console-api-cli"
 
 Use this workflow for SEO monitoring and for audits that need current Search Console evidence. It consumes the official Google Search Console API through ShipGlows' read-only local adapter; it never changes a property, sitemap, page, or Google setting.
 
-Natural-language requests such as “clics IA”, “trafic des moteurs IA” or “rapport mensuel IA” select the existing `report-monthly` command under read-only monitoring; they do not create a separate skill or CLI. Robots and AI-crawler access are technical crawlability evidence handled by the SEO audit/monitoring path, not a GSC click metric. Editorial questions and page recommendations remain governed by `skills/references/seo-editorial-question-strategy.md` and require their own project evidence.
+Natural-language requests such as “clics IA”, “trafic des moteurs IA” or “rapport mensuel IA” select the existing `report-monthly` command under read-only monitoring; they do not create a separate skill or CLI. Robots and AI-crawler access are technical crawlability evidence handled by the SEO audit/monitoring path, not a GSC click metric. Editorial questions and page recommendations remain governed by `skills/references/seo-editorial-question-strategy.md` and require their own project evidence. For brand vs non-brand splits, striking-distance triage, and content-decay refresh decisions, load `skills/references/seo-content-refresh-and-decay-playbook.md`.
 
 ## ContentGlows project evidence
 

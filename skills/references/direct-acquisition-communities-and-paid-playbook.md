@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-12-08"
-updated: "2026-12-08"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: direct-acquisition-communities-and-paid-playbook
@@ -22,6 +22,8 @@ linked_systems:
   - skills/references/pre-gtm-launch-readiness-gate.md
   - skills/references/editorial-anti-slop-contract.md
   - skills/references/portfolio-commercial-catalog-contract.md
+  - skills/references/paid-acquisition-google-meta-retargeting-playbook.md
+  - skills/references/launches-organic-and-partnerships-playbook.md
   - shipglows_data/business/affiliate-programs.md
 depends_on: []
 supersedes: []
@@ -53,7 +55,7 @@ Keep manual 1-to-1 prospecting strictly separate from automated or broadcast ema
 
 Surfaces: Reddit, Slack/Discord groups, Indie Hackers, Hacker News, and specialized FR/EN vertical forums.
 
-- **Value-first seeding**: study community norms and moderation rules first; contribute helpful answers and domain feedback before ever sharing a product link.
+- **Value-first seeding**: study community norms and moderation rules first; contribute helpful answers and domain feedback before ever sharing a product link. For structured organic launch calendars and co-marketing partnerships, load `$SHIPGLOWS_ROOT/skills/references/launches-organic-and-partnerships-playbook.md`.
 - **Transparent founder identity**: disclose authorship plainly (`"I built..."`, real scope and limits); **zero astroturfing, disguised sockpuppet recommendations, or fake engagement**.
 - **Sensitive-domain care**: in health, mental-health, or addiction communities (such as Claiire or NoCocaine), uphold heightened empathy, strict factual honesty, and non-predatory tone with zero aggressive conversion pressure.
 - **Feedback loop**: extract recurring objections, exact user wording, and feature gaps from thread replies into `shipglows_data/business/gtm.md` and landing copy.
@@ -67,7 +69,7 @@ Surfaces: Reddit, Slack/Discord groups, Indie Hackers, Hacker News, and speciali
 
 ## 4. Paid Acquisition Test Cards & Landing Readiness Guardrails
 
-Apply a hard pre-flight check before authorizing €1 of media budget:
+Apply a hard pre-flight check before authorizing €1 of media budget (load `$SHIPGLOWS_ROOT/skills/references/paid-acquisition-google-meta-retargeting-playbook.md` for Google Search, Meta, and retargeting structure, bidding, creative hygiene, and spend caps):
 
 1. **Landing readiness**: `offer-gate` + `pre-gtm: ready`, exact ad-to-headline message match, fast mobile layout, visible trust/legal disclosures, and verified checkout/signup flow.
 2. **Tracking & unit economics**: live consent-gated attribution (`UTM -> signup -> first_success -> purchase`) with zero PII leaks, plus an explicit target CPA ceiling anchored in real catalog pricing (never invented ROAS benchmarks).

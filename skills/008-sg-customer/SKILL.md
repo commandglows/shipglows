@@ -65,6 +65,9 @@ Load at gate:
 | `user-profiling-and-intake-contract.md` | Onboarding, web pre-qualification, or in-app user profiling / intent discovery with live previews is designed, changed, or audited. |
 | `responsive-layout-composition-playbook.md` | Critique, design, or review multi-viewport screen composition, reflow, or responsive display grammar. |
 | `audit-verdict-contract.md` | Audit runs with a health-dimension scope (`experience: ...`) or verdict request. |
+| `visual-hierarchy-dashboard-and-screen-critique.md` | Critique or review visual hierarchy, dashboards, or screen density. |
+| `cognitive-ergonomics-and-humane-ai-ux.md` | Evaluate cognitive load, attention residue, or humane AI UX interactions. |
+| `ethical-cro-forms-activation-and-microinteractions.md` | Audit forms, onboarding friction, empty states, TTFV, or ethical CRO micro-interactions. |
 
 Load `$SHIPGLOWS_ROOT/shipglows_data/technical/product-behavior-intelligence.md` for durable first-success/activation measurement.
 

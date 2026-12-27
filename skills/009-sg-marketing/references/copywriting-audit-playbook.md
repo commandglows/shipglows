@@ -27,6 +27,8 @@ linked_systems:
   - skills/references/task-registry-routing.md
   - skills/references/editorial-anti-slop-contract.md
   - skills/references/controversial-and-underground-topics-doctrine.md
+  - skills/references/ethical-persuasion-frameworks.md
+  - skills/references/complex-objections-and-b2b-positioning.md
   - tools/editorial_slop_probe.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -58,6 +60,8 @@ When designing or auditing proof architecture, testimonial collection, launch-st
 When working on hero clarity, objection-handling FAQs, pricing pages, or proposing edits to user-visible commercial copy, load `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md` (4 immediate-clarity hero questions, 6 purchase-friction FAQ families, honest value-anchored 1–3 tier TTC pricing with under-price friction relief, and Diane's non-negotiable guardrail: even a 1-word edit to visible commercial/selling copy requires an explicit validation prompt showing an exact Before/After comparison table first — zero silent rewrites; purely informational prose stays flexible outside commercial CTAs/inserts).
 
 When auditing email journey coherence (welcome, trial, gentle follow-up, reactivation), align criteria with `$SHIPGLOWS_ROOT/skills/references/lifecycle-and-conversion-email-sequences-doctrine.md` while routing durable sequence drafting to `202-sg-emailing`.
+
+When persuasion structure, awareness-level framing, or complex/B2B objections drive the audit, load only the matching leaf under `$SHIPGLOWS_ROOT/skills/references/`: `ethical-persuasion-frameworks.md` (ethical persuasion and narrative arcs) or `complex-objections-and-b2b-positioning.md` (multi-stakeholder objections, trust gaps, and B2B positioning).
 
 Read business and branding contracts and existing persona/customer-journey/strategy artifacts before scoring or persisting strategy. Report their version, status, freshness, and confidence; missing or stale contracts cap confidence and must appear as proof gaps. Public funnel/strategy changes require the editorial and technical-documentation corpus gates, including Editorial, Claim Impact, and Documentation Update Plans. Use `content-quality-rubric.md` for rubric statuses, `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to block generic AI hype and unsupported claims, and `task-registry-routing.md` before follow-up writes.
 

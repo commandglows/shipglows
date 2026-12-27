@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.3.0"
 project: ShipGlows
 created: "2026-09-04"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: draft
 source_skill: 900-shipglows-core
 scope: webextension-api-design-and-proof
@@ -17,6 +17,8 @@ linked_systems:
   - skills/sg-development/SKILL.md
   - skills/103-sg-verify/references/verification-security-ui-runtime.md
   - shipglows_data/technical/extension-lifecycle-lab.md
+  - skills/references/chrome-extensions-mv3-and-vue3-playbook.md
+  - skills/references/web-defense-and-extensions-playbook.md
 depends_on: []
 supersedes: []
 evidence:
@@ -52,7 +54,7 @@ module evaluation and persist required state rather than relying on surviving
 globals, timers or connections. Keep popup, content script, page world and
 worker lifetimes distinct; account for absent receivers and closed tabs.
 
-Validate message schemas and sender/context before privileged actions. Make
+Validate message schemas and sender/context before privileged actions (load `chrome-extensions-mv3-and-vue3-playbook.md` for MV3/Vue3 architecture & state patterns and `web-defense-and-extensions-playbook.md` for extension security/CSP/messaging defenses). Make
 retried mutations idempotent. Handle storage failure, quotas, concurrent writes
 and migrations without exposing sensitive data in diagnostics.
 

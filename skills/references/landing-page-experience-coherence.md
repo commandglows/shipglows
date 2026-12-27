@@ -21,6 +21,7 @@ linked_systems:
   - skills/references/design-system-token-contract.md
   - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/responsive-layout-composition-playbook.md
+  - skills/references/visual-hierarchy-dashboard-and-screen-critique.md
 depends_on:
   - artifact: skills/references/landing-page-copywriting-framework.md
     artifact_version: "1.0.0"
@@ -80,7 +81,7 @@ When the operator identifies a preferred existing section, treat it as evidence 
 
 ## Whole-Page Harmony Contract
 
-Establish shared spatial rhythm, proportional hierarchy, iconography language, surface and elevation logic, typographic cadence, alignment relationships, container widths, responsive transitions, and motion intensity across all section families. Apply `skills/references/responsive-layout-composition-playbook.md` for responsive grid divisors, orphan-free rows across the five screen bands (`320/390/768/1024/1366px`), and `subgrid` sibling alignment.
+Establish shared spatial rhythm, proportional hierarchy, iconography language, surface and elevation logic, typographic cadence, alignment relationships, container widths, responsive transitions, and motion intensity across all section families. Apply `skills/references/responsive-layout-composition-playbook.md` for responsive grid divisors, orphan-free rows across the five screen bands (`320/390/768/1024/1366px`), and `subgrid` sibling alignment, and load `skills/references/visual-hierarchy-dashboard-and-screen-critique.md` when auditing visual hierarchy, density, or screen composition.
 
 Different roles may use different components, but every family must feel intentionally related through the same design-system authority. Judge transitions between sections as carefully as individual sections. A sequence of polished blocks still fails when scale, density, visual weight, or motion changes arbitrarily from one block to the next.
 

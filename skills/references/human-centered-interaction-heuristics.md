@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-15"
-updated: "2026-12-22"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: human-centered-interaction-heuristics
@@ -16,6 +16,7 @@ docs_impact: yes
 linked_systems:
   - skills/006-sg-design/SKILL.md
   - skills/008-sg-customer/SKILL.md
+  - skills/references/cognitive-ergonomics-and-humane-ai-ux.md
   - tools/test_human_centered_interaction_heuristics.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -57,7 +58,7 @@ Heuristics generate hypotheses and findings; they do not automatically establish
 
 Apply only lenses relevant to the user goal and observed condition:
 
-- **Cognitive load and chunking:** keep the current decision understandable; use grouping and progressive disclosure without hiding required consequences.
+- **Cognitive load and chunking:** keep the current decision understandable; use grouping and progressive disclosure without hiding required consequences (respect working-memory limits ≤ 4 slots and minimize attention residue; see `cognitive-ergonomics-and-humane-ai-ux.md` for deeper COGA and humane-AI guidance).
 - **Choice complexity:** reduce irrelevant or undifferentiated options, but preserve necessary comparison, expert control, and safe escape routes. Hick-style reasoning is contextual, not an instruction to minimize every choice.
 - **Target acquisition:** make important controls reachable and large enough for the target device and input. Fitts-style reasoning does not replace target-size, spacing, zoom, or assistive-technology proof.
 - **Temporal input forgiveness (coyote time):** add short, deliberate grace windows where strict instant cutoffs punish normal human motion or micro-glitches (e.g., hover/submenu cursor corridors, brief undo windows on dismiss/archive, gesture release tolerance, and debounced reconnect banners before flashing transient offline alarms) without delaying confirmed actions or hiding persistent failures.

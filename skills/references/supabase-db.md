@@ -9,7 +9,7 @@ Sources checked:
 - https://supabase.com/docs/guides/database/postgres/column-level-security
 - https://supabase.com/docs/guides/auth/jwt-fields
 
-Last reviewed: 2026-04-26
+Last reviewed: 2026-12-27
 
 ## When To Load This
 
@@ -64,4 +64,4 @@ Last reviewed: 2026-04-26
 3. Verify all required operations have explicit policies.
 4. Verify policy predicates match the real ownership model.
 5. Check whether claims come from trusted app metadata or untrusted user metadata.
-6. Re-run the user story through an adversarial lens: unauthenticated user, wrong tenant, stale session, replayed request, and over-privileged server path.
+6. Re-run the user story through an adversarial lens: unauthenticated user, wrong tenant, stale session, replayed request, and over-privileged server path (load `auth-rls-sessions-isolation-playbook.md` for deeper RLS and cross-tenant isolation audits).

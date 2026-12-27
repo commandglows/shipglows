@@ -13,7 +13,7 @@ confidence: high
 risk_level: high
 security_impact: none
 docs_impact: yes
-linked_systems: [skills/201-sg-enrich/SKILL.md, skills/references/controversial-and-underground-topics-doctrine.md]
+linked_systems: [skills/201-sg-enrich/SKILL.md, skills/references/controversial-and-underground-topics-doctrine.md, skills/references/seo-content-refresh-and-decay-playbook.md, skills/references/seo-onpage-intent-eeat-playbook.md]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the enrichment workflow during Wave 16."]
@@ -29,4 +29,4 @@ Research in the target language and English where technical depth helps. Prefer 
 
 For OpenAI, ChatGPT, Codex, models, APIs, pricing, prompt guidance, or tool behavior, use the installed `openai-docs` skill and official OpenAI sources before rewriting the claim. Broader adoption, citation, SEO, or third-party benchmark claims still require appropriate independent primary evidence. Report stale or unsupported OpenAI assertions as an `OpenAI freshness risk`.
 
-Never manufacture a statistic, quote, result, expert view, or case study. If current evidence cannot be found, remove, qualify, or explicitly flag the claim. A numerical density target never overrides accuracy or relevance.
+Never manufacture a statistic, quote, result, expert view, or case study. If current evidence cannot be found, remove, qualify, or explicitly flag the claim. A numerical density target never overrides accuracy or relevance. For decay diagnostics or intent/E-E-A-T checks, load `$SHIPGLOWS_ROOT/skills/references/seo-content-refresh-and-decay-playbook.md` or `$SHIPGLOWS_ROOT/skills/references/seo-onpage-intent-eeat-playbook.md`.

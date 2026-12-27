@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-07-15"
-updated: "2026-12-19"
+updated: "2026-12-27"
 status: active
 source_skill: 006-sg-design
 scope: accessibility-audit
@@ -17,6 +17,7 @@ linked_systems:
   - skills/006-sg-design/SKILL.md
   - skills/006-sg-design/references/component-system-audit-playbook.md
   - skills/references/design-system-token-contract.md
+  - skills/006-sg-design/references/accessibility-wcag22-coga-eaa-2026.md
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
     artifact_version: "1.2.0"
@@ -42,7 +43,7 @@ Use for `sg-design audit a11y [scope]`.
 - file/route scope: deep audit the named component or surface
 - `global`: explicit selected-project audit and systemic synthesis
 
-The audit targets WCAG 2.2 A/AA, notes relevant AAA criteria, and checks custom interaction patterns against W3C APG behavior. WCAG 3/APCA may be a forward-looking note but must not replace or fail a WCAG 2.2 conformance judgment.
+The audit targets WCAG 2.2 A/AA, notes relevant AAA criteria, and checks custom interaction patterns against W3C APG behavior. WCAG 3/APCA may be a forward-looking note but must not replace or fail a WCAG 2.2 conformance judgment. For detailed WCAG 2.2 AA vs AAA focus rules, COGA cognitive accessibility, and EAA 2026 compliance, load `$SHIPGLOWS_ROOT/skills/006-sg-design/references/accessibility-wcag22-coga-eaa-2026.md`.
 
 Audit source is read-only. Operational records may be written only through the active lifecycle and traffic-first record contract after re-reading the target.
 

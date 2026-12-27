@@ -27,6 +27,9 @@ linked_systems:
   - skills/references/authentic-urgency-doctrine.md
   - skills/references/proof-testimonials-and-voc-doctrine.md
   - skills/references/conversion-pages-and-copy-approval-doctrine.md
+  - skills/references/offer-pricing-unit-economics-and-validation-playbook.md
+  - skills/references/clean-funnels-and-ethical-cro-playbook.md
+  - skills/references/launches-organic-and-partnerships-playbook.md
   - templates/gtm_context.md
 depends_on: []
 supersedes: []
@@ -50,7 +53,7 @@ Never recommend acquisition channels, ad spend, outbound campaigns, or conversio
 4. **Mechanism**: discovery → checkout → first success → delivery → support/recovery.
 5. **Guarantee (Legitimate Risk Reversal)**: address the top objection only with verified policy and operator-approved terms. Never invent guarantees.
 6. **Proof & Pilot Strategy**: ICP-specific case or retention evidence. If absent at launch, propose honest launch-stage replacement proofs or a bounded free or steeply discounted **pilot** for verifiable proof, collect testimonials ethically post-first-success, and reuse anonymized VoC phrasing per `proof-testimonials-and-voc-doctrine.md` (strictly voluntary anonymized stories only on sensitive health or addiction audiences). Never invent social proof.
-7. **ROI-Anchored Pricing**: ground pricing in measurable buyer ROI and honest status-quo anchoring (no fake strikethroughs, 1–3 tiers max, under-price friction relief, calm tone on sensitive health/addiction audiences) per `conversion-pages-and-copy-approval-doctrine.md`, which also requires Diane's explicit validation prompt with a Before/After table before even a 1-word edit to visible commercial copy. Preserve `decided`, `implemented`, and `undecided` states. Never invent prices.
+7. **ROI-Anchored Pricing**: ground pricing in measurable buyer ROI and honest status-quo anchoring (no fake strikethroughs, 1–3 tiers max, under-price friction relief, calm tone on sensitive health/addiction audiences) per `conversion-pages-and-copy-approval-doctrine.md`, which also requires Diane's explicit validation prompt with a Before/After table before even a 1-word edit to visible commercial copy. Preserve `decided`, `implemented`, and `undecided` states. Never invent prices. For deep unit-economics modeling, pricing experiments, or demand validation gates, load `offer-pricing-unit-economics-and-validation-playbook.md`.
 
 Genuine offer timing (verifiable cost of inaction, buyer readiness trigger, or a real bounded pilot/dated launch window honored strictly) must live in governed offer truth—never fabricated scarcity, and never promotional urgency on sensitive health or addiction audiences.
 
@@ -71,7 +74,7 @@ If critical Offer pillars or the AI-compounding thesis are missing, `unknown`, o
 Evaluate the full distribution spectrum instead of defaulting to generic social posting: short-form video, long-form video, written/editorial, SEO/AEO via free tools, referrals, paid ads, communities, affiliates, partnerships, newsletter, email/DM outreach, and micro-creators.
 
 - Rank the **top 3 channels** on two axes: **(a) Product-Channel Fit** (where the solvent ICP actively searches, learns, or buys) and **(b) Founder-Channel Fit** (formats the operator genuinely enjoys and can sustain consistently).
-- Commit to **1 primary channel** (plus 0–2 secondary channels) backed by a concrete **30-day action plan** (weekly cadence, target volume, message angle, conversion bridge, and measurement signal).
+- Commit to **1 primary channel** (plus 0–2 secondary channels) backed by a concrete **30-day action plan** (weekly cadence, target volume, message angle, conversion bridge, and measurement signal). For funnel architecture/ethical CRO or organic launches/partnerships depth, load `clean-funnels-and-ethical-cro-playbook.md` or `launches-organic-and-partnerships-playbook.md` directly.
 
 ### Micro-Creators Acquisition Protocol
 

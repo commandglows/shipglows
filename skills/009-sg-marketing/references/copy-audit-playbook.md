@@ -22,6 +22,7 @@ linked_systems:
   - skills/references/task-registry-routing.md
   - skills/references/editorial-anti-slop-contract.md
   - skills/references/controversial-and-underground-topics-doctrine.md
+  - skills/references/ux-checkout-microcopy-and-line-audit.md
   - tools/editorial_slop_probe.py
 depends_on:
   - artifact: skills/references/decision-quality-contract.md
@@ -57,7 +58,7 @@ For a page/file, read the target, shared layout/CTA copy, translations where pre
 2. clarity/readability, plain-language summary for long pages, jargon, active voice, and audience-appropriate reading level;
 3. credible persuasion, authentic urgency, objections, and risk reversal without fabricated proof — load `$SHIPGLOWS_ROOT/skills/references/authentic-urgency-doctrine.md` when auditing urgency, deadlines, scarcity, or conversion CTA timing (verify real levers and strict sensitive-domain posture), and load `$SHIPGLOWS_ROOT/skills/references/proof-testimonials-and-voc-doctrine.md` when auditing proof credibility, testimonial consent/attribution, launch-stage replacement proofs, or VoC vocabulary clarity;
 4. CTA specificity, next-step truth, hierarchy, mobile visibility, and nearby objection handling — load `$SHIPGLOWS_ROOT/skills/references/conversion-pages-and-copy-approval-doctrine.md` when reviewing hero clarity, decision FAQs, pricing pages, or proposing any change to user-visible commercial copy;
-5. microcopy for form, error, success, empty, loading, permission, payment, and retry states;
+5. microcopy for form, error, success, empty, loading, permission, payment, and retry states (load `$SHIPGLOWS_ROOT/skills/references/ux-checkout-microcopy-and-line-audit.md` for line-by-line editing, UX/checkout microcopy, and objection-adjacent button text);
 6. tone, voice, register, terminology, grammar, French typography, and placeholder defects;
 7. AI-voice, trust, answer-engine, and conversion-copy smells only when they materially reduce credibility or discoverability, using `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) for deterministic FR/EN filler checks.
 

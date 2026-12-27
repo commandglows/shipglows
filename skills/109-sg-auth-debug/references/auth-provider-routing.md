@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.1"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-10-20"
+updated: "2026-12-27"
 status: active
 source_skill: 109-sg-auth-debug
 scope: auth-provider-routing
@@ -13,7 +13,7 @@ confidence: high
 risk_level: high
 security_impact: yes
 docs_impact: yes
-linked_systems: [skills/109-sg-auth-debug/SKILL.md]
+linked_systems: [skills/109-sg-auth-debug/SKILL.md, skills/references/auth-rls-sessions-isolation-playbook.md]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the auth-debug workflow during Wave 16 compaction."]
@@ -29,6 +29,7 @@ Load only matching direct references:
 
 - Clerk: `clerk-tooling.md`; add `clerk-testing.md` for live testing and `clerk.md` for configuration/Astro middleware/session behavior.
 - Supabase: `supabase-tooling.md`; add `supabase-testing.md` for live/local-stack testing and shared `supabase-auth.md` for SSR cookies, callbacks, `getUser()`/`getSession()`, and RLS boundary.
+- Auth, RLS, sessions, or cross-tenant isolation bugs: shared `auth-rls-sessions-isolation-playbook.md`.
 - Google OAuth: `google-oauth.md`.
 - Convex: `convex-tooling.md`; add `convex-clerk.md` for Clerk identity propagation and `python-convex.md` for Python jobs/clients.
 - Vercel deployment/runtime/logs: `vercel-tooling.md`; deployment truth stays owned by `405-sg-prod`.

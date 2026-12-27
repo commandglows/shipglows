@@ -22,6 +22,10 @@ linked_systems:
   - skills/references/conversion-pages-and-copy-approval-doctrine.md
   - skills/references/lifecycle-and-conversion-email-sequences-doctrine.md
   - skills/references/controversial-and-underground-topics-doctrine.md
+  - skills/references/video-youtube-shortform-playbook.md
+  - skills/references/editorial-pillar-cluster-anti-slop-playbook.md
+  - skills/references/repurposing-1-to-n-and-organic-social-playbook.md
+  - skills/references/transparent-affiliate-monetization-playbook.md
   - tools/editorial_slop_probe.py
 depends_on: []
 supersedes: []
@@ -38,7 +42,7 @@ For public content, inspect the project content map and declared surface, page i
 
 Align title, slug, H1, intro, H2/H3, CTA, and internal links around one honest promise. Improve the real reader job, funnel role, adjacency, and discoverability without outgrowing product truth. Strong unused title variants may become truthful subheads. ShipGlows-led workflows should not be reframed as operator homework; distinguish what the requester supplied from what the skills transform.
 
-Resolve routine structure, cross-links, wording, and promise mismatch autonomously, applying `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to eliminate generic AI hype across FR/EN public prose. Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
+Resolve routine structure, cross-links, wording, and promise mismatch autonomously, applying `skills/references/editorial-anti-slop-contract.md` (`tools/editorial_slop_probe.py`) to eliminate generic AI hype across FR/EN public prose. Load only the matching shared leaf under `$SHIPGLOWS_ROOT/skills/references/` when needed: `editorial-pillar-cluster-anti-slop-playbook.md` (pillar/cluster editorial planning & anti-slop craft), `video-youtube-shortform-playbook.md` (YouTube & short-form scripting/hooks), `repurposing-1-to-n-and-organic-social-playbook.md` (1-to-N repurposing & organic social), or `transparent-affiliate-monetization-playbook.md` (disclosed affiliate/monetized content). Ask only for business truth, audience nuance, positioning, product emphasis, or competing surface/funnel choices that materially change the result.
 
 ## Controversial, Popular, And Underground Coverage
 

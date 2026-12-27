@@ -46,7 +46,7 @@ Load at most one local pack before the first substantive action.
 
 Use, in order: matching ready spec, bug record for retest, generated manual checklist, recent relevant diff/commits/tasks, then docs that clarify expected behavior. A declared checklist is authoritative and parsed with `$SHIPGLOWS_ROOT/tools/shipglows_checklist_status.py`.
 
-Extract entry point, success/error behavior, environment, risky edge, constraints, and required evidence. Non-trivial behavior loads `$SHIPGLOWS_ROOT/skills/references/zombies-edge-case-heuristic.md`; several letters may share a scenario, because coverage matters more than seven ceremonial tests.
+Extract entry point, success/error behavior, environment, risky edge, constraints, and required evidence. Non-trivial behavior loads `$SHIPGLOWS_ROOT/skills/references/zombies-edge-case-heuristic.md`; several letters may share a scenario, because coverage matters more than seven ceremonial tests. For Playwright E2E, mutation/contract strategy, or exploratory charters load `testing-strategy-and-e2e-playbook.md`; for LLM regression harnesses load `ai-llm-agent-engineering-playbook.md` (§5 LLM Evaluation).
 
 Email content, received rendering, delivery/authentication, provider events, or agent-triggered email loads `$SHIPGLOWS_ROOT/skills/references/email-work-routing.md` before defining proof. A ShipGlows-managed PM2 restart, crash loop, or `.shipglows.env` recovery loads `$SHIPGLOWS_ROOT/skills/references/project-runtime-policy.md` before naming expected recovery behavior.
 

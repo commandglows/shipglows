@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: python-engineering-playbook
@@ -18,6 +18,7 @@ linked_systems:
   - skills/references/operator-roles/python-specialist.md
   - shipglows_data/technical/python-runtime-provisioning.md
   - skills/109-sg-auth-debug/references/python-convex.md
+  - skills/references/python-fastapi-backend-resilience-playbook.md
 depends_on:
   - artifact: skills/references/preferred-stacks.md
     artifact_version: "1.5.1"
@@ -42,6 +43,7 @@ Linked canonical references:
 - Platform note and freshness source map: `shipglows_data/technical/external-platforms/python.md`
 - Runtime provisioning policy (`python3` 3.9+ floor on POSIX/Windows CLIs): `shipglows_data/technical/python-runtime-provisioning.md`
 - Python + Convex client and auth patterns: `skills/109-sg-auth-debug/references/python-convex.md`
+- FastAPI async resilience, middleware, retries, and production hardening: `skills/references/python-fastapi-backend-resilience-playbook.md`
 - Structural and security probes: `tools/code_antipattern_probe.py`, `tools/security_pattern_probe.py`
 
 ## 2. Operator And Toolchain Gates

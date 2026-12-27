@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-05-16"
-updated: "2026-08-12"
+updated: "2026-12-27"
 status: active
 source_skill: 201-sg-enrich
 scope: 201-sg-enrich-enrichment-workflow
@@ -19,6 +19,8 @@ linked_systems:
   - skills/201-sg-enrich/references/enrichment-research.md
   - skills/201-sg-enrich/references/enrichment-rewrite-and-visibility.md
   - skills/201-sg-enrich/references/enrichment-quality-and-reporting.md
+  - skills/references/seo-content-refresh-and-decay-playbook.md
+  - skills/references/seo-onpage-intent-eeat-playbook.md
 depends_on:
   - artifact: "skills/references/skill-instruction-layering.md"
     artifact_version: "1.8.0"
@@ -45,7 +47,7 @@ Choose required leaves directly from this index:
 - For substantive rewriting, scannability, AI visibility, structured data, internal links, or conversion changes, load `references/enrichment-rewrite-and-visibility.md`.
 - Before a readiness verdict, batch summary, or detailed report, load `references/enrichment-quality-and-reporting.md`.
 
-These leaves are independent siblings. Load only the branches selected by the current work; no leaf loads another leaf.
+These leaves are independent siblings. Load only the branches selected by the current work; no leaf loads another leaf. For SEO decay triage or on-page E-E-A-T upgrades, load `$SHIPGLOWS_ROOT/skills/references/seo-content-refresh-and-decay-playbook.md` or `$SHIPGLOWS_ROOT/skills/references/seo-onpage-intent-eeat-playbook.md` directly.
 
 ## Non-Negotiable Gates
 

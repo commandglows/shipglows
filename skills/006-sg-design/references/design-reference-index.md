@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-04"
-updated: "2026-12-19"
+updated: "2026-12-27"
 status: active
 source_skill: 006-sg-design
 scope: design-reference-index
@@ -13,7 +13,7 @@ confidence: high
 risk_level: low
 security_impact: no
 docs_impact: yes
-linked_systems: [skills/006-sg-design/SKILL.md]
+linked_systems: [skills/006-sg-design/SKILL.md, skills/references/visual-hierarchy-dashboard-and-screen-critique.md, skills/references/cognitive-ergonomics-and-humane-ai-ux.md, skills/references/ethical-cro-forms-activation-and-microinteractions.md, skills/006-sg-design/references/accessibility-wcag22-coga-eaa-2026.md]
 depends_on: []
 supersedes: []
 evidence: ["Required-reference and rules detail moved verbatim from the compacted design activation body."]
@@ -69,6 +69,10 @@ Load these before the matching work:
 - `$SHIPGLOWS_ROOT/skills/600-sg-local-cloud-sync/references/sync-guidance-overlay-ui.md` before sync-related UI work; hand off data/merge authority to `600-sg-local-cloud-sync`.
 - `$SHIPGLOWS_ROOT/skills/references/skill-refactor-verifier.md` for any skill compaction, extraction, or process-migration check.
 - `$SHIPGLOWS_ROOT/skills/references/email-work-routing.md` for email template design, email accessibility, images-off behavior, contrast, responsive rendering, or client-safe visual systems.
+- `$SHIPGLOWS_ROOT/skills/references/visual-hierarchy-dashboard-and-screen-critique.md` for visual hierarchy, dashboards, density, and screen critique.
+- `$SHIPGLOWS_ROOT/skills/references/cognitive-ergonomics-and-humane-ai-ux.md` for cognitive load, mental fatigue, and humane AI UX patterns.
+- `$SHIPGLOWS_ROOT/skills/references/ethical-cro-forms-activation-and-microinteractions.md` for ethical CRO, forms, activation/TTFV, empty states, and micro-interactions.
+- `$SHIPGLOWS_ROOT/skills/006-sg-design/references/accessibility-wcag22-coga-eaa-2026.md` for WCAG 2.2 AA/AAA distinction, COGA clarity, and EAA 2026 accessibility compliance.
 
 ## Route Detail
 

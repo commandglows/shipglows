@@ -20,6 +20,8 @@ linked_systems:
   - skills/007-sg-content/SKILL.md
   - skills/references/content-quality-rubric.md
   - skills/references/controversial-and-underground-topics-doctrine.md
+  - skills/references/seo-onpage-intent-eeat-playbook.md
+  - skills/references/seo-semantic-architecture-and-linking-playbook.md
 depends_on:
   - artifact: skills/references/editorial-content-corpus.md
     artifact_version: "1.5.0"
@@ -60,7 +62,10 @@ and editorial work; it does not promise search ranking or AI citation.
 4. Choose one narrow, answerable question with meaningful relevance to this
    brand's audience and product. Prioritize qualified usefulness and fit over
    raw query volume. Avoid generic questions that could apply unchanged to any
-   brand.
+   brand. Load `skills/references/seo-onpage-intent-eeat-playbook.md` for
+   business-potential / intent / E-E-A-T scoring (including YMYL care) and
+   `skills/references/seo-semantic-architecture-and-linking-playbook.md` for
+   cluster ownership and cannibalization avoidance.
 5. Treat high curiosity or search demand around controversies, polarizing or
    legally implicated public figures, underground/manipulative tactics, or
    discontinued/obsolete tools as high-value editorial opportunities — frame

@@ -19,6 +19,8 @@ linked_systems:
   - skills/references/source-faithful-pack-contract.md
   - skills/references/repurpose-pack-storage.md
   - skills/references/controversial-and-underground-topics-doctrine.md
+  - skills/references/repurposing-1-to-n-and-organic-social-playbook.md
+  - skills/references/video-youtube-shortform-playbook.md
 depends_on:
   - artifact: "skills/references/source-faithful-pack-contract.md"
     artifact_version: "1.0.0"
@@ -82,7 +84,7 @@ Read-only parallel analysis may inspect non-overlapping internal and public surf
 
 ### 4. Plan diffusion and hand off
 
-For a site-facing or SEO-relevant idea, include a compact diffusion map: canonical surface, supporting surfaces, repeated concept, per-surface job, and intentionally skipped surfaces. Repetition changes job by surface; it does not duplicate one paragraph everywhere.
+For a site-facing or SEO-relevant idea, include a compact diffusion map: canonical surface, supporting surfaces, repeated concept, per-surface job, and intentionally skipped surfaces. Repetition changes job by surface; it does not duplicate one paragraph everywhere. Load `$SHIPGLOWS_ROOT/skills/references/repurposing-1-to-n-and-organic-social-playbook.md` for multi-format 1-to-N channel adaptation (and `$SHIPGLOWS_ROOT/skills/references/video-youtube-shortform-playbook.md` when short-form or YouTube video packs are in scope).
 
 The pack is the deliverable. Route subsequent work through the shared owner matrix: `300-sg-docs` for governed docs, `200-sg-redact` for new long-form writing, `201-sg-enrich` for existing surfaces, `009-sg-marketing` or `406-sg-seo` for the named review, `203-sg-research`/`205-sg-veille` for evidence needs, `202-sg-emailing` for sequences, then verification and ship owners when applicable. Every handoff includes target, source truth and proof, intended move, claim limits, priority, and context.
 

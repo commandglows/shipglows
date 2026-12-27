@@ -13,7 +13,7 @@ confidence: high
 risk_level: high
 security_impact: none
 docs_impact: yes
-linked_systems: [skills/200-sg-redact/SKILL.md, skills/references/controversial-and-underground-topics-doctrine.md]
+linked_systems: [skills/200-sg-redact/SKILL.md, skills/references/controversial-and-underground-topics-doctrine.md, skills/references/editorial-pillar-cluster-anti-slop-playbook.md, skills/references/video-youtube-shortform-playbook.md]
 depends_on: []
 supersedes: []
 evidence: ["Extracted from the redaction workflow during Wave 16."]
@@ -29,4 +29,4 @@ When no topic is supplied, derive candidates from audience problems, product tru
 
 Research in the content language and English where technical depth benefits. Prefer official documentation, primary studies, public datasets, original repositories, and named real cases. Verify current statistics, framework/API versions, market or legal claims, and competing coverage. Capture URLs and claim support before drafting; use at least five unique credible sources for an evidence-heavy article, or record why a narrower source set is proportionate.
 
-Never turn competitor prose into a template. Record what existing coverage handles well, what it misses, and the original contribution this piece will make. For technical examples, validate the actual current API or code surface. If evidence cannot support a planned assertion, remove or qualify the assertion rather than inventing support.
+Never turn competitor prose into a template. Record what existing coverage handles well, what it misses, and the original contribution this piece will make. For pillar/cluster planning or video scripting depth, load `$SHIPGLOWS_ROOT/skills/references/editorial-pillar-cluster-anti-slop-playbook.md` or `$SHIPGLOWS_ROOT/skills/references/video-youtube-shortform-playbook.md`. For technical examples, validate the actual current API or code surface. If evidence cannot support a planned assertion, remove or qualify the assertion rather than inventing support.
