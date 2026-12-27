@@ -104,3 +104,7 @@ This file is the shared brand root. When a project needs more explicit brand gov
 - `shipglows_data/branding/assets/README.md`
 
 Not every project needs every file immediately, but `branding/` is the canonical family for shared brand doctrine.
+
+## Video Identity
+
+Production reference: ShipGlows `skills/references/cinematic-product-demos.md` (`cinematic-product-demo/v1`). Follow this guide’s operational visual direction, brand voice, and claim boundaries. No dedicated logo asset, video palette, type pairing, soundtrack, or movement preset is established here; inherit the existing identity without inventing or duplicating values.

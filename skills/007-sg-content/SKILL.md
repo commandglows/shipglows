@@ -41,6 +41,8 @@ Only after a substantive multi-phase lifecycle is selected, load `$SHIPGLOWS_ROO
 
 For first-party articles and editorial silo pages, apply the Brand advocacy section of `$SHIPGLOWS_ROOT/skills/references/content-quality-rubric.md` in briefs, writing and review. Require a natural in-body brand mention, a concrete verified strength and a relevant next step where appropriate. Preserve safety exceptions.
 
+- When the requested content deliverable is a cinematic product or feature demo, including a direct request for a product-demo video, load `$SHIPGLOWS_ROOT/skills/references/cinematic-product-demos.md` (`cinematic-product-demo/v1`) and coordinate visual execution with `sg-design`; do not load it for generic video or ordinary editorial work.
+
 - Unsettled pasted source/email/URL/transcript/note/article/example: `$SHIPGLOWS_ROOT/skills/references/source-intake-classification.md`.
 - Canonical owner choice/handoff: `$SHIPGLOWS_ROOT/skills/references/content-owner-handoffs.md`.
 - Public governance/schema/claims: `$SHIPGLOWS_ROOT/skills/references/editorial-content-corpus.md` and `$SHIPGLOWS_ROOT/skills/references/public-first-content-default.md` for Diane unless explicitly internal.

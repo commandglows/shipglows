@@ -67,6 +67,14 @@ next_step: "/sg-design identity"
 - Functional iconography family (Phosphor Regular default unless `design-system-authority.md` documents an exception) and third-party brand mark rules (Simple Icons).
 - Illustration/photography art direction and reduced-motion principles.
 
+## Identité vidéo
+
+Apply the shared ShipGlows charter `skills/references/cinematic-product-demos.md` (`cinematic-product-demo/v1`). Record only project-specific choices below. Link to the existing sources and inherit unspecified choices.
+
+- Reference the approved accent token, heading family, master logo and permitted variant. Keep logo proportions when preparing a local `logo.png`.
+- Describe any project-specific motion or sound preference. Include a catalogue identifier only for an approved track.
+- Link to verified feature examples and limits that should guide the gestures and result caption.
+
 ## Visual Brand Sheet And Shareable Kit
 
 - Standalone print-ready HTML Brand Sheet: `shipglows_data/branding/assets/brand-sheet.html` (or locale filename such as `planche-marque.html`), distinct from the production-gated `sg-design playground` (`/design-system`) token inspector.

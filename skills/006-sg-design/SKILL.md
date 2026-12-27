@@ -41,6 +41,7 @@ Load a gate's reference when it applies; full list: `references/design-reference
 - `$SHIPGLOWS_ROOT/skills/references/web-typography-contract.md` when selecting, implementing, migrating, or auditing typography and font delivery.
 - `$SHIPGLOWS_ROOT/skills/references/responsive-layout-composition-playbook.md` when designing, composing, refactoring, or auditing responsive layouts across screen sizes.
 - `$SHIPGLOWS_ROOT/skills/references/ux-reference-intelligence.md` when a material journey, navigation model, common interaction, or visual direction needs cross-source convention evidence; load the shared `$SHIPGLOWS_ROOT/skills/references/ux-reference-connectors.md` only before selecting or using an external connector.
+- `$SHIPGLOWS_ROOT/skills/references/cinematic-product-demos.md` (`cinematic-product-demo/v1`) when a direct request or selected `assets video` outcome is a cinematic demonstration of a real product or feature; do not load it for generic video or brand-film work.
 
 ## Explicit Invocation Preflight
 
