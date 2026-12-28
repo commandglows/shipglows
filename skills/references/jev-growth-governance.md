@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-27"
-updated: "2026-12-27"
+updated: "2026-12-28"
 status: active
 source_skill: 900-shipglows-core
 scope: jev-growth-governance
@@ -15,11 +15,14 @@ security_impact: yes
 docs_impact: yes
 linked_systems:
   - skills/references/jev-growth-actions-catalog.v1.json
+  - skills/references/jev-routing-catalog.v1.json
   - skills/references/schemas/jev-growth-actions-catalog-v1.schema.json
   - skills/references/schemas/jev-growth-profile-v1.schema.json
+  - skills/references/schemas/jev-routing-catalog-v1.schema.json
   - skills/references/canonical-project-governance-placement.md
   - templates/jev_growth_profile.json
   - tools/validate_jev_growth_profile.py
+  - tools/validate_jev_routing_catalog.py
 depends_on:
   - artifact: "skills/references/canonical-project-governance-placement.md"
     artifact_version: "1.4.0"
@@ -41,8 +44,10 @@ Load this leaf only when creating, updating, reviewing, or consuming a project J
    - Base catalog: `skills/references/jev-growth-actions-catalog.v1.json` (9 core growth mini-actions, 4 weighted scoring dimensions, 8 extensible source families).
    - Project profile: `shipglows_data/business/jev-growth-profile.json` (starter: `templates/jev_growth_profile.json`).
    - Every mini-action is a decision gateway into a canonical public skill or declared factory; never duplicate skill logic inside JSON criteria.
-2. **Bloc 2 — Intent, skill, agent & model routing (Level 5, reserved Core boundary):**
-   - Future Core routing registry maps intents to public skills and complexity tiers without hardcoding provider keys or bypassing human authority gates.
+2. **Bloc 2 — Intent, skill, agent & model routing (Level 5, active in Core):**
+   - Routing catalog: `skills/references/jev-routing-catalog.v1.json` (4 canonical profiles: `fast`, `browser`, `editorial`, `heavy`; 15 intent routes mapped to public `sg-*` skills or direct fast answers; 6 non-downgradeable safety floors preserving human gates).
+   - Strict schema & fail-closed validator: `skills/references/schemas/jev-routing-catalog-v1.schema.json` and `tools/validate_jev_routing_catalog.py`.
+   - Operator priority & safety invariant: explicit user model/effort/command overrides always win, sensitive domains never downgrade to lightweight, and Jev routing never bypasses human approvals.
 3. **Bloc 3 — Internal agent Jev tools, task-boundary compaction & write gates (Levels 6–10, reserved Core boundary):**
    - Agent-callable Jev tools remain strictly read-only, redact secrets before calling Jev, stay inside daily budget caps, and act as filtering/pre-checks rather than final approval proof.
 

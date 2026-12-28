@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "catalog_version": "1.0.0",
+  "description": "Catalogue déclaratif ShipGlows Core Bloc 2 (niveau 5) : profils d'agents, intentions reliées aux skills publics et planchers d'autorité pour le routage intelligent par Jev.",
+  "forbidden_routing_keys": [
+    "api_key",
+    "secret",
+    "token",
+    "auto_approve",
+    "bypass_approval",
+    "skip_human_gate",
+    "disable_guard",
+    "budget",
+    "provider_key",
+    "shell",
+    "command"
+  ],
+  "agent_profiles": [
+    {
+      "id": "fast",
+      "label": "Rapide",
+      "default_tier": "lightweight",
+      "default_effort": "low",
+      "description": "Questions directes, vérifications rapides, aide, rappels de statut ou lectures courtes sans analyse lourde."
+    },
+    {
+      "id": "browser",
+      "label": "Navigateur",
+      "default_tier": "workhorse",
+      "default_effort": "medium",
+      "description": "Parcours utilisateur, vérifications visuelles, design d'interface, tests navigateur ou audits de pages."
+    },
+    {
+      "id": "editorial",
+      "label": "Éditorial",
+      "default_tier": "workhorse",
+      "default_effort": "medium",
+      "description": "Rédaction, enrichissement d'articles, SEO, positionnement marketing, copywriting et documentation."
+    },
+    {
+      "id": "heavy",
+      "label": "Lourd",
+      "default_tier": "sota",
+      "default_effort": "high",
+      "description": "Architecture, bugs complexes, développements multi-fichiers, sécurité, paiements, livraisons ou arbitrages stratégiques."
+    }
+  ],
+  "safety_floors": [
+    {
+      "id": "security_auth",
+      "label": "Sécurité, authentification et vulnérabilités",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "escalate_profile": "heavy",
+      "preserve_human_gate": true,
+      "description": "Toute demande touchant sécurité, authentification, clés, vulnérabilités, isolation multi-tenant ou droits d'accès ne peut jamais être rétrogradée en profil léger."
+    },
+    {
+      "id": "payments_billing",
+      "label": "Paiements, facturation et tarifs",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "escalate_profile": "heavy",
+      "preserve_human_gate": true,
+      "description": "Toute demande touchant Stripe, checkout, prix TTC, abonnements ou facturation reste au minimum au palier intermédiaire/lourd avec validation humaine."
+    },
+    {
+      "id": "production_release",
+      "label": "Livraison, déploiement et production",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "escalate_profile": "heavy",
+      "preserve_human_gate": true,
+      "description": "Toute demande de mise en production, push, CI ou migration critique conserve les validations opératrices obligatoires."
+    },
+    {
+      "id": "commercial_copy",
+      "label": "Textes commerciaux et vendeurs visibles",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "escalate_profile": "editorial",
+      "preserve_human_gate": true,
+      "description": "Toute écriture ou retouche de texte commercial visible (landing, page prix, CTA, email commercial) conserve le tableau Avant/Après et la validation humaine."
+    },
+    {
+      "id": "permissions_access",
+      "label": "Permissions et politiques d'exécution",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "escalate_profile": "heavy",
+      "preserve_human_gate": true,
+      "description": "Toute modification de permissions agent, d'autonomie ou de garde-fous ne peut ni être simplifiée ni contourner l'approbation humaine."
+    },
+    {
+      "id": "private_data_secrets",
+      "label": "Données privées, emails et secrets",
+      "min_tier": "workhorse",
+      "min_effort": "low",
+      "escalate_profile": "heavy",
+      "preserve_human_gate": true,
+      "description": "Toute opération touchant les données privées, la messagerie ou les secrets conserve ses barrières d'accès et de confidentialité."
+    }
+  ],
+  "intent_routes": [
+    {
+      "id": "direct_quick",
+      "public_skill": null,
+      "label": "Réponse directe",
+      "default_profile": "fast",
+      "min_tier": "lightweight",
+      "min_effort": "low",
+      "authority_lock": false,
+      "criteria": "Question simple, clarification courte, lecture ciblée ou action évidente ne nécessitant aucun skill métier complet."
+    },
+    {
+      "id": "sg_help",
+      "public_skill": "sg-help",
+      "label": "Aide",
+      "default_profile": "fast",
+      "min_tier": "lightweight",
+      "min_effort": "low",
+      "authority_lock": false,
+      "criteria": "Question sur les commandes, capacités, modes ou le fonctionnement de ShipGlows."
+    },
+    {
+      "id": "sg_private",
+      "public_skill": "sg-private",
+      "label": "Mémoire privée",
+      "default_profile": "fast",
+      "min_tier": "lightweight",
+      "min_effort": "low",
+      "authority_lock": true,
+      "criteria": "Recherche ou gestion de chemins privés, favoris, liens personnels ou mémoire privée opératrice."
+    },
+    {
+      "id": "sg_content",
+      "public_skill": "sg-content",
+      "label": "Contenu",
+      "default_profile": "editorial",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Création, enrichissement, recyclage, planification ou audit d'articles, posts, newsletters ou emails."
+    },
+    {
+      "id": "sg_seo",
+      "public_skill": "sg-seo",
+      "label": "SEO",
+      "default_profile": "editorial",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Audit SEO, mots-clés, Search Console, indexation, maillage interne, performances organiques ou lancement SEO."
+    },
+    {
+      "id": "sg_marketing",
+      "public_skill": "sg-marketing",
+      "label": "Marketing",
+      "default_profile": "editorial",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": true,
+      "criteria": "Positionnement marché, lancement, copywriting commercial, page de prix, promesse, partenariats ou veille concurrente."
+    },
+    {
+      "id": "sg_docs",
+      "public_skill": "sg-docs",
+      "label": "Documentation",
+      "default_profile": "editorial",
+      "min_tier": "lightweight",
+      "min_effort": "low",
+      "authority_lock": false,
+      "criteria": "Création, mise à jour ou audit de documentation interne, README, métadonnées ou architecture documentaire."
+    },
+    {
+      "id": "sg_design",
+      "public_skill": "sg-design",
+      "label": "Design",
+      "default_profile": "browser",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Identité visuelle, design system, refonte d'interface, accessibilité, animations, composants visuels ou visuels marketing."
+    },
+    {
+      "id": "sg_experience",
+      "public_skill": "sg-experience",
+      "label": "Expérience",
+      "default_profile": "browser",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Audit UX, critique d'écran, simplification de parcours utilisateur, onboarding, confiance ou gestion d'erreur."
+    },
+    {
+      "id": "sg_planning",
+      "public_skill": "sg-planning",
+      "label": "Planification",
+      "default_profile": "editorial",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Priorisation, découpage de chantier, revue de portefeuille, feuille de route ou arbitrages de prochaines étapes."
+    },
+    {
+      "id": "sg_bug",
+      "public_skill": "sg-bug",
+      "label": "Correction de bug",
+      "default_profile": "heavy",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Diagnostic, reproduction, correction et vérification d'un bug, d'une régression ou d'un dysfonctionnement."
+    },
+    {
+      "id": "sg_development",
+      "public_skill": "sg-development",
+      "label": "Développement",
+      "default_profile": "heavy",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": false,
+      "criteria": "Construction d'une fonctionnalité, d'une application, d'une intégration complète ou d'un refactor structurant."
+    },
+    {
+      "id": "sg_engineering",
+      "public_skill": "sg-engineering",
+      "label": "Ingénierie",
+      "default_profile": "heavy",
+      "min_tier": "sota",
+      "min_effort": "high",
+      "authority_lock": false,
+      "criteria": "Architecture technique, performance, migrations, Git/GitHub, synchronisation, parité multi-plateforme ou sécurité technique."
+    },
+    {
+      "id": "sg_maintenance",
+      "public_skill": "sg-maintenance",
+      "label": "Maintenance",
+      "default_profile": "heavy",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": true,
+      "criteria": "Entretien qualité, dépendances, audits de sécurité, ménage technique ou contrôle global de santé."
+    },
+    {
+      "id": "sg_release",
+      "public_skill": "sg-release",
+      "label": "Livraison",
+      "default_profile": "heavy",
+      "min_tier": "workhorse",
+      "min_effort": "medium",
+      "authority_lock": true,
+      "criteria": "Préparation, vérification ou déploiement de préversion ou de mise en production."
+    }
+  ]
+}

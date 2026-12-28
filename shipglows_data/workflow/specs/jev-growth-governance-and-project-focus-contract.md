@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: "ShipGlows"
 created: "2026-12-27"
 created_at: "2026-12-27 22:10:00 UTC"
-updated: "2026-12-27"
-updated_at: "2026-12-27 23:30:00 UTC"
+updated: "2026-12-28"
+updated_at: "2026-12-28 15:00:00 UTC"
 status: active
 source_skill: 900-shipglows-core
 source_model: "Gemini Neon (High)"
@@ -21,12 +21,16 @@ linked_systems:
   - "skills/references/canonical-paths.md"
   - "skills/references/canonical-project-governance-placement.md"
   - "skills/references/jev-growth-actions-catalog.v1.json"
+  - "skills/references/jev-routing-catalog.v1.json"
   - "skills/references/jev-growth-governance.md"
   - "skills/references/schemas/jev-growth-actions-catalog-v1.schema.json"
   - "skills/references/schemas/jev-growth-profile-v1.schema.json"
+  - "skills/references/schemas/jev-routing-catalog-v1.schema.json"
   - "templates/jev_growth_profile.json"
   - "tools/validate_jev_growth_profile.py"
   - "tools/test_jev_growth_profile.py"
+  - "tools/validate_jev_routing_catalog.py"
+  - "tools/test_jev_routing_catalog.py"
   - "shipglows_data/workflow/specs/shipglows-data-project-umbrella-documentation-architecture.md"
   - "shipglows_data/workflow/specs/project-lifecycle-checklist-operating-model.md"
   - "shipglows_data/workflow/specs/shared-source-analysis-contract-and-email-adapters.md"
@@ -79,10 +83,10 @@ L'architecture Core découple proprement trois responsabilités complémentaires
 - **Profil projet en gouvernance Git :** chaque projet porte dans `shipglows_data/business/jev-growth-profile.json` (avec overlay privé optionnel pour les dépôts publics ou projets sans dépôt) sa maturité par dimension, ses thèmes de focus et exclusions temporaires, ses pondérations de scoring composite (niveau 3 : ajustement par poids numériques 0..3 sans réécrire de consignes) et ses mini-actions actives.
 - **Décision en deux temps :** identification des 1 à 3 projets pertinents, puis évaluation Jev (`noul` / `choice` / `score`) limitée aux actions et critères actifs de chaque projet retenu, filtrée par seuils de confiance et planchers de sévérité (niveau 4).
 
-### Bloc 2 — Routage d'intention, de skill, d'agent et de modèle (Niveau 5) — *Cadre réservé Core, implémentation ultérieure*
-- **Principe :** placer une décision Jev quasi gratuite en amont d'une exécution coûteuse pour sélectionner le bon skill public (`sg-*`), le profil d'agent adapté (rapide, navigateur, éditorial, lourd) et le palier de modèle / effort minimum suffisant.
-- **Frontière Core / App :** Core fournira ultérieurement un registre déclaratif d'intentions et de profils de complexité reliés aux skills (sans noms de fournisseurs figés ni clés). Le choix effectif des modèles, la facturation et les plafonds restent exclusivement côté application / opératrice.
-- **Sécurité :** un routage Jev ne peut jamais contourner une barrière d'autorité (ex. texte commercial, écriture canonique, push/déploiement, accès privé) ni rétrograder une demande sécuritaire critique.
+### Bloc 2 — Routage d'intention, de skill, d'agent et de modèle (Niveau 5) — *Livré dans Core (v1)*
+- **Principe :** placer une décision Jev quasi gratuite en amont d'une exécution coûteuse pour sélectionner le bon skill public (`sg-*`), le profil d'agent adapté (`fast`, `browser`, `editorial`, `heavy`) et le palier de modèle / effort minimum suffisant.
+- **Catalogue déclaratif Core :** `skills/references/jev-routing-catalog.v1.json`, validé par `skills/references/schemas/jev-routing-catalog-v1.schema.json` et `tools/validate_jev_routing_catalog.py` (sans noms de fournisseurs figés ni clés). Le choix effectif des modèles, la facturation et les plafonds restent exclusivement côté application / opératrice.
+- **Sécurité & priorité humaine :** un routage Jev ne peut jamais contourner une barrière d'autorité (ex. texte commercial, écriture canonique, push/déploiement, accès privé) ni rétrograder une demande sécuritaire critique ; tout choix manuel explicite de modèle, d'effort ou de commande reste strictement prioritaire.
 
 ### Bloc 3 — Jev comme outil interne des agents (Niveaux 6 à 10) — *Cadre réservé Core, implémentation ultérieure*
 - **Garde-fous embarqués (Niveau 6) :** compléter le garde-fou destructif existant sur les commandes shell par des vérifications ciblées avant écriture sur les zones sensibles (secrets, invariants bloquants, textes commerciaux visibles, fichiers hors périmètre).
