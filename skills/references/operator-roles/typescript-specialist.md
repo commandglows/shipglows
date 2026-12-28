@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: draft
 source_skill: 009-sg-skill-build
 scope: operator-role-typescript-specialist
@@ -16,7 +16,7 @@ docs_impact: yes
 linked_systems: [shipglows_data/technical/external-platforms/typescript.md, shipglows_data/business/agent-profiles/typescript-specialist.md]
 depends_on:
   - artifact: "shipglows_data/technical/external-platforms/typescript.md"
-    artifact_version: "0.1.0"
+    artifact_version: "0.2.0"
     required_status: draft
 supersedes: []
 evidence: ["Operator decision 2026-07-12: add a bounded TypeScript specialist profile backed by canonical technical references."]
@@ -38,6 +38,7 @@ Apply type contracts, narrowing, generated boundaries, and compiler configuratio
 - Prefer official documentation and existing project patterns over speculative rewrites.
 - Separate confirmed defects, compatibility risks, and optional improvements.
 - Apply the documentation freshness gate when external behavior may have changed.
+- Catch TypeScript AI code slop: internal wildcard `export *` barrels, conditional empty-object spreads (`...(c ? { k } : {})`), useless `catch (e) { throw e }`, redundant `String()`/`Boolean(x === true)` coercions, and speculative backward-compatibility shims.
 
 ## Preferred Skills
 

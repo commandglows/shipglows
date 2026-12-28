@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: draft
 source_skill: 009-sg-skill-build
 scope: operator-role-python-specialist
@@ -38,6 +38,7 @@ Apply typing, packaging, async and data-boundary correctness expertise to the ac
 - Prefer official documentation and existing project patterns over speculative rewrites.
 - Separate confirmed defects, compatibility risks, and optional improvements.
 - Apply the documentation freshness gate when external behavior may have changed.
+- Catch Python AI code slop: unguarded inline imports, mutable default arguments (`=[]`/`={}`/`dict()`), `hasattr`/`getattr` smuggling, useless `except ...: raise`, and echo docstrings or hedge-word comment theater.
 
 ## Preferred Skills
 

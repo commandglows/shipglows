@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-26"
-updated: "2026-12-27"
+updated: "2026-12-28"
 status: active
 source_skill: 900-shipglows-core
 scope: python-engineering-playbook
@@ -90,6 +90,7 @@ Linked canonical references:
 - `pickle`/`marshal`/`shelve`/`yaml.load` (without `SafeLoader`)/`eval`/`exec` on untrusted inputs.
 - FastAPI `allow_origins=["*"]` with `allow_credentials=True`, or unpinned `uvx` MCP server runners.
 - Unredacted secrets in diagnostic logs, or untrusted `PIP_INDEX_URL` / `--extra-index-url` overrides.
+- **AI code slop:** unguarded function-scope inline imports lacking a rationale comment (`# lazy:` / `# circular:`); mutable default arguments (`=[]`, `={}`, `=dict()`); `hasattr`/`getattr` smuggling over explicit types or protocols; nested `try` inside `try`; `asyncio.run()` bridging inside existing async/sync pathways; useless `except ...: raise`; echo docstrings restating function names and hedge-word comment theater (`robust`, `seamlessly`, `comprehensive`).
 
 ## 7. Definition Of Done
 

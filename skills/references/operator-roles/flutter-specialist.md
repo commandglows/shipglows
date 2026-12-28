@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-10-20"
+updated: "2026-12-28"
 status: draft
 source_skill: 009-sg-skill-build
 scope: operator-role-flutter-specialist
@@ -20,7 +20,7 @@ depends_on:
     required_status: draft
 supersedes: []
 evidence: ["Operator decision 2026-07-12: add a bounded Flutter specialist profile backed by canonical technical references."]
-next_review: "2026-08-12"
+next_review: "2027-06-28"
 next_step: "/103-sg-verify operator-role-flutter-specialist"
 ---
 
@@ -38,6 +38,7 @@ Apply widget architecture, responsive UX, platform parity, safe areas, and IME b
 - Prefer official documentation and existing project patterns over speculative rewrites.
 - Separate confirmed defects, compatibility risks, and optional improvements.
 - Apply the documentation freshness gate when external behavior may have changed.
+- Catch Flutter AI code slop: undisposed controllers/focus nodes (`dispose()`), layout-wrapper pyramids, `SizedBox.shrink()` hiding error or loading states, and `Widget _buildX()` / `setState` sprawl inside Riverpod screens.
 
 ## Preferred Skills
 

@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: active
 source_skill: 900-shipglows-core
 scope: convex-engineering-playbook
@@ -92,6 +92,7 @@ Linked canonical references:
 - Spreading raw client objects into `ctx.db.insert`/`patch` or doing non-atomic read-in-action then write-in-mutation entitlement grants.
 - Leaving `Date.now()` or `Math.random()` inside queries without `@convex-dev/no-time-or-random-in-queries`.
 - Letting Convex auto-inject conflicting `AGENTS.md` / `CLAUDE.md` snippets instead of disabling with `npx convex ai-files disable`.
+- **AI code slop:** lazy `v.any()` / `v.optional(v.any())` validator escape hatches; `try/catch` masking `ConvexError` as `null`/`[]` or uselessly rethrowing; hand-duplicated TypeScript interfaces instead of `Doc<"table">` / `Infer<typeof validator>`; speculative compatibility aliases or dead feature flags.
 
 ## 7. Definition Of Done
 

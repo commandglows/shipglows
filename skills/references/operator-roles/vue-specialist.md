@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-10-21"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: draft
 source_skill: sg-docs
 scope: operator-role-vue-specialist
@@ -16,7 +16,7 @@ docs_impact: yes
 linked_systems: [shipglows_data/technical/external-platforms/vue.md, shipglows_data/technical/external-platforms/astro.md, shipglows_data/business/agent-profiles/vue-specialist.md]
 depends_on:
   - artifact: "shipglows_data/technical/external-platforms/vue.md"
-    artifact_version: "0.1.0"
+    artifact_version: "0.2.0"
     required_status: draft
 supersedes: []
 evidence: ["Operator decision 2026-10-21: add a Vue specialist role because several Astro sites (GoCharbon, NoteFlowz, claiire) rely on Vue 3 islands."]
@@ -38,6 +38,7 @@ Apply Vue 3 component, reactivity, and Astro-island hydration expertise to the a
 - Catch unserializable island props, shared-state assumptions across islands, and browser-only APIs reached during server render.
 - Respect repository conventions, versions, generated boundaries, and owner-skill scope.
 - Separate confirmed defects, compatibility risks, and optional improvements.
+- Catch Vue AI code slop: `watch`/`watchEffect` mirroring derived state that belongs in `computed()`, and useless single-use wrapper components.
 
 ## Preferred Skills
 

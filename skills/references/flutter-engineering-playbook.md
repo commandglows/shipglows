@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.5.0"
+artifact_version: "1.6.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: active
 source_skill: 900-shipglows-core
 scope: flutter-engineering-playbook
@@ -405,6 +405,7 @@ Lint, analyze, and format checks run without asking proportionately to risk (FE-
 - Relying on Android `Intent` extras (`route`, `dart_entrypoint`, `--dart-flags`) in release builds.
 - Constructing `GoRouter` inside `build()`.
 - A hand-run `flutter run`, `flutter build`, or a debug-mode performance claim.
+- **AI code slop:** layout-wrapper pyramids of nested `Container`/`Padding`/`Center`/`Expanded`/`Flexible` added by trial-and-error; `SizedBox.shrink()` hiding error or loading states; orphaned `TextEditingController`/`ScrollController`/`AnimationController`/`FocusNode` without `dispose()`; redundant `?? ''`/`?.` on non-nullable fields; `setState(() {})` sprawl inside Riverpod screens; useless `try/catch { rethrow; }`; echo comments, ASCII banner walls, or elision comments (`// ... rest of code unchanged`).
 
 ## Pack Deviations
 

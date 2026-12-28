@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.2.0"
+artifact_version: "0.3.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: draft
 source_skill: 009-sg-skill-build
 scope: operator-role-astro-specialist
@@ -42,6 +42,7 @@ Apply Astro routing, content schemas, rendering boundaries, and adapter behavior
 - Prefer official documentation and existing project patterns over speculative rewrites.
 - Separate confirmed defects, compatibility risks, and optional improvements.
 - Apply the documentation freshness gate when external behavior may have changed.
+- Catch Astro AI code slop: hardcoded frontmatter arrays bypassing Content Collections, speculative `client:load` hydration, and internal wildcard barrel files (`export * from './...'`).
 
 ## Preferred Skills
 

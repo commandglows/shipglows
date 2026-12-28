@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.8.0"
+artifact_version: "1.9.0"
 project: ShipGlows
 created: "2026-10-20"
-updated: "2026-12-27"
+updated: "2026-12-28"
 status: active
 source_skill: 900-shipglows-core
 scope: astro-site-playbook
@@ -366,6 +366,7 @@ Astro is upgraded deliberately, one major version at a time.
 - Pairing `<ClientRouter />` or Shiki inline styles with Astro `security.csp`.
 - Leaving the `Astro.session` driver bundled on stateless SSR routes instead of setting `session: false`.
 - Launching `astro dev --background` or `astro preview --background` by hand instead of `s start`.
+- **AI code slop:** hardcoded content or mock arrays in frontmatter instead of Content Collections (`getCollection()`); speculative internal `index.ts` wildcard barrels (`export * from './...'`); conditional empty-object spreads (`...(cond ? { k: v } : {})`); redundant `String()` / `Boolean(x === true)` coercions and useless `try/catch { throw e; }`; visual/CSS slop such as unrequested glassmorphism blobs and arbitrary pixel magic numbers outside design tokens.
 
 ## Testing (.astro Components And Routes)
 

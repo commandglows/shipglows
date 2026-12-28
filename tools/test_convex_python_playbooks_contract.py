@@ -20,7 +20,7 @@ class ConvexPythonPlaybooksContractTests(unittest.TestCase):
     def test_convex_engineering_playbook_rules_and_no_react(self) -> None:
         text = _read("skills/references/convex-engineering-playbook.md")
         for marker in (
-            'artifact_version: "1.0.0"',
+            'artifact_version: "1.1.0"',
             "status: active",
             "1.52.0",
             "1.51.2",
@@ -42,7 +42,7 @@ class ConvexPythonPlaybooksContractTests(unittest.TestCase):
     def test_python_engineering_playbook_rules(self) -> None:
         text = _read("skills/references/python-engineering-playbook.md")
         for marker in (
-            'artifact_version: "1.0.0"',
+            'artifact_version: "1.1.0"',
             "status: active",
             "uv.lock",
             "exclude-newer",
@@ -66,12 +66,12 @@ class ConvexPythonPlaybooksContractTests(unittest.TestCase):
         convex_role = _read("skills/references/operator-roles/convex-specialist.md")
         self.assertIn("status: draft", convex_role)
         self.assertIn("skills/references/convex-engineering-playbook.md", convex_role)
-        self.assertIn('artifact_version: "0.2.0"', convex_role)
+        self.assertIn('artifact_version: "0.3.0"', convex_role)
 
         python_role = _read("skills/references/operator-roles/python-specialist.md")
         self.assertIn("status: draft", python_role)
         self.assertIn("skills/references/python-engineering-playbook.md", python_role)
-        self.assertIn('artifact_version: "0.2.0"', python_role)
+        self.assertIn('artifact_version: "0.3.0"', python_role)
 
         build_route = _read("skills/001-sg-build/references/build-readiness-route.md")
         self.assertIn("skills/references/convex-engineering-playbook.md", build_route)
