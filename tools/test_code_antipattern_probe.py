@@ -1391,6 +1391,143 @@ export function ok(raw: any) {
         with self.assertRaises(ValueError):
             run_diff(self.root, base="--upload-pack=evil")
 
+    def test_ai_code_slop_detectors_positive_and_negative(self) -> None:
+        (self.root / "slop.py").write_text(
+            """from typing import TYPE_CHECKING
+
+# ... rest of code unchanged
+def bad_py(items=[], mapping=dict()):
+    import json
+    if TYPE_CHECKING:
+        import typing
+    try:
+        import optional_mod
+    except ImportError:
+        optional_mod = None
+    # lazy: only needed in rare branch
+    import pathlib
+    try:
+        return json.dumps(items)
+    except ValueError as err:
+        raise err
+
+def ok_py(items=None):
+    note = "# ... rest of code unchanged"
+    # Certainly! Here's the updated implementation
+    try:
+        return note
+    except ValueError as err:
+        raise ValueError("wrapped") from err
+""",
+            encoding="utf-8",
+        )
+        (self.root / "index.ts").write_text(
+            """export * from './alpha';
+export * from './beta';
+""",
+            encoding="utf-8",
+        )
+        (self.root / "public").mkdir()
+        (self.root / "public" / "index.ts").write_text(
+            """// public-entrypoint
+export * from './api';
+""",
+            encoding="utf-8",
+        )
+        (self.root / "slop.ts").write_text(
+            """// Certainly! Here's the updated code
+export function build(flag: boolean, ready: boolean, fn: () => number) {
+  const obj = { ...(flag ? { a: 1 } : {}) };
+  const ok = ready ? true : false;
+  const redundant = Boolean(ready === true);
+  try {
+    return fn() + (ok && redundant ? Object.keys(obj).length : 0);
+  } catch (err) {
+    throw err;
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        (self.root / "widget.dart").write_text(
+            """class BadState extends State<MyWidget> {
+  final TextEditingController _ctrl = TextEditingController();
+  void run() {
+    try {
+      _ctrl.clear();
+    } catch (e) {
+      rethrow;
+    }
+  }
+}
+
+class GoodState extends State<MyWidget> {
+  final FocusNode _node = FocusNode();
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+  void run() {
+    try {
+      _node.unfocus();
+    } on StateError catch (e) {
+      rethrow;
+    } catch (e) {
+      logError(e);
+    }
+  }
+}
+""",
+            encoding="utf-8",
+        )
+
+        scan = run_scan(self.root, top=50)
+        slop = scan["ai_guardrails"]["ai_code_slop"]
+        self.assertEqual(len(slop), scan["summary"]["ai_code_slop"])
+        entries = {(x["path"], x["symbol"], x["kind"]) for x in slop}
+
+        # Python positives & negatives
+        self.assertIn(("slop.py", "<module>", "elision_or_chat_artifact"), entries)
+        self.assertIn(("slop.py", "ok_py", "elision_or_chat_artifact"), entries)
+        self.assertEqual(2, sum(1 for x in slop if x["path"] == "slop.py" and x["kind"] == "mutable_default_argument"))
+        self.assertEqual(1, sum(1 for x in slop if x["path"] == "slop.py" and x["kind"] == "unguarded_inline_import"))
+        self.assertEqual(1, sum(1 for x in slop if x["path"] == "slop.py" and x["kind"] == "useless_catch_rethrow"))
+        self.assertFalse(any(x["symbol"] == "ok_py" and x["kind"] == "useless_catch_rethrow" for x in slop))
+
+        # TypeScript positives & negatives
+        self.assertEqual(2, sum(1 for x in slop if x["path"] == "index.ts" and x["kind"] == "wildcard_barrel_reexport"))
+        self.assertFalse(any(x["path"] == "public/index.ts" for x in slop))
+        self.assertIn(("slop.ts", "<module>", "elision_or_chat_artifact"), entries)
+        self.assertIn(("slop.ts", "build", "conditional_empty_object_spread"), entries)
+        self.assertEqual(2, sum(1 for x in slop if x["path"] == "slop.ts" and x["kind"] == "redundant_boolean_expression"))
+        self.assertIn(("slop.ts", "build", "useless_catch_rethrow"), entries)
+
+        # Dart positives & negatives
+        self.assertIn(("widget.dart", "BadState", "undisposed_flutter_controller"), entries)
+        self.assertIn(("widget.dart", "run", "useless_catch_rethrow"), entries)
+        self.assertFalse(any(x["symbol"] == "GoodState" for x in slop))
+
+    def test_diff_catches_ai_code_slop_regressions(self) -> None:
+        _init_git_repo(self.root)
+        (self.root / "app.ts").write_text("export function f(x: boolean) { return x; }\n", encoding="utf-8")
+        (self.root / "app.test.ts").write_text('it("ok", () => { expect(1).toBe(1); });\n', encoding="utf-8")
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "base")
+
+        (self.root / "app.ts").write_text(
+            "export function f(x: boolean) { return x ? true : false; }\n",
+            encoding="utf-8",
+        )
+        (self.root / "app.test.ts").write_text(
+            '// ... rest of code unchanged\nit("ok", () => { expect(1).toBe(1); });\n',
+            encoding="utf-8",
+        )
+        diff = run_diff(self.root, base="HEAD")
+        signals = {item["signal"] for item in diff["guardrail_regressions"]}
+        self.assertIn("redundant_boolean_expression", signals)
+        self.assertIn("elision_or_chat_artifact", signals)
+
 
 if __name__ == "__main__":
     unittest.main()
