@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "project_slug": "example-project",
+  "visibility": "public_safe",
+  "reviewed_at": "2026-12-27",
+  "next_review": "2027-02-01",
+  "last_audit_ref": null,
+  "sources": {
+    "enabled": [
+      "email",
+      "newsletter",
+      "technical_signal",
+      "web_watch",
+      "customer_feedback"
+    ],
+    "ignored": [
+      "research_paper"
+    ]
+  },
+  "maturity": {
+    "product": "traction",
+    "content_editorial": "foundation",
+    "acquisition_seo": "foundation",
+    "distribution_partnerships": "foundation",
+    "monetization": "foundation",
+    "reliability_ops": "traction"
+  },
+  "scoring_weights": {
+    "focus_alignment": 2.0,
+    "business_impact": 1.5,
+    "time_sensitivity": 1.0,
+    "execution_readiness": 1.0
+  },
+  "focus_themes": [
+    {
+      "id": "core-onboarding-activation",
+      "label": "Activation et premier résultat utilisateur",
+      "why_now": "Priorité actuelle pour convertir les nouveaux inscrits en utilisateurs actifs.",
+      "priority": "high"
+    },
+    {
+      "id": "organic-comparison-intent",
+      "label": "Requêtes organiques d'intention d'achat",
+      "why_now": "Construire les premières pages à forte intention avant d'élargir le blog.",
+      "priority": "medium"
+    }
+  ],
+  "deprioritized_themes": [
+    {
+      "id": "enterprise-multi-region",
+      "label": "Fonctions grands comptes et multi-régions",
+      "reason": "Prématuré tant que l'activation solo n'est pas stabilisée."
+    }
+  ],
+  "enabled_core_actions": [
+    "content_create",
+    "content_improve",
+    "seo_opportunity",
+    "distribution_partnership",
+    "market_positioning",
+    "feature_idea",
+    "code_improve",
+    "incident_maintenance"
+  ],
+  "action_context_overrides": {
+    "seo_opportunity": "Privilégier les pages comparatives et questions d'achat directes plutôt que les sujets généralistes."
+  },
+  "custom_actions": []
+}

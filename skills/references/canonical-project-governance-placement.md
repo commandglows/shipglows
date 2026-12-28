@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-19"
+updated: "2026-12-27"
 status: active
 source_skill: 900-shipglows-core
 scope: canonical-project-governance-placement
@@ -39,7 +39,7 @@ Keep exactly one `shipglows_data/` at the governance root. In a monorepo, code m
 
 Use theme-first families, scoped by surface only when truth differs:
 
-- `shipglows_data/business/`, `product/`, `branding/`, and `gtm/` for commercial and product truth
+- `shipglows_data/business/`, `product/`, `branding/`, and `gtm/` for commercial and product truth (including the optional declarative Jev growth & focus profile `shipglows_data/business/jev-growth-profile.json`, governed by `skills/references/jev-growth-governance.md`, with confidential criteria kept in operator private memory)
 - `shipglows_data/marketing/assets/` for marketing, social-kit, campaign, store, and video assets (distinct from evergreen brand foundations in `branding/assets/`, with heavy media tracked via Git LFS)
 - `shipglows_data/branding/assets/logo/favicon.svg` (or `app-icon.png` `512x512`) for the canonical project master favicon, with surface copies governed by `skills/references/project-favicon-contract.md`
 - `shipglows_data/technical/` for architecture, context, guidelines, and operator guides

@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "catalog_version": "1.0.0",
+  "description": "Catalogue socle ShipGlows Core des mini-actions growth, axes de scoring composite (niveau 3) et familles de sources pour le filtrage Jev.",
+  "limits": {
+    "max_active_actions_per_project": 12,
+    "recommended_min_actions_per_project": 6,
+    "recommended_max_actions_per_project": 10,
+    "max_custom_actions_per_project": 3,
+    "max_focus_themes": 7,
+    "max_deprioritized_themes": 7,
+    "max_action_context_override_chars": 240,
+    "max_criteria_chars": 320
+  },
+  "source_families": [
+    "email",
+    "newsletter",
+    "technical_signal",
+    "web_watch",
+    "customer_feedback",
+    "community_social",
+    "capture_bookmark",
+    "research_paper"
+  ],
+  "maturity_dimensions": [
+    "product",
+    "content_editorial",
+    "acquisition_seo",
+    "distribution_partnerships",
+    "monetization",
+    "reliability_ops"
+  ],
+  "maturity_levels": [
+    "not_applicable",
+    "foundation",
+    "traction",
+    "scale"
+  ],
+  "forbidden_git_keys": [
+    "autonomy",
+    "regime",
+    "auto_launch",
+    "permissions",
+    "approval",
+    "approvals",
+    "budget",
+    "daily_cap",
+    "ceo_weights",
+    "ceo_taste",
+    "command",
+    "commands",
+    "shell",
+    "system_prompt",
+    "prompt_override",
+    "api_key",
+    "secret",
+    "token"
+  ],
+  "scoring_dimensions": [
+    {
+      "id": "focus_alignment",
+      "label": "Alignement focus projet",
+      "scale_min": 0,
+      "scale_max": 2,
+      "default_weight": 1.5,
+      "criteria": "0 = hors focus ou dans les thèmes écartés du projet ; 1 = lien indirect avec le produit ; 2 = correspond directement à un thème prioritaire actuel du projet."
+    },
+    {
+      "id": "business_impact",
+      "label": "Impact business potentiel",
+      "scale_min": 0,
+      "scale_max": 2,
+      "default_weight": 1.5,
+      "criteria": "0 = impact négligeable ou curiosité générale ; 1 = amélioration utile à moyen terme ; 2 = levier concret sur acquisition, conversion, rétention, revenu ou risque critique."
+    },
+    {
+      "id": "time_sensitivity",
+      "label": "Sensibilité temporelle",
+      "scale_min": 0,
+      "scale_max": 2,
+      "default_weight": 1.0,
+      "criteria": "0 = intemporel sans urgence ; 1 = utile cette semaine ou ce mois-ci ; 2 = fenêtre courte, actualité chaude, incident ou opportunité qui expire vite."
+    },
+    {
+      "id": "execution_readiness",
+      "label": "Clarté et actionnabilité",
+      "scale_min": 0,
+      "scale_max": 2,
+      "default_weight": 1.0,
+      "criteria": "0 = vague, spéculatif ou simple bruit marketing ; 1 = piste intéressante à creuser ; 2 = faits précis permettant une action immédiate et vérifiable."
+    }
+  ],
+  "actions": [
+    {
+      "id": "content_create",
+      "label": "Créer un nouveau contenu",
+      "channel": "content",
+      "target_skill": "sg-content",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source apporte un sujet neuf, un angle éditorial, un exemple ou une histoire exploitable pour créer un nouvel article, post ou numéro de newsletter du projet.",
+      "negative_criteria": "Simple bruit promotionnel, sujet hors audience, ou correction mineure d'un texte déjà publié."
+    },
+    {
+      "id": "content_improve",
+      "label": "Enrichir un contenu existant",
+      "channel": "content",
+      "target_skill": "sg-content",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source apporte une donnée fraîche, une correction ou une nuance qui améliore concrètement une page, un guide ou un contenu déjà publié du projet.",
+      "negative_criteria": "Sujet entièrement nouveau sans contenu existant à enrichir, ou information sans impact éditorial."
+    },
+    {
+      "id": "seo_opportunity",
+      "label": "Opportunité SEO / visibilité organique",
+      "channel": "content",
+      "target_skill": "sg-seo",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source révèle une intention de recherche, un mot-clé, un mouvement SERP/GSC, un écart de maillage ou une requête organique sur laquelle le projet peut se positionner.",
+      "negative_criteria": "Sujet purement éditorial ou social sans enjeu de visibilité sur les moteurs de recherche."
+    },
+    {
+      "id": "distribution_partnership",
+      "label": "Partenariat, affiliation ou relais d'acquisition",
+      "channel": "growth",
+      "target_skill": "sg-marketing",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source présente un partenaire potentiel, un programme d'affiliation, un média, une communauté, un sponsoring ou un canal externe activable pour distribuer le projet.",
+      "negative_criteria": "Information générale sans relais activable, simple démarchage générique non ciblé ou veille produit interne."
+    },
+    {
+      "id": "market_positioning",
+      "label": "Veille concurrente et positionnement d'offre",
+      "channel": "growth",
+      "target_skill": "sg-marketing",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source éclaire un mouvement concurrent, une évolution de prix, une objection d'achat ou un angle de différenciation justifiant d'ajuster l'offre ou le discours commercial.",
+      "negative_criteria": "Nouvelle technique isolée ou actualité de marché sans conséquence sur le positionnement ou l'offre du projet."
+    },
+    {
+      "id": "feature_idea",
+      "label": "Idée produit ou expérience utilisateur",
+      "channel": "codable",
+      "target_skill": "sg-experience",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source met en lumière un besoin utilisateur, une friction de parcours ou une idée de fonctionnalité utile au produit.",
+      "negative_criteria": "Bug bloquant ou panne d'exploitation (relève d'incident/maintenance), ou sujet purement éditorial."
+    },
+    {
+      "id": "code_improve",
+      "label": "Amélioration technique ou d'outillage",
+      "channel": "codable",
+      "target_skill": "sg-engineering",
+      "durable_factory": null,
+      "default_enabled": true,
+      "positive_criteria": "Cette source signale une évolution technique, une mise à jour d'outillage, un gain de performance ou une amélioration d'architecture applicable au projet.",
+      "negative_criteria": "Panne ou faille urgente (relève d'incident/maintenance), ou actualité tech sans lien avec la pile du projet."
+    },
+    {
+      "id": "directory_update",
+      "label": "Mise à jour d'annuaire",
+      "channel": "codable",
+      "target_skill": "sg-development",
+      "durable_factory": "directory_update",
+      "default_enabled": false,
+      "positive_criteria": "Cette source décrit un nouvel outil, un changement de fiche, de prix ou de statut justifiant une création ou mise à jour dans l'annuaire du projet.",
+      "negative_criteria": "Projet non annuaire, ou contenu sans entrée d'annuaire identifiable à ajouter ou modifier."
+    },
+    {
+      "id": "incident_maintenance",
+      "label": "Incident, sécurité ou maintenance",
+      "channel": "codable",
+      "target_skill": "sg-bug",
+      "durable_factory": "incident_maintenance",
+      "default_enabled": true,
+      "positive_criteria": "Cette source signale une panne, un bug critique, une faille de sécurité, une dépendance vulnérable, un quota saturé ou une maintenance obligatoire du projet.",
+      "negative_criteria": "Simple suggestion produit, newsletter générale ou amélioration non urgente."
+    }
+  ]
+}
