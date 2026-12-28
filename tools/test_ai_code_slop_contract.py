@@ -135,6 +135,32 @@ class AiCodeSlopContractTests(unittest.TestCase):
                 with self.subTest(path=rel, marker=marker):
                     self.assertIn(marker, text)
 
+    def test_secondary_wiring_surfaces_cover_ai_code_slop(self) -> None:
+        required = {
+            "skills/010-sg-technical/references/technical-audit-protocol.md": ("disabled_or_focused_tests", "ai_code_slop"),
+            "skills/010-sg-technical/references/technical-file-audit.md": ("disabled_or_focused_tests", "ai_code_slop"),
+            "skills/010-sg-technical/references/technical-project-audit.md": ("disabled_or_focused_tests", "ai_code_slop"),
+            "skills/002-sg-maintain/references/maintenance-playbooks.md": ("disabled_or_focused_tests", "ai_code_slop"),
+            "skills/103-sg-verify/references/verification-baseline.md": ("weakened strict assertions", "ai_code_slop"),
+            "skills/103-sg-verify/references/verification-excellence.md": ("disabled_or_focused_tests", "ai_code_slop"),
+            "skills/105-sg-check/references/check-execution-playbook.md": ("disabled_or_focused_tests", "ai_code_slop"),
+            "skills/400-sg-audit/references/audit-consolidation-and-proof.md": ("flaky_timer_tests", "type_redundant_tests", "disabled_or_focused_tests", "ai_code_slop"),
+            "skills/306-sg-scaffold/references/scaffold-discovery-playbook.md": ("clean-code-quality-contract.md", "web-craft-js-ts-css-performance-playbook.md"),
+            "skills/306-sg-scaffold/references/scaffold-generation-playbook.md": ("ai_code_slop", "anti-slopsquatting", "useless_catch_rethrow"),
+            "skills/references/web-craft-js-ts-css-performance-playbook.md": ("conditional empty-object spreads", "useless_catch_rethrow", "glassmorphism blobs"),
+            "skills/references/chrome-extensions-mv3-and-vue3-playbook.md": ("computed()", "toRefs()", "useless_catch_rethrow"),
+            "skills/references/operator-roles/technical-reviewer.md": ("status: draft", "ai_code_slop", "slopsquatting"),
+            "skills/references/operator-roles/javascript-specialist.md": ("status: draft", "web-craft-js-ts-css-performance-playbook.md", "conditional_empty_object_spread"),
+            "shipglows_data/technical/context.md": ("status: draft", "ai_code_slop", "8 détecteurs déterministes"),
+            "shipglows_data/technical/agent-entry-reference.md": ("status: active", "ai_code_slop"),
+            "shipglows_data/technical/skill-runtime-and-lifecycle.md": ("status: reviewed", "ai_code_slop", "8 detectors"),
+        }
+        for rel, markers in required.items():
+            text = _read(rel)
+            for marker in markers:
+                with self.subTest(path=rel, marker=marker):
+                    self.assertIn(marker, text)
+
     def test_probe_self_scan_has_zero_ai_code_slop(self) -> None:
         result = run_scan(ROOT, paths=["tools/code_antipattern_probe.py"])
         self.assertEqual(0, result["summary"]["ai_code_slop"], result["ai_guardrails"]["ai_code_slop"])

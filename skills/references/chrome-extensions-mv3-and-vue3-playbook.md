@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-27"
-updated: "2026-12-27"
+updated: "2026-12-28"
 status: active
 source_skill: 010-sg-technical
 scope: chrome-extensions-mv3-and-vue3-playbook
@@ -99,6 +99,7 @@ Applies to **Tauri desktop webviews, rich WXT extension UIs, Obsidian plugins, a
   - *Drop-while-busy* lock for form submit, payment, and mutating IPC buttons.
   - *Bounded parallel* (`Promise.all` with cap) for independent reads — plus explicit **debounce + distinct-value check** (inputs) vs **throttle / rAF** (scroll/resize/IPC events).
 - [ ] **Render, `<KeepAlive>` & Cold-Open Perf:** use `computed()` instead of heavy methods in templates; never mix `v-if` + `v-for` on one node; use stable unique `:key` (never index key on mutable/filtered lists); apply `v-memo` on dense rows and `v-once` on static subtrees; virtualize lists > ~100 rows; lazy-load heavy views via `defineAsyncComponent`; bound `<KeepAlive :max="N">` and pause/resume polling & observers in `onDeactivated` / `onActivated`. Target extension popup/sidePanel cold open `<150 ms`; verify zero detached DOM/listener growth across mount/unmount cycles.
+- [ ] **Zero Vue 3 / MV3 AI Code Slop:** reject `watch()`/`watchEffect()` mirroring derived state instead of `computed()`, reactive destructuring without `toRefs()`/`storeToRefs()`, empty `catch {}` or `log_and_swallow` hiding extension message/storage errors, `useless_catch_rethrow`, internal wildcard `export *` barrels, and elision/echo comment theater.
 
 ---
 

@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-28"
 status: active
 source_skill: 306-sg-scaffold
 scope: scaffold-discovery
@@ -35,6 +35,7 @@ Identify the actor, user-facing outcome, surface visibility, surrounding flow, s
 Find and read 2-3 complete examples of the requested type. Also inspect the nearest owner files:
 
 - reusable components, services, utilities, or contracts: check `shipglows capabilities search` (`skills/references/shared-capabilities-reuse-gate.md`) first so maintained shared packages are imported instead of duplicated;
+- authored-code scaffolds: load `skills/references/clean-code-quality-contract.md` and the matching stack playbook (`flutter-engineering-playbook.md`, `astro-site-playbook.md`, `convex-engineering-playbook.md`, `python-engineering-playbook.md`, `web-craft-js-ts-css-performance-playbook.md`, or `chrome-extensions-mv3-and-vue3-playbook.md`) before generating code;
 
 - page: layout, route group, navigation, metadata, loading and error states;
 - component: parent surface, primitives, styles, tests, and stories;

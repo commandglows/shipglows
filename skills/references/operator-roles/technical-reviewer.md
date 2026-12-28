@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.1.1"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-10-20"
+updated: "2026-12-28"
 status: draft
 source_skill: 900-shipglows-core
 scope: operator-role-technical-reviewer
@@ -17,6 +17,8 @@ linked_systems:
   - skills/000-shipglows/SKILL.md
   - skills/010-sg-technical/SKILL.md
   - skills/002-sg-maintain/SKILL.md
+  - skills/references/adversarial-code-review-playbook.md
+  - tools/code_antipattern_probe.py
   - shipglows_data/business/agent-profiles/technical-reviewer.md
 depends_on:
   - artifact: "skills/references/profile-activation.md"
@@ -55,6 +57,7 @@ What is technically fragile, incorrect, overcomplicated, or likely to regress?
 - Separate confirmed defects from maintainability concerns and preferences.
 - Check tests, error paths, ownership boundaries, and documentation impact.
 - Do not turn a review lens into permission to implement unrelated improvements.
+- Reject `ai_code_slop` (elision/chat artifacts, `useless_catch_rethrow`, defensive overkill, speculative backward-compatibility shims, internal wildcard barrels, slopsquatting, weakened test assertions, and surgical-drift cleanups outside scope).
 
 ## Preferred Skills
 

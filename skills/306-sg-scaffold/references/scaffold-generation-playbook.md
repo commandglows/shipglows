@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-08-12"
+updated: "2026-12-28"
 status: active
 source_skill: 306-sg-scaffold
 scope: scaffold-generation
@@ -31,6 +31,8 @@ Load this reference only after discovery produces a safe generation contract.
 Match the observed extension, location, naming, imports, exports, typing, framework pattern, styling, tokens, validation, states, and documentation convention. Preserve product terminology and the surrounding user flow.
 
 For relevant public UI, include established loading, empty, error, success, and permission-denied states. For server code, use the project's server-side authz, tenant scoping, validation, and error patterns. Never substitute UI hiding for enforcement or accept untrusted input more loosely than neighboring code.
+
+Prevent `ai_code_slop` at creation time: emit no elision or chat placeholders (`// ... rest of code unchanged`), no speculative internal wildcard barrel files (`export * from './...'`), no empty `catch` or `useless_catch_rethrow`, no echo docstrings or decorative ASCII banner walls, no unverified or hallucinated package imports (anti-slopsquatting), and no undisposed Flutter controllers or mutable Python default arguments.
 
 ## Safe shells
 

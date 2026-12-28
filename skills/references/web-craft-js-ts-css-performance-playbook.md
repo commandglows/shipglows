@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.0.0"
+artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-12-27"
-updated: "2026-12-27"
+updated: "2026-12-28"
 status: active
 source_skill: 010-sg-technical
 scope: web-craft-js-ts-css-performance-playbook
@@ -69,6 +69,7 @@ Complements `performance-audit-playbook.md` (Phase 2.5 & Phase 5):
 - [ ] **Branded / Opaque IDs:** reinforce ShipGlows' *Domain Identifier Gate* at compile time (`type ArticleId = Brand<string, "ArticleId">`) so raw strings or distinct entity IDs cannot be swapped silently.
 - [ ] **Safe Boundaries & Narrowing:** accept `unknown` at every `fetch`/storage/DOM boundary and parse with Zod 4; use `satisfies` + `as const` to preserve literal keys on token/i18n/config maps; use `<T, K extends keyof T>` for safe property access; distinguish fail-fast `Result` (sequential I/O) from **error-accumulating `Validation`** (all form field errors returned together).
 - [ ] **Pure Core / Imperative Shell & Native Immutability:** keep business/pricing/graph/validation logic pure (zero DOM/clock/network globals, `readonly`/`ReadonlyArray<T>` params, ES2023+ non-mutating `.toSorted()`, `.toReversed()`, `.toSpliced()`, `.with()`). Isolate DOM, `fetch`, `localStorage`, and clocks in thin adapters. Reject Ramda / Fantasy Land / Immutable.js / Effect-TS dogma; retain mutable local accumulators inside tight loops to avoid `quadratic_accumulators`.
+- [ ] **Zero Web/TS AI Code Slop:** reject conditional empty-object spreads (`...(cond ? { k } : {})`), redundant boolean expressions (`cond ? true : false`, `Boolean(x === true)`), internal wildcard `export * from './...'` barrel files, `useless_catch_rethrow`, speculative backward-compatibility shims, echo comments / decorative ASCII walls, and unprompted AI visual clichés (purple-blue neon gradients, glassmorphism blobs, unbacked stat cards).
 
 ---
 

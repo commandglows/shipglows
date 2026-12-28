@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.12.0"
+artifact_version: "1.13.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-19"
+updated: "2026-12-28"
 status: active
 source_skill: 002-sg-maintain
 scope: maintenance-playbooks
@@ -68,7 +68,7 @@ triage and not the mutating `full` lifecycle. Inspect the current project only:
 - security and trust-boundary gaps (including read-only `tools/security_pattern_probe.py scan` routed to `010-sg-technical audit` or `deps`, separating verified findings from advisory supply-chain hygiene gaps such as missing GitLeaks or dependency release-age cooldown; on Astro sites, also run read-only `shipglows-analytics-audit site .` via `cli/shipglows-analytics-audit.sh` to check CNIL exemption, non-exempt trackers such as `onthe.io` / `/a/s.js` / duplicate `@vercel/analytics`, opt-out presence, and CSP compatibility with `https://api.contentglows.com`; when newsletter signup or archive surfaces exist, also run read-only `shipglows-email-audit site .` via `cli/shipglows-email-audit.sh` to check `@shipglows/astro-email`, fail-closed Turnstile gating, CSP3 compatibility with `https://www.commandglows.com` and `https://challenges.cloudflare.com`, and broken archive anchors)
 - product lifecycle hygiene on repositories with `.shipglows.product-updates.json` (read-only `shipglows-product-audit site .` via `cli/shipglows-product-audit.sh`, or `portfolio` in fleet upkeep, surfacing stale/draft updates, missing `/roadmap.json` CORS, unlinked shipped roadmap items, broken `shippedIn`/`relatedRoadmap` links, and Flutter app parity or version drift)
 - documentation and governance drift, plus the read-only workflow tidy inventory (`tools/project_docs_tidy_audit.py`) as a proposal when its `--check` or the `workflow-tidy` cadence says due, and the read-only spec audit `python3 "${SHIPGLOWS_ROOT:-$HOME/.shipglows/runtime}/tools/spec_delta_merge.py" --audit shipglows_data/workflow/specs` whose findings (invalid living spec, missing capability delta, closed spec with an unmerged delta) route to `100-sg-spec` or `104-sg-end` per `skills/references/capability-spec-delta.md`
-- checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`, `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`), and slow/flaky or type-redundant test bloat (`flaky_timer_tests`, `type_redundant_tests`) as a proposal routed to `010-sg-technical audit` or `tidy code` / `tidy tests`
+- checks, audits, and quality debt, including read-only `tools/code_antipattern_probe.py scan --with-graph` (guided by `skills/references/code-antipattern-audit-playbook.md`) to surface Git churn × complexity hotspots, structural/duplication debt, AI false-guardrails (`cosmetic_tests`, `silent_fallbacks`, `premature_abstractions`, `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`, `ai_code_slop`), and slow/flaky, disabled, or type-redundant test bloat (`flaky_timer_tests`, `type_redundant_tests`, `disabled_or_focused_tests`) as a proposal routed to `010-sg-technical audit` or `tidy code` / `tidy tests`
 - service-level drift and declared Dev/Perf SLA/SLO health (`skills/references/sla-slo-sli-quality-gates.md`): overdue P0/P1 fixes, sustained SLO error-budget burn, or missing pinned median baselines routed as proposals to `003-sg-bug`, `010-sg-technical performance`, or `405-sg-prod`
 - stale generated, cache, build, or task residue only when ownership and disposability can be classified without deleting it
 

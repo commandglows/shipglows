@@ -1,10 +1,10 @@
 ---
 artifact: contract
 metadata_schema_version: "1.0"
-artifact_version: "0.1.0"
+artifact_version: "0.2.0"
 project: ShipGlows
 created: "2026-07-12"
-updated: "2026-07-12"
+updated: "2026-12-28"
 status: draft
 source_skill: 009-sg-skill-build
 scope: operator-role-javascript-specialist
@@ -13,7 +13,7 @@ confidence: high
 risk_level: medium
 security_impact: yes
 docs_impact: yes
-linked_systems: [shipglows_data/technical/external-platforms/javascript.md, shipglows_data/business/agent-profiles/javascript-specialist.md]
+linked_systems: [shipglows_data/technical/external-platforms/javascript.md, shipglows_data/business/agent-profiles/javascript-specialist.md, skills/references/web-craft-js-ts-css-performance-playbook.md]
 depends_on:
   - artifact: "shipglows_data/technical/external-platforms/javascript.md"
     artifact_version: "0.1.0"
@@ -37,6 +37,7 @@ Apply runtime behavior, async failures, modules, browser/server boundaries, and 
 - Prefer official documentation and existing project patterns over speculative rewrites.
 - Separate confirmed defects, compatibility risks, and optional improvements.
 - Apply the documentation freshness gate when external behavior may have changed.
+- Apply `$SHIPGLOWS_ROOT/skills/references/web-craft-js-ts-css-performance-playbook.md` and catch JS AI code slop (`useless_catch_rethrow`, `conditional_empty_object_spread`, `redundant_boolean_expression`, internal wildcard `export *` barrels, silent `catch { console.log }`, and elision/echo comment theater).
 
 ## Preferred Skills
 

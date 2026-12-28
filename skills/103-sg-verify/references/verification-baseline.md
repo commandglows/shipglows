@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.6.1"
+artifact_version: "1.7.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-23"
+updated: "2026-12-28"
 status: active
 source_skill: 103-sg-verify
 scope: 103-sg-verify-baseline
@@ -48,7 +48,7 @@ Report observable success/error evidence. Unproven moderate risk is `partial`; u
 
 ## Requirement Stickiness
 
-Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited requirement assertions (rationale required before changing wrong tests), new `.only` filters, or unjustified `.skip` tests (`disabled_or_focused_tests`). Verify cross-layer E2E confirms real persistence without working around failed steps, and data reads report a performance pass (`EXPLAIN ANALYZE` >~10k rows, bounded pagination, no `SELECT *`). For critical/counter-intuitive requirements, a distinct agent writes, after implementation and unseen by the implementer, a property-level check across inputs. Measure claimed memory/time/size externally. Apply `executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). On code changes run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`zone-memory-and-impact-gate.md`): `blocked` prevents `verified`; cover dependents, routes, docs. Failing/dropped requirements stay `partial` or `not verified`.
+Review `git status`, `git diff --stat`, then the diff itself, never the implementer's summary; flag edited requirement assertions (rationale required before changing wrong tests), new `.only` filters, or unjustified `.skip` tests (`disabled_or_focused_tests`), weakened strict assertions (`toEqual` relaxed to `toBeDefined`/`toBeTruthy`), and `ai_code_slop` residue. Verify cross-layer E2E confirms real persistence without working around failed steps, and data reads report a performance pass (`EXPLAIN ANALYZE` >~10k rows, bounded pagination, no `SELECT *`). For critical/counter-intuitive requirements, a distinct agent writes, after implementation and unseen by the implementer, a property-level check across inputs. Measure claimed memory/time/size externally. Apply `executable-invariants-and-property-testing.md` (laws/seed, proof boundary) and `sla-slo-sli-quality-gates.md` (`p95`/`p99`, median `n>=3`). On code changes run `python "<shipglows-root>/tools/zone_memory.py" --project-root "<project-root>" check --path "<target>" --json` (`zone-memory-and-impact-gate.md`): `blocked` prevents `verified`; cover dependents, routes, docs. Failing/dropped requirements stay `partial` or `not verified`.
 
 ## Decision And Result
 

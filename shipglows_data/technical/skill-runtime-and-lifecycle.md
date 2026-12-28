@@ -1,10 +1,10 @@
 ---
 artifact: technical_module_context
 metadata_schema_version: "1.0"
-artifact_version: "2.61.0"
+artifact_version: "2.62.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-27"
+updated: "2026-12-28"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -80,6 +80,7 @@ depends_on:
 supersedes: []
 evidence:
   - "2026-12-06: added zero-dependency static security & supply-chain probe tools/security_pattern_probe.py (15 pattern classes, scan/diff, # sg-security-ok: suppression), upgraded owasp-stack-vulnerability-class-checklist.md (Class 22 for local MCP/CLI-OAuth/shared packages, OSVC-008..OSVC-011, and 11 audit blind spots) plus Flutter/diagnostics/Astro playbooks, and wired across adversarial review, preflight, 010 audit/deps, 102/106/001/103/002, and cybersecurity workflow playbooks."
+  - "2026-12-28: added deterministic ai_code_slop probe category (8 detectors) in tools/code_antipattern_probe.py and wired anti-slop guardrails across audits (010, 400), verify (103), maintain (002), check (105), scaffold (306), web/Vue playbooks, and generalist/language specialist roles without changing SKILL.md activation baselines."
   - "2026-12-06: upgraded deterministic security probe tools/security_pattern_probe.py to schema 1.1 (SkillSpector-inspired fail-closed completeness ledger with --fail-on-incomplete, UTF-8 BOM parsing, scope-local flow/taint, 19 pattern classes adding registry redirection/unsafe deserialization/obfuscated or remote execution/tainted secret exfiltration, and code-bound [fp:<hash>] / --baseline suppressions)."
   - "2026-12-06: extended shipglows tidy (002-sg-maintain tidy) with Lane 5 Code & Test Suite Tidy (skills/references/code-and-test-tidy-playbook.md, focused tidy code and tidy tests scopes, parallel fast read-only scouts, hard invariant/security/regression protections, and measured before/after proof) plus flaky_timer_tests and type_redundant_tests signals in tools/code_antipattern_probe.py and preventive dev/review guardrails."
   - "2026-12-05: wired zone-memory/reverse blast-radius gate (skills/references/zone-memory-and-impact-gate.md, tools/zone_memory.py check) across pre-write, checkpoint, bug-fix, adversarial review, verification, closure, shipping, and milestone delivery playbooks; added visible Dismissed/Écarté ledger to adversarial review; aligned Astro and Flutter playbooks with risk-proportionate autonomous checks."
@@ -903,3 +904,4 @@ the old pre-action checkpoints; declarations do not measure actual agent session
 - Proportionate reporting distinguishes verified record confirmation, one factual question, and substantive work reports. Work-report conditions take precedence; real closure keeps reflection gates. See `../workflow/audits/2026-09-05-proportionate-reporting.md` for declared costs and fresh replay limitations.
 - System-wide anti-pattern and diff-probe wiring (2026-12-02): `skills/references/clean-code-quality-contract.md` and `skills/references/implementation-excellence-preflight.md` propagate read-only `tools/code_antipattern_probe.py` checks (`diff` / `scan` including AI false-guardrails and `unsafe_type_bypasses`, `module_mocking`, `quadratic_accumulators`) across `001-sg-build`, `102-sg-start`, `103-sg-verify`, `106-sg-fix`, and `010-sg-technical` without altering baseline token budgets; `103-sg-verify` registers `code-antipattern-audit` as a conditional gate loaded from `skills/103-sg-verify/references/verification-excellence.md`, alongside direct workflow leaves in `002-sg-maintain`, `105-sg-check`, `400-sg-audit`, and `010-sg-technical` (`technical-global-audit.md`, `technical-router.md`, `performance-audit-playbook.md`).
 - Adversarial commit & batch review (2026-12-02): added `skills/references/adversarial-code-review-playbook.md` and `--head <ref>` commit-range support in `tools/code_antipattern_probe.py diff`; wired hidden public mode `sg-engineering review`, Codex aliases `shipglows review`/`revue`, natural-language routing in `skills/references/entrypoint-routing.md`, conditional gate `adversarial-code-review` on `010-sg-technical` and `103-sg-verify`, and automatic end-of-batch dev gates across `001-sg-build`, `102-sg-start`, `106-sg-fix`, and `103-sg-verify` without adding a new top-level skill or increasing activation baselines.
+- AI code slop detectors & complete wiring (2026-12-28): added the deterministic `ai_code_slop` category (8 detectors) in `tools/code_antipattern_probe.py`, slopsquatting/anti-slop rules across cross-cutting and language playbooks, and completed wiring across audits (`010`, `400`), verification (`103`), maintenance (`002`), check (`105`), scaffolding (`306`), web/Vue playbooks, generalist/language specialist roles, and `shipglows_data/technical/` system docs without modifying any `SKILL.md` baselines.
