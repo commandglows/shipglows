@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.12.1"
+artifact_version: "1.13.0"
 project: ShipGlows
 created: "2026-08-21"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: active
 source_skill: 900-shipglows-core
 scope: implementation-excellence-preflight
@@ -131,7 +131,7 @@ Load the OWASP contract directly for internet-facing or privileged work. No pass
 - Keep configuration validated, least-privileged, reproducible, observable, and free of embedded secrets. Infrastructure changes retain rollback and environment-boundary proof.
 - Apply the clean-code contract to all authored code: intent, cohesion, controlled complexity, explicit side effects, behavior-focused tests, no dead/debug residue, and production-ready finish.
 - Write strict from the start (never author loose/untyped code to patch later): keep strict TypeScript compiler flags active (`strict`, `noImplicitAny`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax` where supported), reject direct `: any`, unjustified `as`/`!` casts, and `@ts-expect-error` without an upstream issue reference; apply ubiquitous project domain vocabulary (`Concept | Use | Never`), standardized CRUD verbs (`create`/`get`/`list`/`update`/`delete`), and assertion booleans (`is`/`has`/`can`); avoid unprompted new files/folders at repository root.
-- Keep changed code free of newly introduced stubs, silent fallbacks, `log_and_swallow`, unjustified type bypasses (`unjustified_ts_expect_error`, `explicit_any_annotation`), quadratic accumulator copies, cosmetic or whole-module-mocked tests, wall-clock `flaky_timer_tests`, framework trivia, `type_redundant_tests` on statically typed internals, and `disabled_or_focused_tests` (`.only` / unjustified `.skip`) (`skills/references/code-and-test-tidy-playbook.md`).
+- Keep changed code free of newly introduced stubs, silent fallbacks, `log_and_swallow`, unjustified type bypasses (`unjustified_ts_expect_error`, `explicit_any_annotation`), quadratic accumulator copies, cosmetic or whole-module-mocked tests, wall-clock `flaky_timer_tests`, framework trivia, `type_redundant_tests` on statically typed internals, `disabled_or_focused_tests` (`.only` / unjustified `.skip`), and `ai_code_slop` (elision/chat-residue comments, `useless_catch_rethrow`, conditional empty-object spreads, redundant boolean expressions, Python mutable defaults/unguarded inline imports, internal wildcard barrels, undisposed Flutter controllers) (`skills/references/code-and-test-tidy-playbook.md`). Keep diffs surgical (no unsolicited adjacent renovation, speculative backward-compatibility shims, or dead config flags), and verify every newly introduced dependency name exists verbatim on its official registry (anti-slopsquatting).
 - Lock high-risk domain, state, ledger, or boundary invariants as protected executable laws (with property/oracle checks and an explicit checked-vs-unchecked proof boundary per `skills/references/executable-invariants-and-property-testing.md`); never weaken a law assertion to make implementation pass.
 
 ## Phase 2 — Reclassify During Implementation

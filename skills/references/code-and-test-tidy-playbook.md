@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.1.0"
+artifact_version: "1.2.0"
 project: ShipGlows
 created: "2026-12-06"
-updated: "2026-12-22"
+updated: "2026-12-28"
 status: active
 source_skill: 002-sg-maintain
 scope: code-and-test-tidy-playbook
@@ -71,7 +71,7 @@ Use this playbook to clean confirmed dead or obsolete code and prune low-signal,
 
 Apply `skills/references/dead-code-obsolescence-audit.md` together with `tools/code_antipattern_probe.py scan`:
 
-- **Eligible candidates only:** `confirmed unused` and `confirmed obsolete` production code after dynamic/reflection/framework/external-consumer challenge, leftover `stubs` (`todo!`, `unimplemented!`, `NotImplementedError`, `debugger`), `premature_abstractions` (`advisory` single-implementation abstractions or pass-through wrappers checked against Rule of Three / AHA), and 3-question triaged duplicate clusters (`same-logic` or `parameterisable` only—never `shared-shape-only` or `structural-obligation`).
+- **Eligible candidates only:** `confirmed unused` and `confirmed obsolete` production code after dynamic/reflection/framework/external-consumer challenge, leftover `stubs` (`todo!`, `unimplemented!`, `NotImplementedError`, `debugger`), `ai_code_slop` residue (elision/chat-residue comments, `useless_catch_rethrow`, speculative backward-compatibility shims/dead flags, internal wildcard barrels, unguarded inline imports, decorative ASCII section walls), `premature_abstractions` (`advisory` single-implementation abstractions or pass-through wrappers checked against Rule of Three / AHA), and 3-question triaged duplicate clusters (`same-logic` or `parameterisable` only—never `shared-shape-only` or `structural-obligation`).
 - **Mandatory value triage:** evaluate every code candidate in strict order `reconnect -> merge -> retain -> delete`.
 - **Hard exclusions:** never delete `likely unused`, `retained intentionally`, or `unknown` items, and never delete untracked files.
 
@@ -133,6 +133,7 @@ Prevent test bloat while building or fixing code (`clean-code-quality-contract.m
 - Never add `type_redundant_tests` on already statically typed internal values; test behavior, state transitions, and untrusted boundaries instead.
 - Never add `framework_or_runtime_trivia` tests proving language syntax, stdlib helpers, or default DOM behavior.
 - Never add real wall-clock `timer_sleep_flaky_tests` (`sleep`, real `setTimeout`, `Future.delayed`) in automated unit/component tests; use fake timers or deterministic dependency seams.
+- Never weaken strict test assertions (`toEqual` relaxed to `toBeDefined`/`toBeTruthy`) solely to make a failing test pass.
 - Treat new `flaky_timer_tests` (`-> stabilize-or-prune-test`) and `type_redundant_tests` (`advisory`, `-> prune-or-strengthen-test`) flagged by `tools/code_antipattern_probe.py diff` as review defects before closure.
 
 ## Gate Format & Reporting

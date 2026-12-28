@@ -1,10 +1,10 @@
 ---
 artifact: skill_reference
 metadata_schema_version: "1.0"
-artifact_version: "1.3.0"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-07-17"
-updated: "2026-12-26"
+updated: "2026-12-28"
 status: active
 source_skill: 010-sg-technical
 scope: dependency-audit-playbook
@@ -162,6 +162,7 @@ For each vulnerability found:
 
 - [ ] Check and state before adopting a new dependency: healthy adoption (e.g. >100k weekly downloads on npm or equivalent ecosystem maturity), recent release (<6 months), and >1 maintainer (or recognized official organization)
 - [ ] **Sensitive-domain ban:** refuse single-maintainer or freshly published packages for **auth, cryptography, networking, or file I/O** without explicit operator approval
+- [ ] **Slopsquatting / hallucinated package check:** verify every newly proposed package exists verbatim on its official registry (npm, PyPI, pub.dev, crates.io) with matching source repository and non-trivial history — never install an unverified LLM-suggested package name
 - [ ] Do not add a package for what the standard library, platform primitives, or an existing dependency already provides; never add a dependency as a side effect of another task; never pin to `latest`/`*` (pin exact versions where standard, or caret + committed lockfile where stack policy mandates it such as Flutter `FE-DEP-1`)
 
 ---

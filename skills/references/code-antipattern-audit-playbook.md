@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "1.4.0"
+artifact_version: "1.5.0"
 project: ShipGlows
 created: "2026-12-02"
-updated: "2026-12-06"
+updated: "2026-12-28"
 status: active
 source_skill: 010-sg-technical
 scope: code-antipattern-audit-playbook
@@ -129,6 +129,7 @@ Combine per-file Git commit frequency (`--since "90 days ago"`) with unweighted 
 - `flaky_timer_tests`: tests relying on unmocked wall-clock delays (`time.sleep`, `asyncio.sleep(>0)`, `setTimeout(>0)`, `Future.delayed`, `std::thread::sleep`, `Start-Sleep`) rather than fake clocks (`useFakeTimers`, `fakeAsync`, `start_paused = true`) or injected seams (`-> stabilize-or-prune-test`).
 - `type_redundant_tests`: tests asserting only runtime types (`typeof`, `toBeTypeOf`, `toBeDefined`, `isinstance`, `assertIsInstance`, `isA<T>`) on already statically typed internal values with no behavioral assertion, excluding untrusted boundary parsers (`advisory`, `-> prune-or-strengthen-test`). See `skills/references/code-and-test-tidy-playbook.md` for full test-suite pruning.
 - `disabled_or_focused_tests`: committed focus filters (`.only`, `fit`, `fdescribe`) or unconditional skipped/ignored unit tests (`.skip`, `xit`, bare `@unittest.skip`/`@pytest.mark.skip`, Dart `skip: true`, Rust bare `#[ignore]`) lacking a tracked rationale (`-> remove-test-filter-or-justify`).
+- `ai_code_slop`: deterministic LLM residue and useless-code patterns—`elision_or_chat_artifact` (comment placeholders like `// ... rest of code unchanged` or leaked chat preambles), `useless_catch_rethrow`, `conditional_empty_object_spread` (`...(c ? { k } : {})`), `redundant_boolean_expression` (`? true : false`, `Boolean(x === true)`), Python `mutable_default_argument` (`=[]`/`={}`/`dict()`), Python `unguarded_inline_import` lacking a rationale comment, internal `wildcard_barrel_reexport` (`export * from './...'`), and Dart `undisposed_flutter_controller` (`-> strip-ai-slop` / `-> remove-wildcard-barrel` / `-> dispose-controller`). During review, also challenge echo comments/restated docstrings, decorative ASCII section walls, speculative backward-compatibility shims/dead flags, surgical drift on untouched code, and weakened test assertions.
 
 ## Local Zero-Dependency Probe (`tools/code_antipattern_probe.py`)
 
@@ -160,7 +161,7 @@ Every reported finding must include:
 - **Target & exact span:** symbol name and `file:line-line` range.
 - **Signal & delta:** signal name, measured value, and `old -> new` delta when a baseline or diff exists.
 - **Concrete impact:** maintenance, breakage, crash, or divergence risk (never bare aesthetic preference).
-- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `remove-test-filter-or-justify`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
+- **One deterministic action:** `flatten-nesting`, `split-function`, `extract-condition`, `remove-stub`, `handle-error`, `add-tests`, `merge-duplicate`, `parameterize-duplicate`, `strengthen-test`, `stabilize-or-prune-test`, `prune-or-strengthen-test`, `remove-test-filter-or-justify`, `strip-ai-slop`, `remove-wildcard-barrel`, `dispose-controller`, `surface-failure`, `inline-abstraction`, `justify-or-parse`, `use-dependency-seam`, or `mutate-local-accumulator`.
 
 Read-only boundary: findings never grant fix authority; mutation requires explicit fix scope or an active lifecycle contract.
 
