@@ -54,6 +54,7 @@ For first-party articles and editorial silo pages, apply the Brand advocacy sect
 
 - Preserve brand voice, source evidence, public-claim, editorial surface, copyright, disclosure, and quality gates.
 - Content-only work (articles, internal links, docs, Markdown, copy): run zero build, compilation, test, lint, type/schema check, `astro sync`, or automated check (even before push) unless explicitly asked; verify by reading the edited files and declared schema directly.
+- After completing a clean in-scope edit in a Git repository, create an exact-scope local commit on the current branch before returning control (preserve unrelated dirty files, omit AI credit, never commit incomplete or broken work, and never push unless explicitly requested).
 - For an article on a multilingual surface, resolve all declared public article locales and create or materially update every mapped peer as one atomic deliverable. Missing or stale translation blocks a ready or completion verdict unless the surface is explicitly monolingual.
 - When drafting content about declared products, preserve product-governance coherence: inventory truth, canonical page targets, delivery model, and proof-backed claims must stay explicit or intentionally omitted.
 - When requested to score a near-final draft, use `content-quality-rubric.md` for rubric status and structured feedback; do not claim `ready` if blocked criteria remain.

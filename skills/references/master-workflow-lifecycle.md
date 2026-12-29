@@ -335,6 +335,8 @@ After verification passes, the master skill should continue through its owned cl
 
 For a clean completed daily chantier, the default terminal route is bounded commit and push, and it is mandatory rather than an unpushed handoff. Include ordinary current-branch push in the approval plan so no closing ceremony repeats. If no closure diff remains, the latest owned milestone commit is final; never create an empty commit. Explicit local-only intent or a push blocker leaves delivery pending and forbids standard clean closure.
 
+When operator Git rules require per-change local commits and explicit push approval, commit every completed in-scope repo change locally on the current branch before handing back (including small isolated edits, docs, and content changes, not only large chantier milestones), without AI credit and without touching unrelated dirty files; never commit broken or blocked work, and never push unless explicitly requested.
+
 Every chantier that ships ends with the Resting State sweep of `git-temporary-artifact-lifecycle.md`, whether or not the run created a branch or worktree: converge what is safe, and propose the rest in one consolidated question so the repository returns to a clean integration branch. When the run created a task-scoped branch or worktree, continue through `005-sg-ship` until that contract records a terminal Git disposition. `pending` forbids a fully clean completion; `retained-explicit` is terminal only with a concrete reason and review date, while `blocked` remains a visible limit.
 
 Typical routes:

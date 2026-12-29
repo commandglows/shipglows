@@ -57,6 +57,8 @@ For ordinary daily construction, proportional evidence means the smallest proof 
 
 A clean completed daily chantier with durable repository artifacts proceeds to bounded commit and push by default. Include the intended push in the chantier approval plan early enough to avoid a second end-of-work ceremony. Do not leave completed commits local unless the operator explicitly requests local-only work, the remote gate was not approved, or a concrete push blocker exists. Commit/push proves persistence, not publication, adoption, application, rollout, or deployment.
 
+When operator Git rules require per-change local commits and explicit push approval, commit every completed in-scope repo change locally on the current branch before returning control—including small isolated fixes, docs, and content edits, not only large milestones (exact scope, no AI credit, never commit broken work)—and keep push strictly operator-gated.
+
 ## Stop And Escalation Gates
 
 Stop or load the detailed lifecycle when no single work item is safe, readiness is ambiguous, an owner gate would be bypassed, evidence does not match the promised outcome, verification fails, unrelated dirty files enter scope, or the next action changes material scope, security, data, permissions, destructive behavior, public claims, unapproved staging, closure, or release semantics. Exact-scope local commits already covered by an approved bounded technical chantier are routine execution, not a new gate.

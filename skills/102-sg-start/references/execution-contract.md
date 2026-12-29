@@ -49,3 +49,5 @@ Record auto-verify eligibility and the exact expected report value. External or 
 Read only target entry points, tests, and linked consumers capable of changing correctness. If implementation tasks could pass while the user promise fails, stop and repair the contract rather than coding the proxy.
 
 When working on an app surface with `shipglows_data/workflow/verification/*.md` or Atlas `approved-surfaces.json`, use `skills/references/app-verification-harness.md`. For multi-step spec execution, follow `skills/references/long-chantier-execution-fidelity.md` (verbatim checklist + explicit `skip: <reason>`, 2-failure premise challenge, and `tools/chantier_decision_log.py`).
+
+Before returning control after any completed in-scope change in a Git repository (whether direct or spec-first, including small isolated fixes), ensure an exact-scope local commit is created on the current branch without waiting to be asked (preserve unrelated dirty files, omit AI credit, never commit broken or blocked work; keep push operator-gated when operator rules require explicit push approval).

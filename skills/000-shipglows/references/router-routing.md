@@ -61,3 +61,5 @@ Content-only changes (articles, internal links/wikilinks, docs, Markdown, frontm
 never trigger any build, compilation, test, lint, type/schema check, `astro sync`, or automated
 technical/content-audit check (including before push) unless code, templates, schema, or config
 also changed or the operator explicitly asks; verify by reading the edited files directly.
+
+Every completed in-scope mutation in a Git repository—including small isolated edits, direct fixes, documentation updates, and content-only changes—must be committed locally on the current branch before returning control, without waiting for an operator prompt. Stage strictly task-owned paths, leave unrelated dirty changes untouched, include no AI credit, never commit broken or blocked work (report it plainly instead), and never run `git push` unless explicitly requested by the operator.

@@ -97,8 +97,9 @@ For each selected candidate:
    internal links, docs, Markdown, copy) run zero build, test, lint,
    type/schema check, or `astro sync`; verify by reading the edited files directly.
 5. On substantive authored-code slices (skipping branch-free copy/doc `IEP-MICRO-EDIT` changes), run a bounded read-only pre-commit adversarial review (`skills/references/adversarial-code-review-playbook.md` against `--base HEAD`) by default before committing if not already passed on the unchanged diff; fix any `P0 Blocker`/`P1 High` finding or revert the slice to the last good state. Never leave the checkout broken.
-6. Commit the validated milestone with an exact-scope conventional commit on
-   the current branch. Leave unrelated changes untouched.
+6. Commit every completed validated change or milestone with an exact-scope
+   conventional local commit on the current branch (no AI credit, never push).
+   Leave unrelated changes untouched.
 7. Update the owner's durable record (task status, spec changelog, audit
    finding) and release the claim.
 8. Select the next candidate immediately. Do not return to the operator to

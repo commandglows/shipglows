@@ -55,6 +55,8 @@ Use checkpoint only for a declared coherent validated milestone, quick for ordin
 
 For bounded staging, enumerate explicit task-owned paths. For `all-dirty`, inspect the complete tracked, deleted, modified, and untracked set. Do not silently exclude unrelated files from an explicitly requested all-dirty ship; stop if any file is unsafe.
 
+When operator Git rules require per-change local commits, every completed task-owned change in a Git repository—including small isolated edits, fixes, docs, or content updates—gets an exact-scope local commit on the current branch before handoff (no AI credit, unrelated dirty files untouched, never commit broken or blocked work).
+
 ## Secret And Bug Gates
 
 Inspect untracked and staged candidates for unignored environment files, credentials, private keys, tokens, or equivalent sensitive material. The Tier 1 `pre-commit` hook (`tools/pre_commit_security_gate.py` + `gitleaks`) blocks staged secrets, hardcoded encryption keys, client secret env vars, and unignored `.env`/`.pem`/`.key` files in sub-second time (bypass only via `# sg-security-ok: <reason>` or explicit `SHIPGLOWS_PRECOMMIT_BYPASS_REASON`). Stop rather than partially staging an unsafe all-dirty scope.
@@ -88,7 +90,7 @@ When changes create, rename, or materially update `skills/*/SKILL.md`, run the c
 
 If there is nothing to commit, do not manufacture a commit. Otherwise derive a concise message from explicit arguments or the bounded outcome, preserve repository commit conventions, and commit without interactive editors.
 
-For checkpoint mode, push the current branch to its configured unambiguous upstream without force, record the commit SHA and push result, then return to implementation. The chantier remains open; the push proves persistence, not deployment or product behavior.
+For checkpoint mode, commit locally on the current branch, then push to its configured unambiguous upstream without force only when push authority applies (keep push under explicit operator approval when operator rules require it); record the commit SHA and delivery status, then return to implementation. The chantier remains open; a push proves persistence, not deployment or product behavior.
 
 ## Push And Failure Handling
 

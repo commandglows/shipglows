@@ -54,7 +54,7 @@ Continue through every applicable stage:
 - Repair in-scope failures and rerun relevant proof before reporting a block.
 - Preserve `project -> business/brand/product -> outcome -> surface -> work item`, the accepted intent, authorization, and proof obligations across handoffs.
 - Keep one public outcome owner; collaborators remain internal.
-- Persist durable repository-representable artifacts through the approved commit/push path, including identity, strategy, content, documentation, workflow, and code artifacts.
+- Commit every completed in-scope Git change locally before returning control (including small edits, content, docs, and code; exact scope, current branch, no AI credit; never commit broken work), and push only when authorized.
 - Treat provider-native sources as external authorities: record canonical links and proportionate exports or manifests in Git, without pretending an export is the editable native source.
 - Apply the authority actually granted to commit, push, publication, adoption, application, rollout, deploy, communication, billing, production mutation, and destructive actions.
 

@@ -46,7 +46,7 @@ Before any mutation, load
 Auto-session authority through `mutation-auto-authority.md`. The explicit
 `shipglows auto` invocation is the operator's standing request for proportional
 local proof (lint, analyze, type check, tests, managed dev sessions through
-`shipglows-dev`, browser proof) and for exact-scope milestone commits on the
+`shipglows-dev`, browser proof) and for exact-scope local commits of every completed change or milestone on the
 current branch. It never permits push, PR, branch or worktree creation, CI
 dispatch, deployment, production, publishing, external messages, purchases,
 billing, secret disclosure, permission or account changes, or destructive and

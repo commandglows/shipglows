@@ -123,6 +123,7 @@ resolves the covered partial IDs. Keep this read-only in summary-only mode.
 
 - If proof is unresolved, route to `103-sg-verify`.
 - If a clean completed daily chantier is not pushed, route directly to `005-sg-ship`; treat delivery as pending until push succeeds, the operator explicitly chooses local-only work, or a concrete blocker is recorded.
+- When explicit operator Git rules require per-change local commits and keep push operator-gated, never leave completed changes uncommitted; ensure an exact-scope local commit exists on the current branch (no AI credit) and report push transparently as not performed until explicitly requested.
 - If backlog/priority is needed, route to `011-sg-pilotage`.
 - If no unique next owner, keep the result explicit and local.
 - After ship, report the Resting State sweep of `git-temporary-artifact-lifecycle.md`: `Git: at rest on <branch>` or its one consolidated merge/delete/keep proposal.

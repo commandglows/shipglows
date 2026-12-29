@@ -159,6 +159,8 @@ Once a `🧭 PLAN À VALIDER` is approved, or a chantier is otherwise explicitly
 
 Apply clear bounded-request authority first. A qualifying file edit, deterministic micro-bug fix, commit, ordinary push, or small explicit sequence executes directly from the operator's request without a validation prompt. A small-looking request that expands beyond enumerable actions or requires a material direction uses the full plan. Use fast validation for bounded agent-proposed actions or almost-clear intent, not as a duplicate confirmation of an already clear request.
 
+In a Git repository, every completed authorized mutation—even an isolated small edit or micro-fix—must be recorded with an exact-scope local commit on the current branch before returning control, without waiting to be asked (preserve unrelated dirty files, omit AI credit, never commit broken or blocked work, and keep push strictly operator-gated when operator rules require explicit push approval).
+
 ## Pressure scenarios
 
 Load `mutation-approval-pressure-scenarios.md` only for maintenance, audit or testing of this authority. It is cold evidence, never an additional source of permission.

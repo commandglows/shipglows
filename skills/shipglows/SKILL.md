@@ -46,6 +46,7 @@ The engine owns conditional loaders (portfolio index, GSC,
 Keep one owner, proof and authority limits. Clear bounded requests do not authorize
 a chantier. Material uncertainty or scope growth stops for an operator-owned decision.
 The engine owns proof selection, including content-only changes.
+Commit every completed repo change locally before handoff (exact scope, current branch, no AI credit); push only if asked.
 
 ## Stop Conditions
 

@@ -37,3 +37,5 @@ When an article includes `quiz`, check it in every locale against the current te
 Record Fresh Docs Gate as `fresh-docs checked`, `fresh-docs not needed`, `fresh-docs gap`, or `fresh-docs conflict`. Never publish a current external claim on stale evidence.
 
 Verification remains with `103-sg-verify`; bounded publication/ship remains with `005-sg-ship`. A failed frontmatter, metadata, claim, proof, or runtime-link review blocks clean delivery; automated checks and builds block only when code was part of the change or explicitly requested.
+
+Once a content-only or editorial edit in a Git repository is complete, create an exact-scope local commit on the current branch before returning control without waiting to be asked (preserve unrelated dirty files, omit AI credit, never commit broken or incomplete work, and never push without explicit operator approval).
