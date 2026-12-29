@@ -11,6 +11,7 @@ $attached=$false
 # the backend is released only after this many consecutive observations, and a supervisor that keeps failing
 # gives up only after recording it.
 $confirmations=3
+$readinessMisses=0
 $failureLimit=30
 $absent=0
 $failures=0
@@ -182,7 +183,14 @@ try {
             $why=''
             if ($recorded) {
                 $attached=$true
-                $healthy=& $module { param($Readiness) Test-SgBackendReady $Readiness } $payload.Readiness
+                $healthy=(-not $child.HasExited) -and (& $module { param($Readiness) Test-SgBackendReady $Readiness } $payload.Readiness)
+                # Retry on the next supervision tick, releasing the mutex between probes.
+                if ($healthy) { $readinessMisses=0 }
+                elseif (-not $child.HasExited) {
+                    $readinessMisses++
+                    Write-SupervisorEvent "Backend readiness check failed ($readinessMisses/$confirmations)."
+                    if ($readinessMisses -lt $confirmations) { continue }
+                }
                 if (-not $healthy -or $child.HasExited) {
                     # Every target of the surface runs on this backend: all of them stop and record the cause.
                     $liveTargets=@(& $module { param($Entry) Get-SgLiveSessions $Entry | ForEach-Object { [string]$_.target } } $entry)
