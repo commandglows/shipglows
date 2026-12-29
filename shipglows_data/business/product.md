@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.6.2"
 project: "ShipGlows"
 created: "2026-04-26"
-updated: "2026-12-19"
+updated: "2026-12-29"
 status: reviewed
 source_skill: manual
 scope: product
@@ -13,8 +13,20 @@ confidence: medium
 risk_level: medium
 target_user: "solo founders and small teams who can use the framework directly, plus AI agents acting through the same governed contracts"
 user_problem: "business, identity, content, product, and technical work lose shared intent across human and agent handoffs"
-desired_outcomes: "distinctive identities, impactful businesses, solid technical execution, stronger handoffs, bounded chantiers, and visible proof"
-non_goals: "mass-market beginner education, generic project management, general-purpose PaaS positioning, consulting or human-accompaniment services, presenting the managed Cockpit as publicly available, or replacing engineering judgment with autonomous automation"
+desired_outcomes:
+  - "Distinctive identities."
+  - "Impactful businesses."
+  - "Solid technical execution."
+  - "Stronger handoffs."
+  - "Bounded chantiers."
+  - "Visible proof."
+non_goals:
+  - "Mass-market beginner education."
+  - "Generic project management."
+  - "General-purpose PaaS positioning."
+  - "Consulting or human-accompaniment services."
+  - "Presenting the managed Cockpit as publicly available."
+  - "Replacing engineering judgment with autonomous automation."
 brand_claims:
   cockpit:
     stage: development
