@@ -39,6 +39,10 @@ next_step: /103-sg-verify git-milestone-delivery-contract
 
 # Git Milestone Delivery Contract
 
+## Operator Rule Precedence
+
+Explicit operator Git rules (for example in the user's global `AGENTS.md` or agent entry rules) always take precedence over the default milestone-only commit cadence and automatic-push behavior below. When the operator requires a local exact-scope commit for every completed change before handoff and keeps `git push` operator-gated, commit each completed owned change locally (including small isolated fixes) without waiting for a large chantier milestone, never push without explicit operator instruction, and do not classify an uncommitted local change as done.
+
 ## Project memory at each milestone
 
 Before recording a milestone, check whether a fresh agent could continue using the project's canonical `shipglows_data/` without chat history. Locate the decision and its rationale, the evidence and its limits, and the next action or explicit closure. Repair missing facts in the owning document and link it from the tracker when needed. If a gap recurs, correct the owning template or workflow. Reuse an accurate record unchanged.
