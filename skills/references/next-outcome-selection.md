@@ -51,7 +51,7 @@ Use the first applicable level and stop; never skip a higher level for a fresher
 
 ## Output And Execution Boundary
 
-State one next outcome and why it wins now. Name an operator action only when approval, credentials, provider access, manual judgment, or another genuine authority boundary requires it; never expose internal skill names or commands in user mode.
+For an open outcome or explicit request for advice, state one next outcome and why it wins now. At successful closure put a genuine new opportunity in the advertised private inbox silently. Do not request an immediate choice or launch follow-up work. Name an operator action only when approval, credentials, provider access, manual judgment, or another genuine authority boundary requires it; never expose internal skill names or commands in user mode.
 
 Selection never grants mutation authority for a new or materially expanded chantier. Authorized work continues under its existing contract; an unrelated new mutation gets its normal plan and approval. A blocked higher-level candidate does not hide independent work at the same or next level, but the report keeps the blocker as durable state.
 

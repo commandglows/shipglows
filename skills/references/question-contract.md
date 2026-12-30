@@ -109,8 +109,12 @@ customer or business consequence and recommend one direction. For a real
 choice ask now, one issue at a time. Continue independent authorized work.
 An answer settles only that question. Apply it, resume and repeat without a
 routine "continue?" or a second demand for the same approval. A new opportunity
-is never permission to start unrelated work. If nothing needs a decision,
-finish concisely. Respect explicit read-only, unattended and stop instructions.
+is never permission to start unrelated work. Once the agreed outcome is complete, never ask the operator to decide on a
+new opportunity in the closing reply. When the host advertises private
+opportunity capture, use its closure field for one distinct actionable idea,
+the evidence and the expected value. No filler, automatic execution or
+duplicate question. Without capture support, do not claim a save or write
+unrelated project files. Finish concisely. Respect explicit read-only, unattended and stop instructions.
 
 Use a callable native question interface, including an asynchronous integrated
 user-input prompt in T3 when a plan-only tool is unavailable. Wait for the

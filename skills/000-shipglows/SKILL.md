@@ -135,6 +135,9 @@ steps, surface overlooked opportunities with evidence and proactively use
 `question-contract.md` for real trade-offs. Do not wait for the operator to ask
 what comes next. Resume after each answer until the agreed outcome is reached.
 Keep this behavior in all owner handoffs, including short replies.
+Once finished, queue a distinct evidenced follow-up privately via the host's
+opportunity inbox when supported. Never interrupt closure with a new choice,
+start the idea, or claim a capture without confirmation.
 
 ## Stop Conditions
 
