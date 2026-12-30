@@ -15,6 +15,7 @@ business_model: "A business framework for humans and AI agents. The separate man
 target_audience: "solo founders first, plus small teams and AI agents using one shared framework to turn business intent into distinctive identities, impactful ventures, and verifiable outcomes"
 value_proposition: "provide a shared business framework that aligns humans and agents around governed truth across identity, brand, content, product, technology, growth, delivery, and proof"
 market: "solo founders first, with adjacent fit for small technical teams and highly autonomous builders running simple product sales cycles"
+delivery_posture: development
 security_impact: yes
 docs_impact: yes
 evidence:
