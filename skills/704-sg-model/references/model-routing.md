@@ -10,6 +10,26 @@ Before applying this matrix, load `$SHIPGLOWS_ROOT/skills/references/decision-qu
 - Filter by enabled instance, permitted delegation, model and supported effort. Check omitted entries for named requests. In T3 inspect `orchestrator_capabilities` under the host's discovery rules. A listing proves neither quota nor successful dispatch.
 - Respect an explicit choice. Report an unavailable requested model without silently substituting another. These examples do not grant permission to delegate, change provider, spend money or enable an integration.
 
+## Shared mission policy
+
+Use the adjacent [mission-models.json](mission-models.json) for exact tier assignments.
+ShipGlows App loads the same file at runner startup. Match only available IDs,
+respect explicit runtime tiers and manual choices. These are routing categories,
+not measured quality rankings. Unknown IDs need independent capability evidence.
+
+Choose the primary once per conversation or autonomous mission. Keep it through
+follow-ups, retries and phase boundaries, even when another tier looks cheaper.
+Only an explicit operator change can replace it. If unavailable, pause. A new
+risk beyond its capabilities requires escalation to the operator, never silent
+downgrading or an unapproved provider change. Preserve the reusable prefix.
+
+For managed conversations Auto suggests a strategy. Solo uses the principal,
+Compare asks for two independent assessments, Debate permits one extra rebuttal,
+Collaborate assigns complementary contributions. Only explicit peer requests
+may spend the peer allowance. Give each a short, isolated brief. The principal
+checks the work and integrates the result. Report gaps, cache use and total
+cost when available. Do not equate an unchanged model with a cache hit.
+
 ## Model IDs observed in T3 Code
 
 | Route | Selection examples | Interpretation |
