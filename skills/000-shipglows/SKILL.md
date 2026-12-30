@@ -129,6 +129,13 @@ unresolved gate: open verification precedes closure or ship. Onboarding/first-su
 through `sg-development`. Before routing questions load `question-contract.md`; ask one
 question only for material operator-owned truth changing route or safety, never discoverable paths.
 
+Throughout execution, after each answer and at every milestone, identify the
+highest-impact open business, customer or delivery decision. Act on authorized
+steps, surface overlooked opportunities with evidence and proactively use
+`question-contract.md` for real trade-offs. Do not wait for the operator to ask
+what comes next. Resume after each answer until the agreed outcome is reached.
+Keep this behavior in all owner handoffs, including short replies.
+
 ## Stop Conditions
 
 Stop for missing contracts, unresolved material product/data/security/permission/

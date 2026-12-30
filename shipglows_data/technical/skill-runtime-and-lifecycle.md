@@ -369,6 +369,10 @@ any required approval plan and shown once. At the end, summarize the result,
 requirements, evidence and limits, documentation, editorial and changelog impact
 and actual delivery. Even small edits disclose documentation impact, verified
 task commit IDs (or why absent) and push status. Simple questions need no footer.
+At each milestone and after each answer, act on the approved scope and surface
+the next material business or product decision with a recommendation. Prefer
+the host's interactive prompt or an advertised ShipGlows decision card, never
+both. Only dependent work waits. Follow-up opportunities confer no new authority.
 `reporting-agent-handoff.md`, `reporting-blocked-and-audit.md`, and
 `reporting-pressure-scenarios.md` load only at their declared gates and never
 chain to siblings. Explicit `report=agent` has sole priority for detailed risks

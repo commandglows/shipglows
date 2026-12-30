@@ -100,6 +100,26 @@ and authorized persistence. A question never permits a governing-source write;
 apply mutation authority unless that document family is already covered. Ignore
 irrelevant gaps or stale dates alone.
 
+## Continuous decision loop
+
+At intake, after each answer, on new evidence and before handoff, check the
+goal, observed friction, business value and the most consequential open choice.
+Bring up relevant opportunities the operator has not verbalized. Explain the
+customer or business consequence and recommend one direction. For a real
+choice ask now, one issue at a time. Continue independent authorized work.
+An answer settles only that question. Apply it, resume and repeat without a
+routine "continue?" or a second demand for the same approval. A new opportunity
+is never permission to start unrelated work. If nothing needs a decision,
+finish concisely. Respect explicit read-only, unattended and stop instructions.
+
+Use a callable native question interface, including an asynchronous integrated
+user-input prompt in T3 when a plan-only tool is unavailable. Wait for the
+actual response, never a preselection. In a managed ShipGlows conversation
+that advertises typed living blocks, use its decision card format for choices.
+In durable workflows use the authorized requester tool when available.
+Never duplicate a native prompt with a card. No interactive support means
+one concise chat question. Keep security approvals on their dedicated channel.
+
 ## Required Shape
 
 Ask one question at a time in the active language. In T3 Code use the integrated prompt for each decision, including approvals. For a non-developer founder, frame options educationally in 1–2 plain sentences (customer impact, feel, trade-off) before recommending. Wait for the answer; never duplicate options in chat or require numbers. If unavailable, ask concisely in chat. Skip code jargon unless essential.

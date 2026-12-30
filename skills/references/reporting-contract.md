@@ -86,7 +86,7 @@ Default `report=user`: outcome, current proof, material limits, next action; act
 
 ## User Mode
 
-Default to short plain language at every stage for a non-developer product founder (**5–10 lines max**, no walls or exhaustive dumps). Lead with impact, proof and limits; keep code snippets, symbols, commands, `file://` links and backtick-badge clutter internal unless requested or essential. On audits/open questions, give the 3–5 main stakes first, then one choice. Confirm priorities in one line. Never invent a next step. Use one integrated T3 Code prompt per decision, without repeating options in chat.
+Default to short plain language at every stage for a non-developer product founder (**5–10 lines max**, no walls or exhaustive dumps). Lead with impact, proof and limits; keep code snippets, symbols, commands, `file://` links and backtick-badge clutter internal unless requested or essential. On audits/open questions, give the 3–5 main stakes first, then one choice. Confirm priorities in one line. Before handing back, proactively surface the most valuable evidenced opportunity or unresolved choice. Use `question-contract.md` when a real decision is available, even in short mode. Never invent a next step. Use one integrated T3 Code prompt per decision, without repeating options in chat.
 
 Short replies never suppress these automatic user summaries:
 - Before substantive work, give the compact start summary once, as part of the approval plan when required. Never repeat it after approval.
@@ -117,7 +117,7 @@ A report formats existing required evidence; never create checks, research, docs
 
 ## Objective Continuity
 
-Only an explicitly requested structured report with a real follow-up contains a `🧭 SUITE` block naming a missing action or proof, never `none`. Use existing evidence. Load next-outcome selection only for requested guidance without a clear next outcome.
+Only an explicitly requested structured report with a real follow-up contains a `🧭 SUITE` block naming a missing action or proof, never `none`. Use existing evidence. Use next-outcome selection when the next outcome is unclear. A real decision prompt is independent of the structured report format.
 
 An owned merge-ready PR stays active delivery: under Git/GitHub authority, reconcile into the integration branch and clean proven-integrated temp artifacts; report exact blockers.
 
