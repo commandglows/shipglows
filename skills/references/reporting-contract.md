@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.22.0"
 project: ShipGlows
 created: "2026-05-03"
-updated: "2026-12-26"
+updated: "2026-12-30"
 status: active
 source_skill: 001-sg-build
 scope: skill-reporting-contract
@@ -65,6 +65,7 @@ Apply matching rows. No reporting leaf chaining. Missing references block report
 
 | Decision now | Required direct reference under `$SHIPGLOWS_ROOT/skills/references/` |
 | --- | --- |
+| Presenting a substantive plan for approval | `reporting-start.md` |
 | Approved substantive chantier is actually starting | `reporting-start.md` |
 | Explicit `report=agent`, `handoff`, `verbose`, or `full-report` | `reporting-agent-handoff.md` |
 | Project audit (all modes) | `audit-pass.md` |
@@ -87,7 +88,11 @@ Default `report=user`: outcome, current proof, material limits, next action; act
 
 Default to short plain language at every stage for a non-developer product founder (**5–10 lines max**, no walls or exhaustive dumps). Lead with impact, proof and limits; keep code snippets, symbols, commands, `file://` links and backtick-badge clutter internal unless requested or essential. On audits/open questions, give the 3–5 main stakes first, then one choice. Confirm priorities in one line. Never invent a next step. Use one integrated T3 Code prompt per decision, without repeating options in chat.
 
-All presentation templates here and in other skills apply only to explicitly requested structured reports. Preserve internal checks and approvals.
+Short replies never suppress these automatic user summaries:
+- Before substantive work, give the compact start summary once, as part of the approval plan when required. Never repeat it after approval.
+- At chantier end, give the compact closure summary. For partial or blocked work show what changed, outstanding items, actual proof, documentation and delivery status without claiming success.
+- Even for a small edit, end with documentation impact and actual delivery (verified short commit SHA per repository or explicit reason no commit exists, plus push status). No such footer for simple questions.
+Only expanded templates require an explicit request. Preserve checks and approvals.
 
 ### Structured reports only
 

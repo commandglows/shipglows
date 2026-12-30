@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.62.0"
 project: ShipGlows
 created: "2026-05-01"
-updated: "2026-12-28"
+updated: "2026-12-30"
 status: reviewed
 source_skill: 102-sg-start
 scope: skill-runtime-and-lifecycle
@@ -364,6 +364,11 @@ chaining or replaces runtime loader authority with profile metadata.
 
 Wave 13 applies the direct-leaf pattern to final reporting. The compact
 `reporting-contract.md` owns the default user decision surface.
+Short replies include a compact summary before substantive work, integrated into
+any required approval plan and shown once. At the end, summarize the result,
+requirements, evidence and limits, documentation, editorial and changelog impact
+and actual delivery. Even small edits disclose documentation impact, verified
+task commit IDs (or why absent) and push status. Simple questions need no footer.
 `reporting-agent-handoff.md`, `reporting-blocked-and-audit.md`, and
 `reporting-pressure-scenarios.md` load only at their declared gates and never
 chain to siblings. Explicit `report=agent` has sole priority for detailed risks

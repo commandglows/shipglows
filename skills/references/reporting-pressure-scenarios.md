@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "2.5.0"
 project: ShipGlows
 created: "2026-08-12"
-updated: "2026-12-16"
+updated: "2026-12-30"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-pressure-scenarios
@@ -41,7 +41,7 @@ next_step: none
 
 Explicit structured output only. Useful routing: `🧭 Suite : <résultat ou décision à obtenir> — <raison courte>` below the verdict. Never name a skill, command, lifecycle phase, delegated agent, or internal owner in that line. Use `🧱` for the normal chantier header, `🚧` only when the run is blocked, `📂` for a dossier or scope, `🔨` for active implementation or repair, and `📌` for a priority, decision, or next action; never 🏗️, 🛠️ or ⚙️ as chantier markers.
 
-Default user responses are short, with no card or automatic follow-up. All card, row, icon, header and next-block formatting scenarios below apply only to explicitly requested structured reports.
+Default user responses are short. A substantive plan includes the compact start summary once. A chantier ends with the compact result, requirements, proof, documentation, editorial, changelog and delivery summary. Even a small edit discloses documentation impact, verified task SHA or missing commit reason, and push status. Ordinary questions have no summary. All card, row, icon, header and next-block formatting scenarios below apply only to explicitly requested structured reports.
 
 - `SSRP-001 human success`: concise active-language outcome and proof, no checklist dump.
 - `SSRP-002 human not-ready`: plain blockers plus one recovery decision, no internal command/owner.

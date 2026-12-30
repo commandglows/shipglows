@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.1.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-12-16"
+updated: "2026-12-30"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-closure
@@ -30,7 +30,16 @@ Select directly only when claiming closed, complete, done, resolved, or shipped.
 The reporting owner has already selected the independent documentation and editorial
 reflection authorities. Apply their results; this leaf loads no sibling.
 
-By default, give the outcome, meaningful verification and any material limits in plain language. Keep requirement tracking, documentation, editorial and changelog checks internal unless relevant to the user.
+By default, every chantier ends with these compact lines in the user's language, even without a request. Combine related items, keep gaps visible and use the same evidence rules as below. Small edits need only the result, material limits and documentation and delivery lines. Never duplicate a detailed report.
+
+✨ Résultat · <what changed for the user>
+📋 Demandes · <covered and outstanding items>
+🧪 Vérifications · <actual evidence, skipped checks and limits>
+📖 DOCUMENTATION · <updated scope, not impacted with reason, or needs review>
+✏️ Éditorial · <impact> · 📰 Changelog · <status and reason>
+📦 Livraison · <verified short SHA for each task commit by repo, or no commit and why> · <actual push status and any deployment>
+
+Use only commits attributable to this task, never an unrelated current HEAD. Report incomplete work as partial.
 
 ## Only for an explicitly requested structured report
 

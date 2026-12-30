@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.0.0"
 project: ShipGlows
 created: "2026-09-05"
-updated: "2026-12-16"
+updated: "2026-12-30"
 status: active
 source_skill: 900-shipglows-core
 scope: reporting-start
@@ -25,9 +25,14 @@ next_step: none
 
 # Reporting Start
 
-Select directly from reporting-contract.md only at the approved substantive start.
+Select from reporting-contract.md for the substantive plan or actual start.
 
-By default, briefly confirm the priority and proceed. Never repeat the approved plan.
+By default, show this compact summary once before substantive work, in the user's language. Integrate it into the approval request when required, then wait for approval. If already authorized without a visible summary, show it and proceed. Never repeat the approved plan or add an approval for a bounded edit.
+
+🎯 Objectif · <benefit>
+📐 Périmètre · <priorities in order and material safeguards>
+🧪 Vérification prévue · <permitted evidence or limit>
+📖 Documentation prévue · <scope, reason for no impact or uncertainty>
 
 ## Only for an explicitly requested structured report
 

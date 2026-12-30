@@ -4,7 +4,7 @@ metadata_schema_version: "1.0"
 artifact_version: "1.20.0"
 project: ShipGlows
 created: "2026-08-13"
-updated: "2026-12-16"
+updated: "2026-12-30"
 status: active
 source_skill: 900-shipglows-core
 scope: universal-mutation-plan-approval
@@ -103,7 +103,7 @@ A reply consisting only of `v` (case-insensitive, ignoring surrounding whitespac
 
 ## Full plan
 
-Default to a few plain sentences covering the outcome, scope, order of priorities, material effects and verification. Keep the technical plan internal. Ask for explicit approval through the approval interface above. A priority reminder does not require restating an unchanged plan.
+Use the compact summary from reporting-start.md as the plan, covering outcome, scope, order of priorities, material effects, verification and documentation impact. Keep the technical plan internal. Ask for explicit approval through the approval interface above. A priority reminder does not require restating an unchanged plan.
 
 ### Only for an explicitly requested structured plan
 
