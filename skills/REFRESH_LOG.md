@@ -1,5 +1,15 @@
 # Skills Refresh Log
 
+## 2026-12-30 — 704-sg-model
+
+**Added:** Antigravity candidates by mission, separate model family and host identity, and blind scoring of representative ShipGlows work.
+
+**Updated:** Codex tiers, Claude aliases, enabled routes, effort options and conditional relay guidance from the T3 Code catalogue. No execution benchmark or default switch.
+
+**New phases:** none
+
+**Sources:** 3 URLs consulted — [OpenAI](https://developers.openai.com/api/docs/guides/latest-model), [Claude Code](https://code.claude.com/docs/en/model-config), [Antigravity](https://antigravity.google/docs/models/).
+
 ## 2026-10-07 — conversation capture, design evidence, and shared product contracts
 
 **Added:** exact-session Codex and KiloCode conversation capture alongside the existing tmux exporter, with project-root validation, visible-text filtering, dry-run behavior, and collision-safe local output.
