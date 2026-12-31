@@ -1,12 +1,12 @@
 ---
 artifact: spec
 metadata_schema_version: "1.0"
-artifact_version: "1.3.4"
+artifact_version: "1.4.0"
 project: ShipGlows
 created: "2026-08-11"
 created_at: "2026-08-11 17:29:25 UTC"
-updated: "2026-10-02"
-updated_at: "2026-10-02 11:42:39 UTC"
+updated: "2026-12-31"
+updated_at: "2026-12-31 00:00:00 UTC"
 status: ready
 source_skill: sg-docs
 source_model: "GPT-5 Codex"
@@ -49,6 +49,7 @@ evidence:
   - "Operator clarification on 2026-09-25: a distinct Stripe account is owned by each business; central services are entitlement and email, not merchant accounts."
   - "Operator direction on 2026-09-25: payment integration should be provider-agnostic; extract Polar behind an adapter and add Stripe adapters to products that lack one."
   - "Operator decision on 2026-10-02 supersedes the CommunityGlows cycle limit only: two 30-day cycles and one eligible restart; the three-cycle suite default remains for all other products."
+  - "Operator decisions on 2026-12-29 and 2026-12-31 approve NoCocaïne (`nococaine`) with one self-service 30-day trial (verified account required, no card upfront) plus at most one operator-granted second 30-day cycle (hard cap 2 cycles / 60 days), recurring Stripe Managed Payments TTC subscriptions (EUR/USD) on its dedicated `nococaine` Stripe account with one-click portal cancellation, and permanent ethical exclusion of the public site plus SOS craving, 4-7-8 breathing, and emergency helplines from any account or payment gate."
 next_review: "2026-09-11"
 next_step: "Configure approved Stripe Price IDs and run hosted Stripe/Convex plus provider-account and device proof only in a later authorized chantier."
 ---
@@ -75,6 +76,7 @@ For each canonical `product_id`:
 - the initial server-owned trial lasts exactly 30 × 24 hours;
 - the suite default allows at most two restarts, each granting one new 30 × 24-hour cycle (three cycles or 90 days total);
 - CommunityGlows allows at most one restart (two cycles or 60 days total);
+- NoCocaïne (`nococaine`) allows one self-service 30-day cycle (requiring a verified account, no card upfront) plus at most one second 30-day cycle granted manually by the operator (two cycles or 60 days hard cap total); the public site, SOS craving, 4-7-8 breathing, and emergency helplines stay permanently free without account or payment;
 - after a product's approved cycle allowance expires, purchase is mandatory for protected product access;
 - account creation, authentication, identity sync, installation, reinstall, local mode, offline mode, or a new email never grants permanent access;
 - no permanent freemium, default-free grant, or implicit free tier is allowed; another product-specific cycle limit requires explicit operator approval and an entry in the canonical policy registry and product spec;
@@ -113,9 +115,13 @@ paymentProviderAllowlist: [stripe]
 ```
 
 An approved product-specific cycle cap overrides only `maxTrialCycles` and
-`maxUserRestarts`; cycle duration, paid-access requirement, no-permanent-free
-rule, and provider policy remain unchanged. CommunityGlows uses
-`maxTrialCycles: 2` and `maxUserRestarts: 1`. All other current products and
+`maxUserRestarts` (and optionally `maxOperatorTotalCycles`); cycle duration,
+paid-access requirement, no-permanent-free rule, and provider policy remain
+unchanged. CommunityGlows uses `maxTrialCycles: 2` and `maxUserRestarts: 1`.
+NoCocaïne (`nococaine`) uses `maxTrialCycles: 1`, `maxUserRestarts: 0`, and
+`maxOperatorTotalCycles: 2` (hard cap of 60 days total, verified account
+required for trial start, while SOS craving, 4-7-8 breathing, and emergency
+helplines are permanently excluded from gating). All other current products and
 future products without an explicit approved exception use the defaults above.
 
 Trial rows and snapshots must be keyed and resolved by canonical global identity, canonical `product_id`, environment, and server-owned attempt/cycle data. Required snapshot fields are:
@@ -165,6 +171,7 @@ The active commerce provider allowlist is exactly `stripe`. Every current and fu
 - resolve an allowlisted internal `offerId`, `productId`, and `planId` server-side;
 - resolve its Stripe Price ID from a named server environment variable;
 - create a Stripe Managed Payments Checkout Session explicitly, not ordinary Stripe Payments;
+- for recurring subscriptions (such as NoCocaïne monthly/annual EUR/USD), use `mode: 'subscription'` with `managed_payments: { enabled: true }`, `tax_behavior: 'inclusive'`, no `custom_text`, period tracking via `invoice.paid` (`expiresAt` / `current_period_end`), and one-click cancellation via Stripe Billing Portal / `cancel_at_period_end` on the owning business's dedicated Stripe account;
 - include normalized non-secret offer/product/plan/environment metadata;
 - require a valid short-lived signed identity handoff before checkout creation;
 - grant access only after an exact-body signature-verified Stripe webhook is normalized and accepted by Convex;

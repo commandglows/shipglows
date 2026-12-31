@@ -1,10 +1,10 @@
 ---
 artifact: technical_guidelines
 metadata_schema_version: "1.0"
-artifact_version: "2.1.1"
+artifact_version: "2.2.0"
 project: ShipGlows
 created: "2026-06-12"
-updated: "2026-10-02"
+updated: "2026-12-31"
 status: active
 source_skill: 009-sg-skill-build
 scope: winflowz-suite-product-registry
@@ -32,7 +32,8 @@ evidence:
   - "2026-08-06 operator decision: CommandGlows App uses trial_then_paid with one 14-day trial and at most two additional 14-day reactivations; permanent free access is not the default for future paid products."
   - "2026-08-11 operator decision superseding all prior exceptions: every current and future suite product uses three maximum 30-day trial cycles, then mandatory purchase, with no permanent free grants and Stripe Managed Payments only."
   - "Operator decision on 2026-10-02: CommunityGlows has a product-specific maximum of two 30-day cycles and one restart; all other products retain the three-cycle suite default."
-next_review: "2026-11-02"
+  - "Operator decisions on 2026-12-29 and 2026-12-31: NoCocaïne (canonical productId `nococaine`) uses a product-specific maximum of two 30-day cycles (1 self-service cycle requiring a verified account with no card upfront + at most 1 manual operator-granted second 30-day cycle, hard cap 60 days), recurring Stripe Managed Payments subscriptions (TTC, EUR/USD) on its dedicated `nococaine` Stripe account, and keeps the public site plus SOS craving, 4-7-8 breathing, and emergency helplines permanently free without account or payment."
+next_review: "2027-03-31"
 next_step: "Verify product-specific cycle limits and complete hosted proof before shipping; deployment follows the approved release workflow."
 ---
 
@@ -61,6 +62,7 @@ Known canonical product ids governed by the unified policy include:
 - `replayglows`
 - `communityglows`
 - `temu_shopping_lists`
+- `nococaine`
 
 Legacy names are aliases for lookup and migration evidence only; they are not
 canonical identifiers and cannot create a separate allowance. Every entry above and every future allowlisted product uses
@@ -76,6 +78,12 @@ The sole active suite policy is:
   (three cycles or 90 days total);
 - CommunityGlows exception: at most one user-triggered 30-day restart
   (two cycles or 60 days total);
+- NoCocaïne (`nococaine`) exception: at most one self-service 30-day trial
+  cycle (verified account required, no card upfront) plus at most one second
+  30-day cycle granted manually by the operator (two cycles or 60 days hard
+  cap total); public site content plus SOS craving, 4-7-8 breathing, and
+  emergency helplines remain permanently free and excluded from gating without
+  account or payment;
 - eligibility counted server-side by global identity and recognized app
   installation, not by email address alone;
 - IP address used only as a privacy-aware anti-abuse signal and rate-limit
@@ -102,6 +110,7 @@ current product-specific cap, not a return to its historical single-cycle rule.
 - `winflowz_android` and `winflowz_app` are historical aliases for the CommandGlows app surface. Normalize them to `commandglows_app`; neither creates a separate entitlement product.
 - `winflowz_formation` is a historical alias for `commandglows_formation`.
 - `socialglowz` is a historical alias for `communityglows`.
+- `jarretelacoke` and `sans_coke` are historical aliases for `nococaine`. Normalize them to `nococaine`; neither creates a separate entitlement product.
 - Do not create new durable `product_id` aliases for marketing names, platform names, provider product ids, or app-store ids. Normalize them to the canonical internal product id first.
 - External provider ids remain references only. They never replace `product_id`.
 - A free public preview or unauthenticated marketing/demo surface may exist
